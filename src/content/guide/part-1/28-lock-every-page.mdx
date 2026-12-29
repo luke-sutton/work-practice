@@ -266,17 +266,59 @@ app.Run();
 
 **Why:** run the tests now, and the old page tests fail. They are sent to the sign-in page, which is what you wanted.
 
-**1. Sign in first.** In each test that calls `fixture.Staff.CreateClient().GetStringAsync(…)`, use `TestBrowser` instead. Keep the address that the test already uses. For example:
+Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)`. Each one now signs in with `TestBrowser` first, and keeps the address that it already uses.
 
-<Box read>
+**1. Sign in first in the first test of `TicketListTests`.** Replace the line that asks for the page:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, replace the line with `GetStringAsync`">
 
 ```csharp
-var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Nobody owns");
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Printer on fire");
 ```
 
 </Box>
 
-There are five: the three in `TicketListTests`, and the last test in each of `TicketFilterTests` and `TicketPagingTests`.
+**What this code does:** `await TestBrowser.SignedInAsync(fixture)` creates a member of staff and signs them in. The brackets around it let you call `ReadAsync` on the browser that it returns, which asks for the page with that browser's cookie.
+
+**2. Do the same in the second test:**
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the second test, replace the line with `GetStringAsync`">
+
+```csharp
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Nobody owns");
+```
+
+</Box>
+
+**3. And in the third test:**
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the third test, replace the line with `GetStringAsync`">
+
+```csharp
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=alert(1)");
+```
+
+</Box>
+
+**4. Sign in first in the last test of `TicketFilterTests`:**
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="in `The_page_keeps_the_filters_that_were_chosen`, replace the line with `GetStringAsync`">
+
+```csharp
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=purple&priority=Normal");
+```
+
+</Box>
+
+**5. Sign in first in the last test of `TicketPagingTests`:**
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="in the last test, replace the line with `GetStringAsync`">
+
+```csharp
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync($"/Tickets?categoryId={category}&sortBy=Subject");
+```
+
+</Box>
 
 <ItShouldPass />
 

@@ -9,9 +9,23 @@ leaveOutOfGit: "`bin` and `obj` in each new project. They are already ignored."
 
 ### Create a library for the shared code
 
-**What you build:** a **class library** called `SupportDesk.Core`. A class library is code for other projects to use. It cannot run on its own.
+**What you build:** the **class library** called `SupportDesk.Core`, which the plan describes.
 
-**Why:** the staff app and, later, the API both read tickets from the same database. If that code lived in one of the apps, the other would have to copy it. In a library of its own, both can use it.
+**Why:** the staff app and, later, the API both read tickets from the same database, and follow the same rules. In a library of its own, both can use one copy.
+
+**Decide what goes in it.** Before you put a class in `Core`, ask: *could the API use this, unchanged?*
+
+| Goes in `Core` | Stays in an app |
+|---|---|
+| The shape of a ticket, such as `TicketSummary` | Controllers, views and endpoints |
+| Repositories, which call the procedures | Cookies and sign-in |
+| Rules, such as when a ticket is due | Anything only one app needs |
+
+The `classlib` template has no web parts. If you ever want to add an ASP.NET Core package to `Core`, the code belongs in an app instead.
+
+<Pattern name="Shared class library">
+One project holds the code that several apps need, and each app references it. The library never references the apps. **Use it when** the plan already names two or more users of the same code. When you are only guessing that something might be shared later, keep it in the app, and move it when a second user appears.
+</Pattern>
 
 **1. Create the project.** In the main folder, run:
 

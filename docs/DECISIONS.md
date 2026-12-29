@@ -6,6 +6,7 @@ These were settled while the guide was written. Change one only if the owner ask
 
 - **A support desk,** because it is a realistic mix of everything used at work: tables, stored procedures, forms, reports, an API and a customer app.
 - **Two apps on one database.** Staff use an MVC app that calls the procedures directly. Customers use a Vue app that goes through a minimal API. This gives practice with both, and a real reason for CORS.
+- **One shared class library, `SupportDesk.Core`,** decided in the plan in step 2, because the plan already names two apps that need the same rules. Step 2 shows the other choices a developer would weigh. Do not split it into more layers, such as `Domain` and `Application`: for one small project that adds projects without adding clarity.
 - **Database first, with stored procedures called through Dapper,** as at work. Not Entity Framework.
 - **Its own `Users` table, with bcrypt and a cookie.** Not ASP.NET Core Identity. The security ideas should be general, and not tied to one framework.
 - **Plain CSS.** Not Bootstrap, Tailwind or another framework.
@@ -35,6 +36,7 @@ These were settled while the guide was written. Change one only if the owner ask
 - **Git is done in Rider,** apart from `git init` and creating `.gitignore`, which happen in the terminal before the folder is opened.
 - **The reader copies the code that suits AI, and does not ask Claude for it.** Claude's code is different every time, and later steps call it by its exact names and parameters. A reader's test fixture once had its parameters in another order, so the later tests would not compile. Each of these places has a folded note, "At work, this is a good job for AI", which says why and gives a message to send. When other code calls the result, that message lists the exact public members, because that is how a careful developer would ask.
 - **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 88.
+- **Outside Part 1, Claude may write code against the reader's own tests.** Section 67's second attempt, the first test in section 86 and the messages in section 88 do this. Nothing later depends on that code, and it is how the reader will work at work.
 - **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 4 it offered to create a test project that was not needed yet.
 - **`make down` stops Docker only if no other container is running.** Step 66 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
 - **The file must be called exactly `Makefile`.** On a Mac, `make` ignores `MakeFile`.

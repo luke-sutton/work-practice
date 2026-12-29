@@ -264,12 +264,33 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
-**5. Update the older tests.** In `TicketChangeTests`, each call to `UpdateAsync` gets the due time as its third value:
+**5. Update the older tests.** `UpdateAsync` now takes the due time as its third value, so the four calls in `TicketChangeTests` no longer compile. Each one passes `ticket.DueAt`, the due time that it read. First, in `Each_change_is_recorded_and_unchanged_fields_are_not`:
 
-<Box read>
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="in `Each_change_is_recorded_and_unchanged_fields_are_not`, replace the second line of the `UpdateAsync` call">
 
 ```csharp
-await _tickets.UpdateAsync(ticket.TicketId, resolved, ticket.DueAt, agent, ticket.RowVersion, default)
+            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), ticket.DueAt, agent, ticket.RowVersion, default);
+```
+
+</Box>
+
+**6. Update the two calls in `The_second_of_two_people_is_refused`:**
+
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="replace the two lines that call `UpdateAsync`">
+
+```csharp
+        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, ticket.DueAt, agent, ticket.RowVersion, default));
+        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, ticket.DueAt, agent, ticket.RowVersion, default));
+```
+
+</Box>
+
+**7. Update the call in `Comments_and_changes_share_one_timeline_in_order`:**
+
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="in `Comments_and_changes_share_one_timeline_in_order`, replace the second line of the `UpdateAsync` call">
+
+```csharp
+            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), ticket.DueAt, agent, ticket.RowVersion, default);
 ```
 
 </Box>

@@ -287,7 +287,7 @@ public sealed class PasswordRuleTests(SupportDeskFixture fixture)
 <details>
 <summary><strong>Show the solution</strong></summary>
 
-<Box solution open="SupportDesk.Api/Accounts/AccountRequests.cs" note="replace the last line of `RegisterRequest`">
+<Box solution open="SupportDesk.Api/Accounts/AccountRequests.cs" note="replace the last line of `RegisterRequest`, which ends with `string Password);`">
 
 ```csharp
     [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password)
@@ -302,8 +302,6 @@ public sealed class PasswordRuleTests(SupportDeskFixture fixture)
         }
     }
 }
-
-public sealed record LoginRequest
 ```
 
 </Box>

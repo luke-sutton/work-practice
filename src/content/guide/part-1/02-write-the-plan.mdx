@@ -1,7 +1,7 @@
 ---
 title: "Write the plan"
 stage: 1
-minutes: [10, 15]
+minutes: [15, 25]
 goal: "a short specification of the project, and the rules that Claude Code follows."
 why: "a mistake in a plan takes a minute to correct. A mistake in code takes much longer."
 before: "Open **Rider**, with the `support-desk` folder. This step needs nothing else running."
@@ -49,6 +49,49 @@ Customers ask for help. Staff answer them.
 
 The last part matters, because an AI agent often adds things that you did not ask for.
 
+### Decide how the code is split
+
+**What you build:** a section at the end of `SPEC.md` that lists the projects, and what each one holds.
+
+**Why:** the list of features says *what* to build. Before you write code, you also decide *where* each part goes, because moving code between projects later is slow.
+
+**1. Ask what runs on its own.** Read the specification again. There are three things that people or computers use: the staff app, the API and the customer app. Each one becomes a project of its own.
+
+**2. Ask what they share.** The staff app and the API read the same tickets, from the same procedures. They also follow the same rules. A ticket's due time must be the same for the customer and for the member of staff. The **Rules** section of the plan applies to both apps.
+
+**3. Choose where the shared code lives.** A developer compares a few ways:
+
+| Choice | What goes wrong |
+|---|---|
+| Each app has its own copy of the code | The copies drift apart. Change the due-time rule in one, and customers see a different time from staff. |
+| One app holds the staff pages and the API | It works for a small app, but two kinds of sign-in and two kinds of page get tangled together. A change for customers can break staff pages. |
+| The staff app calls the API, as the customer app does | The staff app gets slower and harder to write, for no gain. It runs on the server, beside the database. |
+| **A class library that both apps use** | Nothing, for this project. There is one copy of each rule, and each app stays small. |
+
+A **class library** is a project of code for other projects to use. It cannot run on its own. Here it is called `SupportDesk.Core`.
+
+**4. Write the decision down.** Add this to the end of the file:
+
+<Box type open="docs/SPEC.md" note="add at the end of the file, below `## Not included` and its line">
+
+```markdown
+
+## How it is built
+- `SupportDesk.Database`: the tables and the stored procedures.
+- `SupportDesk.Core`: a class library with the rules and the calls to the
+  procedures. Both apps use it. It knows nothing about web pages.
+- `SupportDesk.Staff`: the staff app. `SupportDesk.Api`: the API.
+- `customer-app`: the Vue app, which uses only the API.
+- `SupportDesk.Tests`: the .NET tests.
+- The apps hold pages, addresses and sign-in. They hold no SQL, and no rules.
+```
+
+</Box>
+
+You create each project in the step that first needs it, and not all at once.
+
+At work, this is usually decided already. Most .NET solutions have a shared library, often called `Core`, `Domain`, `Application` or `Services`. When you join a team, look first at which projects reference which. In Rider, the **Dependencies** of each project in the **Explorer** show this.
+
 ### Write the rules for Claude
 
 **What you build:** a file called `CLAUDE.md`, which Claude Code reads at the start of every session.
@@ -95,4 +138,5 @@ That is usually every 20 to 60 minutes. The purple boxes mark the best moments.
 ### Remember
 
 - Write down what you will **not** build, too.
+- Decide where shared code lives before you write it. Code that two apps need goes in a library that both use.
 - Commit small pieces, and always before Claude changes something.

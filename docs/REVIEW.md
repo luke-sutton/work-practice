@@ -39,9 +39,11 @@ Follow `CLAUDE.md`. Use one commit for each subject.
 
 `npm run build` checks the pages and the links, and not the guide's code. After a change to code, test it for real in a new folder outside this one. Follow the guide's own commands and boxes up to the step that changed, then build it and run its tests.
 
-**In a full review, and after each new .NET or `create-vue`, build the whole of Part 1.** Follow every step from 1 to the end, run each step's tests, and run `make check` at the end. Reading is not enough: new templates and SDKs change what a default command gives, and that breaks steps that have not changed. Compare each "Compare: the finished file" fold with the file you built. Delete the test folder, its container and its volume afterwards.
+**In a full review, and after each new .NET or `create-vue`, build the whole of Part 1.** Follow every step from 1 to the end, run each step's tests, and run `make check` at the end. Reading is not enough: new templates and SDKs change what a default command gives, and that breaks steps that have not changed. Compare each "Compare: the finished file" fold with the file you built.
 
 **Keep away from the owner's own project.** Give the test folder a different name, such as `sdtest`. Docker Compose names the container and the volume after the folder, so they are separate from the owner's. Change only the ports, and only in the test folder: SQL Server to `14333`, and the staff app to `5101`. Never run `docker desktop stop`, and stop only the programs that you started.
+
+**Delete everything that you built when the review ends,** whether it passed or not: the test folder, its container, its volume and its network. Do this for every build in a review, not only the full one. Check with `docker ps -a` and `docker volume ls` that nothing of yours is left, and tell the owner that it has gone. The owner's reference copy, `support-desk-finished`, is not part of a review. Leave it alone.
 
 ## 5. Finish
 
@@ -55,3 +57,4 @@ Follow `CLAUDE.md`. Use one commit for each subject.
 |---|---|---|
 | December 2026 | The guide was finished | |
 | December 2026 | Built the whole of Part 1 on .NET 11 | Fixed steps 15 and 65, which failed to build, and wording in several steps |
+| December 2026 | Tried every Part 2 task, the five bugs, the warm-up answers and the tests in section 86, including Playwright, on the finished project | Fixed the boxes of C# 3 and Vue 2, which did not say exactly what to replace |

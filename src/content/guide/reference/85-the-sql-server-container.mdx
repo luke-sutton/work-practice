@@ -28,10 +28,15 @@ Change it in all of these, and then [delete the container and start again](/refe
 
 | Where | From step |
 |---|---|
-| `compose.yaml`, your database connections in Rider and DataGrip, and the first line of the `Makefile` | 2 |
-| `SQLCMD` in the `Makefile` | 3 |
-| `LocalServer` in `SupportDeskFixture.cs`, and `appsettings.Development.json` in `SupportDesk.Staff` | 5 |
-| `appsettings.Development.json` in `SupportDesk.Api` | 15 |
+| `MSSQL_SA_PASSWORD` in `compose.yaml` | 4 |
+| Your database connections in Rider and DataGrip | 5 |
+| The `export ConnectionStrings__SupportDesk` line in the `Makefile` | 6 |
+| `SQLCMD` in the `Makefile` | 8 |
+| `LocalServer` in `SupportDeskFixture.cs` | 11 |
+| `appsettings.Development.json` in `SupportDesk.Staff` | 13 |
+| `appsettings.Development.json` in `SupportDesk.Api` | 44 |
+
+`.github/workflows/ci.yaml`, from step 16, has a password of its own for the server on GitHub. It does not have to match yours.
 
 It needs at least eight characters, with three of these: capitals, small letters, numbers and symbols.
 
