@@ -1,0 +1,71 @@
+---
+title: "Fix common problems"
+description: "Error messages, with their causes and cures"
+group: "Problems and setup"
+---
+
+**Read the first error, and not the last.** Later errors are often caused by it. Then find the first line that names one of *your* files.
+
+### Git shows files that it should not
+
+`.gitignore` only affects files that Git does not know yet. The cure depends on how far the file has got:
+
+| Where it is | What to do |
+|---|---|
+| Under **Unversioned Files** in the **Commit** window | Right-click it, and choose **Git**, then **Add to .gitignore** |
+| Added, and not committed. Its name is green. | Right-click it and choose **Rollback**. Leave **Delete local copies** *not* ticked. Then do the same as above. |
+| It has been committed | Add the line to `.gitignore`. Then run `git rm -r --cached the-folder` in the terminal, and commit. `--cached` keeps the files on your Mac, and removes them only from Git. |
+| It holds a password, and you have **pushed** it | **Change the password first.** Removing the file does not remove it from the history, so treat the old one as public. |
+
+[Decide what goes in Git](/reference/40-terminal-commands/#decide-what-goes-in-git) has the rule for choosing.
+
+### Docker and SQL Server
+
+| What you see | Why | What to do |
+|---|---|---|
+| "Cannot connect to the Docker daemon" | Docker is not running | `make up`, which starts it |
+| "service sqlserver is not running" | The container is stopped | `make up` |
+| "no configuration file provided" | You are not in the folder with `compose.yaml` | Go to `support-desk` |
+| "port is already allocated" | Another container is using port 1433 | [Stop the other one](/reference/42-the-sql-server-container/#if-you-have-an-older-sql-server-container) |
+| "Login failed for user 'sa'" | The password does not match your container | Correct it in the `Makefile`, both `appsettings.Development.json` files and `SupportDeskFixture.cs` |
+| "A network-related or instance-specific error" | SQL Server is still starting, or is stopped | Run `make up`, which waits until it is ready |
+| "The certificate chain was issued by an authority that is not trusted" | The container uses a certificate that it made itself | Add `TrustServerCertificate=true`, for local use only |
+| "Cannot open database SupportDesk" | It does not exist yet | `make db-reset` |
+| "Cannot drop database … because it is currently in use" | An app, Rider or DataGrip is still connected | Stop the apps, disconnect in the **Database** window, and try again |
+| "unable to find valid certification path" | Rider does not trust the certificate that the container made | In the connection's **Properties**, open **Advanced** and set `trustServerCertificate` to `true` |
+| "USE statement is not supported to switch between databases" | The Azure container keeps databases apart | Connect to the right database, instead of switching |
+| "Could not find stored procedure" | The procedure has not been created here | `make migrate` |
+| "Procedure has too many arguments specified" | The C# sends a parameter that the procedure does not have | Compare their names, then run `make migrate` |
+| "Invalid column name" in a new script | The column was added in the same batch | Put `go` between the two parts |
+| The container stops by itself | It has too little memory, or its password is too simple | See [section 42](/reference/42-the-sql-server-container/) |
+
+### .NET
+
+| What you see | Why | What to do |
+|---|---|---|
+| "Unable to resolve service for type…" | The class is not registered | Add it in `Program.cs` |
+| "The view … was not found" | Its folder or name does not match the controller and the action | Use `Views/<Controller>/<Action>.cshtml`, or `Views/Shared` |
+| Status 400 when a staff form is sent | The antiforgery token is missing | Create the form with `asp-action`, which adds it |
+| A property is always null or 0 | Its name does not match the column, or the form field | Compare the spelling |
+| Warning `NU1902` or `NU1903`, "has a known … vulnerability" | A package brought an unsafe version of another package | `dotnet add <project> package <the package it names>`, as in [step 2](/part-1/02-create-the-database/) |
+| Every test fails at once | `SupportDeskFixture` could not start | Read the *first* error. It is usually the password, or SQL Server is stopped. |
+| "Address already in use" | The app is already running in another terminal | Stop it with **Control+C** |
+| `make check` fails on formatting | The code works, but the layout is not standard | `dotnet format`, or `npm run format` in `customer-app` |
+
+### The customer app
+
+| What you see | Why | What to do |
+|---|---|---|
+| "We cannot reach the server" | The API is stopped, or CORS refused | Read the browser's **Console**. For CORS, check `CustomerAppUrl` in the API. |
+| Signed out after every reload | The cookie is not sent | Open the app at `localhost`, and not at `127.0.0.1`. They count as different sites. |
+| The page does not update | You changed an ordinary variable | Use `ref`, and change its `.value` |
+| The page shows the previous ticket | The route parameter changed, but the component stayed | `watch` the parameter |
+| Status 429 | More than 10 sign-in attempts in a minute | Wait a minute |
+
+### Claude Code
+
+| What you see | What to do |
+|---|---|
+| Air asks for an API key | Choose **Terminal** for Claude in **Manage Agents** |
+| Claude gets the same thing wrong twice | Type `/clear`, and write a clearer message |
+| Claude wants to change a test to make it pass | Refuse. The test is the specification. |

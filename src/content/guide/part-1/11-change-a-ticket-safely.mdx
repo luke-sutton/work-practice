@@ -1,0 +1,948 @@
+---
+title: "Change a ticket safely"
+stage: 5
+minutes: [90, 120]
+goal: "staff can change the status, priority and owner. Every change is recorded, and nobody's change is silently lost."
+why: "staff can answer a ticket, and now need to move it towards \"resolved\"."
+claude: true
+apps: ["staff"]
+---
+
+<Rider branch="feat/change-ticket" />
+
+### Think about two people at once
+
+Sam and Lena open the same ticket. Lena sets it to "Resolved". A minute later, Sam changes the priority, but his page still says "In progress". Saving it would undo Lena's work. This is a **lost update**.
+
+The answer is a version number. If the ticket has a newer version than the one you opened, your save is refused.
+
+<Pattern name="Optimistic lock">
+Everybody can work, and clashes are caught when they save. **Use it when** clashes are rare and trying again is easy.
+</Pattern>
+
+<Box type create="SupportDesk.Database/Migrations/0004_add_ticket_history.sql">
+
+```sql
+alter table dbo.Tickets add
+    RowVersion rowversion   not null,
+    ResolvedAt datetime2(0) null;
+
+create table dbo.TicketHistory
+(
+    HistoryId   int           not null identity constraint PK_TicketHistory primary key,
+    TicketId    int           not null constraint FK_TicketHistory_Ticket references dbo.Tickets (TicketId),
+    ChangedById int           not null constraint FK_TicketHistory_ChangedBy references dbo.Users (UserId),
+    Field       nvarchar(20)  not null,
+    OldValue    nvarchar(100) null,
+    NewValue    nvarchar(100) null,
+    ChangedAt   datetime2(0)  not null constraint DF_TicketHistory_ChangedAt default sysutcdatetime()
+);
+
+create index IX_TicketHistory_TicketId on dbo.TicketHistory (TicketId, ChangedAt);
+```
+
+</Box>
+
+**What this code does**
+
+- `rowversion` changes by itself every time the row does.
+- `TicketHistory` is an **audit trail**. It answers "who changed this, and when?".
+
+<Box type create="SupportDesk.Database/StoredProcedures/Ticket_Update.sql">
+
+```sql
+create or alter procedure dbo.Ticket_Update
+    @TicketId     int,
+    @Status       nvarchar(20),
+    @Priority     nvarchar(20),
+    @AssignedToId int,
+    @ChangedById  int,
+    @RowVersion   binary(8)
+as
+begin
+    set nocount on;
+    set xact_abort on;
+
+    declare @OldStatus nvarchar(20), @OldPriority nvarchar(20), @OldOwner nvarchar(100);
+
+    begin transaction;
+
+    select @OldStatus = t.Status, @OldPriority = t.Priority, @OldOwner = a.DisplayName
+    from dbo.Tickets t with (updlock)
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where t.TicketId = @TicketId and t.RowVersion = @RowVersion;
+
+    if @OldStatus is null
+        throw 50001, 'This ticket was changed by somebody else.', 1;
+
+    update dbo.Tickets
+    set Status       = @Status,
+        Priority     = @Priority,
+        AssignedToId = @AssignedToId,
+        ResolvedAt   = case when @Status = 'Resolved' then coalesce(ResolvedAt, sysutcdatetime()) end,
+        UpdatedAt    = sysutcdatetime()
+    where TicketId = @TicketId;
+
+    insert into dbo.TicketHistory (TicketId, ChangedById, Field, OldValue, NewValue)
+    select @TicketId, @ChangedById, Changes.Field, Changes.OldValue, Changes.NewValue
+    from (values
+        ('Status',   @OldStatus,   @Status),
+        ('Priority', @OldPriority, @Priority),
+        ('Owner',    @OldOwner,    (select DisplayName from dbo.Users where UserId = @AssignedToId))
+    ) as Changes (Field, OldValue, NewValue)
+    where isnull(Changes.OldValue, '') <> isnull(Changes.NewValue, '');
+
+    commit transaction;
+end
+```
+
+</Box>
+
+**What this code does**
+
+- The `select` looks for the ticket *and* the version that the user saw. If the version is old, it finds nothing.
+- `with (updlock)` reserves the row until the transaction ends.
+- `throw` stops the procedure with an error of your own, numbered 50000 or higher, and undoes the transaction.
+- `coalesce` returns the first value that is not null, so a ticket keeps the time when it was first resolved.
+- `values (…)` lists three possible changes, and the `where` keeps the real ones. `isnull` is needed because in SQL, null never equals anything.
+
+<Principle name="Race conditions">
+if you check first and save later, somebody can slip in between. Here, the check and the change are in one transaction, so there is no gap.
+</Principle>
+
+<Box type create="SupportDesk.Database/StoredProcedures/User_ListStaff.sql">
+
+```sql
+create or alter procedure dbo.User_ListStaff
+as
+begin
+    set nocount on;
+
+    select UserId, DisplayName
+    from dbo.Users
+    where Role in ('Agent', 'Manager')
+    order by DisplayName;
+end
+```
+
+</Box>
+
+**What this code does:** lists the people who can own a ticket.
+
+`Ticket_GetById` must now return the version, and the history as a third result:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the line `t.CreatedAt` with these two">
+
+```sql
+        t.CreatedAt,
+        t.RowVersion
+```
+
+</Box>
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the final `end` with this">
+
+```sql
+
+    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt
+    from dbo.TicketHistory h
+    join dbo.Users u on u.UserId = h.ChangedById
+    where h.TicketId = @TicketId
+    order by h.ChangedAt, h.HistoryId;
+end
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>Ticket_GetById.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+create or alter procedure dbo.Ticket_GetById
+    @TicketId int
+as
+begin
+    set nocount on;
+
+    select
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,
+        cat.Name        as Category,
+        t.CustomerId,
+        c.DisplayName   as Customer,
+        t.AssignedToId,
+        a.DisplayName   as AssignedTo,
+        t.CreatedAt,
+        t.RowVersion
+    from dbo.Tickets t
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Users c on c.UserId = t.CustomerId
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where t.TicketId = @TicketId;
+
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt
+    from dbo.TicketComments tc
+    join dbo.Users u on u.UserId = tc.AuthorId
+    where tc.TicketId = @TicketId
+    order by tc.CreatedAt, tc.CommentId;
+select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt
+    from dbo.TicketHistory h
+    join dbo.Users u on u.UserId = h.ChangedById
+    where h.TicketId = @TicketId
+    order by h.ChangedAt, h.HistoryId;
+end
+```
+
+</Box>
+
+</details>
+
+In the seed file, empty the new table first:
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace the line `delete from dbo.TicketComments;` with these two">
+
+```sql
+delete from dbo.TicketHistory;
+delete from dbo.TicketComments;
+```
+
+</Box>
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+<Rider commit="feat: record ticket changes in the database" />
+
+### Write the tests
+
+<Box type create="SupportDesk.Tests/TicketChangeTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketChangeTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task Each_change_is_recorded_and_unchanged_fields_are_not()
+    {
+        var agent = await fixture.AddUserAsync("Ines Agent", "Agent");
+        var ticket = await NewTicketAsync();
+
+        var saved = await _tickets.UpdateAsync(
+            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), agent, ticket.RowVersion, default);
+
+        Assert.True(saved);
+        var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);
+        Assert.Equal(
+            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],
+            headings);
+    }
+
+    [Fact]
+    public async Task The_second_of_two_people_is_refused()
+    {
+        var agent = await fixture.AddUserAsync("Agent", "Agent");
+        var ticket = await NewTicketAsync();
+        var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);
+        var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);
+
+        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));
+        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));
+
+        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);
+    }
+
+    [Fact]
+    public async Task Comments_and_changes_share_one_timeline_in_order()
+    {
+        var agent = await fixture.AddUserAsync("Kofi Agent", "Agent");
+        var ticket = await NewTicketAsync();
+        await _tickets.AddCommentAsync(ticket.TicketId, agent, "On it", isInternal: true, default);
+        ticket = (await _tickets.GetAsync(ticket.TicketId, default))!;
+        await _tickets.UpdateAsync(
+            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), agent, ticket.RowVersion, default);
+
+        var timeline = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline;
+
+        Assert.Equal(["Kofi Agent added a private note", "Kofi Agent changed status from New to Waiting"], timeline.Select(e => e.Heading));
+        Assert.Equal("On it", timeline[0].Body);
+    }
+
+    [Fact]
+    public async Task The_page_says_when_somebody_else_got_there_first()
+    {
+        var ticket = await NewTicketAsync();
+        var browser = await TestBrowser.SignedInAsync(fixture);
+        (string, string)[] change =
+            [("Status", "Waiting"), ("Priority", "High"), ("RowVersion", Convert.ToBase64String(ticket.RowVersion))];
+
+        await browser.SubmitAsync($"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}", change);
+        var second = await browser.SubmitAsync($"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}", change);
+
+        Assert.Contains("Somebody else changed this ticket", await second.Content.ReadAsStringAsync());
+    }
+
+    private async Task<TicketDetails> NewTicketAsync() =>
+        (await _tickets.GetAsync(await fixture.AddTicketAsync("Change me"), default))!;
+}
+```
+
+</Box>
+
+**What this code does**
+
+- The first changes two things and leaves one alone, so it expects two entries in the history.
+- The second is the story of Sam and Lena.
+- The last does the same through the real page.
+
+<ItShouldFail />
+
+### Show two kinds of event in one timeline
+
+The page shows comments and changes together, in the order that they happened. They are different things that the page wants to treat the same, which is what inheritance is for:
+
+<Box type create="SupportDesk.Core/Tickets/TimelineEntry.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public abstract record TimelineEntry(string By, DateTime At)
+{
+    public abstract string Heading { get; }
+
+    public virtual string? Body => null;
+
+    public virtual bool IsPrivate => false;
+}
+
+public sealed record CommentEntry(TicketComment Comment) : TimelineEntry(Comment.Author, Comment.CreatedAt)
+{
+    public override string Heading => Comment.IsInternal ? $"{By} added a private note" : $"{By} replied";
+
+    public override string Body => Comment.Body;
+
+    public override bool IsPrivate => Comment.IsInternal;
+}
+
+public sealed record ChangeEntry(TicketHistory Change) : TimelineEntry(Change.ChangedBy, Change.ChangedAt)
+{
+    public override string Heading =>
+        $"{By} changed {Change.Field.ToLowerInvariant()} from {Change.OldValue ?? "nothing"} to {Change.NewValue ?? "nothing"}";
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `TimelineEntry` is the **base** type. `abstract` means that only its children can be created.
+- `abstract string Heading` says that every child must supply one.
+- `virtual string? Body => null` is a default that a child may `override`.
+- `sealed` means that nothing can inherit from this type.
+
+<Principle name="Polymorphism">
+the page asks each entry for its `Heading`, and each answers in its own way. A third kind of event needs one new record, and no change to the page.
+</Principle>
+
+<Principle name="When to use inheritance">
+use it when one thing truly *is* a kind of another. A comment *is* a timeline entry. If you only want to share code, pass one object to another, which is called **composition**.
+</Principle>
+
+<Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="replace the first record with these three">
+
+```csharp
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);
+
+public sealed record TicketHistory(string ChangedBy, string Field, string? OldValue, string? NewValue, DateTime ChangedAt);
+
+public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);
+```
+
+</Box>
+
+<Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="replace the `Comments` line with this">
+
+```csharp
+    public required byte[] RowVersion { get; init; }
+    public IReadOnlyList<TicketComment> Comments { get; init; } = [];
+    public IReadOnlyList<TicketHistory> History { get; init; } = [];
+
+    public IReadOnlyList<TimelineEntry> Timeline =>
+    [
+        .. Comments.Select(comment => new CommentEntry(comment))
+            .Concat<TimelineEntry>(History.Select(change => new ChangeEntry(change)))
+            .OrderBy(entry => entry.At),
+    ];
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketDetails.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);
+
+public sealed record TicketHistory(string ChangedBy, string Field, string? OldValue, string? NewValue, DateTime ChangedAt);
+
+public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);
+
+public sealed record TicketDetails
+{
+    public required int TicketId { get; init; }
+    public required string Reference { get; init; }
+    public required string Subject { get; init; }
+    public required string Description { get; init; }
+    public required TicketStatus Status { get; init; }
+    public required TicketPriority Priority { get; init; }
+    public required string Category { get; init; }
+    public required int CustomerId { get; init; }
+    public required string Customer { get; init; }
+    public int? AssignedToId { get; init; }
+    public string? AssignedTo { get; init; }
+    public required DateTime CreatedAt { get; init; }
+    public required byte[] RowVersion { get; init; }
+    public IReadOnlyList<TicketComment> Comments { get; init; } = [];
+    public IReadOnlyList<TicketHistory> History { get; init; } = [];
+
+    public IReadOnlyList<TimelineEntry> Timeline =>
+    [
+        .. Comments.Select(comment => new CommentEntry(comment))
+            .Concat<TimelineEntry>(History.Select(change => new ChangeEntry(change)))
+            .OrderBy(entry => entry.At),
+    ];
+}
+```
+
+</Box>
+
+</details>
+
+**What this code does:** turns both lists into entries, and sorts them by time.
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the last line of `GetAsync`, which starts with `return ticket with`">
+
+```csharp
+        return ticket with
+        {
+            Comments = (await results.ReadAsync<TicketComment>()).AsList(),
+            History = (await results.ReadAsync<TicketHistory>()).AsList(),
+        };
+```
+
+</Box>
+
+**What this code does:** reads the third result.
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
+
+```csharp
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>
+    public async Task<bool> UpdateAsync(
+        int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "dbo.Ticket_Update",
+                new
+                {
+                    TicketId = ticketId,
+                    Status = change.Status.ToString(),
+                    Priority = change.Priority.ToString(),
+                    change.AssignedToId,
+                    ChangedById = changedById,
+                    RowVersion = rowVersion,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            return true;
+        }
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
+        {
+            return false;
+        }
+    }
+```
+
+</Box>
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the first two lines of the class with these">
+
+```csharp
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+    // Matches the number that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;
+```
+
+</Box>
+
+It needs `using Microsoft.Data.SqlClient;` at the top of the file.
+
+<details>
+<summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+    // Matches the number that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+    {
+        var page = Math.Max(1, filter.Page);
+
+        await using var connection = db.Create();
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(
+            new CommandDefinition(
+                "dbo.Ticket_Search",
+                new
+                {
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
+                    Status = filter.Status?.ToString(),
+                    Priority = filter.Priority?.ToString(),
+                    filter.CategoryId,
+                    SortBy = filter.SortBy.ToString(),
+                    SortDescending = filter.Descending,
+                    Page = page,
+                    TicketFilter.PageSize,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),
+            (ticket, totalCount) => (ticket, totalCount),
+            splitOn: "TotalCount");
+
+        var list = rows.AsList();
+        return new PagedResult<TicketSummary>(
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
+    }
+
+    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            "dbo.Ticket_GetById", new { TicketId = ticketId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();
+        if (ticket is null)
+        {
+            return null;
+        }
+
+        return ticket with
+        {
+            Comments = (await results.ReadAsync<TicketComment>()).AsList(),
+            History = (await results.ReadAsync<TicketHistory>()).AsList(),
+        };
+    }
+
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.TicketComment_Add",
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>
+    public async Task<bool> UpdateAsync(
+        int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "dbo.Ticket_Update",
+                new
+                {
+                    TicketId = ticketId,
+                    Status = change.Status.ToString(),
+                    Priority = change.Priority.ToString(),
+                    change.AssignedToId,
+                    ChangedById = changedById,
+                    RowVersion = rowVersion,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            return true;
+        }
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
+        {
+            return false;
+        }
+    }
+}
+```
+
+</Box>
+
+</details>
+
+**What this code does**
+
+- `catch … when` catches **only** this one error. Never write a `catch` that hides errors you did not expect.
+- The rest of the app sees `true` or `false`, and not an error number.
+
+**Why type this yourself:** losing somebody's work without telling them is serious, and hard to notice.
+
+### Change the page
+
+Commit your own work first:
+
+<Rider commit="feat: save ticket changes with their history" />
+
+<Box ask session="new">
+
+```text
+Add a form to the ticket page that changes the status, priority and owner. It posts to
+`TicketsController.Change(id, form)`, and carries the `RowVersion` in a hidden field. The
+list of owners comes from `dbo.User_ListStaff`, through `UserRepository.ListStaffAsync`, and
+starts with "Unassigned". After saving, redirect to the ticket. If `UpdateAsync` returns
+false, redirect with the message "Somebody else changed this ticket. Please check it and try
+again.", using `TempData`. Replace the list of comments with one loop over
+`Ticket.Timeline` that has no `if` about the type of entry. Make `TicketChangeTests` pass
+without changing it.
+```
+
+</Box>
+
+**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+
+**Why use Claude here:** the rules are in the procedure and the tests. This part connects them to a form.
+
+<Box claude open="SupportDesk.Core/Accounts/UserRepository.cs" note="added to the end of the class">
+
+```csharp
+    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(
+            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return staff.AsList();
+    }
+```
+
+</Box>
+
+**What this code does:** reads only an ID and a name, because the page needs nothing else.
+
+<Box claude open="SupportDesk.Core/Accounts/UserRepository.cs" note="added above the class">
+
+```csharp
+public sealed record StaffMember(int UserId, string DisplayName);
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>UserRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Accounts;
+
+public enum UserRole { Customer, Agent, Manager }
+
+public sealed record User
+{
+    public required int UserId { get; init; }
+    public required string Email { get; init; }
+    public required string DisplayName { get; init; }
+    public required UserRole Role { get; init; }
+    public string? PasswordHash { get; init; }
+}
+
+public sealed record StaffMember(int UserId, string DisplayName);
+
+public sealed class UserRepository(SqlConnectionFactory db)
+{
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(
+            "dbo.User_GetByEmail", new { Email = email },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(
+            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return staff.AsList();
+    }
+}
+```
+
+</Box>
+
+</details>
+
+<Box claude open="SupportDesk.Staff/Models/TicketPage.cs" note="everything in the file">
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed record TicketPage(
+    TicketDetails Ticket, ReplyForm Reply, ChangeForm Change, IReadOnlyList<SelectListItem> Staff);
+
+public sealed class ChangeForm
+{
+    public TicketStatus Status { get; set; }
+
+    public TicketPriority Priority { get; set; }
+
+    [Display(Name = "Owner")]
+    public int? AssignedToId { get; set; }
+
+    [Required]
+    public byte[] RowVersion { get; set; } = [];
+
+    public static ChangeForm From(TicketDetails ticket) => new()
+    {
+        Status = ticket.Status,
+        Priority = ticket.Priority,
+        AssignedToId = ticket.AssignedToId,
+        RowVersion = ticket.RowVersion,
+    };
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `ChangeForm` receives the form, and `From` fills it with the present values.
+- `RowVersion` is `[Required]`, so a save without a version is refused.
+
+<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Categories;
+using SupportDesk.Core.Tickets;
+using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+public class TicketsController(TicketRepository tickets, CategoryRepository categories, UserRepository users) : Controller
+{
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)
+    {
+        var found = await tickets.SearchAsync(filter, ct);
+        var choices = await categories.ListAsync(ct);
+
+        return View(new TicketListPage(
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));
+    }
+
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>
+        await ShowAsync(id, new ReplyForm(), ct);
+
+    [HttpPost]
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return await ShowAsync(id, form, ct);
+        }
+
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Change(int id, ChangeForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
+        var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);
+        if (!await tickets.UpdateAsync(id, change, User.GetUserId(), form.RowVersion, ct))
+        {
+            TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)
+    {
+        var ticket = await tickets.GetAsync(id, ct);
+        if (ticket is null)
+        {
+            return NotFound();
+        }
+
+        var staff = await users.ListStaffAsync(ct);
+        return View(nameof(Details), new TicketPage(
+            ticket, reply, ChangeForm.From(ticket),
+            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));
+    }
+}
+```
+
+</Box>
+
+**What this code does:** `TempData` keeps a message for the next page.
+
+<Box claude open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="everything in the file">
+
+```html
+@model TicketPage
+@{
+    ViewData["Title"] = Model.Ticket.Reference;
+}
+
+<h1>@Model.Ticket.Subject</h1>
+<p class="muted">
+    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt)
+</p>
+
+@if (TempData["Message"] is string message)
+{
+    <p class="notice" role="alert">@message</p>
+}
+
+<form asp-action="Change" asp-route-id="@Model.Ticket.TicketId" class="fields-row">
+    <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Change.RowVersion)" />
+    <div>
+        <label asp-for="Change.Status"></label>
+        <select asp-for="Change.Status" name="Status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()"></select>
+    </div>
+    <div>
+        <label asp-for="Change.Priority"></label>
+        <select asp-for="Change.Priority" name="Priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()"></select>
+    </div>
+    <div>
+        <label asp-for="Change.AssignedToId"></label>
+        <select asp-for="Change.AssignedToId" name="AssignedToId" asp-items="Model.Staff">
+            <option value="">Unassigned</option>
+        </select>
+    </div>
+    <button type="submit">Save changes</button>
+</form>
+
+<p class="preserve-lines">@Model.Ticket.Description</p>
+
+<h2>Timeline</h2>
+@foreach (var entry in Model.Ticket.Timeline)
+{
+    <article class="entry @(entry.IsPrivate ? "entry-private" : "")">
+        <p class="muted">@entry.Heading, @UkTime.Format(entry.At)</p>
+        @if (entry.Body is not null)
+        {
+            <p class="preserve-lines">@entry.Body</p>
+        }
+    </article>
+}
+
+<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">
+    <div>
+        <label for="Body">Reply</label>
+        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>
+        <span class="error">@Html.ValidationMessage("Body")</span>
+    </div>
+    <div class="checkbox">
+        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />
+        <label for="IsInternal">Private note</label>
+    </div>
+    <button type="submit">Send</button>
+</form>
+```
+
+</Box>
+
+**What this code does**
+
+- The hidden field carries the version, as text.
+- The loop has no `if` about comments or changes, because each entry answers for itself.
+- `role="alert"` makes a screen reader announce the message.
+
+<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+
+```css
+
+.fields-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.fields-row > div {
+  min-width: 12rem;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #d99a00;
+  background: #fff6dd;
+}
+```
+
+</Box>
+
+`flex-wrap` moves items to a new line when they no longer fit.
+
+<ItShouldPass />
+
+Start the staff app:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Open the same ticket in two browser tabs. Change the status in the first, then the priority in the second. The second tells you what happened.
+
+<FinishTheBranch step={11} branch="feat/change-ticket" message="feat: change tickets with a history" description="Part of #4" />
+
+### Remember
+
+- Send the row version with every edit, and refuse an old one.
+- Use `abstract` for what every child must supply, and `virtual` for a default that a child may replace.

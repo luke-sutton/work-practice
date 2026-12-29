@@ -1,0 +1,53 @@
+# How to review the guide
+
+Do this every few months, and after each new .NET, which comes out in November.
+
+| In Claude Code, type | It reviews |
+|---|---|
+| `/review-guide` | Everything |
+| `/review-guide step 9` | One step or section |
+| `/review-guide security` | One subject |
+
+**The aim is to change as little as possible.** Newer is not a reason by itself. Change something when it is wrong, unsafe, out of support, or clearly no longer what most teams do.
+
+## 1. Look
+
+Check each point against the official documentation, and not from memory.
+
+- **Versions and support:** .NET, C#, Node, Vue, Pinia, Vite, TypeScript, xUnit, Dapper, DbUp, BCrypt.Net and Playwright. Is anything out of support, or about to be? Does a default command now give a different result?
+- **Security:** known problems in packages, and current OWASP advice on passwords, bcrypt's work factor, cookies, CSRF and rate limits.
+- **SQL Server:** is the Azure container still in preview? Has its name, or the list of what it cannot do, changed?
+- **Tools:** menus and names in Rider, WebStorm, DataGrip, Air, Claude Code, Docker Desktop and GitHub.
+- **Best practice:** does a page still teach the usual way to do this at work?
+- **A better built-in way:** can a new feature replace code that the reader writes by hand, without hiding something worth learning?
+- **Workarounds:** are the ones in `DECISIONS.md` still needed?
+- **Clarity:** has wordiness crept back in? Is anything explained twice, or before it is needed?
+- **External links, and the time estimates.**
+- **This site:** can Astro and the other packages be updated safely?
+- **The owner's notes:** ask whether their work has changed its versions or tools, and what confused them.
+
+## 2. Report before changing anything
+
+List what you found, with the most important first. For each one give the step, what is wrong, the source, and what you suggest. Put it in one of three groups: **fix now**, **worth doing**, or **leave alone**. Then stop, and let the owner choose. In a scheduled run with nobody there, make only the "fix now" changes, on a branch, and open a pull request.
+
+## 3. Change
+
+Follow `CLAUDE.md`. Use one commit for each subject.
+
+## 4. Test
+
+`npm run build` checks the pages and the links, and not the guide's code. After a change to code, test it for real in a new folder outside this one. Follow the guide's own commands and boxes up to the step that changed, then build it and run its tests.
+
+**Be careful with the database.** The test folder uses the same container and database names as the owner's own project. Ask before running `make up`, `make down`, or anything that begins with `make db-`. The .NET tests use a database of their own, called `SupportDeskTests`, but still ask.
+
+## 5. Finish
+
+- Update `DECISIONS.md`.
+- Tell the owner which steps changed, and whether they need to do anything again in their own copy.
+- Add a line below.
+
+## Past reviews
+
+| Date | What was checked | What changed |
+|---|---|---|
+| December 2026 | The guide was finished | |

@@ -1,0 +1,69 @@
+---
+// The frame around every page: the header, the contents on the left, and "On this page" on the right.
+import '../styles/site.css'
+import { getPages, parts, referenceGroups, stages, type Page } from '../lib/guide'
+
+interface Props {
+  title: string
+  part: 'start' | keyof typeof parts
+  page?: Page                                  // the page that is open, if it is a numbered one
+  headings?: { slug: string; text: string }[]  // the contents of the start page
+}
+const { title, part, page, headings = [] } = Astro.props
+const pages = await getPages()
+const inPart = pages.filter((other) => other.part === part)
+const groups = part === 'part-1' ? stages.map((name, i) => [name, inPart.filter((p) => p.data.stage === i + 1)] as const)
+  : part === 'reference' ? referenceGroups.map((name) => [name, inPart.filter((p) => p.data.group === name)] as const)
+  : [['', inPart] as const]
+const tabs = [['start', '/', 'Start'], ...Object.entries(parts).map(([id, { name }]) => [id, `/${id}/`, name])]
+---
+
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{part === 'start' ? 'Work Practice' : `${title} | Work Practice`}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body data-part={part === 'start' ? 'build' : parts[part].colour} data-page={page && page.part !== 'reference' ? page.url : undefined} data-title={page && `${page.number}. ${title}`}>
+    <header class="top">
+      <button type="button" id="menu" aria-expanded="false" aria-controls="toc">Contents</button>
+      <a class="brand" href="/" aria-label="Work Practice, start"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#1d4fd7"></rect><path d="M7 8.5h14v9H13l-4 3.5v-3.5H7z" fill="#fff"></path></svg><span>Work Practice</span></a>
+      <nav class="tabs" aria-label="Parts of the guide">
+        {tabs.map(([id, url, name]) => <a href={url} aria-current={id === part ? 'page' : undefined}>{name}</a>)}
+      </nav>
+      <input id="find" type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" />
+    </header>
+
+    <nav id="toc" aria-label="Contents">
+      {part === 'start' ? (
+        <div class="plain">
+          <p class="part">Start here</p>
+          <ol>{headings.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ol>
+        </div>
+      ) : (
+        <div>
+          <p class="part">{parts[part].name}</p>
+          {groups.map(([name, items]) => (
+            <Fragment>
+              {name && <p class="group">{name}</p>}
+              <ol>
+                {items.map((other) => (
+                  <li><a href={other.url} aria-current={other.id === page?.id ? 'page' : undefined} data-step={part === 'part-1' ? other.number : undefined}><b>{other.number}</b>{other.data.title}</a></li>
+                ))}
+              </ol>
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </nav>
+
+    <main>
+      <div id="results" hidden aria-live="polite"></div>
+      <div id="content"><slot /></div>
+    </main>
+    <nav id="aside" aria-label="On this page" hidden></nav>
+    <script>import '../scripts/site.js'</script>
+  </body>
+</html>

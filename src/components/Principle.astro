@@ -1,0 +1,13 @@
+---
+// A note that names a principle that good developers follow. Section 39 links to it by its name.
+import { slug } from '../lib/guide'
+
+const { name } = Astro.props
+const title = /[?.!]$/.test(name) ? name : `${name}:`
+const text = await Astro.slots.render('default')
+---
+
+<blockquote class="principle" id={slug(name)}>
+  <span class="label">Principle</span>
+  <Fragment set:html={text.replace('<p>', `<p><strong>${title}</strong> `)} />
+</blockquote>

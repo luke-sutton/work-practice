@@ -1,0 +1,18 @@
+---
+title: "Before you put it online"
+description: "What is left to do before other people use it"
+group: "Doing it well"
+---
+
+The project is finished for use on your own Mac. Close these gaps before other people use it:
+
+- **Sign out other sessions when a password changes.** Keep a `SessionVersion` number on the user, copy it into the cookie, and increase it with each new password. A cookie with an old number is refused.
+- **Confirm email addresses**, so that registration does not reveal who has an account.
+- **Send real email**, with a second `IEmailSender`, from a queue. Then the time that a request takes does not reveal who has an account. Keep the key of the email service out of Git.
+- **Use HTTPS everywhere**, with cookies that are only ever sent over it.
+- **Give the apps a database user of their own** that may only run procedures. This is a great benefit of using them. The app then cannot read a table directly, even if it is attacked.
+- **Remove `TrustServerCertificate`**, and use a proper certificate.
+- **Share the data protection keys.** ASP.NET Core encrypts cookies with keys that it creates. If several servers run the app, or its disk is wiped at each release, everybody is signed out unless the keys are kept in a shared place.
+- **Read the visitor's real address.** Behind most hosting services, all your visitors seem to come from one address and would share one limit on sign-in attempts. The setting is called *forwarded headers*.
+- **Make backups**, and practise restoring one.
+- **Run migrations as a step of their own** when you release, before the new app starts.

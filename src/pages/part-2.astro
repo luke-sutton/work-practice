@@ -1,0 +1,17 @@
+---
+import Card from '../components/Card.astro'
+import Site from '../layouts/Site.astro'
+import { getPages, inWords, totalTime } from '../lib/guide'
+
+const practice = (await getPages()).filter((page) => page.part === 'part-2')
+---
+
+<Site title="Part 2: Practise" part="part-2">
+  <article class="page">
+    <h2>Part 2: Practise</h2>
+    <blockquote><p><strong>Finish Part 1 first.</strong> Every task here starts from the finished project, apart from the SQL warm-ups, which only need steps 1 to 3.</p></blockquote>
+    <p>Begin with “How to practise”. After that, choose whatever you need today, in any order.</p>
+    <p>Doing everything once takes about <b>{inWords(totalTime(practice))}</b>, but there is no need to. <a href="/#how-long-it-takes">How long it takes</a> says what the times include.</p>
+    <div class="cards">{practice.map((page) => <Card page={page} />)}</div>
+  </article>
+</Site>

@@ -1,0 +1,136 @@
+---
+title: "Design patterns and principles"
+description: "What each pattern is for, and SOLID in plain words"
+group: "By technology"
+---
+
+A design pattern is a well-known answer to a problem that keeps coming back. Its name is half the value, because "wrap it in a decorator" says a lot in one breath.
+
+Each link takes you to the exact place in Part 1 where the pattern is used and explained.
+
+| Pattern | The problem it solves | See it in use |
+|---|---|---|
+| **Dependency injection** | A class should not have to build what it needs | [Every constructor, step 5](/part-1/05-show-tickets-in-the-staff-app/#dependency-injection) |
+| **Repository** | SQL is spread through the whole app | [`TicketRepository`, step 5](/part-1/05-show-tickets-in-the-staff-app/#repository) |
+| **Factory** | Creating something needs knowledge that callers should not have | [`SqlConnectionFactory`, step 5](/part-1/05-show-tickets-in-the-staff-app/#factory) |
+| **Singleton** | Everybody should share one object | [`AddSingleton`, step 5](/part-1/05-show-tickets-in-the-staff-app/#singleton) |
+| **Model-View-Controller** | Data, decisions and HTML are tangled together | [The first staff page, step 5](/part-1/05-show-tickets-in-the-staff-app/#model-view-controller) |
+| **Chain of responsibility** | Several steps apply to every request | [`app.Use…`, step 5](/part-1/05-show-tickets-in-the-staff-app/#chain-of-responsibility) |
+| **Builder** | An object has many optional settings | [`DeployChanges.To`, step 2](/part-1/02-create-the-database/#builder) |
+| **Null object** | "Do nothing" needs an `if` everywhere | [`NullJournal`, step 2](/part-1/02-create-the-database/#null-object) |
+| **View model** | A page needs a different shape from the data | [`TicketListPage`, step 7](/part-1/07-search-and-filter/#view-model) |
+| **Parameter object** | A method takes too many values | [`TicketFilter`, step 7](/part-1/07-search-and-filter/#parameter-object) |
+| **Service layer** | A rule has no home, or is written twice | [`AccountService`, step 9](/part-1/09-sign-staff-in/#service-layer)<br />[`TicketService`, step 12](/part-1/12-work-out-response-times/#put-the-rule-in-a-service) |
+| **Unit of work** | Half a change would leave wrong data | [`TicketComment_Add`, step 10](/part-1/10-open-a-ticket-and-reply/#unit-of-work) |
+| **Optimistic lock** | Two people change the same thing | [`RowVersion`, step 11](/part-1/11-change-a-ticket-safely/#optimistic-lock) |
+| **Template method** | Several versions follow the same steps | [`ResponsePolicy`, step 12](/part-1/12-work-out-response-times/#template-method) |
+| **Strategy** | The same `if` about a type, in many places | [`ResponsePolicies.For`, step 12](/part-1/12-work-out-response-times/#strategy) |
+| **Data transfer object** | Private fields must not leave the program | [`TicketResponse`, step 16](/part-1/16-let-customers-use-their-tickets/#data-transfer-object-dto) |
+| **Facade** | Something complicated is used in many places | [`api/client.ts`, step 17](/part-1/17-create-the-vue-app-and-connect-it/#facade) |
+| **Observer** | Many places must react to one change | [The session store, step 18](/part-1/18-sign-in-from-the-browser/#observer) |
+| **Adapter** | Somebody else's code does not fit yours | [`FileEmailSender`, step 21](/part-1/21-reset-a-forgotten-password/#adapter) |
+| **Decorator** | Add logging or caching without editing a class | [`LoggingEmailSender`, step 23](/part-1/23-know-when-something-is-wrong/#decorator) |
+
+### How to choose one
+
+Do not begin with a pattern and look for a place to use it. Write the simple version first. When it starts to hurt, name what hurts, and look for it in the second column. If nothing hurts, you do not need one.
+
+| What hurts | Try |
+|---|---|
+| I add the same `case` to several `switch` statements | [Strategy](/part-1/12-work-out-response-times/#strategy) |
+| I copy a class to change two lines | [Template method](/part-1/12-work-out-response-times/#template-method) |
+| I cannot test this without sending email | [Dependency injection](/part-1/05-show-tickets-in-the-staff-app/#dependency-injection), with an [adapter](/part-1/21-reset-a-forgotten-password/#adapter) |
+| I want to log, cache or retry around a class that works | [Decorator](/part-1/23-know-when-something-is-wrong/#decorator) |
+| The constructor has eight parameters | [Parameter object](/part-1/07-search-and-filter/#parameter-object), or the class does too much |
+| Every caller repeats the same five lines | [Facade](/part-1/17-create-the-vue-app-and-connect-it/#facade) |
+
+### When to leave one out
+
+| Pattern | You do not need it when |
+|---|---|
+| Dependency injection | You are creating plain data, such as a `TicketSummary` |
+| Repository | A tool such as EF Core already does the same job |
+| Factory | `new Thing()` says it all |
+| Singleton | The object holds something about one user, or is not safe for many requests at once |
+| Chain of responsibility | A step belongs to one action only |
+| View model | The page shows exactly what a repository returns |
+| Parameter object | There are only one or two values |
+| Service layer | The method would only pass the call on |
+| Unit of work | There is only one statement |
+| Optimistic lock | A clash would waste a lot of work. Lock the record while somebody edits it, which is called a *pessimistic* lock. |
+| Template method | The versions share only a line or two |
+| Strategy | There is one `if`, in one place |
+| Data transfer object | The data stays inside your program |
+| Facade | It is used once |
+| Observer | Only one place cares |
+| Adapter | You own both sides, and can change one |
+| Decorator | It is one line in one class |
+
+### SOLID, in plain words
+
+| | It means | You are breaking it when | See it in use |
+|---|---|---|---|
+| **S**ingle responsibility | A class has one reason to change | You cannot describe it without saying "and" | [`CustomerTicketService`, step 16](/part-1/16-let-customers-use-their-tickets/#single-responsibility-the-s-in-solid) |
+| **O**pen/closed | You can add a new kind without editing the old ones | Each new kind means another `case` in several places | [`ResponsePolicies`, step 12](/part-1/12-work-out-response-times/#open-closed-the-o-in-solid) |
+| **L**iskov substitution | Any version of a class works where the base class does | You check which version you have before you use it | [`ResponsePolicy`, step 12](/part-1/12-work-out-response-times/#liskov-substitution-the-l-in-solid) |
+| **I**nterface segregation | An interface asks for only what its users need | Some versions throw "not supported" | [`IEmailSender`, step 21](/part-1/21-reset-a-forgotten-password/#interfaces-and-the-i-in-solid) |
+| **D**ependency inversion | Rules do not depend on details, such as the clock or email | You cannot test a rule without the real thing | [`TimeProvider`, step 12](/part-1/12-work-out-response-times/#dependency-inversion-the-d-in-solid) |
+
+### Other principles in the project
+
+**Arranging code**
+
+| Principle | In a few words | See it in use |
+|---|---|---|
+| Separation of concerns | Each part knows about one thing | [Step 5](/part-1/05-show-tickets-in-the-staff-app/#separation-of-concerns) |
+| Don't repeat yourself | One rule lives in one place | [Step 15](/part-1/15-create-the-api-and-sign-customers-in/#don-t-repeat-yourself-dry) |
+| The rule of three | Wait for the third copy before you share code | [Step 15](/part-1/15-create-the-api-and-sign-customers-in/#the-rule-of-three) |
+| Encapsulation | Keep a rule beside the data that it uses | [Step 12](/part-1/12-work-out-response-times/#encapsulation) |
+| Immutability | Data that cannot change cannot surprise you | [Step 5](/part-1/05-show-tickets-in-the-staff-app/#immutability) |
+| Fail fast | Stop at once, close to the real cause | [Step 2](/part-1/02-create-the-database/#fail-fast) |
+| Refactoring | Improve the code without changing what it does | [Step 20](/part-1/20-follow-a-ticket/#refactoring) |
+
+**C# ideas**
+
+| Principle | In a few words | See it in use |
+|---|---|---|
+| Inheritance | A class builds on another | [Step 5](/part-1/05-show-tickets-in-the-staff-app/#inheritance) |
+| When to use inheritance | And when not to | [Step 11](/part-1/11-change-a-ticket-safely/#when-to-use-inheritance) |
+| Polymorphism | Different types answer the same call in their own way | [Step 11](/part-1/11-change-a-ticket-safely/#polymorphism) |
+| Extension methods and generics | Add a method to a type, or write code for any type | [Step 7](/part-1/07-search-and-filter/#extension-methods-and-generics) |
+| Static classes | For work that needs no data of its own | [Step 9](/part-1/09-sign-staff-in/#static-classes) |
+
+**Data**
+
+| Principle | In a few words | See it in use |
+|---|---|---|
+| Referential integrity | The database refuses a link to nothing | [Step 3](/part-1/03-create-the-first-tables/#referential-integrity) |
+| Normalisation | Store each fact once | [Step 3](/part-1/03-create-the-first-tables/#normalisation) |
+| Transactions | All of it happens, or none of it | [Step 10](/part-1/10-open-a-ticket-and-reply/#transactions-and-atomicity) |
+| Race conditions | Two things at the same moment | [Step 11](/part-1/11-change-a-ticket-safely/#race-conditions) |
+| Parameter sniffing | A plan that suits one search and not the next | [Step 7](/part-1/07-search-and-filter/#parameter-sniffing) |
+| Measure first | Look before you make something faster | [Step 22](/part-1/22-make-a-slow-query-fast/#measure-first) |
+
+**Security**
+
+| Principle | In a few words | See it in use |
+|---|---|---|
+| Least privilege | Give only the access that is needed | [Step 4](/part-1/04-write-the-first-stored-procedure/#least-privilege) |
+| SQL injection | Text must never become a command | [Step 7](/part-1/07-search-and-filter/#sql-injection) |
+| Cross-site scripting | Text must never become a script | [Step 5](/part-1/05-show-tickets-in-the-staff-app/#cross-site-scripting-xss) |
+| Cross-site request forgery | Another site must not send your forms | [Step 9](/part-1/09-sign-staff-in/#cross-site-request-forgery-csrf) |
+| Hashing passwords | Store something that cannot be turned back | [Step 9](/part-1/09-sign-staff-in/#hashing-is-not-encryption) |
+| Secure by default | Forgetting something must be safe | [Step 9](/part-1/09-sign-staff-in/#secure-by-default) |
+| Authentication and authorisation | Who you are, and what you may do | [Step 9](/part-1/09-sign-staff-in/#authentication-and-authorisation) |
+| Mass assignment | Accept only the fields that you expect | [Step 15](/part-1/15-create-the-api-and-sign-customers-in/#mass-assignment) |
+| Defence in depth | More than one lock on the same door | [Step 16](/part-1/16-let-customers-use-their-tickets/#defence-in-depth) |
+| Hiding is not protecting | A missing button is not a rule | [Step 13](/part-1/13-let-managers-edit-categories/#hiding-is-not-protecting) |
+| What CORS protects | And what it does not | [Step 17](/part-1/17-create-the-vue-app-and-connect-it/#what-cors-protects) |
+
+**Web and tests**
+
+| Principle | In a few words | See it in use |
+|---|---|---|
+| HTTP status codes | Say what happened, in a number | [Step 15](/part-1/15-create-the-api-and-sign-customers-in/#http-status-codes) |
+| Post, redirect, get | Reloading must not send a form twice | [Step 10](/part-1/10-open-a-ticket-and-reply/#post-redirect-get) |
+| Flaky tests | A test that sometimes fails is a bug | [Step 8](/part-1/08-sort-and-page/#flaky-tests) |

@@ -1,0 +1,611 @@
+---
+title: "Open a ticket and reply"
+stage: 5
+minutes: [60, 90]
+goal: "staff can open a ticket, read the conversation, and add a reply or a private note."
+why: "staff can find a ticket, and the app knows who they are."
+claude: true
+apps: ["staff"]
+---
+
+<Rider branch="feat/reply-to-ticket" />
+
+### Add the comments table
+
+<Box type create="SupportDesk.Database/Migrations/0003_create_ticket_comments.sql">
+
+```sql
+create table dbo.TicketComments
+(
+    CommentId  int           not null identity constraint PK_TicketComments primary key,
+    TicketId   int           not null constraint FK_TicketComments_Ticket references dbo.Tickets (TicketId),
+    AuthorId   int           not null constraint FK_TicketComments_Author references dbo.Users (UserId),
+    Body       nvarchar(max) not null,
+    IsInternal bit           not null constraint DF_TicketComments_IsInternal default 0,
+    CreatedAt  datetime2(0)  not null constraint DF_TicketComments_CreatedAt default sysutcdatetime()
+);
+
+create index IX_TicketComments_TicketId on dbo.TicketComments (TicketId, CreatedAt);
+```
+
+</Box>
+
+**What this code does**
+
+- `IsInternal` marks a private note, which customers must never see.
+- The **index** helps to find one ticket's comments quickly. SQL Server does **not** create one for a foreign key by itself.
+
+### Return a ticket and its comments together
+
+<Box type create="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql">
+
+```sql
+create or alter procedure dbo.Ticket_GetById
+    @TicketId int
+as
+begin
+    set nocount on;
+
+    select
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,
+        cat.Name        as Category,
+        t.CustomerId,
+        c.DisplayName   as Customer,
+        t.AssignedToId,
+        a.DisplayName   as AssignedTo,
+        t.CreatedAt
+    from dbo.Tickets t
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Users c on c.UserId = t.CustomerId
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where t.TicketId = @TicketId;
+
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt
+    from dbo.TicketComments tc
+    join dbo.Users u on u.UserId = tc.AuthorId
+    where tc.TicketId = @TicketId
+    order by tc.CreatedAt, tc.CommentId;
+end
+```
+
+</Box>
+
+**What this code does:** returns two results from one call: the ticket, and its comments.
+
+<Box type create="SupportDesk.Database/StoredProcedures/TicketComment_Add.sql">
+
+```sql
+create or alter procedure dbo.TicketComment_Add
+    @TicketId   int,
+    @AuthorId   int,
+    @Body       nvarchar(max),
+    @IsInternal bit
+as
+begin
+    set nocount on;
+    set xact_abort on;
+
+    begin transaction;
+
+    insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal)
+    values (@TicketId, @AuthorId, @Body, @IsInternal);
+
+    update dbo.Tickets
+    set UpdatedAt = sysutcdatetime()
+    where TicketId = @TicketId;
+
+    commit transaction;
+end
+```
+
+</Box>
+
+**What this code does:** `set xact_abort on` means that any error undoes the whole transaction. Put it in every procedure that changes data.
+
+<Principle name="Transactions and atomicity">
+two tables change here. The transaction makes them change together, or not at all.
+</Principle>
+
+<Pattern name="Unit of work">
+Changes that belong together are saved as one. **Use it when** half of the change would leave wrong data behind.
+</Pattern>
+
+Add some sample comments. They point to tickets, so delete them first:
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace the line `delete from dbo.Tickets;` with these two">
+
+```sql
+delete from dbo.TicketComments;
+delete from dbo.Tickets;
+```
+
+</Box>
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="add above the last line">
+
+```sql
+
+-- A reply on every ticket that somebody owns, and a private note on some of them.
+insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)
+select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt
+from dbo.Tickets
+where AssignedToId is not null
+union all
+select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt
+from dbo.Tickets
+where AssignedToId is not null and TicketId % 4 = 0;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>seed-data.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+-- Sample data for local use. Replaces everything in the database.
+set nocount on;
+
+delete from dbo.TicketComments;
+delete from dbo.Tickets;
+delete from dbo.Categories;
+delete from dbo.Users;
+
+insert into dbo.Users (Email, DisplayName, Role)
+values
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),
+    ('alex@example.test',     'Alex Morgan',  'Customer'),
+    ('priya@example.test',    'Priya Shah',   'Customer'),
+    ('tom@example.test',      'Tom Evans',    'Customer'),
+    ('grace@example.test',    'Grace Lee',    'Customer');
+
+insert into dbo.Categories (Name)
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');
+
+-- 300 tickets, spread across people, categories, statuses and the last few months.
+with Numbers as
+(
+    select 1 as N
+    union all
+    select N + 1 from Numbers where N < 300
+)
+insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)
+select
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,
+    choose(N % 6 + 1,
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),
+    dateadd(hour, -7 * N, sysutcdatetime()),
+    dateadd(hour, -7 * N + 1, sysutcdatetime())
+from Numbers
+option (maxrecursion 300);
+
+-- Everybody's password is password1234. Only its hash is ever stored.
+update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';
+
+-- A reply on every ticket that somebody owns, and a private note on some of them.
+insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)
+select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt
+from dbo.Tickets
+where AssignedToId is not null
+union all
+select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt
+from dbo.Tickets
+where AssignedToId is not null and TicketId % 4 = 0;
+go
+```
+
+</Box>
+
+</details>
+
+**What this code does:** adds a reply to most tickets, and a private note to every fourth one. `union all` joins two lists of rows.
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+<Box sql>
+
+```sql
+declare @Id int = (select max(TicketId) from dbo.Tickets where AssignedToId is not null);
+exec dbo.Ticket_GetById @TicketId = @Id;
+```
+
+</Box>
+
+<Rider commit="feat: store ticket comments" />
+
+### Write the tests
+
+<Box type create="SupportDesk.Tests/TicketPageTests.cs">
+
+```csharp
+using System.Net;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketPageTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task A_ticket_page_shows_the_description()
+    {
+        var id = await fixture.AddTicketAsync("Broken lamp");
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var html = await browser.ReadAsync($"/Tickets/Details/{id}");
+
+        Assert.Contains("Broken lamp", html);
+        Assert.Contains("Test description", html);
+    }
+
+    [Fact]
+    public async Task An_unknown_ticket_is_not_found()
+    {
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.GetAsync("/Tickets/Details/999999");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_reply_appears_on_the_page_with_its_author()
+    {
+        var id = await fixture.AddTicketAsync("Needs a reply");
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", "Have you tried a new bulb?"));
+
+        var html = await browser.ReadAsync($"/Tickets/Details/{id}");
+        Assert.Contains("Have you tried a new bulb?", html);
+        Assert.Contains("Test Agent", html);
+    }
+
+    [Fact]
+    public async Task An_empty_reply_is_refused_with_a_message()
+    {
+        var id = await fixture.AddTicketAsync("Empty reply");
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", " "));
+
+        Assert.Contains("Please write something first.", await response.Content.ReadAsStringAsync());
+    }
+}
+```
+
+</Box>
+
+**What this code does:** describes what a person would see: the text, a reply with its author, a message for an empty reply, and "not found".
+
+The second test needs a new method in `TestBrowser`:
+
+<Box type open="SupportDesk.Tests/TestBrowser.cs" note="add below `ReadAsync`">
+
+```csharp
+    public Task<HttpResponseMessage> GetAsync(string url) => client.GetAsync(url);
+```
+
+</Box>
+
+<ItShouldFail />
+
+### Read both results in C#
+
+<Box type create="SupportDesk.Core/Tickets/TicketDetails.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);
+
+public sealed record TicketDetails
+{
+    public required int TicketId { get; init; }
+    public required string Reference { get; init; }
+    public required string Subject { get; init; }
+    public required string Description { get; init; }
+    public required TicketStatus Status { get; init; }
+    public required TicketPriority Priority { get; init; }
+    public required string Category { get; init; }
+    public required int CustomerId { get; init; }
+    public required string Customer { get; init; }
+    public int? AssignedToId { get; init; }
+    public string? AssignedTo { get; init; }
+    public required DateTime CreatedAt { get; init; }
+    public IReadOnlyList<TicketComment> Comments { get; init; } = [];
+}
+```
+
+</Box>
+
+**What this code does:** this page needs everything about one ticket, so it has a type of its own. `= []` starts each list empty.
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
+
+```csharp
+    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            "dbo.Ticket_GetById", new { TicketId = ticketId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();
+        if (ticket is null)
+        {
+            return null;
+        }
+
+        return ticket with { Comments = (await results.ReadAsync<TicketComment>()).AsList() };
+    }
+
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.TicketComment_Add",
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+```
+
+</Box>
+
+**What this code does**
+
+- `QueryMultipleAsync` reads several results from one call, in the order that the procedure returns them.
+- `SingleOrDefault` means "exactly one, or null".
+
+### Build the page
+
+Commit your own work first:
+
+<Rider commit="test: describe the ticket page" />
+
+<Box ask session="new">
+
+```text
+Add a ticket page to the staff app. `TicketsController.Details(id)` shows
+`Views/Tickets/Details.cshtml`, or 404. It shows the reference, subject, customer, category,
+priority, status, owner, description and comments, with private notes clearly marked. Below
+is a form with a required `Body` and an `IsInternal` tick box labelled "Private note", which
+posts to `Reply(id, form)`. An empty reply shows the page again with "Please write something
+first." A good one redirects back to the ticket. The author comes from the signed-in user,
+and never from the form. In the ticket table, make each reference a link to its page. Give
+private notes a different background colour in `site.css`. Make `TicketPageTests` pass
+without changing it.
+```
+
+</Box>
+
+**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+
+**Why use Claude here:** it now has a controller, views and tests to follow.
+
+<Box claude create="SupportDesk.Staff/Models/ReplyForm.cs">
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed class ReplyForm
+{
+    [Required(ErrorMessage = "Please write something first.")]
+    public string Body { get; set; } = "";
+
+    [Display(Name = "Private note")]
+    public bool IsInternal { get; set; }
+}
+```
+
+</Box>
+
+The author is missing on purpose. Otherwise, somebody could change it and write in another person's name.
+
+<Box claude create="SupportDesk.Staff/Models/TicketPage.cs">
+
+```csharp
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="added to the end of the class">
+
+```csharp
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>
+        await ShowAsync(id, new ReplyForm(), ct);
+
+    [HttpPost]
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return await ShowAsync(id, form, ct);
+        }
+
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)
+    {
+        var ticket = await tickets.GetAsync(id, ct);
+        return ticket is null ? NotFound() : View(nameof(Details), new TicketPage(ticket, reply));
+    }
+```
+
+</Box>
+
+It also needs `using SupportDesk.Staff.Extensions;` at the top.
+
+**What this code does:** both actions end in `ShowAsync`, so what the person typed is not lost after an error.
+
+<Principle name="Post, redirect, get">
+after a form succeeds, the action redirects. Otherwise, reloading the page would send the reply again.
+</Principle>
+
+<Box claude create="SupportDesk.Staff/Views/Tickets/Details.cshtml">
+
+```html
+@model TicketPage
+@{
+    ViewData["Title"] = Model.Ticket.Reference;
+}
+
+<h1>@Model.Ticket.Subject</h1>
+<dl class="facts">
+    <dt>Reference</dt>
+    <dd>@Model.Ticket.Reference</dd>
+    <dt>Customer</dt>
+    <dd>@Model.Ticket.Customer</dd>
+    <dt>Category</dt>
+    <dd>@Model.Ticket.Category</dd>
+    <dt>Priority</dt>
+    <dd>@Model.Ticket.Priority</dd>
+    <dt>Status</dt>
+    <dd>@Model.Ticket.Status</dd>
+    <dt>Owner</dt>
+    <dd>@(Model.Ticket.AssignedTo ?? "Unassigned")</dd>
+</dl>
+<p class="preserve-lines">@Model.Ticket.Description</p>
+
+<h2>Conversation</h2>
+@foreach (var comment in Model.Ticket.Comments)
+{
+    <article class="entry @(comment.IsInternal ? "entry-private" : "")">
+        <p class="muted">
+            @comment.Author, @UkTime.Format(comment.CreatedAt) @(comment.IsInternal ? "(private note)" : "")
+        </p>
+        <p class="preserve-lines">@comment.Body</p>
+    </article>
+}
+
+<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">
+    <div>
+        <label for="Body">Reply</label>
+        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>
+        <span class="error">@Html.ValidationMessage("Body")</span>
+    </div>
+    <div class="checkbox">
+        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />
+        <label for="IsInternal">Private note</label>
+    </div>
+    <button type="submit">Send</button>
+</form>
+```
+
+</Box>
+
+**What this code does:** the names of the inputs match the properties of `ReplyForm`. That is how model binding connects them.
+
+<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+
+```css
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1.5rem;
+}
+
+.facts dt {
+  font-weight: 500;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.entry {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.entry p {
+  margin: 0;
+}
+
+.entry-private {
+  background: #fff6dd;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.checkbox label {
+  margin: 0;
+  font-weight: normal;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.preserve-lines {
+  white-space: pre-line;
+}
+```
+
+</Box>
+
+**What this code does:** `pre-line` shows the line breaks that people type.
+
+<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replaces the cell with the reference">
+
+```html
+                <td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>
+```
+
+</Box>
+
+<ItShouldPass />
+
+Start the staff app:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. The password is `password1234`. Open a ticket, and add a reply and a private note. The note has a yellow background.
+
+<FinishTheBranch step={10} branch="feat/reply-to-ticket" message="feat: open and reply to tickets" description="Part of #4" />
+
+### Remember
+
+- Add an index for each foreign key that you search by.
+- Use `set xact_abort on` and a transaction when changing more than one table.

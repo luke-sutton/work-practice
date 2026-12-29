@@ -1,0 +1,6 @@
+---
+// A list with boxes to tick. Markdown makes them read-only, so this takes that away.
+const list = await Astro.slots.render('default')
+---
+
+<Fragment set:html={list.replaceAll(' disabled', '')} />

@@ -1,0 +1,364 @@
+---
+title: "Follow a ticket"
+stage: 7
+minutes: [60, 90]
+goal: "customers can read the conversation and reply."
+why: "the list links to a page that is still empty."
+webstorm: true
+apps: ["staff", "api", "customer"]
+---
+
+<Rider branch="feat/customer-app-conversation" />
+
+### Notice the repetition
+
+You are about to write `loading`, `error`, `try` and `catch` for the third time, so share them. In Vue, shared logic goes in a **composable**, a function whose name starts with `use`.
+
+There is a trap here. A customer opens ticket 1, which is slow, and then ticket 2, which is fast. When the answer for ticket 1 arrives, it must not replace ticket 2. Write a test for that:
+
+<Box type create="customer-app/src/composables/__tests__/useLoader.spec.ts" newFolder>
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '@/api/client'
+import { useLoader } from '../useLoader'
+
+describe('useLoader', () => {
+  it('shows that it is loading, and then the data', async () => {
+    const { data, loading, load } = useLoader(async () => 'hello')
+
+    const finished = load()
+    expect(loading.value).toBe(true)
+    await finished
+
+    expect(loading.value).toBe(false)
+    expect(data.value).toBe('hello')
+  })
+
+  it('keeps the reason when it fails', async () => {
+    const { data, error, load } = useLoader(async () => {
+      throw new ApiError(404, 'We could not find that.')
+    })
+
+    await load()
+
+    expect(error.value).toBe('We could not find that.')
+    expect(data.value).toBeNull()
+  })
+
+  it('ignores an old answer that arrives late', async () => {
+    const answers: ((value: string) => void)[] = []
+    const { data, load } = useLoader(() => new Promise<string>((resolve) => answers.push(resolve)))
+
+    const first = load()
+    const second = load()
+    answers[1]?.('second')
+    await second
+    answers[0]?.('first')
+    await first
+
+    expect(data.value).toBe('second')
+  })
+})
+```
+
+</Box>
+
+**What this code does:** the third test starts two requests, answers the second first, and then the first.
+
+<ItShouldFail vue />
+
+<Box type create="customer-app/src/composables/useLoader.ts">
+
+```ts
+import { ref, shallowRef } from 'vue'
+import { messageFrom } from '@/api/client'
+
+export function useLoader<T>(fetchData: () => Promise<T>) {
+  const data = shallowRef<T | null>(null)
+  const loading = ref(false)
+  const error = ref('')
+  let latest = 0
+
+  async function load() {
+    const current = ++latest
+    loading.value = true
+    error.value = ''
+    try {
+      const answer = await fetchData()
+      if (current === latest) data.value = answer
+    } catch (problem) {
+      if (current === latest) error.value = messageFrom(problem)
+    } finally {
+      if (current === latest) loading.value = false
+    }
+  }
+
+  return { data, loading, error, load }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- Each call to `load` takes a number. When its answer arrives, it is ignored if a newer call has started.
+- `shallowRef` is a `ref` that watches only the whole value, and not everything inside it.
+- Every component that calls `useLoader` gets its own data. A store is shared by everybody.
+
+Now the list page can lose most of its code:
+
+<Box type open="customer-app/src/views/TicketsView.vue" note="replace the `<script>` section">
+
+```vue
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { api } from '@/api/client'
+import type { TicketListItem } from '@/api/types'
+import TicketList from '@/components/TicketList.vue'
+import { useLoader } from '@/composables/useLoader'
+
+const {
+  data: tickets,
+  loading,
+  error,
+  load,
+} = useLoader(() => api.get<TicketListItem[]>('/api/tickets'))
+const search = ref('')
+
+const found = computed(() => {
+  const text = search.value.trim().toLowerCase()
+  return (tickets.value ?? []).filter((ticket) => ticket.subject.toLowerCase().includes(text))
+})
+
+onMounted(load)
+</script>
+```
+
+</Box>
+
+<Principle name="Refactoring">
+changing how code is written, without changing what it does. The tests still pass, which proves it. Give it a commit of its own.
+</Principle>
+
+<ItShouldPass vue />
+
+<Rider commit="refactor: share loading logic" />
+
+### Build the page
+
+<Box type open="customer-app/src/api/types.ts" note="add to the end">
+
+```ts
+
+export interface Message {
+  id: number
+  author: string
+  body: string
+  createdAt: string
+}
+
+export interface Ticket extends TicketListItem {
+  description: string
+  priority: TicketPriority
+  messages: Message[]
+}
+```
+
+</Box>
+
+**What this code does:** `extends` means that a `Ticket` has everything in a `TicketListItem`, and more.
+
+<Box type create="customer-app/src/views/__tests__/TicketView.spec.ts" newFolder>
+
+```ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { api } from '@/api/client'
+import type { Ticket } from '@/api/types'
+import TicketView from '../TicketView.vue'
+
+function ticket(id: number): Ticket {
+  return {
+    id,
+    reference: `SD-00000${id}`,
+    subject: `Ticket number ${id}`,
+    description: 'It fell over.',
+    status: 'New',
+    priority: 'Normal',
+    category: 'Technical',
+    createdAt: '2027-01-13T10:00:00Z',
+    messages: [{ id: 1, author: 'Sam', body: 'On it', createdAt: '2027-01-13T11:00:00Z' }],
+  }
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => ticket(Number(path.at(-1))))
+})
+
+describe('TicketView', () => {
+  it('shows the conversation', async () => {
+    const page = mount(TicketView, { props: { id: 1 } })
+    await flushPromises()
+
+    expect(page.text()).toContain('Ticket number 1')
+    expect(page.text()).toContain('On it')
+  })
+
+  it('loads the new ticket when the address changes', async () => {
+    const page = mount(TicketView, { props: { id: 1 } })
+    await flushPromises()
+
+    await page.setProps({ id: 2 })
+    await flushPromises()
+
+    expect(page.text()).toContain('Ticket number 2')
+  })
+
+  it('sends a reply, clears the box and loads the ticket again', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+    const page = mount(TicketView, { props: { id: 1 } })
+    await flushPromises()
+
+    await page.get('textarea').setValue('Thank you!')
+    await page.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(post).toHaveBeenCalledWith('/api/tickets/1/replies', { body: 'Thank you!' })
+    expect(page.get('textarea').element.value).toBe('')
+    expect(api.get).toHaveBeenCalledTimes(2)
+  })
+})
+```
+
+</Box>
+
+**What this code does:** `setProps({ id: 2 })` acts like the router when somebody goes from one ticket to another. `flushPromises` waits for the pretend answers.
+
+<ItShouldFail vue />
+
+<Box type open="customer-app/src/views/TicketView.vue" note="replace everything in the file">
+
+```vue
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { api, messageFrom } from '@/api/client'
+import type { Ticket } from '@/api/types'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { useLoader } from '@/composables/useLoader'
+import { formatTime } from '@/format'
+
+const props = defineProps<{ id: number }>()
+
+const {
+  data: ticket,
+  loading,
+  error,
+  load,
+} = useLoader(() => api.get<Ticket>(`/api/tickets/${props.id}`))
+watch(() => props.id, load, { immediate: true })
+
+const reply = ref('')
+const replyError = ref('')
+const busy = ref(false)
+
+async function send() {
+  busy.value = true
+  replyError.value = ''
+  try {
+    await api.post(`/api/tickets/${props.id}/replies`, { body: reply.value })
+    reply.value = ''
+    await load()
+  } catch (problem) {
+    replyError.value = messageFrom(problem)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <p v-else-if="loading && !ticket">Loading…</p>
+  <template v-else-if="ticket">
+    <h1>{{ ticket.subject }}</h1>
+    <p class="muted">
+      {{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}
+      <StatusBadge :status="ticket.status" />
+    </p>
+    <p class="text">{{ ticket.description }}</p>
+
+    <article v-for="message in ticket.messages" :key="message.id">
+      <p class="muted">{{ message.author }}, {{ formatTime(message.createdAt) }}</p>
+      <p class="text">{{ message.body }}</p>
+    </article>
+
+    <form @submit.prevent="send">
+      <label class="field">
+        Reply
+        <textarea v-model="reply" rows="4" required maxlength="10000"></textarea>
+      </label>
+      <p v-if="replyError" class="error" role="alert">{{ replyError }}</p>
+      <button type="submit" :disabled="busy">Send</button>
+    </form>
+  </template>
+</template>
+
+<style scoped>
+article {
+  border-top: 1px solid var(--border);
+}
+
+.text {
+  white-space: pre-line;
+}
+</style>
+```
+
+</Box>
+
+**What this code does**
+
+- `watch` runs `load` every time the ID changes, and `immediate` runs it at the start too. Going from one ticket to another **keeps the same component and changes its props**, so `onMounted` would run only once.
+- `() => props.id` is a function, so that Vue can read the value again. `props.id` alone would never change.
+- `loading && !ticket` shows "Loading…" only the first time.
+
+**Why type this yourself:** `watch`, props and async code together cause most Vue bugs.
+
+<ItShouldPass vue />
+
+Start the API, the customer app and the staff app, each in a terminal of its own:
+
+<Box run in="SupportDesk.Api">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+<Box run in="customer-app">
+
+```bash
+npm run dev
+```
+
+</Box>
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** sign in to the customer app at [http://localhost:5173](http://localhost:5173) as `alex@example.test`, and to the staff app at [http://localhost:5100](http://localhost:5100) as `sam@supportdesk.test`. Open the same ticket of Alex's in both. Add a private note and a normal reply as Sam, then reload the customer's page. Only the reply is there.
+
+<FinishTheBranch step={20} branch="feat/customer-app-conversation" message="feat: follow and answer a ticket" description="Closes #7" />
+
+### Remember
+
+- When a page depends on a route parameter, `watch` it.
+- Write shared logic as a composable the third time you need it.

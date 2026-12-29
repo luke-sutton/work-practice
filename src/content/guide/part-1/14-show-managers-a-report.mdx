@@ -1,0 +1,431 @@
+---
+title: "Show managers a report"
+stage: 5
+minutes: [60, 90]
+goal: "managers can see how many tickets each category has, how many are late, and how long answers take."
+why: "there is enough data to learn from, and reports are the best way to practise SQL."
+claude: true
+apps: ["staff"]
+---
+
+<Rider branch="feat/reports" />
+
+### Build the query in small steps
+
+Start with one number for each category:
+
+<Box sql>
+
+```sql
+select c.Name, count(*) as Tickets
+from dbo.Tickets t
+join dbo.Categories c on c.CategoryId = t.CategoryId
+group by c.Name;
+```
+
+</Box>
+
+`group by` puts the rows into piles, and `count(*)` counts each pile. But "Feature request" is missing, because it has no tickets. Start from the categories instead:
+
+<Box sql>
+
+```sql
+select c.Name, count(t.TicketId) as Tickets
+from dbo.Categories c
+left join dbo.Tickets t on t.CategoryId = c.CategoryId
+group by c.Name;
+```
+
+</Box>
+
+`left join` keeps the empty category. `count(t.TicketId)` counts only real tickets, while `count(*)` would say 1.
+
+<Box type create="SupportDesk.Database/StoredProcedures/Report_TicketsByCategory.sql">
+
+```sql
+create or alter procedure dbo.Report_TicketsByCategory
+    @From datetime2(0),
+    @To   datetime2(0)
+as
+begin
+    set nocount on;
+
+    select
+        c.CategoryId,
+        c.Name                                                          as Category,
+        count(t.TicketId)                                               as Total,
+        sum(case when t.Status <> 'Resolved' then 1 else 0 end)         as StillOpen,
+        sum(case when coalesce(t.FirstResponseAt, sysutcdatetime()) > t.DueAt then 1 else 0 end) as AnsweredLate,
+        avg(datediff(minute, t.CreatedAt, t.ResolvedAt) / 60.0)         as AverageHoursToResolve
+    from dbo.Categories c
+    left join dbo.Tickets t
+        on t.CategoryId = c.CategoryId
+        and t.CreatedAt >= @From
+        and t.CreatedAt < @To
+    group by c.CategoryId, c.Name
+    order by Total desc, c.Name;
+end
+```
+
+</Box>
+
+**What this code does**
+
+- `sum(case when … then 1 else 0 end)` counts the rows that match a condition.
+- `avg` ignores nulls. Dividing by `60.0`, and not `60`, keeps the decimals.
+- The dates are in the `on` part. In a `where`, they would throw the empty categories away again. **This is an easy mistake with a `left join`.**
+- `>= @From and < @To` works for any dates. Avoid `between` for dates and times.
+
+The second report shows each month, with a running total:
+
+<Box type create="SupportDesk.Database/StoredProcedures/Report_TicketsByMonth.sql">
+
+```sql
+create or alter procedure dbo.Report_TicketsByMonth
+    @From datetime2(0),
+    @To   datetime2(0)
+as
+begin
+    set nocount on;
+
+    with Months as
+    (
+        select datefromparts(year(CreatedAt), month(CreatedAt), 1) as MonthStart, count(*) as Created
+        from dbo.Tickets
+        where CreatedAt >= @From and CreatedAt < @To
+        group by datefromparts(year(CreatedAt), month(CreatedAt), 1)
+    )
+    select
+        cast(MonthStart as datetime2(0)) as MonthStart,
+        Created,
+        sum(Created) over (order by MonthStart) as RunningTotal,
+        Created - lag(Created) over (order by MonthStart) as ChangeFromLastMonth
+    from Months
+    order by MonthStart;
+end
+```
+
+</Box>
+
+**What this code does**
+
+- `datefromparts(year, month, 1)` turns every date into the first of its month, so they group together.
+- `sum(…) over (order by …)` is a **window function**. It adds up this row and all the earlier ones.
+- `lag` looks at the row before.
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+<Box sql>
+
+```sql
+exec dbo.Report_TicketsByCategory @From = '2026-01-01', @To = '2100-01-01';
+exec dbo.Report_TicketsByMonth @From = '2026-01-01', @To = '2100-01-01';
+```
+
+</Box>
+
+<Rider commit="feat: add report procedures" />
+
+### Write the tests
+
+<Box type create="SupportDesk.Tests/ReportTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Reports;
+
+namespace SupportDesk.Tests;
+
+public sealed class ReportTests(SupportDeskFixture fixture)
+{
+    // A period that no other test uses.
+    private static readonly DateTime From = new(2001, 1, 1);
+    private static readonly DateTime To = new(2001, 4, 1);
+
+    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task Categories_without_tickets_are_included()
+    {
+        var empty = await fixture.AddCategoryAsync();
+        var busy = await fixture.AddCategoryAsync();
+        await fixture.AddTicketAsync("One", categoryId: busy, createdAt: From);
+        await fixture.AddTicketAsync("Two", categoryId: busy, createdAt: From.AddDays(1), status: "Resolved");
+        await fixture.AddTicketAsync("Too late to count", categoryId: busy, createdAt: To);
+
+        var rows = await _reports.ByCategoryAsync(From, To, default);
+
+        Assert.Equal((2, 1), rows.Where(r => r.CategoryId == busy).Select(r => (r.Total, r.StillOpen)).Single());
+        Assert.Equal((0, 0), rows.Where(r => r.CategoryId == empty).Select(r => (r.Total, r.StillOpen)).Single());
+    }
+
+    [Fact]
+    public async Task Months_have_a_running_total()
+    {
+        var start = new DateTime(1990, 1, 1);
+        await fixture.AddTicketAsync("January", createdAt: start);
+        await fixture.AddTicketAsync("February", createdAt: start.AddMonths(1));
+        await fixture.AddTicketAsync("February again", createdAt: start.AddMonths(1));
+
+        var months = await _reports.ByMonthAsync(start, start.AddYears(1), default);
+
+        Assert.Equal([1, 3], months.Select(m => m.RunningTotal));
+        Assert.Equal([null, 1], months.Select(m => m.ChangeFromLastMonth));
+    }
+
+    [Fact]
+    public async Task Only_managers_see_reports()
+    {
+        var agent = await TestBrowser.SignedInAsync(fixture, "Agent");
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
+
+        Assert.Contains("You do not have access", await agent.ReadAsync("/Reports"));
+        Assert.Contains("Tickets by category", await manager.ReadAsync("/Reports"));
+    }
+}
+```
+
+</Box>
+
+**What this code does:** uses dates from 1990 and 2001, because no other test does. One ticket falls just outside the period, to check the edge.
+
+<ItShouldFail />
+
+### Show it on a page
+
+Commit your own work first:
+
+<Rider commit="test: describe the reports" />
+
+<Box ask session="new">
+
+```text
+Add a reports page for managers only. Create `ReportRepository` in
+`SupportDesk.Core/Reports`, with `ByCategoryAsync` and `ByMonthAsync` calling the two report
+procedures. `ReportsController.Index` takes optional from and to dates, and uses the last 12
+months by default. Show both reports as tables, with a form to change the dates. Include the
+whole of the "to" day. Show a dash where a number is missing, and hours with one decimal
+place. Add a link in the layout for managers. Make `ReportTests` pass without changing it.
+```
+
+</Box>
+
+**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+
+**Why use Claude here:** the thinking is in the SQL, which you wrote and tested.
+
+<Box claude create="SupportDesk.Core/Reports/ReportRepository.cs" newFolder>
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Reports;
+
+public sealed record CategoryReportRow
+{
+    public required int CategoryId { get; init; }
+    public required string Category { get; init; }
+    public required int Total { get; init; }
+    public required int StillOpen { get; init; }
+    public required int AnsweredLate { get; init; }
+    public decimal? AverageHoursToResolve { get; init; }
+}
+
+public sealed record MonthReportRow
+{
+    public required DateTime MonthStart { get; init; }
+    public required int Created { get; init; }
+    public required int RunningTotal { get; init; }
+    public int? ChangeFromLastMonth { get; init; }
+}
+
+public sealed class ReportRepository(SqlConnectionFactory db)
+{
+    public Task<IReadOnlyList<CategoryReportRow>> ByCategoryAsync(DateTime from, DateTime to, CancellationToken ct) =>
+        RunAsync<CategoryReportRow>("dbo.Report_TicketsByCategory", from, to, ct);
+
+    public Task<IReadOnlyList<MonthReportRow>> ByMonthAsync(DateTime from, DateTime to, CancellationToken ct) =>
+        RunAsync<MonthReportRow>("dbo.Report_TicketsByMonth", from, to, ct);
+
+    private async Task<IReadOnlyList<TRow>> RunAsync<TRow>(string procedure, DateTime from, DateTime to, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var rows = await connection.QueryAsync<TRow>(new CommandDefinition(
+            procedure, new { From = from, To = to }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return rows.AsList();
+    }
+}
+```
+
+</Box>
+
+**What this code does:** both reports take the same two dates, so one generic method runs either.
+
+<Box claude create="SupportDesk.Staff/Models/ReportPage.cs">
+
+```csharp
+using SupportDesk.Core.Reports;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed record ReportPage(
+    DateOnly From, DateOnly To, IReadOnlyList<CategoryReportRow> Categories, IReadOnlyList<MonthReportRow> Months);
+```
+
+</Box>
+
+<Box claude create="SupportDesk.Staff/Controllers/ReportsController.cs">
+
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Reports;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+[Authorize(Roles = nameof(UserRole.Manager))]
+public class ReportsController(ReportRepository reports, TimeProvider clock) : Controller
+{
+    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        var last = to ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var first = from ?? last.AddYears(-1);
+
+        // The procedures leave out the end moment, so ask for midnight after the last day.
+        var start = first.ToDateTime(TimeOnly.MinValue);
+        var end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);
+
+        return View(new ReportPage(
+            first, last, await reports.ByCategoryAsync(start, end, ct), await reports.ByMonthAsync(start, end, ct)));
+    }
+}
+```
+
+</Box>
+
+**What this code does:** people think that "to 31 March" includes that day, so the controller asks for midnight *after* it.
+
+<Box claude create="SupportDesk.Staff/Views/Reports/Index.cshtml" newFolder>
+
+```html
+@model ReportPage
+@{
+    ViewData["Title"] = "Reports";
+}
+
+<h1>Reports</h1>
+
+<form method="get" class="fields-row">
+    <div>
+        <label for="from">From</label>
+        <input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" />
+    </div>
+    <div>
+        <label for="to">To</label>
+        <input id="to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" />
+    </div>
+    <button type="submit">Show</button>
+</form>
+
+<h2>Tickets by category</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Category</th>
+            <th>Total</th>
+            <th>Still open</th>
+            <th>Answered late</th>
+            <th>Average hours to resolve</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Model.Categories)
+        {
+            <tr>
+                <td>@row.Category</td>
+                <td>@row.Total</td>
+                <td>@row.StillOpen</td>
+                <td>@row.AnsweredLate</td>
+                <td>@(row.AverageHoursToResolve?.ToString("0.0") ?? "-")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h2>Tickets by month</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Month</th>
+            <th>Created</th>
+            <th>Running total</th>
+            <th>Change from the month before</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Model.Months)
+        {
+            <tr>
+                <td>@row.MonthStart.ToString("MMMM yyyy")</td>
+                <td>@row.Created</td>
+                <td>@row.RunningTotal</td>
+                <td>@(row.ChangeFromLastMonth?.ToString("+0;-0;0") ?? "-")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+```
+
+</Box>
+
+**What this code does:** `"0.0"` shows one decimal place. `"+0;-0;0"` shows a plus sign for an increase.
+
+<Box claude open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note='added below the "Categories" link'>
+
+```html
+                    <a asp-controller="Reports" asp-action="Index">Reports</a>
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<CategoryRepository>`">
+
+```csharp
+builder.Services.AddScoped<ReportRepository>();
+```
+
+</Box>
+
+It also needs `using SupportDesk.Core.Reports;` near the top.
+
+<ItShouldPass />
+
+**The staff app is complete.** Start it and look around:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+Open [http://localhost:5100](http://localhost:5100), and sign in as `maya@supportdesk.test`, who is a manager. The password is `password1234`.
+
+<FinishTheBranch step={14} branch="feat/reports" message="feat: add reports for managers" description="Closes #5" />
+
+### Remember
+
+- Start a report from the table whose every row must appear.
+- With a `left join`, conditions about the second table go in the `on` part.

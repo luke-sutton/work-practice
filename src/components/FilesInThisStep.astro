@@ -1,0 +1,22 @@
+---
+// The list at the top of a step. It is worked out from the boxes in the step.
+import { filesIn, inline } from '../lib/guide'
+
+const { text, leaveOutOfGit } = Astro.props
+const files = filesIn(text)
+---
+
+{files.length > 0 && (
+  <details>
+    <summary><strong>Files in this step</strong></summary>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>File</th><th>Folder</th></tr></thead>
+      <tbody>
+        {files.map(([path, change]) => (
+          <tr><td>{change}</td><td><code>{path.split('/').at(-1)}</code></td><td><code>{path.split('/').slice(0, -1).join('/') || 'support-desk'}</code></td></tr>
+        ))}
+      </tbody>
+    </table></div>
+    {leaveOutOfGit && <p><strong>Leave out of Git:</strong> <Fragment set:html={inline(leaveOutOfGit)} /></p>}
+  </details>
+)}

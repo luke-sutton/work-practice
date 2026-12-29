@@ -1,0 +1,43 @@
+---
+// A box of code, with a label that says what to do with it. CLAUDE.md lists every way to use it.
+import { inline } from '../lib/guide'
+
+interface Props {
+  type?: boolean; copy?: boolean; claude?: boolean; solution?: boolean; read?: boolean
+  run?: boolean; sql?: boolean; ask?: boolean
+  create?: string; open?: string; file?: string   // the path of the file
+  newFolder?: boolean; fromTemplate?: boolean
+  in?: string                                     // the folder to run a command in
+  session?: 'new' | 'second' | 'same'
+  note?: string                                   // a few more words beside the label
+}
+const { create, open, file, newFolder, fromTemplate, in: runIn, session, note } = Astro.props
+
+const labels = {
+  type: 'Type it', copy: 'Copy it', claude: 'Claude writes this', solution: 'Solution', read: 'Just read',
+  run: 'Run in Terminal', sql: 'Run in query console', ask: 'Ask Claude',
+}
+const kind = (Object.keys(labels) as (keyof typeof labels)[]).find((name) => Astro.props[name])
+if (!kind) throw new Error(`A <Box> needs one of these words: ${Object.keys(labels).join(', ')}`)
+
+const path = create ?? open ?? file
+const name = path?.split('/').at(-1), folder = path?.split('/').slice(0, -1).join('/')
+const verb = kind === 'claude' ? (create ? 'Claude creates' : 'Claude changes') : create ? 'Create' : open ? 'Open' : ''
+
+const code = await Astro.slots.render('default')
+const canCopy = !(kind === 'read' && code.includes('language-text'))
+const words = [
+  runIn && `in \`${runIn}\`${note ? `, ${note}` : ''}`,
+  kind === 'sql' && 'in Rider',
+  !runIn && note,
+].filter(Boolean).join(' · ')
+---
+
+<figure class="code">
+  {path && <p class="file"><strong>{verb} <code>{name}</code></strong> {folder ? <Fragment>in the folder <code>{folder}</code></Fragment> : <Fragment>in <code>support-desk</code>, the main folder</Fragment>}{newFolder && '. This folder is new'}{fromTemplate && '. The template created it'}</p>}
+  <figcaption>
+    <span><span class={`tag ${kind === 'sql' ? 'run' : kind}`}>{labels[kind]}</span>{session && <Fragment>{' '}<span class="tag session">{session[0].toUpperCase() + session.slice(1)} session</span></Fragment>}{words && <Fragment set:html={` ${inline(words)}`} />}</span>
+    {canCopy && <button class="cp" type="button">Copy</button>}
+  </figcaption>
+  <Fragment set:html={code} />
+</figure>

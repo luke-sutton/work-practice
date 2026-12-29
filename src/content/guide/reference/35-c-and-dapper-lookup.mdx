@@ -1,0 +1,83 @@
+---
+title: "C# and Dapper lookup"
+description: "Calling procedures, LINQ, async and tests"
+group: "By technology"
+---
+
+### Call a procedure with Dapper
+
+| The procedure returns… | Use |
+|---|---|
+| Many rows | `QueryAsync<T>` |
+| One row, or none | `QuerySingleOrDefaultAsync<T>` |
+| Exactly one row | `QuerySingleAsync<T>` |
+| One value | `ExecuteScalarAsync<T>` |
+| Nothing | `ExecuteAsync` |
+| Several results | `QueryMultipleAsync`, and then `ReadAsync<T>` for each, in order |
+
+The whole pattern, ready to adapt:
+
+<Box read>
+
+```csharp
+public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)
+{
+    await using var connection = db.Create();
+    var categories = await connection.QueryAsync<Category>(new CommandDefinition(
+        "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+    return categories.AsList();
+}
+```
+
+</Box>
+
+- To send parameters, add `new { CategoryId = id }` after the name of the procedure. The names must match, without the `@`.
+- Dapper matches columns to properties by name. If a property is always null or 0, compare the spelling.
+
+### Everyday C#
+
+| I want to… | Write |
+|---|---|
+| A small type that only holds data | `public sealed record Category(int CategoryId, string Name);` |
+| Copy a record with one change | `filter with { Page = 2 }` |
+| Use a value only when it is not null | `ticket?.Subject` |
+| Give another value when it is null | `name ?? "Nobody"` |
+| Stop when something is missing | `value ?? throw new InvalidOperationException("…")` |
+| Choose a value from a type or an enum | `priority switch { Urgent => 4, High => 8, _ => 40 }` |
+| Check for null and name it at once | `if (ticket is { } found)` |
+| Put values into text | `$"Ticket {id}"` |
+| Take what a class needs | `public sealed class TicketService(TicketRepository tickets)` |
+
+### Lists, with LINQ
+
+| I want to… | Write |
+|---|---|
+| Keep some items | `tickets.Where(t => t.Priority == TicketPriority.High)` |
+| Change each item | `tickets.Select(t => t.Subject)` |
+| Find one, or null | `tickets.FirstOrDefault(t => t.TicketId == id)` |
+| Know whether there are any | `tickets.Any()` |
+| Sort | `tickets.OrderBy(t => t.DueAt).ThenBy(t => t.TicketId)` |
+| Make a list from the result | `[.. tickets.Select(t => t.Subject)]` |
+
+LINQ on a list works in memory. To read fewer rows, filter in the procedure instead.
+
+### Async
+
+- Write `await` before every call that ends in `Async`. Without it, the next line runs before the work is done.
+- A method that uses `await` is `async`, and returns `Task` or `Task<T>`.
+- Never use `.Result` or `.Wait()`. They hold up a thread, and can freeze the app.
+- Pass `CancellationToken ct` on, so that work stops when the visitor leaves.
+
+### Tests, with xUnit
+
+| I want to… | Write |
+|---|---|
+| One test | `[Fact]` above a method |
+| The same test with several values | `[Theory]`, with an `[InlineData(…)]` for each |
+| Compare | `Assert.Equal(expected, actual)`, with the expected value first |
+| Expect exactly one item, and use it | `var ticket = Assert.Single(found.Items);` |
+| Look for text in a page | `Assert.Contains("Printer on fire", html)` |
+| Expect an error | `await Assert.ThrowsAsync<SqlException>(() => …)` |
+
+[Write tests](/reference/43-write-tests/) explains how to decide what to test, and has an example of each kind.

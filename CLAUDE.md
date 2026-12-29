@@ -1,0 +1,133 @@
+# Work Practice
+
+A website that teaches by building. The reader makes a support desk with SQL Server, Dapper, .NET MVC, a .NET minimal API, Vue and plain CSS (Part 1, steps 1 to 23). Then they practise on it (Part 2, sections 24 to 31) and look things up (Reference, sections 32 to 46).
+
+**The owner of this project is also its reader.** They use this technology at work, and are working through the guide while asking for changes. It should let them pick up any part of the stack calmly and with confidence.
+
+Read `docs/DECISIONS.md` before you change what the guide teaches or which tools it uses. Those choices were made on purpose.
+
+## The rules that matter most
+
+1. **Clear, concise and simple to follow.** This is the strongest rule. For each sentence, ask: does the reader need this to do or understand this step? If not, cut it, move it to the step that first needs it, or move it to the Reference. When you add something, look for something to remove.
+2. **The order of a real developer.** Nothing is created before it is needed. The reader never jumps between pages to finish a step.
+3. **Only tools and habits that are normal at work.** If a tool is not part of an ordinary .NET and Vue workflow, leave it out.
+4. **Each step ends with something that works,** with its tests passing.
+5. **Change only what was asked.** If you notice something else, say so and leave it. The reader has already built some steps, so say which steps changed, and whether anything must be done again.
+
+## How it is written
+
+- Plain, simple British English, in short sentences. Say "you". No jokes, no hype, and no "simply" or "just".
+- Say why before how. `**Why now:**` takes one or two sentences.
+- After a box of code, explain only what is new, as `**What this code does:**` with a sentence or a short list. Do not explain the same thing twice.
+- The reader is not very experienced with unit tests. Explain tests simply, and have the reader type most of them, because a test says what "correct" means.
+- When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 39 links to these notes by their titles, so do not rename one without changing the link.
+- Every box of code has a label, and every file has its exact name and folder.
+- Say when something should be **left out** of Git. Do not tell the reader to commit after every file.
+
+## What the guide teaches the reader to do
+
+- **Terminal:** create projects and add packages, `git init`, create `.gitignore`, and run `make`. Use default commands with no version numbers and no flags that are not needed.
+- **Rider:** commits, pushes, branches, pull requests, tags and conflicts. Also SQL, in the **Database** window, with an **Azure SQL Database** connection.
+- **WebStorm:** the Vue app. Git still happens in Rider.
+- **DataGrip:** only for work that is purely SQL, which is the warm-ups in section 25.
+- **Claude Code in Rider's Air, in the Terminal view:** the reader commits first, asks, reviews with **Review Code**, **Local changes**, and then commits.
+- **Start and stop:** `make up` and `make down` also start and stop Docker.
+
+## Where things are
+
+It is a static site made with [Astro](https://docs.astro.build). There is no CMS and no database. **Do not add one, and do not change how the site looks, unless the owner asks.**
+
+| Path | What it is |
+|---|---|
+| `src/content/guide/part-1` | One file for each step: `07-search-and-filter.mdx` is step 7 |
+| `src/content/guide/part-2`, `reference` | One file for each practice section and each lookup page |
+| `src/content/guide/start.mdx` | The text of the start page. The top of that page is in `src/pages/index.astro`. |
+| `src/components` | The parts that the pages use, such as `Box` and `Pattern` |
+| `src/layouts/Site.astro` | The header, the contents and the frame of every page |
+| `src/styles/site.css`, `src/scripts/site.js` | The look, and what happens in the browser |
+| `src/lib` | Small helpers. `check-links.mjs` stops the build if a link goes nowhere. |
+
+**To change what the guide says, you only need `src/content/guide`.**
+
+## Commands
+
+- `npm run dev` shows the site at http://localhost:4321, and refreshes when a file is saved. The owner usually has it running, so do not start a second one.
+- `npm run build` builds the site into `dist`, and checks every link. **Run it after every change.**
+
+Do not commit or push unless you are asked. The owner reviews and pushes in the IDE, and Netlify then updates the site.
+
+## How a page is written
+
+Pages are Markdown, with a few components. No page needs to import them.
+
+The top of each file has its settings. `src/content.config.ts` explains them all. In Part 1, the page works out "Files in this step", "Before you start" and "When you finish" by itself, from the boxes in the text and from these settings:
+
+- `webstorm`: the step uses WebStorm.
+- `claude`: the step asks Claude for something.
+- `apps`: the apps that are still running at the end: `staff`, `api` or `customer`.
+
+### Boxes of code
+
+```mdx
+<Box type create="SupportDesk.Core/Tickets/Ticket.cs" note="a few more words, with `code` if you like">
+
+(a normal Markdown code block, with an empty line above and below)
+
+</Box>
+```
+
+The first word says what the reader does:
+
+| Word | Label | Add |
+|---|---|---|
+| `type` | Type it | `create` or `open`, with the path of the file |
+| `copy` | Copy it | The same |
+| `claude` | Claude writes this | The same |
+| `solution` | Solution, in Part 2 | The same |
+| `read` | Just read | `file`, if it shows a real file |
+| `run` | Run in Terminal | `in="support-desk"`, the folder |
+| `sql` | Run in query console | |
+| `ask` | Ask Claude | `session="new"`, `"second"` or `"same"` |
+
+- Use `create` the first time that a file appears in the guide, and `open` after that. Paths start from the main folder, `support-desk`.
+- Add `newFolder` if the folder is new, or `fromTemplate` if `dotnet new` or `npm create vue` made the file.
+- `note` says where the code goes, such as "add below the constructor" or "replace everything in the file".
+
+### The other components
+
+| Component | What it is |
+|---|---|
+| `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider |
+| `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests. Add `vue` for the customer app. |
+| `<Principle name="…">`, `<Pattern name="…">` | A note. Section 39 links to it by its name, so if you change a name, change that link. |
+| `<FinishTheBranch step={7} branch="…" message="…" description="…" />` | The list at the end of steps 7 to 23 |
+| `<Time minutes={[20, 30]} />` | How long a practice task takes, below its heading |
+| `<Checklist>`, `<Label kind="type">` | A list to tick off, and a label on its own |
+
+A folded part is ordinary HTML: `<details>`, then `<summary><strong>Show the solution</strong></summary>`, an empty line, the text, and `</details>`.
+
+Links start from the root: `[step 2](/part-1/02-create-the-database/#start-sql-server)`. In ordinary text, write `{` and `<` inside backticks, because MDX reads them as code.
+
+### Things to keep in step
+
+- **"Compare: the finished file"** shows a whole file at the end of a step. If you change a box, change this copy too, in this step and in later ones.
+- **`minutes`** at the top of a practice section is the total of its tasks, plus the reading. The "Allow" column in `start.mdx` is written by hand.
+- **The bugs in section 30** are scrambled patches made from the finished code. If you change `Ticket_Search.sql`, `ReportsController.cs`, `ResponsePolicies.cs`, `TicketsView.vue` or `TicketContracts.cs`, check that they still fit. **Never tell the reader what the bugs are.**
+- **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.
+
+## When you change code in the guide
+
+- The code must work in the order that it appears, and later boxes may depend on it. `npm run build` checks the pages and links, but **nothing here compiles or runs the guide's code**. Say so, or test it properly as `docs/REVIEW.md` describes.
+- Update every place that mentions the same thing: the explanation, the finished project's README, the practice tasks and the lookup pages.
+- If the number of tests changes, search for the old number and update it.
+- If a step becomes much longer or shorter, update its `minutes`, and the "Allow" column in `start.mdx`.
+
+## Reviews
+
+`/review-guide` reviews the whole guide for outdated technology, security, best practice and unclear writing. `docs/REVIEW.md` is its checklist. Edit that file to change what a review looks at.
+
+## When you reply
+
+Lead with the answer, and keep it short. Say what changed, in which steps, what you checked, and what you could not check. Never claim that something was tested when it was not.
+
+If the owner corrects your style or a choice, offer to add it to this file or to `docs/DECISIONS.md`.

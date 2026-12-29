@@ -1,0 +1,686 @@
+---
+title: "Sign in from the browser"
+stage: 7
+minutes: [90, 120]
+goal: "customers can register, sign in and sign out, and private pages stay private."
+why: "every other page needs to know who the customer is."
+webstorm: true
+claude: true
+apps: ["api", "customer"]
+---
+
+<Rider branch="feat/customer-app-sign-in" />
+
+### Remember who is signed in
+
+<Box type create="customer-app/src/api/types.ts">
+
+```ts
+export interface Customer {
+  displayName: string
+}
+```
+
+</Box>
+
+<Box type create="customer-app/src/stores/__tests__/session.spec.ts" newFolder>
+
+```ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { api, ApiError } from '@/api/client'
+import { useSessionStore } from '../session'
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  setActivePinia(createPinia())
+})
+
+describe('session store', () => {
+  it('starts signed out', () => {
+    expect(useSessionStore().isSignedIn).toBe(false)
+  })
+
+  it('remembers the customer after signing in', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })
+    const session = useSessionStore()
+
+    await session.signIn('nadia@example.test', 'a password')
+
+    expect(session.isSignedIn).toBe(true)
+    expect(session.customer?.displayName).toBe('Nadia')
+  })
+
+  it('asks the API only once, however many pages need the answer', async () => {
+    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(401, 'Please sign in.'))
+    const session = useSessionStore()
+
+    await Promise.all([session.load(), session.load()])
+
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(session.isSignedIn).toBe(false)
+  })
+
+  it('forgets the customer after signing out', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })
+    const session = useSessionStore()
+    await session.signIn('nadia@example.test', 'a password')
+
+    await session.signOut()
+
+    expect(session.isSignedIn).toBe(false)
+  })
+})
+```
+
+</Box>
+
+**What this code does:** `vi.spyOn(api, 'post')` replaces one method of your own client, so no server is needed.
+
+<ItShouldFail vue />
+
+<Box type create="customer-app/src/stores/session.ts">
+
+```ts
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { api } from '@/api/client'
+import type { Customer } from '@/api/types'
+
+export const useSessionStore = defineStore('session', () => {
+  const customer = ref<Customer | null>(null)
+  const isSignedIn = computed(() => customer.value !== null)
+
+  let loading: Promise<void> | null = null
+
+  /** Asks the API who is signed in. Only the first call does any work. */
+  function load(): Promise<void> {
+    loading ??= api
+      .get<Customer>('/api/auth/me')
+      .then((found) => {
+        customer.value = found
+      })
+      .catch(() => {
+        customer.value = null
+      })
+    return loading
+  }
+
+  async function signIn(email: string, password: string) {
+    customer.value = await api.post<Customer>('/api/auth/login', { email, password })
+  }
+
+  async function register(email: string, displayName: string, password: string) {
+    customer.value = await api.post<Customer>('/api/auth/register', {
+      email,
+      displayName,
+      password,
+    })
+  }
+
+  async function signOut() {
+    await api.post('/api/auth/logout')
+    clear()
+  }
+
+  function clear() {
+    customer.value = null
+  }
+
+  return { customer, isSignedIn, load, signIn, register, signOut, clear }
+})
+```
+
+</Box>
+
+**What this code does**
+
+- `defineStore` creates a store that every component shares.
+- `computed` is a value worked out from others, so `isSignedIn` always follows `customer`.
+- Reloading the page empties the store, but the cookie is still there. `load` asks the API who it belongs to.
+
+<Pattern name="Observer">
+Pages *watch* the store, and Vue tells them when something changes. The store does not know who is watching. **Use it when** several places must react to one change.
+</Pattern>
+
+**Why type this yourself:** every store and most components follow this pattern.
+
+<ItShouldPass vue />
+
+### Build a field that you can reuse
+
+Every form needs a label and a box. Say what the component should do first:
+
+<Box type create="customer-app/src/components/__tests__/BaseField.spec.ts" newFolder>
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import BaseField from '../BaseField.vue'
+
+describe('BaseField', () => {
+  it('connects the label to the box and passes on what the user types', async () => {
+    const field = mount(BaseField, { props: { label: 'Email', modelValue: '' } })
+
+    await field.get('input').setValue('nadia@example.test')
+
+    expect(field.get('label').attributes('for')).toBe(field.get('input').attributes('id'))
+    expect(field.emitted('update:modelValue')).toEqual([['nadia@example.test']])
+  })
+
+  it('shows a hint only when there is one', () => {
+    const plain = mount(BaseField, { props: { label: 'Name', modelValue: '' } })
+    const helpful = mount(BaseField, {
+      props: { label: 'Password', modelValue: '' },
+      slots: { hint: 'At least 12 characters' },
+    })
+
+    expect(plain.find('small').exists()).toBe(false)
+    expect(helpful.get('small').text()).toBe('At least 12 characters')
+  })
+})
+```
+
+</Box>
+
+**What this code does:** `mount` draws the component without a browser. The test types into the box, and checks what the component sends to its parent.
+
+<ItShouldFail vue />
+
+<Box type create="customer-app/src/components/BaseField.vue">
+
+```vue
+<script setup lang="ts">
+import { useId } from 'vue'
+
+defineOptions({ inheritAttrs: false })
+defineProps<{ label: string }>()
+const value = defineModel<string>({ required: true })
+
+const id = useId()
+</script>
+
+<template>
+  <div class="field">
+    <label :for="id">{{ label }}</label>
+    <input :id="id" v-model="value" required v-bind="$attrs" />
+    <small v-if="$slots.hint"><slot name="hint" /></small>
+  </div>
+</template>
+```
+
+</Box>
+
+**What this code does**
+
+- `defineProps` lists the data that the parent passes in. **A component never changes its own props.**
+- `defineModel` lets a parent write `v-model="email"`, which works in both directions.
+- A **slot** is a gap that the parent fills. Here, `#hint` shows help below the box.
+- `$attrs` holds anything else that the parent wrote, such as `type="password"`.
+- `useId` creates a unique ID, which joins the label to its box.
+
+<ItShouldPass vue />
+
+<Rider commit="feat: add the session store and a reusable field" />
+
+### Build the pages
+
+<Box type create="customer-app/src/views/SignInView.vue" newFolder>
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ApiError, messageFrom } from '@/api/client'
+import BaseField from '@/components/BaseField.vue'
+import { useSessionStore } from '@/stores/session'
+
+const session = useSessionStore()
+const router = useRouter()
+const route = useRoute()
+
+const email = ref('')
+const password = ref('')
+const error = ref('')
+const busy = ref(false)
+
+async function submit() {
+  busy.value = true
+  error.value = ''
+  try {
+    await session.signIn(email.value, password.value)
+    await router.push(typeof route.query.next === 'string' ? route.query.next : '/')
+  } catch (problem) {
+    error.value =
+      problem instanceof ApiError && problem.status === 401
+        ? 'The email or password is not right.'
+        : messageFrom(problem)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <h1>Sign in</h1>
+  <form @submit.prevent="submit">
+    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
+    <BaseField
+      v-model="password"
+      label="Password"
+      type="password"
+      autocomplete="current-password"
+    />
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <button type="submit" :disabled="busy">Sign in</button>
+  </form>
+  <p>New here? <RouterLink :to="{ name: 'register' }">Create an account</RouterLink></p>
+</template>
+```
+
+</Box>
+
+**What this code does**
+
+- `@submit.prevent` runs `submit`, and stops the browser from reloading the page.
+- `:disabled="busy"` stops people from sending the form twice. The colon means that the value is code.
+- `finally` runs whether it worked or not, so the button always comes back.
+
+<Box type open="customer-app/src/router/index.ts" fromTemplate note="replace everything in the file">
+
+```ts
+import { createRouter, createWebHistory } from 'vue-router'
+import { useSessionStore } from '@/stores/session'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean
+  }
+}
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    { path: '/', name: 'tickets', component: () => import('@/views/TicketsView.vue') },
+    {
+      path: '/sign-in',
+      name: 'sign-in',
+      component: () => import('@/views/SignInView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/register',
+      name: 'register',
+      component: () => import('@/views/RegisterView.vue'),
+      meta: { public: true },
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+})
+
+// This only decides what to show. The API is what protects the data.
+router.beforeEach(async (to) => {
+  const session = useSessionStore()
+  await session.load()
+
+  if (!to.meta.public && !session.isSignedIn) {
+    return { name: 'sign-in', query: { next: to.fullPath } }
+  }
+  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }
+})
+
+export default router
+```
+
+</Box>
+
+**What this code does**
+
+- Each **route** joins an address to a view. `() => import(…)` downloads a page only when somebody opens it.
+- `beforeEach` is a **navigation guard**. It runs before every change of page.
+- `meta.public` marks the pages that need no sign-in. Every other page is private.
+
+Commit your own work first:
+
+<Rider commit="feat: add the sign-in page" />
+
+<Box ask session="new">
+
+```text
+In `customer-app`, following `SignInView.vue`, write `RegisterView.vue`. It asks for a name,
+an email and a password, with the hint "At least 12 characters". Replace `App.vue` with a
+header that shows the app's name, the customer's name and a "Sign out" button when signed
+in, and `<RouterView />` below. Signing out goes to the sign-in page. Add a placeholder
+`TicketsView.vue` with only a heading. Write a small, clean `src/assets/main.css` with no
+framework, and load it in `main.ts`. In `api/client.ts`, add `whenSignedOut(handler)`, which
+runs on a 401 from any address outside `/api/auth/`. Use it in the router to clear the
+session and show the sign-in page.
+```
+
+</Box>
+
+**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+
+**Why use Claude here:** `SignInView.vue` is the pattern to follow.
+
+<Box claude create="customer-app/src/views/RegisterView.vue">
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { messageFrom } from '@/api/client'
+import BaseField from '@/components/BaseField.vue'
+import { useSessionStore } from '@/stores/session'
+
+const session = useSessionStore()
+const router = useRouter()
+
+const displayName = ref('')
+const email = ref('')
+const password = ref('')
+const error = ref('')
+const busy = ref(false)
+
+async function submit() {
+  busy.value = true
+  error.value = ''
+  try {
+    await session.register(email.value, displayName.value, password.value)
+    await router.push({ name: 'tickets' })
+  } catch (problem) {
+    error.value = messageFrom(problem)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <h1>Create an account</h1>
+  <form @submit.prevent="submit">
+    <BaseField v-model="displayName" label="Name" autocomplete="name" />
+    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
+    <BaseField v-model="password" label="Password" type="password" autocomplete="new-password">
+      <template #hint>At least 12 characters</template>
+    </BaseField>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <button type="submit" :disabled="busy">Create account</button>
+  </form>
+  <p>Have an account? <RouterLink :to="{ name: 'sign-in' }">Sign in</RouterLink></p>
+</template>
+```
+
+</Box>
+
+<Box claude open="customer-app/src/App.vue" note="everything in the file">
+
+```vue
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+import { useSessionStore } from '@/stores/session'
+
+const session = useSessionStore()
+const router = useRouter()
+
+async function signOut() {
+  await session.signOut()
+  await router.push({ name: 'sign-in' })
+}
+</script>
+
+<template>
+  <header>
+    <RouterLink to="/">Support desk</RouterLink>
+    <template v-if="session.customer">
+      <span>{{ session.customer.displayName }}</span>
+      <button type="button" @click="signOut">Sign out</button>
+    </template>
+  </header>
+  <main><RouterView /></main>
+</template>
+```
+
+</Box>
+
+**What this code does:** this is the frame around every page, like `_Layout.cshtml`. `<RouterView />` is where the current page appears. `v-if` shows something only when its condition is true.
+
+<Box claude create="customer-app/src/views/TicketsView.vue">
+
+```vue
+<template>
+  <h1>Your tickets</h1>
+</template>
+```
+
+</Box>
+
+<Box claude open="customer-app/src/api/client.ts" note="added above `async function request`">
+
+```ts
+let onSignedOut = () => {}
+
+/** Runs the handler when the API says that the session has ended. */
+export function whenSignedOut(handler: () => void) {
+  onSignedOut = handler
+}
+```
+
+</Box>
+
+**What this code does:** the client must say that a session has ended, but it should not know about pages. So the router gives it a function to call.
+
+<Box claude open="customer-app/src/api/client.ts" note="added above the line that throws">
+
+```ts
+  if (response.status === 401 && !path.startsWith('/api/auth/')) onSignedOut()
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>client.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```ts
+const baseUrl = import.meta.env.VITE_API_URL
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+let onSignedOut = () => {}
+
+/** Runs the handler when the API says that the session has ended. */
+export function whenSignedOut(handler: () => void) {
+  onSignedOut = handler
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    credentials: 'include',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+  if (response.status === 401 && !path.startsWith('/api/auth/')) onSignedOut()
+  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))
+  return response.status === 204 ? (undefined as T) : await response.json()
+}
+
+async function reasonFor(response: Response): Promise<string> {
+  if (response.status === 400) {
+    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))
+    const first = Object.values(problem.errors ?? {})[0]?.[0]
+    if (first) return first
+  }
+  if (response.status === 401) return 'Please sign in.'
+  if (response.status === 404) return 'We could not find that.'
+  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'
+  return 'Something went wrong. Please try again.'
+}
+
+export function messageFrom(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
+}
+```
+
+</Box>
+
+</details>
+
+<Box claude open="customer-app/src/router/index.ts" note="added above the last line">
+
+```ts
+whenSignedOut(() => {
+  useSessionStore().clear()
+  void router.push({ name: 'sign-in', query: { next: router.currentRoute.value.fullPath } })
+})
+```
+
+</Box>
+
+It also needs `import { whenSignedOut } from '@/api/client'` at the top.
+
+<Box claude open="customer-app/src/main.ts" fromTemplate note="added above `import App`">
+
+```ts
+import './assets/main.css'
+```
+
+</Box>
+
+<Box claude create="customer-app/src/assets/main.css" newFolder>
+
+```css
+:root {
+  --accent: #1d5fbf;
+  --border: #d5dae1;
+  --danger: #b3261e;
+  --muted: #59636e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #1c2128;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+header a {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+  max-width: 28rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+button[type='submit'] {
+  justify-self: start;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+small,
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+}
+```
+
+</Box>
+
+**What this code does:** styles that every page shares, with the colours at the top.
+
+<ItShouldPass vue />
+
+Start the API and the customer app, each in a terminal of its own:
+
+<Box run in="SupportDesk.Api">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+<Box run in="customer-app">
+
+```bash
+npm run dev
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5173](http://localhost:5173). Sign in as `alex@example.test` with the password `password1234`. Reload the page, and you are still signed in.
+
+<Principle name="Guards are not security">
+the router runs in the visitor's own browser, so it only decides what to *show*. The API protects the data.
+</Principle>
+
+<FinishTheBranch step={18} branch="feat/customer-app-sign-in" message="feat: sign in to the customer app" description="Part of #7" />
+
+### Remember
+
+- Props go down, and events come up. `v-model` is both.
+- Keep shared data in a store, and everything else in the component that uses it.

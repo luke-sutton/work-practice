@@ -1,0 +1,150 @@
+---
+title: "Start the repository"
+stage: 1
+minutes: [20, 30]
+goal: "a folder in Git, with a plan in it."
+why: "a mistake in a plan takes a minute to correct. A mistake in code takes much longer."
+---
+
+### Create the folder
+
+<Box run note="in the folder where you keep your projects">
+
+```bash
+mkdir support-desk
+cd support-desk
+git init
+dotnet new gitignore
+```
+
+</Box>
+
+- `git init` starts a Git repository, which records the history of the project.
+- `dotnet new gitignore` creates `.gitignore`, a list of files that Git should leave out, such as build output.
+
+Open the `support-desk` folder in Rider. The branch name at the top should be `main`. If it is `master`, click it, choose **Rename**, and type `main`.
+
+Claude Code keeps your personal settings in a file that should not be shared, so add it to the list:
+
+<Box type open=".gitignore" fromTemplate note="add to the end">
+
+```ini
+.claude/settings.local.json
+```
+
+</Box>
+
+### Write the plan
+
+If Rider asks whether to add new files to Git, choose **Add**.
+
+<Box type create="docs/SPEC.md" newFolder>
+
+```markdown
+# Support desk
+
+Customers ask for help. Staff answer them.
+
+## Staff app (MVC)
+- Staff sign in. They see tickets in a table.
+- Search, filter, sort and page through the tickets.
+- Open a ticket, reply, add a private note, and change its status, priority
+  and owner. Every change is recorded.
+- Managers can edit categories and see reports.
+
+## Customer app (Vue, using the API)
+- Register, sign in and sign out. Reset a forgotten password by email.
+- Raise a ticket, see my own tickets, and reply.
+
+## Rules
+- Every ticket has a time by which staff must answer. It depends on the
+  priority and on the customer's support plan.
+- Customers never see private notes or other people's tickets.
+- If two people change a ticket at once, the second is told.
+- All database access goes through stored procedures.
+
+## Not included
+- Attachments, live chat, payments, a screen for creating staff accounts.
+```
+
+</Box>
+
+The last part matters, because an AI agent often adds things that you did not ask for.
+
+### Write the rules for Claude
+
+Claude Code reads this file at the start of every session:
+
+<Box type create="CLAUDE.md">
+
+```markdown
+# Support desk
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.
+- Follow the patterns already in the code.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.
+- Ask before adding a package.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.
+```
+
+</Box>
+
+You will add more rules in step 6.
+
+### Save it in Git
+
+A **commit** saves a point in the history that you can come back to.
+
+1. Open the **Commit** window with **Command+0**.
+2. Tick the three files: `.gitignore`, `CLAUDE.md` and `SPEC.md`.
+3. Paste this message, and click **Commit**:
+
+<Rider commit="docs: add specification" />
+
+From now on, you will only see the purple box. The first word of a message says what kind of change it is, such as `feat` for a feature, `fix`, `test` or `docs`.
+
+### When to commit
+
+- When a small piece works.
+- Just before you ask Claude to change files, so that you can tell its changes from yours.
+- When you have checked what Claude did.
+- Before you stop. Begin the message with `wip:`, for "work in progress".
+
+That is usually every 20 to 60 minutes. The purple boxes mark the best moments.
+
+### Put it on GitHub
+
+1. In Rider, choose **Git**, **GitHub**, **Share Project on GitHub**. Sign in if it asks.
+2. Name it `support-desk`, tick **Private**, and click **Share**.
+3. Open the repository on the GitHub website. On the **Issues** tab, add these in order. They are your list of work:
+
+<Box read>
+
+```text
+1. Staff see a list of tickets
+2. Staff find a ticket
+3. Staff sign in
+4. Staff work on a ticket
+5. Managers edit categories and see reports
+6. Customers use the API
+7. Customers use the Vue app
+8. Reset a forgotten password
+```
+
+</Box>
+
+GitHub numbers them 1 to 8. Later, you use the numbers to close each one.
+
+### Add a tag
+
+A **tag** is a bookmark. You add one after every step, so that you can come back later and practise from there.
+
+1. Open the **Git** window with **Command+9**, and choose the **Log** tab.
+2. Right-click the newest commit, choose **New Tag**, and paste the name:
+
+<Rider tag="step-01" />
+
+### Remember
+
+- Write down what you will **not** build, too.
+- Commit small pieces, and always before Claude changes something.

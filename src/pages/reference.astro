@@ -1,0 +1,20 @@
+---
+import Card from '../components/Card.astro'
+import Site from '../layouts/Site.astro'
+import { getPages, referenceGroups, slug } from '../lib/guide'
+
+const pages = (await getPages()).filter((page) => page.part === 'reference')
+---
+
+<Site title="Reference" part="reference">
+  <article class="page">
+    <h2>Reference</h2>
+    <p>Look things up here whenever you need them. There is nothing to read in order.</p>
+    {referenceGroups.map((group) => (
+      <Fragment>
+        <h3 id={slug(group)}>{group}</h3>
+        <div class="cards">{pages.filter((page) => page.data.group === group).map((page) => <Card page={page} />)}</div>
+      </Fragment>
+    ))}
+  </article>
+</Site>

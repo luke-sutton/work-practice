@@ -1,0 +1,34 @@
+---
+title: "Check your work"
+description: "A list to go through before you finish"
+group: "Doing it well"
+---
+
+<Checklist>
+
+- [ ] `make check` passes, and you saw the result yourself.
+- [ ] Each new behaviour has a test, and you saw it fail first.
+- [ ] No existing test was deleted, skipped or made easier to pass.
+- [ ] You have read every changed line, and could explain it to somebody else.
+- [ ] Every query about a person's data takes their ID from the session.
+- [ ] Changes that belong together are in one transaction.
+- [ ] A changed table has a new migration, and the sample data still loads.
+- [ ] The page is sensible while loading, when empty, and after an error.
+- [ ] There are no passwords or personal details in the code or the logs.
+- [ ] Any new package is one you need, and it is real and still maintained.
+
+</Checklist>
+
+### What to look for in code written by AI
+
+| Look for | Why it matters | What to do |
+|---|---|---|
+| SQL inside C# | It breaks the rule of the project, and joining strings allows SQL injection | Move it to a procedure |
+| Reading a value and then changing it, in two steps | Two people can do it at the same moment | One statement, a lock, or a row version |
+| An ID taken from the request | One customer could act as another | Take it from the session |
+| A function around a column in a `where` | The index cannot be used | Compare the bare column with a range |
+| `onMounted` that uses a route parameter | It does not run again when the parameter changes | `watch` |
+| `catch` blocks that do nothing | Errors disappear | Handle the one you expect, and let the rest through |
+| A test that repeats the code it is testing | It passes even when the code is wrong | Break the code on purpose, and see whether the test fails |
+| An interface for every class | More to read, with no benefit | Keep those with a second version, or something outside your control |
+| More than you asked for | You must read, test and maintain it | Ask for it to be taken out |

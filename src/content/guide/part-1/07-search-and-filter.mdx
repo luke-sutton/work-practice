@@ -1,0 +1,570 @@
+---
+title: "Search and filter"
+stage: 3
+minutes: [90, 120]
+goal: "staff can search for text, and filter by status, priority and category."
+why: "a list of 50 tickets is easy to read. A list of 5,000 is not."
+claude: true
+apps: ["staff"]
+---
+
+<Rider branch="feat/search-and-filter" />
+
+Click the branch name at the top of Rider, choose **New Branch**, and paste the name.
+
+### Change the procedure first
+
+Every filter is optional. Null means "no filter":
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Ticket_Search
+    @Search     nvarchar(100) = null,
+    @Status     nvarchar(20)  = null,
+    @Priority   nvarchar(20)  = null,
+    @CategoryId int           = null
+as
+begin
+    set nocount on;
+
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.
+    declare @Pattern nvarchar(400) =
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';
+
+    select top (50)
+        t.TicketId,
+        t.Reference,
+        t.Subject,
+        t.Status,
+        t.Priority,
+        cat.Name        as Category,
+        c.DisplayName   as Customer,
+        a.DisplayName   as AssignedTo,
+        t.CreatedAt
+    from dbo.Tickets t
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Users c on c.UserId = t.CustomerId
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where (@Status is null or t.Status = @Status)
+      and (@Priority is null or t.Priority = @Priority)
+      and (@CategoryId is null or t.CategoryId = @CategoryId)
+      and (@Search is null
+           or t.Subject like @Pattern
+           or t.Reference like @Pattern
+           or c.DisplayName like @Pattern)
+    order by t.CreatedAt desc, t.TicketId desc
+    option (recompile);
+end
+```
+
+</Box>
+
+**What this code does**
+
+- `(@Status is null or t.Status = @Status)` is the usual pattern for an optional filter.
+- The brackets around the `@Search` part matter, because `and` is worked out before `or`.
+- `like '%fire%'` finds text anywhere. `%` means "any characters", so the code escapes any that a person typed.
+- Anything plus null is null, so `@Pattern` is null when there is no search.
+
+<Principle name="Parameter sniffing">
+SQL Server makes one plan for a procedure and reuses it. A plan that suits one set of filters can be terrible for another. `option (recompile)` makes a new plan each time.
+</Principle>
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+Try it before you write any C#:
+
+<Box sql>
+
+```sql
+exec dbo.Ticket_Search @Search = 'charged';
+exec dbo.Ticket_Search @Status = 'Waiting', @Priority = 'Urgent';
+exec dbo.Ticket_Search @Search = 'SD-00001';
+exec dbo.Ticket_Search @Search = '100%';
+```
+
+</Box>
+
+<Rider commit="feat: add filters to the ticket search procedure" />
+
+### Write the tests
+
+<Box type create="SupportDesk.Tests/TicketFilterTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketFilterTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()
+    {
+        var customer = await fixture.AddUserAsync("Zebedee Quill");
+        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);
+
+        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })
+        {
+            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);
+
+            Assert.Equal(ticketId, Assert.Single(found).TicketId);
+        }
+    }
+
+    [Fact]
+    public async Task A_percent_sign_is_an_ordinary_character()
+    {
+        await fixture.AddTicketAsync("Discount of 15% missing");
+
+        Assert.Single(await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default));
+        Assert.Empty(await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default));
+    }
+
+    [Fact]
+    public async Task Filters_are_combined()
+    {
+        var category = await fixture.AddCategoryAsync();
+        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");
+        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");
+        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");
+
+        var found = await _tickets.SearchAsync(new TicketFilter
+        {
+            CategoryId = category,
+            Status = TicketStatus.Waiting,
+            Priority = TicketPriority.High,
+        }, default);
+
+        Assert.Equal("Match", Assert.Single(found).Subject);
+    }
+
+    [Fact]
+    public async Task The_page_keeps_the_filters_that_were_chosen()
+    {
+        await fixture.AddTicketAsync("Purple stapler");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=purple&priority=Normal");
+
+        Assert.Contains("Purple stapler", html);
+        Assert.Contains("value=\"purple\"", html);
+        Assert.Contains("selected=\"selected\" value=\"Normal\"", html);
+    }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- The first three call the repository directly, which is quicker than asking for a page.
+- Each one creates its own category, so other tests cannot get in the way.
+- `$"SD-{ticketId:D6}"` writes the number with six digits.
+
+<ItShouldFail />
+
+### Pass the filters through C#
+
+<Box type create="SupportDesk.Core/Tickets/TicketFilter.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public sealed record TicketFilter
+{
+    public string? Search { get; init; }
+    public TicketStatus? Status { get; init; }
+    public TicketPriority? Priority { get; init; }
+    public int? CategoryId { get; init; }
+}
+```
+
+</Box>
+
+**What this code does:** holds what somebody chose on the page. Null means "no filter".
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace everything in the file">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_Search",
+            new
+            {
+                Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
+                Status = filter.Status?.ToString(),
+                Priority = filter.Priority?.ToString(),
+                filter.CategoryId,
+            },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return tickets.AsList();
+    }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `new { … }` holds the parameters. The names must match the procedure, without the `@`.
+- `?.` means "only if it is not null".
+
+<Principle name="SQL injection">
+this is when text that a user typed is run as SQL. Parameters prevent it, because a value can only ever be a value. Never join user text into a query.
+</Principle>
+
+<Pattern name="Parameter object">
+`SearchAsync` takes one `TicketFilter`, and not four values. A fifth filter then changes no callers. **Use it when** the same values travel together.
+</Pattern>
+
+### Fill the category list
+
+The page needs the list of categories:
+
+<Box type create="SupportDesk.Database/StoredProcedures/Category_List.sql">
+
+```sql
+create or alter procedure dbo.Category_List
+as
+begin
+    set nocount on;
+
+    select CategoryId, Name, IsActive
+    from dbo.Categories
+    order by Name;
+end
+```
+
+</Box>
+
+**What this code does:** includes the inactive categories, because staff still need to find old tickets.
+
+<Box type create="SupportDesk.Core/Categories/CategoryRepository.cs" newFolder>
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Categories;
+
+public sealed record Category(int CategoryId, string Name, bool IsActive);
+
+public sealed class CategoryRepository(SqlConnectionFactory db)
+{
+    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var categories = await connection.QueryAsync<Category>(new CommandDefinition(
+            "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return categories.AsList();
+    }
+}
+```
+
+</Box>
+
+**What this code does:** follows `TicketRepository` line by line.
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+### Change the page
+
+<Box type create="SupportDesk.Staff/Models/TicketListPage.cs">
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed record TicketListPage(
+    TicketFilter Filter, IReadOnlyList<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories);
+```
+
+</Box>
+
+<Pattern name="View model">
+A view receives one object, and this page needs three things. So this class is shaped for the page, and not for the database. **Use it when** a page needs more, or less, than one thing from your data.
+</Pattern>
+
+<Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Categories;
+using SupportDesk.Core.Tickets;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller
+{
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)
+    {
+        var found = await tickets.SearchAsync(filter, ct);
+        var choices = await categories.ListAsync(ct);
+
+        return View(new TicketListPage(
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));
+    }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- **Model binding** fills in `filter` from the address, so `?status=New` sets `Status`.
+- `choices.Select(c => …)` is **LINQ**. It turns each category into an item for the drop-down list. `c => …` is a **lambda**, a small function without a name.
+
+The page also needs drop-down lists for status and priority. This method makes one from any enum:
+
+<Box type create="SupportDesk.Staff/Models/HtmlExtensions.cs">
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace SupportDesk.Staff.Models;
+
+public static class HtmlExtensions
+{
+    public static IEnumerable<SelectListItem> GetEnumSelectListByName<TEnum>(this IHtmlHelper html)
+        where TEnum : struct, Enum =>
+        Enum.GetNames<TEnum>().Select(name => new SelectListItem(name, name));
+}
+```
+
+</Box>
+
+<Principle name="Extension methods and generics">
+`this` lets you call the method as if it belonged to `Html`. `<TEnum>` makes it **generic**, so one method works for every enum.
+</Principle>
+
+Commit your own work first:
+
+<Rider commit="feat: pass filters to the ticket list" />
+
+<Box ask session="new">
+
+```text
+Change `Tickets/Index.cshtml` to use `TicketListPage`. Above the table, add a form that uses
+GET, with a search box and drop-down lists for status, priority and category. Each list
+starts with an "Any" choice that has an empty value. Fill the first two with
+`Html.GetEnumSelectListByName`. Use tag helpers so that the form keeps
+what was chosen. Add a link that clears the filters. Style it with CSS grid in `site.css`, in
+one row on a wide screen and two columns on a narrow one. Register `CategoryRepository` in
+`Program.cs`. Make `TicketFilterTests` pass without changing it.
+```
+
+</Box>
+
+**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+
+**Why use Claude here:** the behaviour is decided and tested. What is left is form fields.
+
+<Box claude open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="everything in the file">
+
+```html
+@model TicketListPage
+@{
+    ViewData["Title"] = "Tickets";
+}
+
+<h1>Tickets</h1>
+
+<form method="get" class="filters">
+    <div>
+        <label asp-for="Filter.Search">Search</label>
+        <input asp-for="Filter.Search" name="search" type="search" />
+    </div>
+    <div>
+        <label asp-for="Filter.Status">Status</label>
+        <select asp-for="Filter.Status" name="status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()">
+            <option value="">Any</option>
+        </select>
+    </div>
+    <div>
+        <label asp-for="Filter.Priority">Priority</label>
+        <select asp-for="Filter.Priority" name="priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()">
+            <option value="">Any</option>
+        </select>
+    </div>
+    <div>
+        <label asp-for="Filter.CategoryId">Category</label>
+        <select asp-for="Filter.CategoryId" name="categoryId" asp-items="Model.Categories">
+            <option value="">Any</option>
+        </select>
+    </div>
+    <div class="actions">
+        <button type="submit">Search</button>
+        <a asp-action="Index">Clear</a>
+    </div>
+</form>
+
+@if (Model.Tickets.Count == 0)
+{
+    <p>There are no tickets to show.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Reference</th>
+                <th>Subject</th>
+                <th>Customer</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Owner</th>
+                <th>Created</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ticket in Model.Tickets)
+            {
+                <tr>
+                    <td>@ticket.Reference</td>
+                    <td>@ticket.Subject</td>
+                    <td>@ticket.Customer</td>
+                    <td>@ticket.Category</td>
+                    <td>@ticket.Priority</td>
+                    <td>@ticket.Status</td>
+                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>
+                    <td>@UkTime.Format(ticket.CreatedAt)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+```
+
+</Box>
+
+**What this code does**
+
+- A search form uses **GET**, so the filters appear in the address and can be bookmarked. A form that *changes* something uses **POST**.
+- `asp-for` and `asp-items` are **tag helpers**. They write the label, and fill in the list.
+
+<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+
+```css
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+}
+
+input,
+select,
+textarea,
+button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+input:not([type='checkbox']),
+select,
+textarea {
+  width: 100%;
+}
+
+button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 50rem) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `display: grid` lays things out in columns. `2fr 1fr` makes the first twice as wide as the second.
+- `@media (max-width: 50rem)` applies only on a narrow screen.
+- Use flex for one row of things, and grid when rows and columns must line up.
+
+<Box claude open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<TicketRepository>`">
+
+```csharp
+builder.Services.AddScoped<CategoryRepository>();
+```
+
+</Box>
+
+It also needs `using SupportDesk.Core.Categories;` at the top of the file.
+
+<ItShouldPass />
+
+Start the staff app:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100) and search for "charged". Then choose a status, and look at how the address changes.
+
+<FinishTheBranch step={7} branch="feat/search-and-filter" message="feat: search and filter tickets" description="Part of #2" />
+
+### Remember
+
+- An optional filter is `(@X is null or Column = @X)`.
+- Search forms use GET. Forms that change something use POST.

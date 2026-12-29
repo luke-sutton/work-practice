@@ -1,0 +1,1173 @@
+---
+title: "Work out response times"
+stage: 5
+minutes: [75, 105]
+goal: "every ticket has a time by which staff must answer, and late ones stand out."
+why: "the priority can now change, and the time to answer depends on it."
+claude: true
+apps: ["staff"]
+---
+
+This rule needs no database and no web page, so it is the best place to practise writing tests first.
+
+<Rider branch="feat/response-times" />
+
+### Write the rule in plain words
+
+| Priority | Standard plan | Premium plan |
+|---|---|---|
+| Urgent | 4 working hours | 1 hour |
+| High | 8 working hours | 4 hours |
+| Normal | 16 working hours | 8 hours |
+| Low | 40 working hours | 20 hours |
+
+- **Working hours** are Monday to Friday, 9:00 to 17:00, in UTC for now.
+- **Premium** time never stops, not even at night or at weekends.
+
+### Round 1: Premium, because it is simpler
+
+<Box type create="SupportDesk.Tests/ResponsePolicyTests.cs">
+
+```csharp
+using SupportDesk.Core.ResponseTimes;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class ResponsePolicyTests
+{
+    private static readonly DateTime Friday4pm = new(2027, 1, 15, 16, 0, 0);
+
+    [Theory]
+    [InlineData(TicketPriority.Urgent, 1)]
+    [InlineData(TicketPriority.High, 4)]
+    [InlineData(TicketPriority.Normal, 8)]
+    [InlineData(TicketPriority.Low, 20)]
+    public void Premium_time_never_stops(TicketPriority priority, int hours) =>
+        Assert.Equal(Friday4pm.AddHours(hours), new PremiumResponsePolicy().DueAt(Friday4pm, priority));
+}
+```
+
+</Box>
+
+**What this code does:** starts at 4 pm on a Friday. If Premium time stopped for the weekend, these would fail.
+
+<ItShouldFail />
+
+Both plans turn a priority into hours, and add them to a time. What they share goes in a base class:
+
+<Box type create="SupportDesk.Core/ResponseTimes/ResponsePolicy.cs" newFolder>
+
+```csharp
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Core.ResponseTimes;
+
+public abstract class ResponsePolicy
+{
+    public DateTime DueAt(DateTime createdAt, TicketPriority priority) => AddHours(createdAt, HoursFor(priority));
+
+    protected virtual int HoursFor(TicketPriority priority) => priority switch
+    {
+        TicketPriority.Urgent => 4,
+        TicketPriority.High => 8,
+        TicketPriority.Normal => 16,
+        _ => 40,
+    };
+
+    protected abstract DateTime AddHours(DateTime start, int hours);
+}
+```
+
+</Box>
+
+<Box type create="SupportDesk.Core/ResponseTimes/PremiumResponsePolicy.cs">
+
+```csharp
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Core.ResponseTimes;
+
+public sealed class PremiumResponsePolicy : ResponsePolicy
+{
+    protected override int HoursFor(TicketPriority priority) =>
+        priority == TicketPriority.Urgent ? 1 : base.HoursFor(priority) / 2;
+
+    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `protected` means that only this class and its children can use the member.
+- `base.HoursFor(priority)` calls the parent's version, so the standard numbers are written once.
+- `priority switch { … }` is a **switch expression**. `_` means "anything else".
+
+<Pattern name="Template method">
+`DueAt` has the steps, and the children fill in the parts that differ. **Use it when** several versions follow the same steps.
+</Pattern>
+
+<ItShouldPass />
+
+### Round 2: Standard, one case at a time
+
+<Box type open="SupportDesk.Tests/ResponsePolicyTests.cs" note="add to the end of the class">
+
+```csharp
+    [Theory]
+    [InlineData("2027-01-13 10:00", TicketPriority.Urgent, "2027-01-13 14:00")] // finishes the same day
+    [InlineData("2027-01-13 15:00", TicketPriority.Urgent, "2027-01-14 11:00")] // carries on the next morning
+    [InlineData("2027-01-15 16:00", TicketPriority.Urgent, "2027-01-18 12:00")] // skips the weekend
+    [InlineData("2027-01-16 12:00", TicketPriority.Urgent, "2027-01-18 13:00")] // created on a Saturday
+    [InlineData("2027-01-13 06:00", TicketPriority.High, "2027-01-13 17:00")]   // before opening, exactly one day
+    [InlineData("2027-01-13 20:00", TicketPriority.Urgent, "2027-01-14 13:00")] // after closing
+    [InlineData("2027-01-13 09:00", TicketPriority.Low, "2027-01-19 17:00")]    // a whole working week
+    public void Standard_time_counts_working_hours_only(string created, TicketPriority priority, string expected) =>
+        Assert.Equal(DateTime.Parse(expected), new StandardResponsePolicy().DueAt(DateTime.Parse(created), priority));
+```
+
+</Box>
+
+**What this code does:** each line is one situation. 15 January 2027 is a Friday.
+
+<ItShouldFail />
+
+<Box type create="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs">
+
+```csharp
+namespace SupportDesk.Core.ResponseTimes;
+
+public sealed class StandardResponsePolicy : ResponsePolicy
+{
+    private static readonly TimeSpan Opens = TimeSpan.FromHours(9);
+    private static readonly TimeSpan Closes = TimeSpan.FromHours(17);
+
+    protected override DateTime AddHours(DateTime start, int hours)
+    {
+        var remaining = TimeSpan.FromHours(hours);
+        var time = NextWorkingMoment(start);
+
+        while (time + remaining > time.Date + Closes)
+        {
+            remaining -= time.Date + Closes - time;
+            time = NextWorkingMoment(time.Date.AddDays(1));
+        }
+
+        return time + remaining;
+    }
+
+    private static DateTime NextWorkingMoment(DateTime time)
+    {
+        if (time.TimeOfDay >= Closes)
+        {
+            time = time.Date.AddDays(1);
+        }
+
+        while (time.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            time = time.Date.AddDays(1);
+        }
+
+        return time.TimeOfDay < Opens ? time.Date + Opens : time;
+    }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `NextWorkingMoment` moves a time forward until the desk is open.
+- The loop uses up each day in turn, until the remaining time fits.
+
+**Refactor.** Read it again while the tests pass. If you can improve a name, do it now.
+
+<ItShouldPass />
+
+**Why type this yourself:** the value is in the thinking. You cannot check a rule that you have not thought through.
+
+<Principle name="Liskov substitution (the L in SOLID)">
+any `ResponsePolicy` can take the place of another, and the code that uses it still works.
+</Principle>
+
+### Choose the right policy
+
+<Box type create="SupportDesk.Core/ResponseTimes/ResponsePolicies.cs">
+
+```csharp
+namespace SupportDesk.Core.ResponseTimes;
+
+public enum SupportPlan { Standard, Premium }
+
+public static class ResponsePolicies
+{
+    private static readonly Dictionary<SupportPlan, ResponsePolicy> Policies = new()
+    {
+        [SupportPlan.Standard] = new StandardResponsePolicy(),
+        [SupportPlan.Premium] = new PremiumResponsePolicy(),
+    };
+
+    public static ResponsePolicy For(SupportPlan plan) => Policies[plan];
+}
+```
+
+</Box>
+
+<Pattern name="Strategy">
+There are several ways to do one job, and the right one is chosen while the program runs. The rest of the code never asks which. **Use it when** the same `if` or `switch` about a type appears in several places.
+</Pattern>
+
+<Principle name="Open/closed (the O in SOLID)">
+code should be open to additions, and closed to edits. A new plan needs one new class and one new line here, and nothing that works has to change.
+</Principle>
+
+<Rider commit="feat: add response time policies" />
+
+### Store the time
+
+<Box type create="SupportDesk.Database/Migrations/0005_add_response_times.sql">
+
+```sql
+alter table dbo.Users add
+    SupportPlan nvarchar(20) not null
+        constraint DF_Users_SupportPlan default 'Standard'
+        constraint CK_Users_SupportPlan check (SupportPlan in ('Standard', 'Premium'));
+
+-- 1. Add the column. Existing tickets have no value yet, so it must allow null.
+alter table dbo.Tickets add
+    DueAt           datetime2(0) null,
+    FirstResponseAt datetime2(0) null;
+go
+
+-- 2. Fill it in for the tickets that already exist.
+update dbo.Tickets set DueAt = dateadd(day, 2, CreatedAt) where DueAt is null;
+go
+
+-- 3. Now that every row has a value, make it required.
+alter table dbo.Tickets alter column DueAt datetime2(0) not null;
+```
+
+</Box>
+
+**What this code does**
+
+- This is the safe way to add a required column to a table in use: **add it, fill it in, then require it**.
+- `go` is needed, because SQL Server checks a whole batch before it runs, and `DueAt` would not exist yet.
+
+Four procedures need to know about it. `Ticket_Search` returns the new columns and can sort by them:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the line `t.CreatedAt,` with these three">
+
+```sql
+            t.CreatedAt,
+            t.DueAt,
+            t.FirstResponseAt,
+```
+
+</Box>
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the line that lists the columns of the second `select`">
+
+```sql
+        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,
+        CreatedAt, DueAt, FirstResponseAt,
+```
+
+</Box>
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
+
+```sql
+        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,
+        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>Ticket_Search.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+create or alter procedure dbo.Ticket_Search
+    @Search         nvarchar(100) = null,
+    @Status         nvarchar(20)  = null,
+    @Priority       nvarchar(20)  = null,
+    @CategoryId     int           = null,
+    @SortBy         nvarchar(20)  = 'CreatedAt',
+    @SortDescending bit           = 1,
+    @Page           int           = 1,
+    @PageSize       int           = 25
+as
+begin
+    set nocount on;
+
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.
+    declare @Pattern nvarchar(400) =
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';
+
+    with Matches as
+    (
+        select
+            t.TicketId,
+            t.Reference,
+            t.Subject,
+            t.Status,
+            t.Priority,
+            cat.Name        as Category,
+            c.DisplayName   as Customer,
+            a.DisplayName   as AssignedTo,
+            t.CreatedAt,
+            t.DueAt,
+            t.FirstResponseAt,
+            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder
+        from dbo.Tickets t
+        join dbo.Categories cat on cat.CategoryId = t.CategoryId
+        join dbo.Users c on c.UserId = t.CustomerId
+        left join dbo.Users a on a.UserId = t.AssignedToId
+        where (@Status is null or t.Status = @Status)
+          and (@Priority is null or t.Priority = @Priority)
+          and (@CategoryId is null or t.CategoryId = @CategoryId)
+          and (@Search is null
+               or t.Subject like @Pattern
+               or t.Reference like @Pattern
+               or c.DisplayName like @Pattern)
+    )
+    select
+        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,
+        CreatedAt, DueAt, FirstResponseAt,
+        count(*) over () as TotalCount
+    from Matches
+    order by
+        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,
+        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,
+        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,
+        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,
+        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,
+        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,
+        TicketId desc
+    offset (@Page - 1) * @PageSize rows
+    fetch next @PageSize rows only
+    option (recompile);
+end
+```
+
+</Box>
+
+</details>
+
+`Ticket_GetById` returns them too, with the customer's plan:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the line `t.CreatedAt,` with these four">
+
+```sql
+        t.CreatedAt,
+        t.DueAt,
+        t.FirstResponseAt,
+        c.SupportPlan,
+```
+
+</Box>
+
+`TicketComment_Add` records the first public answer from staff:
+
+<Box type open="SupportDesk.Database/StoredProcedures/TicketComment_Add.sql" note="replace the `update` statement">
+
+```sql
+    update t
+    set UpdatedAt = sysutcdatetime(),
+        FirstResponseAt = case
+            when t.FirstResponseAt is null and @IsInternal = 0 and u.Role <> 'Customer' then sysutcdatetime()
+            else t.FirstResponseAt
+        end
+    from dbo.Tickets t
+    join dbo.Users u on u.UserId = @AuthorId
+    where t.TicketId = @TicketId;
+```
+
+</Box>
+
+**What this code does:** fills in `FirstResponseAt` only once. `update … from … join` lets an update look at a second table.
+
+And `Ticket_Update` receives the new time:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Update.sql" note="replace the line `@AssignedToId int,` with these two">
+
+```sql
+    @AssignedToId int,
+    @DueAt        datetime2(0),
+```
+
+</Box>
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Update.sql" note="replace the line `AssignedToId = @AssignedToId,` with these two">
+
+```sql
+        AssignedToId = @AssignedToId,
+        DueAt        = @DueAt,
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>Ticket_Update.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+create or alter procedure dbo.Ticket_Update
+    @TicketId     int,
+    @Status       nvarchar(20),
+    @Priority     nvarchar(20),
+    @AssignedToId int,
+    @DueAt        datetime2(0),
+    @ChangedById  int,
+    @RowVersion   binary(8)
+as
+begin
+    set nocount on;
+    set xact_abort on;
+
+    declare @OldStatus nvarchar(20), @OldPriority nvarchar(20), @OldOwner nvarchar(100);
+
+    begin transaction;
+
+    select @OldStatus = t.Status, @OldPriority = t.Priority, @OldOwner = a.DisplayName
+    from dbo.Tickets t with (updlock)
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where t.TicketId = @TicketId and t.RowVersion = @RowVersion;
+
+    if @OldStatus is null
+        throw 50001, 'This ticket was changed by somebody else.', 1;
+
+    update dbo.Tickets
+    set Status       = @Status,
+        Priority     = @Priority,
+        AssignedToId = @AssignedToId,
+        DueAt        = @DueAt,
+        ResolvedAt   = case when @Status = 'Resolved' then coalesce(ResolvedAt, sysutcdatetime()) end,
+        UpdatedAt    = sysutcdatetime()
+    where TicketId = @TicketId;
+
+    insert into dbo.TicketHistory (TicketId, ChangedById, Field, OldValue, NewValue)
+    select @TicketId, @ChangedById, Changes.Field, Changes.OldValue, Changes.NewValue
+    from (values
+        ('Status',   @OldStatus,   @Status),
+        ('Priority', @OldPriority, @Priority),
+        ('Owner',    @OldOwner,    (select DisplayName from dbo.Users where UserId = @AssignedToId))
+    ) as Changes (Field, OldValue, NewValue)
+    where isnull(Changes.OldValue, '') <> isnull(Changes.NewValue, '');
+
+    commit transaction;
+end
+```
+
+</Box>
+
+</details>
+
+### Put the rule in a service
+
+When the priority changes, somebody must work out the new time. It is a rule, so it does not belong in the repository or the controller. It goes in a **service** between them. Write the test first:
+
+<Box type create="SupportDesk.Tests/TicketServiceTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.ResponseTimes;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketServiceTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task Changing_the_priority_changes_the_due_time()
+    {
+        var created = new DateTime(2027, 1, 13, 10, 0, 0);
+        var agent = await fixture.AddUserAsync("Agent", "Agent");
+        var ticket = (await _tickets.GetAsync(await fixture.AddTicketAsync("Due", createdAt: created), default))!;
+
+        var result = await new TicketService(_tickets).ChangeAsync(
+            ticket.TicketId, new TicketChange(TicketStatus.New, TicketPriority.Urgent, null), agent, ticket.RowVersion, default);
+
+        Assert.Equal(ChangeResult.Saved, result);
+        Assert.Equal(
+            ResponsePolicies.For(SupportPlan.Standard).DueAt(created, TicketPriority.Urgent),
+            (await _tickets.GetAsync(ticket.TicketId, default))!.DueAt);
+    }
+
+    [Fact]
+    public async Task Only_a_public_reply_from_staff_counts_as_a_response()
+    {
+        var customer = await fixture.AddUserAsync();
+        var agent = await fixture.AddUserAsync("Agent", "Agent");
+        var id = await fixture.AddTicketAsync("First response", customer);
+
+        await _tickets.AddCommentAsync(id, customer, "Any news?", isInternal: false, default);
+        await _tickets.AddCommentAsync(id, agent, "Tricky one", isInternal: true, default);
+        Assert.Null((await _tickets.GetAsync(id, default))!.FirstResponseAt);
+
+        await _tickets.AddCommentAsync(id, agent, "Hello!", isInternal: false, default);
+        Assert.NotNull((await _tickets.GetAsync(id, default))!.FirstResponseAt);
+    }
+}
+```
+
+</Box>
+
+**What this code does:** the first raises the priority, and expects a new time. The second adds three comments, and only the last one counts as an answer.
+
+<ItShouldFail />
+
+Now write the service:
+
+<Box type create="SupportDesk.Core/Tickets/TicketService.cs">
+
+```csharp
+using SupportDesk.Core.ResponseTimes;
+
+namespace SupportDesk.Core.Tickets;
+
+public enum ChangeResult { Saved, NotFound, ChangedBySomebodyElse }
+
+public sealed class TicketService(TicketRepository tickets)
+{
+    public async Task<ChangeResult> ChangeAsync(
+        int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)
+    {
+        var ticket = await tickets.GetAsync(ticketId, ct);
+        if (ticket is null)
+        {
+            return ChangeResult.NotFound;
+        }
+
+        var dueAt = change.Priority == ticket.Priority
+            ? ticket.DueAt
+            : ResponsePolicies.For(ticket.SupportPlan).DueAt(ticket.CreatedAt, change.Priority);
+
+        return await tickets.UpdateAsync(ticketId, change, dueAt, changedById, rowVersion, ct)
+            ? ChangeResult.Saved
+            : ChangeResult.ChangedBySomebodyElse;
+    }
+}
+```
+
+</Box>
+
+**What this code does:** if the priority changed, the customer's plan decides the new time. The service never asks *which* plan it is.
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the first two lines of `UpdateAsync`">
+
+```csharp
+    public async Task<bool> UpdateAsync(
+        int ticketId, TicketChange change, DateTime dueAt, int changedById, byte[] rowVersion, CancellationToken ct)
+```
+
+</Box>
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the line `change.AssignedToId,` with these two">
+
+```csharp
+                    change.AssignedToId,
+                    DueAt = dueAt,
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+    // Matches the number that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+    {
+        var page = Math.Max(1, filter.Page);
+
+        await using var connection = db.Create();
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(
+            new CommandDefinition(
+                "dbo.Ticket_Search",
+                new
+                {
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
+                    Status = filter.Status?.ToString(),
+                    Priority = filter.Priority?.ToString(),
+                    filter.CategoryId,
+                    SortBy = filter.SortBy.ToString(),
+                    SortDescending = filter.Descending,
+                    Page = page,
+                    TicketFilter.PageSize,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),
+            (ticket, totalCount) => (ticket, totalCount),
+            splitOn: "TotalCount");
+
+        var list = rows.AsList();
+        return new PagedResult<TicketSummary>(
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
+    }
+
+    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            "dbo.Ticket_GetById", new { TicketId = ticketId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();
+        if (ticket is null)
+        {
+            return null;
+        }
+
+        return ticket with
+        {
+            Comments = (await results.ReadAsync<TicketComment>()).AsList(),
+            History = (await results.ReadAsync<TicketHistory>()).AsList(),
+        };
+    }
+
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.TicketComment_Add",
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>
+    public async Task<bool> UpdateAsync(
+        int ticketId, TicketChange change, DateTime dueAt, int changedById, byte[] rowVersion, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "dbo.Ticket_Update",
+                new
+                {
+                    TicketId = ticketId,
+                    Status = change.Status.ToString(),
+                    Priority = change.Priority.ToString(),
+                    change.AssignedToId,
+                    DueAt = dueAt,
+                    ChangedById = changedById,
+                    RowVersion = rowVersion,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            return true;
+        }
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
+        {
+            return false;
+        }
+    }
+}
+```
+
+</Box>
+
+</details>
+
+<Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `CreatedAt` property">
+
+```csharp
+    public required DateTime DueAt { get; init; }
+    public DateTime? FirstResponseAt { get; init; }
+    public required SupportPlan SupportPlan { get; init; }
+```
+
+</Box>
+
+It needs `using SupportDesk.Core.ResponseTimes;` at the top.
+
+<Box type open="SupportDesk.Core/Tickets/TicketSummary.cs" note="replace the `CreatedAt` line">
+
+```csharp
+    public required DateTime CreatedAt { get; init; }
+    public required DateTime DueAt { get; init; }
+    public DateTime? FirstResponseAt { get; init; }
+
+    public bool IsOverdue(DateTime now) =>
+        FirstResponseAt is null && Status != TicketStatus.Resolved && now > DueAt;
+```
+
+</Box>
+
+**What this code does:** `now` is passed in, so that a test can choose the time.
+
+<Principle name="Encapsulation">
+what "overdue" means is written once, on the ticket.
+</Principle>
+
+### Update the pages
+
+Commit your own work first:
+
+<Rider commit="feat: store when a ticket is due" />
+
+<Box ask session="new">
+
+```text
+Finish response times in the staff app. Register `TicketService` and use it in
+`TicketsController.Change`. In the ticket table, add a "Due" column that can be sorted, by
+adding `DueAt` to `TicketSort`. Show overdue tickets with a red "Overdue" badge, styled in
+`site.css`, using `IsOverdue` and the injected `TimeProvider`. Show the due time on the
+ticket page. In the test fixture, `AddTicketAsync` must now insert a `DueAt`, two days after
+the created time. Update the calls to `UpdateAsync` in `TicketChangeTests` to pass the ticket's own due time.
+Make all the tests pass.
+```
+
+</Box>
+
+**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+
+**Why use Claude here:** it is a small change in many places, and the tests can check it.
+
+<Box claude open="SupportDesk.Tests/SupportDeskFixture.cs" note="replaces the two lines of SQL in `AddTicketAsync`">
+
+```csharp
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,
+                dateadd(day, 2, @createdAt))
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Core/Tickets/TicketFilter.cs" note="one new choice">
+
+```csharp
+public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
+```
+
+</Box>
+
+In `TicketChangeTests`, each call to `UpdateAsync` gets the due time as its third value:
+
+<Box read>
+
+```csharp
+await _tickets.UpdateAsync(ticket.TicketId, resolved, ticket.DueAt, agent, ticket.RowVersion, default)
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replaces the class line">
+
+```csharp
+public class TicketsController(
+    TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replaces the end of `Change`">
+
+```csharp
+        switch (await service.ChangeAsync(id, change, User.GetUserId(), form.RowVersion, ct))
+        {
+            case ChangeResult.NotFound:
+                return NotFound();
+            case ChangeResult.ChangedBySomebodyElse:
+                TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";
+                break;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketsController.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Categories;
+using SupportDesk.Core.Tickets;
+using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+public class TicketsController(
+    TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller
+{
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)
+    {
+        var found = await tickets.SearchAsync(filter, ct);
+        var choices = await categories.ListAsync(ct);
+
+        return View(new TicketListPage(
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));
+    }
+
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>
+        await ShowAsync(id, new ReplyForm(), ct);
+
+    [HttpPost]
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return await ShowAsync(id, form, ct);
+        }
+
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Change(int id, ChangeForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
+        var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);
+        switch (await service.ChangeAsync(id, change, User.GetUserId(), form.RowVersion, ct))
+        {
+            case ChangeResult.NotFound:
+                return NotFound();
+            case ChangeResult.ChangedBySomebodyElse:
+                TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";
+                break;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)
+    {
+        var ticket = await tickets.GetAsync(id, ct);
+        if (ticket is null)
+        {
+            return NotFound();
+        }
+
+        var staff = await users.ListStaffAsync(ct);
+        return View(nameof(Details), new TicketPage(
+            ticket, reply, ChangeForm.From(ticket),
+            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));
+    }
+}
+```
+
+</Box>
+
+</details>
+
+**What this code does:** there are now three possible results, so an enum and a `switch` replace true and false.
+
+<Box claude open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<TicketRepository>`">
+
+```csharp
+builder.Services.AddScoped<TicketService>();
+builder.Services.AddSingleton(TimeProvider.System);
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replaces the first line">
+
+```html
+@model TicketListPage
+@inject TimeProvider Clock
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note='added below the "Created" heading'>
+
+```html
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="added below the cell with the created time">
+
+```html
+                <td>
+                    @UkTime.Format(ticket.DueAt)
+                    @if (ticket.IsOverdue(Clock.GetUtcNow().UtcDateTime))
+                    {
+                        <span class="badge">Overdue</span>
+                    }
+                </td>
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>_TicketTable.cshtml</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```html
+@model TicketListPage
+@inject TimeProvider Clock
+
+<table>
+    <thead>
+        <tr>
+            <th>Reference</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
+            <th>Customer</th>
+            <th>Category</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
+            <th>Status</th>
+            <th>Owner</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var ticket in Model.Tickets.Items)
+        {
+            <tr>
+                <td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>
+                <td>@ticket.Subject</td>
+                <td>@ticket.Customer</td>
+                <td>@ticket.Category</td>
+                <td>@ticket.Priority</td>
+                <td>@ticket.Status</td>
+                <td>@(ticket.AssignedTo ?? "Unassigned")</td>
+                <td>@UkTime.Format(ticket.CreatedAt)</td>
+                <td>
+                    @UkTime.Format(ticket.DueAt)
+                    @if (ticket.IsOverdue(Clock.GetUtcNow().UtcDateTime))
+                    {
+                        <span class="badge">Overdue</span>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<nav class="pages" aria-label="Pages">
+    @if (Model.Tickets.Page > 1)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>
+    }
+    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>
+    @if (Model.Tickets.Page < Model.Tickets.PageCount)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>
+    }
+</nav>
+```
+
+</Box>
+
+</details>
+
+**What this code does:** `@inject` gives a view something from the container.
+
+<Box claude open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replaces the line with the reference">
+
+```html
+    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt).
+    Answer by @UkTime.Format(Model.Ticket.DueAt).
+```
+
+</Box>
+
+<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+
+```css
+
+.badge {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: white;
+  font-size: 0.85rem;
+}
+```
+
+</Box>
+
+The badge says "Overdue" in words too, because some people cannot tell red from green.
+
+<Principle name="Dependency inversion (the D in SOLID)">
+the page depends on `TimeProvider`, the *idea* of a clock, and not on the computer's own. A test can supply a clock that is stuck on a Monday.
+</Principle>
+
+The sample data has changed a lot, so replace the whole insert:
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace everything from `insert into dbo.Tickets` down to `from Numbers`">
+
+```sql
+insert into dbo.Tickets
+    (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority,
+     CreatedAt, UpdatedAt, DueAt, FirstResponseAt, ResolvedAt)
+select
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,
+    choose(N % 6 + 1,
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),
+    dateadd(hour, -7 * N, sysutcdatetime()),
+    dateadd(hour, -7 * N + 1, sysutcdatetime()),
+    dateadd(hour, -7 * N + 24, sysutcdatetime()),
+    case when N % 5 <> 0 then dateadd(hour, -7 * N + 1, sysutcdatetime()) end,
+    case when N % 5 <> 0 and N / 3 % 3 = 2 then dateadd(hour, -7 * N + 1 + N % 48, sysutcdatetime()) end
+from Numbers
+```
+
+</Box>
+
+**What this code does:** tickets without an owner have no answer, so the old ones are overdue.
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="add above the last line">
+
+```sql
+
+-- Alex pays for faster answers.
+update dbo.Users set SupportPlan = 'Premium' where Email = 'alex@example.test';
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>seed-data.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+-- Sample data for local use. Replaces everything in the database.
+set nocount on;
+
+delete from dbo.TicketHistory;
+delete from dbo.TicketComments;
+delete from dbo.Tickets;
+delete from dbo.Categories;
+delete from dbo.Users;
+
+insert into dbo.Users (Email, DisplayName, Role)
+values
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),
+    ('alex@example.test',     'Alex Morgan',  'Customer'),
+    ('priya@example.test',    'Priya Shah',   'Customer'),
+    ('tom@example.test',      'Tom Evans',    'Customer'),
+    ('grace@example.test',    'Grace Lee',    'Customer');
+
+insert into dbo.Categories (Name)
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');
+
+-- 300 tickets, spread across people, categories, statuses and the last few months.
+with Numbers as
+(
+    select 1 as N
+    union all
+    select N + 1 from Numbers where N < 300
+)
+insert into dbo.Tickets
+    (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority,
+     CreatedAt, UpdatedAt, DueAt, FirstResponseAt, ResolvedAt)
+select
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,
+    choose(N % 6 + 1,
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),
+    dateadd(hour, -7 * N, sysutcdatetime()),
+    dateadd(hour, -7 * N + 1, sysutcdatetime()),
+    dateadd(hour, -7 * N + 24, sysutcdatetime()),
+    case when N % 5 <> 0 then dateadd(hour, -7 * N + 1, sysutcdatetime()) end,
+    case when N % 5 <> 0 and N / 3 % 3 = 2 then dateadd(hour, -7 * N + 1 + N % 48, sysutcdatetime()) end
+from Numbers
+option (maxrecursion 300);
+
+-- Everybody's password is password1234. Only its hash is ever stored.
+update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';
+
+-- A reply on every ticket that somebody owns, and a private note on some of them.
+insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)
+select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt
+from dbo.Tickets
+where AssignedToId is not null
+union all
+select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt
+from dbo.Tickets
+where AssignedToId is not null and TicketId % 4 = 0;
+
+-- Alex pays for faster answers.
+update dbo.Users set SupportPlan = 'Premium' where Email = 'alex@example.test';
+go
+```
+
+</Box>
+
+</details>
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+<ItShouldPass />
+
+Start the staff app:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Sort by "Due". Old tickets without an owner should be marked as overdue.
+
+<FinishTheBranch step={12} branch="feat/response-times" message="feat: add response times" description="Closes #4" />
+
+### Remember
+
+- Put a rule where it can be tested without a database or a web page.
+- To add a required column to a table in use: add it, fill it in, then require it.

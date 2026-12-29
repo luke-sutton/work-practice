@@ -1,0 +1,31 @@
+---
+// The end of steps 7 to 23: check, commit, push, open a pull request, merge and tag.
+import { inline } from '../lib/guide'
+import Command from './Command.astro'
+import Rider from './Rider.astro'
+
+interface Props {
+  step: number; branch: string; message: string
+  description?: string          // the description of the pull request
+  alreadyCommitted?: boolean    // the step committed its work earlier, before a review
+}
+const { step, branch, message, description, alreadyCommitted } = Astro.props
+const why = description?.startsWith('Part of') ? 'The description links the pull request to that issue, which stays open.'
+  : description?.startsWith('Closes') ? 'The description closes that issue when you merge.'
+  : description?.includes('...') ? 'Replace each `...` with the number that you wrote down.' : ''
+---
+
+<p><strong>Finish the branch.</strong> {alreadyCommitted
+  ? 'You have already committed the work. If the review led to any changes, commit those too. Then check everything:'
+  : 'Check everything first:'}</p>
+<Command>make check</Command>
+{!alreadyCommitted && <Rider commit={message} />}
+<p>Then, in Rider:</p>
+<ol>
+  <li><strong>Push.</strong> Choose <strong>Git</strong>, <strong>Push</strong>, and click <strong>Push</strong>.</li>
+  <li><strong>Open a pull request.</strong> Choose <strong>Git</strong>, <strong>GitHub</strong>, <strong>Create Pull Request</strong>. Title: <code>{message}</code>.{description && <Fragment> Description: <code>{description}</code>.</Fragment>} <Fragment set:html={inline(why)} /></li>
+  <li><strong>Read every change in it,</strong> and wait for the checks on GitHub to pass. Then click <strong>Merge</strong>.</li>
+  <li><strong>Go back to <code>main</code>.</strong> Click the branch name at the top, choose <code>main</code>, and <strong>Checkout</strong>. Then choose <strong>Git</strong>, <strong>Update Project</strong>.</li>
+  <li><strong>Delete the branch.</strong> In the same menu, right-click <code>{branch}</code> and choose <strong>Delete</strong>.</li>
+  <li><strong>Add a tag.</strong> On the <strong>Log</strong> tab of the <strong>Git</strong> window, right-click the newest commit, and choose <strong>New Tag</strong>. Name it <code>step-{String(step).padStart(2, '0')}</code>.</li>
+</ol>

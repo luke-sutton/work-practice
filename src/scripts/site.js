@@ -1,0 +1,157 @@
+// What the pages do in the browser: the contents on a phone, copy buttons, steps marked as done, and search.
+const $ = (selector, root = document) => root.querySelector(selector)
+const all = (selector, root = document) => [...root.querySelectorAll(selector)]
+
+// The browser remembers which steps are done, and the last page that was open.
+const load = (key, other) => { try { return JSON.parse(localStorage.getItem(key)) ?? other } catch { return other } }
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* private window */ } }
+
+const toc = $('#toc'), menu = $('#menu'), aside = $('#aside'), content = $('#content')
+
+// ---------- progress
+
+let done = load('steps-done', [])
+if (document.body.dataset.page) save('last-page', { url: document.body.dataset.page, title: document.body.dataset.title })
+
+function showProgress() {
+  for (const element of all('[data-step]')) {
+    const step = Number(element.dataset.step), ok = done.includes(step)
+    element.classList.toggle('ok', ok)
+    if (element.matches('.done')) {
+      element.textContent = ok ? `Step ${step} is done. Undo` : `Mark step ${step} as done`
+      element.setAttribute('aria-pressed', ok)
+    }
+  }
+  for (const text of all('.count')) {
+    const steps = Number(text.dataset.steps), count = done.filter((step) => step <= steps).length
+    text.textContent = count ? `${count} of ${steps} steps done` : `${steps} steps`
+    for (const bar of all('.meter i')) bar.style.width = `${(100 * count) / steps}%`
+  }
+  const last = load('last-page', null)
+  if (last) for (const link of all('.resume')) {
+    link.href = last.url
+    link.textContent = `Carry on: ${last.title}`
+  }
+}
+
+// Marking a step also marks every step before it. Undo clears only the one step.
+function mark(step) {
+  const upTo = Array.from({ length: step }, (_, i) => i + 1)
+  done = done.includes(step) ? done.filter((other) => other !== step) : [...new Set([...done, ...upTo])]
+  save('steps-done', done)
+  showProgress()
+}
+
+// ---------- "On this page"
+
+const headings = $('#start') ? [] : all('h3[id]', content).filter((heading) => !heading.closest('details'))
+if (headings.length > 1) {
+  const title = document.createElement('p')
+  title.textContent = 'On this page'
+  aside.append(title, ...headings.map((heading) => {
+    const link = document.createElement('a')
+    link.href = `#${heading.id}`
+    link.textContent = heading.textContent
+    return link
+  }))
+  aside.hidden = false
+}
+
+function markHeading() {
+  const now = headings.findLast((heading) => heading.getBoundingClientRect().top < 140)
+  for (const link of all('a', aside)) link.classList.toggle('on', link.hash === `#${now?.id}`)
+}
+
+// ---------- links to something inside a folded part
+
+function openFolded() {
+  const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))
+  if (!target) return
+  for (let box = target.closest('details'); box; box = box.parentElement.closest('details')) box.open = true
+  target.scrollIntoView()
+}
+
+// ---------- copy buttons
+
+async function copy(button) {
+  const code = $('pre code', button.closest('.code'))
+  try {
+    await navigator.clipboard.writeText(code.textContent.replace(/\n$/, ''))
+    button.textContent = 'Copied'
+  } catch {
+    getSelection().selectAllChildren(code)
+    button.textContent = 'Selected'
+  }
+  setTimeout(() => { button.textContent = 'Copy' }, 1600)
+}
+
+// ---------- search
+
+const find = $('#find'), results = $('#results')
+let index, timer
+
+async function search() {
+  const words = find.value.trim(), text = words.toLowerCase()
+  content.hidden = text.length >= 2
+  results.hidden = text.length < 2
+  if (results.hidden) { aside.hidden = headings.length < 2; return }
+
+  index ??= fetch('/search.json').then((response) => response.json())
+  const hits = []
+  for (const { url, title, sections } of await index) {
+    for (const { id, heading, blocks } of sections) {
+      const inHeading = (heading || title).toLowerCase().includes(text)
+      const block = inHeading ? heading || title : blocks.find((block) => block.toLowerCase().includes(text))
+      if (block) hits.push({ url: id ? `${url}#${id}` : url, title: heading ? `${title} › ${heading}` : title, inHeading, block })
+    }
+  }
+  hits.sort((a, b) => b.inHeading - a.inHeading)
+
+  const title = document.createElement('h2')
+  title.textContent = hits.length ? `${hits.length} ${hits.length === 1 ? 'place mentions' : 'places mention'} “${words}”` : `Nothing mentions “${words}”`
+  results.replaceChildren(title, ...hits.slice(0, 60).map((hit) => {
+    const link = document.createElement('a'), small = document.createElement('small')
+    const at = hit.block.toLowerCase().indexOf(text)
+    link.href = hit.url
+    link.textContent = hit.title
+    small.textContent = (at > 50 ? '…' : '') + hit.block.slice(Math.max(0, at - 50), at + 110)
+    link.append(small)
+    return link
+  }))
+  aside.hidden = true
+  scrollTo(0, 0)
+}
+
+function closeSearch() {
+  find.value = ''
+  search()
+}
+
+// ---------- the contents, which slide in on a phone
+
+function closeMenu() {
+  toc.classList.remove('open')
+  menu.setAttribute('aria-expanded', 'false')
+}
+
+// ---------- listen
+
+find.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 200) })
+menu.addEventListener('click', () => menu.setAttribute('aria-expanded', toc.classList.toggle('open')))
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeMenu(); if (!results.hidden) closeSearch() } })
+document.addEventListener('scroll', markHeading, { passive: true })
+document.addEventListener('click', (event) => {
+  const { target } = event, link = target.closest('a')
+  if (target.closest('.cp')) copy(target.closest('.cp'))
+  if (target.closest('.done')) mark(Number(target.closest('.done').dataset.step))
+  if (!target.closest('#toc, #menu') || link) closeMenu()
+  // A result on the page that is already open does not load a new page, so show the page again first.
+  if (link && !results.hidden && link.pathname === location.pathname) { closeSearch(); setTimeout(openFolded) }
+})
+addEventListener('hashchange', openFolded)
+
+const here = $('[aria-current]', toc)
+if (here) toc.scrollTop = Math.max(0, here.offsetTop - toc.clientHeight / 2)
+showProgress()
+openFolded()
+markHeading()

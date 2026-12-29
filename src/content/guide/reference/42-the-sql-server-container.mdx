@@ -1,0 +1,89 @@
+---
+title: "The SQL Server container"
+description: "What it is, older containers, and repairs"
+group: "Problems and setup"
+---
+
+You set this up in [step 2](/part-1/02-create-the-database/#start-sql-server). This page explains what it is, and what to do when it misbehaves.
+
+### Four words that are easy to mix up
+
+| Word | What it is | Here |
+|---|---|---|
+| **Image** | A download, like an installer. It does nothing on its own. | Microsoft makes it, and Docker downloads it. You do not build one. |
+| **Container** | A running copy of an image. It is meant to be thrown away and made again. | `docker compose up` makes it, and `docker compose down` removes it |
+| **Volume** | A place outside the container that keeps its files | `sqlserver-data`, which holds your databases |
+| **Database** | One set of tables inside the server | `SupportDesk`, which you create in step 2 |
+
+### Why this image
+
+- **It runs directly on Apple chips**, with no translation and no special Docker settings.
+- **It is nearly the same as work.** It is the same family of engine as SQL Server, with the same SQL and stored procedures.
+- **It is a public preview**, so some things may still change.
+- **It cannot do everything.** It has no backup and restore, no SQL Server Agent jobs, no `use` to switch databases, and no full-text search on Apple chips. This guide needs none of them.
+
+### If you change the password
+
+Change it in all of these, and then [delete the container and start again](/reference/42-the-sql-server-container/#delete-it-and-start-again):
+
+| Where | From step |
+|---|---|
+| `compose.yaml`, your database connections in Rider and DataGrip, and the first line of the `Makefile` | 2 |
+| `SQLCMD` in the `Makefile` | 3 |
+| `LocalServer` in `SupportDeskFixture.cs`, and `appsettings.Development.json` in `SupportDesk.Staff` | 5 |
+| `appsettings.Development.json` in `SupportDesk.Api` | 15 |
+
+It needs at least eight characters, with three of these: capitals, small letters, numbers and symbols.
+
+### If you have an older SQL Server container
+
+Both would use port 1433, so stop the old one. Find its name in the last column, then put it in place of `old-name`:
+
+<Box run note="in any folder">
+
+```bash
+docker ps
+docker stop old-name
+```
+
+</Box>
+
+Stopping keeps its databases. **Do not delete it until you are sure that you need nothing inside it.** The Azure image cannot restore a SQL Server backup, so you could not simply move them across.
+
+If you made it with a `compose.yaml` in another folder, run `docker compose down` in that folder instead. That keeps its data too.
+
+### If it does not work
+
+| What happens | What to do |
+|---|---|
+| "container … is unhealthy", or it stops straight away | Run `docker compose logs sqlserver`, and read the last lines. A password that is too simple is a common cause. |
+| The log mentions memory | Give Docker at least 4 GB, in **Settings**, then **Resources** |
+| "port is already allocated" | Another container is using port 1433. Run `docker ps`, and stop it. |
+| You changed the password in `compose.yaml`, and cannot sign in | The volume still has the old one. Change it back, or delete the volume and start again. |
+| Something works on GitHub or at work, but not here | The image is a preview. Run `docker compose pull`, then `make up`, for the newest version. |
+
+### Delete it and start again
+
+<Box run in="support-desk">
+
+```bash
+docker compose down --volumes
+make up
+make db-reset
+```
+
+</Box>
+
+> **The first line permanently deletes every database in this container.** To delete only the app's own database, use `make db-teardown`.
+
+### Remove the project from your Mac
+
+This deletes the container and all its data. Then delete the `support-desk` folder:
+
+<Box run in="support-desk">
+
+```bash
+docker compose down --volumes
+```
+
+</Box>

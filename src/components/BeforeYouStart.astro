@@ -1,0 +1,13 @@
+---
+import Command from './Command.astro'
+
+const { step, webstorm } = Astro.props
+---
+
+<h3 id="before-you-start">Before you start</h3>
+{step === 1 && <p>Open <strong>Terminal</strong>. This step needs nothing else running.</p>}
+{step === 2 && <p>Open <strong>Rider</strong>. There is nothing to start yet, because this step sets up SQL Server.</p>}
+{step > 2 && (
+  <p>Open <strong>Rider</strong>{webstorm && step !== 17 && <Fragment> and <strong>WebStorm</strong></Fragment>}. Then start Docker and SQL Server, unless they are still running from the last step:</p>
+  <Command>make up</Command>
+)}

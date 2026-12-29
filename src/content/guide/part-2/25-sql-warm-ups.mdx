@@ -1,0 +1,382 @@
+---
+title: "SQL warm-ups"
+description: "Twenty short questions in four sets, and features from older databases"
+minutes: [70, 105]
+---
+
+Twenty short questions, in four sets of five. Each set takes 10 to 15 minutes. They are good for the start of a day, or for a task that suddenly needs SQL when you have been in Vue all week.
+
+You can do them any time after step 3, on any branch. **You need** DataGrip and SQL Server, and no apps. This is only SQL, so there is no reason to open Rider. The first time, add the same connection to DataGrip as [in step 2](/part-1/02-create-the-database/#create-an-empty-database).
+
+Begin with fresh sample data, so that your answers match:
+
+<Box run in="support-desk">
+
+```bash
+make up
+make db-reset
+```
+
+</Box>
+
+Write each query in a DataGrip console. **Say in words what one row of the answer should be before you type.** "One row for each customer" already tells you what to `group by`. Look at the solution after each set, and not after each question.
+
+### Set 1. Choose rows
+
+<Time minutes={[10, 15]} />
+
+| | Question | You should see |
+|---|---|---|
+| 1 | The name and email of everybody who is not a customer | 3 rows |
+| 2 | The reference, subject and creation time of the five newest tickets | `SD-000001` to `SD-000005` |
+| 3 | The reference and subject of every ticket that nobody owns | 60 rows |
+| 4 | Every different subject, once each | 6 rows |
+| 5 | High or urgent tickets with "charged" in the subject | 21 rows |
+
+<details>
+<summary><strong>Show the solutions to set 1</strong></summary>
+
+<Box solution>
+
+```sql
+-- 1
+select DisplayName, Email
+from dbo.Users
+where Role <> 'Customer'
+order by DisplayName;
+
+-- 2
+select top (5) Reference, Subject, CreatedAt
+from dbo.Tickets
+order by CreatedAt desc;
+
+-- 3. "= null" never matches anything, so it must be "is null".
+select Reference, Subject
+from dbo.Tickets
+where AssignedToId is null;
+
+-- 4
+select distinct Subject
+from dbo.Tickets;
+
+-- 5
+select Reference, Subject, Priority
+from dbo.Tickets
+where Subject like '%charged%' and Priority in ('High', 'Urgent');
+```
+
+</Box>
+
+</details>
+
+### Set 2. Join tables
+
+<Time minutes={[10, 15]} />
+
+| | Question | You should see |
+|---|---|---|
+| 6 | Every ticket's reference and subject, with its customer's name | 300 rows |
+| 7 | Every ticket's reference and its owner's name, or "Nobody" | 300 rows, 60 of them "Nobody" |
+| 8 | Categories that have no tickets | Feature request |
+| 9 | Each category, with its number of *new* tickets, including those with none | 20, 20, 20 and 0 |
+| 10 | Members of staff who own no tickets, using `not exists` | Maya Patel |
+
+<details>
+<summary><strong>Show the solutions to set 2</strong></summary>
+
+<Box solution>
+
+```sql
+-- 6
+select t.Reference, t.Subject, c.DisplayName as Customer
+from dbo.Tickets t
+join dbo.Users c on c.UserId = t.CustomerId;
+
+-- 7. An ordinary join would lose the 60 tickets without an owner.
+select t.Reference, coalesce(o.DisplayName, 'Nobody') as Owner
+from dbo.Tickets t
+left join dbo.Users o on o.UserId = t.AssignedToId;
+
+-- 8
+select c.Name
+from dbo.Categories c
+left join dbo.Tickets t on t.CategoryId = c.CategoryId
+where t.TicketId is null;
+
+-- 9. The status goes in "on". In "where", it would remove the category that has none.
+select c.Name, count(t.TicketId) as NewTickets
+from dbo.Categories c
+left join dbo.Tickets t on t.CategoryId = c.CategoryId and t.Status = 'New'
+group by c.CategoryId, c.Name;
+
+-- 10
+select u.DisplayName
+from dbo.Users u
+where u.Role <> 'Customer'
+  and not exists (select 1 from dbo.Tickets t where t.AssignedToId = u.UserId);
+```
+
+</Box>
+
+</details>
+
+### Set 3. Count and compare
+
+<Time minutes={[10, 15]} />
+
+| | Question | You should see |
+|---|---|---|
+| 11 | How many tickets there are in each status | 81, 80, 79 and 60 |
+| 12 | Customers with more than 10 urgent tickets | 3 rows, with 11 each |
+| 13 | For each priority, all tickets and resolved tickets, side by side | Urgent: 43 and 11 |
+| 14 | The percentage of each priority that is resolved, to one decimal place | Low: 28.6 |
+| 15 | Each priority's share of *all* tickets, as a percentage | Normal: 43.0 |
+
+<details>
+<summary><strong>Show the solutions to set 3</strong></summary>
+
+<Box solution>
+
+```sql
+-- 11
+select Status, count(*) as Tickets
+from dbo.Tickets
+group by Status
+order by Tickets desc;
+
+-- 12. "where" chooses rows before they are counted, and "having" chooses groups afterwards.
+select c.DisplayName, count(*) as UrgentTickets
+from dbo.Tickets t
+join dbo.Users c on c.UserId = t.CustomerId
+where t.Priority = 'Urgent'
+group by c.UserId, c.DisplayName
+having count(*) > 10;
+
+-- 13
+select Priority, count(*) as Total, sum(case when Status = 'Resolved' then 1 else 0 end) as Resolved
+from dbo.Tickets
+group by Priority;
+
+-- 14. 100.0 and not 100. Dividing a whole number by a whole number throws away the decimals.
+select
+    Priority,
+    cast(100.0 * sum(case when Status = 'Resolved' then 1 else 0 end) / count(*) as decimal(5, 1)) as PercentResolved
+from dbo.Tickets
+group by Priority;
+
+-- 15. "sum(count(*)) over ()" adds up the counts of all the groups.
+select
+    Priority,
+    cast(100.0 * count(*) / sum(count(*)) over () as decimal(5, 1)) as PercentOfAll
+from dbo.Tickets
+group by Priority;
+```
+
+</Box>
+
+</details>
+
+### Set 4. Harder shapes
+
+<Time minutes={[10, 15]} />
+
+| | Question | You should see |
+|---|---|---|
+| 16 | Every ticket's reference, with "Today" for urgent, "Tomorrow" for high, and "This week" for the rest | 43 say "Today" |
+| 17 | The newest ticket of *each* customer | 4 rows, `SD-000001` to `SD-000004` |
+| 18 | One row for each subject, with the references of its new, urgent tickets joined by commas | 6 rows |
+| 19 | How many tickets were raised on each of the last seven days, and today | 7 or 8 rows, with up to 4 each |
+| 20 | Give every urgent ticket without an owner to Sam, look at how many changed, then undo it | 9 changed, and still 9 without an owner |
+
+<details>
+<summary><strong>Show the solutions to set 4</strong></summary>
+
+<Box solution>
+
+```sql
+-- 16
+select
+    Reference,
+    case Priority when 'Urgent' then 'Today' when 'High' then 'Tomorrow' else 'This week' end as AnswerBy
+from dbo.Tickets;
+
+-- 17. Number each customer's tickets from the newest, then keep number 1.
+with Numbered as
+(
+    select
+        CustomerId, Reference, CreatedAt,
+        row_number() over (partition by CustomerId order by CreatedAt desc, TicketId desc) as Position
+    from dbo.Tickets
+)
+select c.DisplayName, n.Reference, n.CreatedAt
+from Numbered n
+join dbo.Users c on c.UserId = n.CustomerId
+where n.Position = 1;
+
+-- 18
+select Subject, string_agg(Reference, ', ') within group (order by TicketId) as TicketReferences
+from dbo.Tickets
+where Priority = 'Urgent' and Status = 'New'
+group by Subject;
+
+-- 19. The column itself is compared, and not cast(CreatedAt as date), so that an index can be used.
+select cast(CreatedAt as date) as Day, count(*) as Tickets
+from dbo.Tickets
+where CreatedAt >= dateadd(day, -7, cast(sysutcdatetime() as date))
+group by cast(CreatedAt as date)
+order by Day;
+
+-- 20. Run all of it together. Nothing is kept, because of the rollback.
+begin transaction;
+
+update dbo.Tickets
+set AssignedToId = (select UserId from dbo.Users where Email = 'sam@supportdesk.test')
+where AssignedToId is null and Priority = 'Urgent';
+
+select @@rowcount as Changed;
+
+rollback transaction;
+
+select count(*) as StillWithoutOwner
+from dbo.Tickets
+where AssignedToId is null and Priority = 'Urgent';
+```
+
+</Box>
+
+Number 20 is a good habit at work too. Before you run an `update` or `delete` by hand, run it inside a transaction that rolls back, and check the count.
+
+</details>
+
+### SQL you may meet in older databases
+
+<Time minutes={[30, 45]} />
+
+This project does not need the features below, but you will meet them at work. Each script cleans up after itself, so you can run it in DataGrip and leave nothing behind.
+
+**Views.** A **view** is a saved query that you read like a table. It holds no data of its own:
+
+<Box type note="in a DataGrip console">
+
+```sql
+create or alter view dbo.OpenTickets
+as
+select t.TicketId, t.Reference, t.Subject, t.Status, c.DisplayName as Customer
+from dbo.Tickets t
+join dbo.Users c on c.UserId = t.CustomerId
+where t.Status <> 'Resolved';
+go
+
+select Customer, count(*) as OpenTickets
+from dbo.OpenTickets
+group by Customer;
+go
+
+drop view if exists dbo.OpenTickets;
+```
+
+</Box>
+
+You should see four customers, with between 54 and 56 tickets each. **Use one when** many queries need the same joins, or a reporting tool should see only some columns. **Take care when** a view reads other views. The database runs all of them together, so an innocent `select` can be very slow. When one is, open the view and read what is inside.
+
+**Temporary tables.** A name that begins with `#` is a real table that only your connection can see. It disappears when the connection closes, or when the procedure that made it ends:
+
+<Box type note="in a DataGrip console">
+
+```sql
+drop table if exists #Waiting;
+
+select TicketId, CustomerId, UpdatedAt
+into #Waiting
+from dbo.Tickets
+where Status = 'Waiting';
+
+create index IX_Waiting on #Waiting (CustomerId);
+
+select c.DisplayName, count(*) as Waiting
+from #Waiting w
+join dbo.Users c on c.UserId = w.CustomerId
+group by c.DisplayName;
+
+drop table #Waiting;
+```
+
+</Box>
+
+You should see 19 to 21 for each customer. `select … into` creates the table and fills it in one go. Long procedures often work like this: collect rows, change them a few times, and return them at the end. To understand one, run it a part at a time, and look inside each `#` table on the way.
+
+There are three ways to hold rows for a moment. They look alike, and suit different sizes:
+
+| | Written as | Good for |
+|---|---|---|
+| Common table expression | `with Recent as (…)` | Making one query easier to read. It lasts for that query only. |
+| Table variable | `declare @Ids table (…)` | A few rows |
+| Temporary table | `create table #Ids (…)` | Many rows, or rows that you use several times. SQL Server counts what is in it, so it plans better. |
+
+**Table-valued parameters.** An ordinary parameter holds one value. A **table-valued parameter** holds a whole list. The list needs a type, which is created once and kept in the database:
+
+<Box type note="in a DataGrip console">
+
+```sql
+create type dbo.TicketIdList as table (TicketId int not null primary key);
+go
+
+create or alter procedure dbo.Ticket_ListByIds
+    @TicketIds dbo.TicketIdList readonly
+as
+begin
+    set nocount on;
+
+    select t.TicketId, t.Reference, t.Subject
+    from dbo.Tickets t
+    join @TicketIds ids on ids.TicketId = t.TicketId
+    order by t.TicketId;
+end
+go
+
+declare @Chosen dbo.TicketIdList;
+insert into @Chosen (TicketId) values (3), (14), (159);
+exec dbo.Ticket_ListByIds @TicketIds = @Chosen;
+go
+
+drop procedure dbo.Ticket_ListByIds;
+drop type dbo.TicketIdList;
+```
+
+</Box>
+
+You should see three tickets. `readonly` is required, because a procedure may read the list but not change it. The type must be dropped last, while nothing uses it.
+
+From C#, Dapper sends a `DataTable` with the same columns:
+
+<Box read>
+
+```csharp
+var ids = new DataTable();
+ids.Columns.Add("TicketId", typeof(int));
+foreach (var id in ticketIds)
+{
+    ids.Rows.Add(id);
+}
+
+var tickets = await connection.QueryAsync<TicketSummary>(
+    "dbo.Ticket_ListByIds",
+    new { TicketIds = ids.AsTableValuedParameter("dbo.TicketIdList") },
+    commandType: CommandType.StoredProcedure);
+```
+
+</Box>
+
+**Use one when** a page sends many rows at once, such as twenty ticked boxes. One call with twenty rows is much quicker than twenty calls. In older code, you may see the same thing done with a list of numbers in a piece of text, such as `'3,14,159'`, and `string_split`.
+
+**Others to recognise.** You do not need to write these, but it helps to know what you are looking at:
+
+| You see | What it does | Take care, because |
+|---|---|---|
+| `with (nolock)` | Reads without waiting for other people's changes | It can return rows that were never saved, or the same row twice. It does not simply mean "faster". |
+| `@@identity` | The last ID created | A trigger can change it. `scope_identity()` is safer. |
+| A **trigger** | Runs by itself when a table changes | It is easy to miss. If data changes and no code seems to do it, look here. |
+| A **cursor**, or `while` | Works on one row at a time | It is slow. One `update` can nearly always do the same. |
+| A **scalar function** in a `select` | Runs once for each row | It can make a quick query slow |
+| `raiserror` | An older `throw` | It does not stop the procedure by itself |
+| `isnull(a, b)` | Nearly the same as `coalesce(a, b)` | The answer takes the type of `a`, so a long `b` can be cut short |

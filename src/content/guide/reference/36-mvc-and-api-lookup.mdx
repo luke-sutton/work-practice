@@ -1,0 +1,109 @@
+---
+title: "MVC and API lookup"
+description: "Controllers, Razor, endpoints and status codes"
+group: "By technology"
+---
+
+### A controller
+
+| I want to… | Write |
+|---|---|
+| Show a page | `return View(model);` |
+| Go to another page after saving | `return RedirectToAction(nameof(Details), new { id });` |
+| Say that it does not exist | `return NotFound();` |
+| Show the form again, with its errors | `if (!ModelState.IsValid) return View(form);` |
+| Add an error of my own | `ModelState.AddModelError(nameof(form.Name), "…");` |
+| Accept only a form that was sent | `[HttpPost]` |
+| Allow only managers | `[Authorize(Roles = "Manager")]` |
+| Allow everybody | `[AllowAnonymous]` |
+| Send one message to the next page | `TempData["Message"] = "…";` |
+
+After a form is saved, always redirect. Otherwise, reloading the page sends the form again.
+
+### A Razor page
+
+| I want to… | Write |
+|---|---|
+| Say what data the page receives | `@model CategoryForm` |
+| Show a value, safely | `@Model.Name` |
+| Repeat | `@foreach (var row in Model.Rows) { … }` |
+| Link to an action | `<a asp-action="Edit" asp-route-id="@row.CategoryId">` |
+| A label and an input for a property | `<label asp-for="Name"></label>` and `<input asp-for="Name" />` |
+| Show the error for a property | `<span asp-validation-for="Name" class="error"></span>` |
+| Reuse a part of a page | `<partial name="_CategoryForm" />` |
+
+`Views/Categories/Edit.cshtml` belongs to the `Edit` action of `CategoriesController`. If the names do not match, the page is not found.
+
+### Check what somebody typed
+
+<Box read>
+
+```csharp
+public sealed class CategoryForm
+{
+    [Required, StringLength(100)]
+    public string Name { get; set; } = "";
+
+    [Display(Name = "Customers can choose this")]
+    public bool IsActive { get; set; } = true;
+}
+```
+
+</Box>
+
+The same attributes work on the API's request types. Check in the browser too if you like, but always check on the server, because anybody can send anything.
+
+### A minimal API
+
+| I want to… | Write |
+|---|---|
+| Answer a request for data | `app.MapGet("/api/categories", ListCategoriesAsync);` |
+| Accept something new | `tickets.MapPost("/", CreateAsync);` |
+| Take a number from the address | `tickets.MapGet("/{id:int}", GetAsync);` |
+| Share the start of an address | `var tickets = app.MapGroup("/api/tickets");` |
+| Answer with data | `TypedResults.Ok(data)` |
+| Answer with nothing | `TypedResults.NoContent()` |
+| Know who is asking | A `ClaimsPrincipal user` parameter, and `user.GetUserId()` |
+
+Never take the customer's ID from the address or the body. Take it from the session.
+
+### Status codes
+
+| Code | Meaning here |
+|---|---|
+| 200, 201, 204 | It worked: with data, with something new, or with nothing to say |
+| 400 | The request is wrong. The reasons are in the body. |
+| 401 | Nobody is signed in |
+| 403 | Signed in, but not allowed |
+| 404 | It does not exist, or it is not yours |
+| 409 | Somebody else changed it first |
+| 429 | Too many attempts |
+| 500 | A bug. Look in the API's terminal. |
+
+### Give a class what it needs
+
+Register it in `Program.cs`, then ask for it in a constructor. "Unable to resolve service" means that the first half is missing.
+
+| Lifetime | One object for… | Use it for |
+|---|---|---|
+| `AddSingleton` | The whole app | Things that everybody can safely share, such as `SqlConnectionFactory` |
+| `AddScoped` | One web request | Repositories and services |
+| `AddTransient` | Each time it is asked for | Small helpers that hold no data |
+
+A singleton must never hold a scoped object.
+
+### The order in Program.cs
+
+The order of the `app.Use…` lines matters, because each request goes through them from top to bottom:
+
+<Box read>
+
+```csharp
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication(); // who are you?
+app.UseAuthorization();  // are you allowed?
+app.MapControllerRoute("default", "{controller=Tickets}/{action=Index}/{id?}");
+```
+
+</Box>

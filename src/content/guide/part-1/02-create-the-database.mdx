@@ -1,0 +1,264 @@
+---
+title: "Create the database"
+stage: 1
+minutes: [30, 45]
+goal: "an empty database, and a small program that will create its tables."
+why: "the apps need data to show, so the database comes first."
+leaveOutOfGit: "`bin` and `obj`, which the build creates. They are already ignored."
+---
+
+### Start SQL Server
+
+SQL Server runs in Docker, so you do not install it. This file describes it:
+
+<Box copy create="compose.yaml">
+
+```yaml
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/azure-sql-db-server:latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: Practice-Pass1
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "select 1"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  sqlserver-data:
+```
+
+</Box>
+
+**What this code does**
+
+- `image` is Microsoft's Azure SQL Database, which runs directly on Apple chips. It all stays on your Mac.
+- `MSSQL_SA_PASSWORD` is the password for the main account, `sa`. It only protects this practice server, so it can go in Git. A real password never should.
+- `ports` lets your apps connect, on port 1433.
+- `volumes` keeps your data when the container is removed.
+- `healthcheck` tells Docker when SQL Server is ready to use.
+
+> **Do you already have a SQL Server container?** [Stop it first](/reference/42-the-sql-server-container/#if-you-have-an-older-sql-server-container), because both use port 1433.
+
+<Box run in="support-desk">
+
+```bash
+docker desktop start
+docker compose up -d --wait
+```
+
+</Box>
+
+The first time, this downloads a large file. It has worked when it says `Healthy`.
+
+### Create an empty database
+
+Rider has the same database tools as DataGrip, so you do not need to open another program.
+
+1. In Rider, choose **View**, **Tool Windows**, **Database**.
+2. Click **+**, then **Data Source**, and choose **Azure SQL Database**. Do not choose Microsoft SQL Server, because the container runs the Azure version.
+3. Choose **User & Password**, and fill in these boxes:
+
+| Box | Type this |
+|---|---|
+| Host | `localhost` |
+| Port | `1433` |
+| User | `sa` |
+| Password | `Practice-Pass1` |
+| Database | `master` |
+
+4. On the **Advanced** tab, set `trustServerCertificate` to `true`. The container makes its own certificate, and Rider refuses it otherwise. Only do this for a database on your own Mac.
+5. If Rider offers to download a driver, accept. Click **Test Connection**, and then **OK**.
+
+`master` is always there. Use it to create your own. Right-click the connection, choose **New**, **Query Console**, and run this:
+
+<Box sql>
+
+```sql
+create database SupportDesk;
+```
+
+</Box>
+
+Now right-click the connection, choose **Properties**, and change its database to `SupportDesk`. You will use that one from now on.
+
+If Rider says **Inconsistent language** above a SQL file, click **Use Azure SQL Database**.
+
+### Create the program that builds the tables
+
+You will write your tables as SQL files. The same files have to run on every copy of the database: yours, the one for the tests, and one day a live one.
+
+A small program does that for you. It uses **DbUp**, a package that remembers which files each database has already had, and runs only the new ones.
+
+<Box run in="support-desk">
+
+```bash
+dotnet new sln -n SupportDesk
+dotnet new console -n SupportDesk.Database
+dotnet sln add SupportDesk.Database
+dotnet add SupportDesk.Database package dbup-sqlserver
+dotnet add SupportDesk.Database package System.Security.Cryptography.Pkcs
+```
+
+</Box>
+
+1. Creates the **solution**, `SupportDesk.slnx`. It is a list of projects, so that they open and build together. The web apps will join it later.
+2. Creates the **project**, `SupportDesk.Database`. A `console` app is the simplest kind of program: it starts, does its job and stops.
+3. Adds the project to the solution.
+4. Adds DbUp to the project.
+5. Adds a newer version of a package that DbUp uses, because the one that it asks for has a security problem.
+
+Open `SupportDesk.slnx` in Rider. To see files outside the projects, such as `docs`, change the panel on the left from **Solution** to **File System**.
+
+This is where the program starts:
+
+<Box copy open="SupportDesk.Database/Program.cs" fromTemplate note="replace everything in the file">
+
+```csharp
+using SupportDesk.Database;
+
+var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__SupportDesk")
+    ?? throw new InvalidOperationException("Set ConnectionStrings__SupportDesk before running migrations.");
+
+DatabaseMigrator.Migrate(connectionString);
+```
+
+</Box>
+
+**What this code does:** reads the **connection string**, which says where the database is and how to sign in. Then it runs your SQL files, with the class below.
+
+<Principle name="Fail fast">
+if the setting is missing, the program stops at once and says so. That is much easier to fix than a strange error later.
+</Principle>
+
+<Box copy create="SupportDesk.Database/DatabaseMigrator.cs">
+
+```csharp
+using System.Reflection;
+using DbUp;
+using DbUp.Engine;
+using DbUp.Helpers;
+
+namespace SupportDesk.Database;
+
+public static class DatabaseMigrator
+{
+    public static void Migrate(string connectionString)
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+
+        // Tables: each script runs once, and DbUp remembers which ones have run.
+        Check(DeployChanges.To.SqlDatabase(connectionString)
+            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".Migrations."))
+            .WithTransactionPerScript()
+            .LogToConsole()
+            .Build()
+            .PerformUpgrade());
+
+        // Stored procedures: every script runs every time.
+        Check(DeployChanges.To.SqlDatabase(connectionString)
+            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".StoredProcedures."))
+            .JournalTo(new NullJournal())
+            .WithTransactionPerScript()
+            .LogToConsole()
+            .Build()
+            .PerformUpgrade());
+    }
+
+    private static void Check(DatabaseUpgradeResult result)
+    {
+        if (!result.Successful)
+        {
+            throw new InvalidOperationException("Database migration failed.", result.Error);
+        }
+    }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- Files in a folder called `Migrations` change tables. Each one runs **once**, because creating a table twice would fail.
+- Files in a folder called `StoredProcedures` run **every time**, because a procedure holds no data and is safe to replace. `NullJournal` tells DbUp not to remember them.
+- `Check` stops the program if a file fails.
+
+<Pattern name="Builder">
+`DeployChanges.To.….Build()` sets up something complicated, one step at a time. You will see it again in the web apps, as `WebApplication.CreateBuilder`.
+</Pattern>
+
+<Pattern name="Null object">
+`NullJournal` is a journal that does nothing. DbUp can use it like any other, so it needs no special case for "no journal".
+</Pattern>
+
+<Box copy open="SupportDesk.Database/SupportDesk.Database.csproj" fromTemplate note="add above the last line, `</Project>`">
+
+```xml
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations/*.sql;StoredProcedures/*.sql" />
+  </ItemGroup>
+```
+
+</Box>
+
+**What this code does:** packs your SQL files into the program.
+
+### Give the commands short names
+
+A `Makefile` gives long commands short names:
+
+<Box copy create="Makefile" note="indent with tabs, not spaces">
+
+```makefile
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
+
+.PHONY: up down migrate
+
+up:
+	docker info > /dev/null 2>&1 || docker desktop start
+	docker compose up -d --wait
+
+down:
+	docker compose down
+	test -n "$$(docker ps -q)" || docker desktop stop
+
+migrate:
+	dotnet run --project SupportDesk.Database
+```
+
+</Box>
+
+- `make up` starts Docker if it is not running, and then SQL Server.
+- `make down` stops SQL Server, and keeps your data. It stops Docker too, unless another project is using it.
+- `make migrate` runs your program. The first line of the file gives it the connection string.
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+It should say that no new scripts need to be executed. That is right, because you have not written any yet. It proves that everything is connected.
+
+If it says "missing separator", copy the file again with the **Copy** button, so that it keeps its tabs.
+
+<Rider push="feat: add SQL Server and a program for database changes" />
+
+**Commit and Push** is behind the arrow beside **Commit**. It also sends your commits to GitHub.
+
+<Rider tag="step-02" />
+
+### Remember
+
+- A **solution** is a list of projects. A **project** is one program.
+- `SupportDesk.Database` runs your SQL files. The web apps do not use it.
+- Table files run once. Procedure files run every time.
