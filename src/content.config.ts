@@ -17,6 +17,8 @@ const guide = defineCollection({
     goal: z.string().optional(),
     why: z.string().optional(),
     leaveOutOfGit: z.string().optional(),
+    before: z.string().optional(),                 // replaces the usual "Before you start", for steps before SQL Server is running
+    noSqlServer: z.boolean().default(false),       // SQL Server is not set up at the end of this step
     webstorm: z.boolean().default(false),          // the step uses WebStorm
     claude: z.boolean().default(false),            // the step asks Claude for something
     apps: z.array(z.enum(['staff', 'api', 'customer'])).default([]),   // the apps that are still running at the end

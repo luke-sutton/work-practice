@@ -32,7 +32,7 @@ const { data, number, part } = page
 const { Content } = await render(page)
 const isStep = part === 'part-1'
 const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
-  : part === 'part-2' ? (number === 25 ? 'Needs steps 1 to 3' : 'Needs the finished project') : ''
+  : part === 'part-2' ? (page.id.endsWith('sql-warm-ups') ? 'Needs steps 1 to 8' : 'Needs the finished project') : ''
 ---
 
 <Site title={data.title} part={part} page={page}>
@@ -46,11 +46,11 @@ const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
         <p><strong>Goal:</strong> <Fragment set:html={inline(data.goal)} /></p>
         <p><strong>Why now:</strong> <Fragment set:html={inline(data.why)} /></p>
         <FilesInThisStep text={page.body} leaveOutOfGit={data.leaveOutOfGit} />
-        <BeforeYouStart step={number} webstorm={data.webstorm} />
+        <BeforeYouStart before={data.before} webstorm={data.webstorm} createsVueApp={page.id.endsWith('create-the-vue-app')} />
       </Fragment>
     )}
     <Content components={components} />
-    {isStep && <WhenYouFinish step={number} webstorm={data.webstorm} claude={data.claude} apps={data.apps} />}
+    {isStep && <WhenYouFinish step={number} last={number === steps} noSqlServer={data.noSqlServer} webstorm={data.webstorm} claude={data.claude} apps={data.apps} />}
     <div class="foot">
       {isStep && <button type="button" class="done" data-step={number}>Mark step {number} as done</button>}
       <nav>

@@ -1,0 +1,200 @@
+---
+title: "Add sample data you can rebuild"
+stage: 1
+minutes: [20, 30]
+goal: "300 realistic tickets, and one command that rebuilds your local database from nothing."
+why: "empty tables are hard to build pages for. And while you learn, you will often want to throw the database away and start again."
+---
+
+### Make the database easy to rebuild
+
+**What you build:** two SQL files that create and delete your local database.
+
+**Why:** they go in a folder called `Local`, because they are only for your own Mac. A live database is never deleted.
+
+**1. Create a file called `create-database.sql`** in a new folder, `Local`:
+
+<Box type create="SupportDesk.Database/Local/create-database.sql" newFolder>
+
+```sql
+create database SupportDesk;
+go
+```
+
+</Box>
+
+`go` tells the tool to run everything above it, before it carries on.
+
+**2. Create a file called `teardown-database.sql`:**
+
+<Box copy create="SupportDesk.Database/Local/teardown-database.sql">
+
+```sql
+-- Permanently deletes the local database and everything in it.
+
+drop database if exists SupportDesk;
+go
+```
+
+</Box>
+
+`--` starts a comment, which SQL Server ignores.
+
+### Write the sample data
+
+**What you build:** a file called `seed-data.sql`, with seven people, four categories and 300 tickets.
+
+**Why:** realistic data shows problems that three rows would hide, such as a slow page or a long name.
+
+**1. Create a file called `seed-data.sql`:**
+
+<Box copy create="SupportDesk.Database/Local/seed-data.sql">
+
+```sql
+-- Sample data for local use. Replaces everything in the database.
+set nocount on;
+
+delete from dbo.Tickets;
+delete from dbo.Categories;
+delete from dbo.Users;
+
+insert into dbo.Users (Email, DisplayName, Role)
+values
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),
+    ('alex@example.test',     'Alex Morgan',  'Customer'),
+    ('priya@example.test',    'Priya Shah',   'Customer'),
+    ('tom@example.test',      'Tom Evans',    'Customer'),
+    ('grace@example.test',    'Grace Lee',    'Customer');
+
+insert into dbo.Categories (Name)
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');
+
+-- 300 tickets, spread across people, categories, statuses and the last few months.
+with Numbers as
+(
+    select 1 as N
+    union all
+    select N + 1 from Numbers where N < 300
+)
+insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)
+select
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,
+    choose(N % 6 + 1,
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),
+    dateadd(hour, -7 * N, sysutcdatetime()),
+    dateadd(hour, -7 * N + 1, sysutcdatetime())
+from Numbers
+option (maxrecursion 300);
+go
+```
+
+</Box>
+
+**What this code does**
+
+- The `delete` lines empty the tables first, children before parents, so that the foreign keys allow it.
+- `Numbers` is a **common table expression** (CTE), a named query that you can use in the next statement. This one counts from 1 to 300.
+- `N % 4` and `choose` spread the tickets evenly between customers.
+- No ticket uses "Feature request". An empty category is a good test for a report later.
+
+### Give the commands short names
+
+**What you build:** four more `make` commands, and one that runs them all: `make db-reset`.
+
+**Why:** rebuilding takes four commands, in the right order. One name makes it safe to do often.
+
+**1. Add these to the end of the `Makefile`:**
+
+<Box copy open="Makefile" note="add to the end. Indent with tabs, not spaces">
+
+```makefile
+
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1
+LOCAL = SupportDesk.Database/Local
+
+.PHONY: db-create db-seed db-teardown db-reset
+
+db-create:
+	$(SQLCMD) < $(LOCAL)/create-database.sql
+
+db-seed:
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql
+
+db-teardown:
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql
+
+db-reset: db-teardown db-create migrate db-seed
+```
+
+</Box>
+
+- `SQLCMD` runs Microsoft's command-line tool inside the container.
+- `LOCAL` is the folder with the three files.
+- `db-reset: db-teardown db-create migrate db-seed` runs those four targets, in order.
+
+**2. Rebuild the database:**
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+**3. Look at the data.** Refresh the **Database** window in Rider, and open the `Tickets` table. There are 300 rows.
+
+**This command deletes your local data and starts again,** so use it whenever something goes wrong.
+
+If it says that the database is **in use**, stop any app that is running, disconnect in the **Database** window, and run it again.
+
+### Write down how to run it
+
+**What you build:** a `README.md`, the first file that anyone opens.
+
+**Why:** you, or a new colleague, should be able to start the project without reading the guide.
+
+**1. Create a file called `README.md`** in the main folder:
+
+<Box type create="README.md">
+
+```markdown
+# Support desk
+
+`docs/SPEC.md` says what it does.
+
+## Start
+1. `make up` starts Docker and SQL Server, and waits until they are ready
+2. `make migrate` brings the database up to date
+
+## Database
+- `make db-reset` deletes the local database, creates it and adds sample data
+- `make db-teardown` deletes it
+
+## Apps
+| App | Folder | Command | Address |
+|---|---|---|---|
+```
+
+</Box>
+
+The table is empty for now. Each app gets a line when you build it.
+
+<Rider push="feat: add sample data and a way to rebuild the database" />
+
+<Rider tag="step-08" />
+
+### Remember
+
+- Make the local database easy to throw away and rebuild.
+- `make db-reset` deletes your local data, so it is only for your Mac.

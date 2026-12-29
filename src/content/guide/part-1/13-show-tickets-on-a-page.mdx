@@ -1,0 +1,869 @@
+---
+title: "Show tickets on a page"
+stage: 2
+minutes: [75, 105]
+goal: "a page in the staff app that lists the newest tickets, with tests that check it."
+why: "the procedure from step 9 already returns the tickets. This step carries them through C# to a page that people can see."
+---
+
+This step builds one feature through every layer, from the test to the page. You will create these, in this order:
+
+| Part | What it is | Its job |
+|---|---|---|
+| `TicketListTests` | Tests | Say what the page must show |
+| `TicketSummary` | A record | Holds one row of the list |
+| `SqlConnectionFactory` | A small class | Opens connections to the database |
+| `TicketRepository` | A class | Calls the procedure |
+| `TicketsController` | A controller | Answers the request for `/Tickets` |
+| `Index.cshtml` | A view | Turns the list into HTML |
+
+### Remove the template's sample pages
+
+**What you build:** nothing. You delete what the template added.
+
+**Why:** the samples would get in the way, and they use Bootstrap, which this project does not. You will write ordinary CSS in step 14.
+
+**1. Delete the sample controller, model and pages.** `rm` does not use the Bin, so check the names first:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+rm Controllers/HomeController.cs Models/ErrorViewModel.cs
+rm -r Views/Home Views/Shared/_ValidationScriptsPartial.cshtml Views/Shared/_Layout.cshtml.css wwwroot/lib
+```
+
+</Box>
+
+`wwwroot/lib` is Bootstrap and jQuery. The app does not build again until you have written its page and views, at the end of this step.
+
+### Let the tests start the staff app
+
+**What you build:** a reference from the tests to the staff app, and the package that runs a web app inside a test.
+
+**Why:** the tests will ask the app for a real page, as a browser would. To do that, they must be able to start it.
+
+**1. Add the reference and the package:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet add SupportDesk.Tests reference SupportDesk.Staff
+dotnet add SupportDesk.Tests package Microsoft.AspNetCore.Mvc.Testing
+```
+
+</Box>
+
+`Mvc.Testing` runs your web app inside the tests, without a real web server.
+
+### Write the tests
+
+**What you build:** a test class called `TicketListTests`, with three tests.
+
+**Why:** before writing the page, decide what "working" means. The list must show names, and not ID numbers. It must include tickets that nobody owns yet. And a subject that contains a script must not run as one.
+
+**1. Create a class called `TicketListTests`** with the first test. It adds a customer, an agent and a ticket, asks the app for `/Tickets`, and checks that the names are on the page:
+
+<Box type create="SupportDesk.Tests/TicketListTests.cs">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class TicketListTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task The_list_shows_tickets_with_names_and_not_ids()
+    {
+        var customer = await fixture.AddUserAsync("Nadia Customer");
+        var agent = await fixture.AddUserAsync("Oscar Agent", "Agent");
+        await fixture.AddTicketAsync("Printer on fire", customer, assignedToId: agent);
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+
+        Assert.Contains("Printer on fire", html);
+        Assert.Contains("Nadia Customer", html);
+        Assert.Contains("Oscar Agent", html);
+    }
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `AddTicketAsync("Printer on fire", customer, assignedToId: agent)` gives the first two values in order, and then **names** the one it wants. That skips `categoryId`, which keeps its default.
+- `fixture.Staff` is the staff app, running inside the tests. You add it to the fixture below.
+- `CreateClient()` gives you an `HttpClient`, which sends requests as a browser would.
+- `GetStringAsync("/Tickets")` asks for the page, and returns its HTML as text.
+- `Assert.Contains(text, html)` fails if the text is not somewhere in the HTML.
+
+**2. Add a test for a ticket that nobody owns.** The procedure in step 9 used a `left join` for the owner, so that these tickets are not lost. This test protects it:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class, below the first test">
+
+```csharp
+
+    [Fact]
+    public async Task Unassigned_tickets_are_listed_too()
+    {
+        await fixture.AddTicketAsync("Nobody owns this yet");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+
+        Assert.Contains("Nobody owns this yet", html);
+    }
+```
+
+</Box>
+
+**3. Add a test for a subject that contains a script:**
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class, below the second test">
+
+```csharp
+
+    [Fact]
+    public async Task A_script_in_a_subject_is_shown_as_text()
+    {
+        await fixture.AddTicketAsync("<script>alert(1)</script>");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+
+        Assert.DoesNotContain("<script>alert(1)</script>", html);
+    }
+```
+
+</Box>
+
+`Assert.DoesNotContain` fails if the text *is* there. A safe page shows the subject as harmless text, which looks different in the HTML. The note on cross-site scripting below explains why.
+
+### Start the app inside the tests
+
+**What you build:** a property called `Staff` on the fixture, which starts the staff app once for all the tests.
+
+**Why:** starting an app takes a moment. Doing it once, in the fixture, keeps the tests fast.
+
+**How would you know how to do this?** Search Microsoft's documentation for "integration tests in ASP.NET Core". It shows `WebApplicationFactory`, which starts an app inside the tests.
+
+**1. Add the `using` lines** at the top of the fixture:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add to the top, with the other `using` lines">
+
+```csharp
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using SupportDesk.Staff.Controllers;
+```
+
+</Box>
+
+**2. Add a property called `Staff`** below `ConnectionString`:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below `ConnectionString`">
+
+```csharp
+
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;
+```
+
+</Box>
+
+- `WebApplicationFactory<TicketsController>` starts the app that contains `TicketsController`. It needs a type from the app to find it, and you write that controller below.
+- `private set` means that only the fixture can give it a value.
+- `= null!` tells C# "this is empty now, but it will be set before anyone uses it". `InitializeAsync` sets it.
+
+**3. Start the app at the end of `InitializeAsync`,** after the database is ready:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add to the end of `InitializeAsync`, below `DatabaseMigrator.Migrate`">
+
+```csharp
+
+        Staff = new WebApplicationFactory<TicketsController>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);
+        });
+        Staff.StartServer(); // now, because the tests will all ask for it at once
+```
+
+</Box>
+
+- `builder => { … }` is a **lambda**: a small method without a name, passed to another method. Here, it changes the app's settings before it starts.
+- `UseEnvironment("Testing")` tells the app that it is running in a test, and not on your Mac for real.
+- `UseSetting` points the app at the test database, and not at yours.
+- `// …` is a **comment**. C# ignores it. It explains *why*, for the next person.
+
+**4. Stop the app after the last test.** Replace `DisposeAsync`:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `DisposeAsync`">
+
+```csharp
+    public async ValueTask DisposeAsync()
+    {
+        if (Staff is not null) await Staff.DisposeAsync();
+    }
+```
+
+</Box>
+
+`is not null` checks that the app was started. If the database could not be created, it never was.
+
+<details>
+<summary><strong>Compare: the finished <code>SupportDeskFixture.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Dapper;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Database;
+using SupportDesk.Staff.Controllers;
+
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]
+
+namespace SupportDesk.Tests;
+
+public sealed class SupportDeskFixture : IAsyncLifetime
+{
+    private const string LocalServer =
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";
+
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;
+
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";
+
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        await using (var server = new SqlConnection($"{Server};Database=master"))
+        {
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");
+            await server.ExecuteAsync("create database SupportDeskTests");
+        }
+
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        Staff = new WebApplicationFactory<TicketsController>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);
+        });
+        Staff.StartServer(); // now, because the tests will all ask for it at once
+    }
+
+    public Task<int> AddUserAsync(string name = "Test Customer", string role = "Customer") =>
+        InsertAsync(
+            "insert into dbo.Users (Email, DisplayName, Role) values (@email, @name, @role)",
+            new { email = $"{Guid.NewGuid():N}@example.test", name, role });
+
+    public Task<int> AddCategoryAsync() =>
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });
+
+    public async Task<int> AddTicketAsync(
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>
+        await InsertAsync(
+            """
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt)
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt)
+            """,
+            new
+            {
+                customerId = customerId ?? await AddUserAsync(),
+                categoryId = categoryId ?? await AddCategoryAsync(),
+                assignedToId,
+                subject,
+                status,
+                priority,
+                createdAt = createdAt ?? DateTime.UtcNow,
+            });
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Staff is not null) await Staff.DisposeAsync();
+    }
+
+    private async Task<int> InsertAsync(string sql, object values)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);
+    }
+}
+```
+
+</Box>
+
+</details>
+
+### See the tests fail
+
+<Box run in="support-desk">
+
+```bash
+dotnet test
+```
+
+</Box>
+
+The tests do not compile, because `TicketsController` and the views do not exist yet. That counts as failing. The rest of this step makes them pass.
+
+### Describe a ticket in C#
+
+**What you build:** two **enums** and a **record** called `TicketSummary`, which holds one row of the list.
+
+**Why:** Dapper needs a C# type to put each row into. Its properties have the same names as the procedure's columns, so Dapper can match them.
+
+**1. Create a file called `TicketSummary.cs`** in a new folder, `Tickets`, with the two lists of choices:
+
+<Box type create="SupportDesk.Core/Tickets/TicketSummary.cs" newFolder>
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public enum TicketStatus { New, InProgress, Waiting, Resolved }
+
+public enum TicketPriority { Low, Normal, High, Urgent }
+```
+
+</Box>
+
+An **enum** is a fixed list of choices. A status in C# can only be one of these four, so a misspelt one does not compile. Dapper turns the text `"New"` from the database into `TicketStatus.New`.
+
+**2. Add a record called `TicketSummary`** below the enums:
+
+<Box type open="SupportDesk.Core/Tickets/TicketSummary.cs" note="add below the enums">
+
+```csharp
+
+public sealed record TicketSummary
+{
+    public required int TicketId { get; init; }
+    public required string Reference { get; init; }
+    public required string Subject { get; init; }
+    public required TicketStatus Status { get; init; }
+    public required TicketPriority Priority { get; init; }
+    public required string Category { get; init; }
+    public required string Customer { get; init; }
+    public string? AssignedTo { get; init; }
+    public required DateTime CreatedAt { get; init; }
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- A **record** is a class for holding data.
+- `required` means that whoever creates one must give this value.
+- `{ get; init; }` means the value is set once, when the object is created, and never changes.
+- `string?` says that the value may be null. `AssignedTo` is null when nobody owns the ticket.
+
+<Principle name="Immutability">
+an object that cannot change is safe to pass around, because nothing can alter it behind your back.
+</Principle>
+
+### Open connections in one place
+
+**What you build:** a class called `SqlConnectionFactory`, which creates a connection to the database.
+
+**Why:** many classes will need a connection, and only one should know the connection string.
+
+**1. Create a class called `SqlConnectionFactory`** in a new folder, `Data`:
+
+<Box type create="SupportDesk.Core/Data/SqlConnectionFactory.cs" newFolder>
+
+```csharp
+using Microsoft.Data.SqlClient;
+
+namespace SupportDesk.Core.Data;
+
+public sealed class SqlConnectionFactory(string connectionString)
+{
+    public SqlConnection Create() => new(connectionString);
+}
+```
+
+</Box>
+
+- The primary constructor takes the connection string, and keeps it.
+- `Create()` returns a new connection each time. `new(connectionString)` is short for `new SqlConnection(connectionString)`, because C# already knows the type.
+
+<Pattern name="Factory">
+One class knows how to create something, so nobody else has to. Only this one knows the connection string. **Use it when** creating something needs knowledge that the caller should not have.
+</Pattern>
+
+### Call the procedure
+
+**What you build:** a class called `TicketRepository`, with a method called `SearchAsync` that calls `dbo.Ticket_Search`.
+
+**Why:** the rest of the app should never mention a procedure. If one changes, you change one class.
+
+**1. Create a class called `TicketRepository`.** It asks for the factory in its constructor:
+
+<Box type create="SupportDesk.Core/Tickets/TicketRepository.cs">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+}
+```
+
+</Box>
+
+**2. Add a method called `SearchAsync`** that calls the procedure, and returns the rows as `TicketSummary` objects. Put it inside the class:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add inside the class">
+
+```csharp
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_Search", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return tickets.AsList();
+    }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `IReadOnlyList<TicketSummary>` is a list that the caller can read, and cannot change.
+- `CancellationToken ct` lets the app stop the query if the visitor closes the page. Pass it on to everything slow.
+- `QueryAsync<TicketSummary>` runs the procedure, and turns each row into a `TicketSummary` by matching the names.
+- `CommandDefinition` groups what Dapper needs: the procedure's name, that it *is* a procedure, and the token.
+- `AsList()` gives back the rows as a list.
+- `async` and `await` also let the app serve other people while it waits for the database.
+
+**Why type this yourself:** every database call in the project follows this pattern.
+
+<Pattern name="Repository">
+All the database calls about tickets live in one class, and the rest of the app never mentions a procedure. **Use it when** you write your own SQL.
+</Pattern>
+
+### Answer the request for the page
+
+**What you build:** a **controller** called `TicketsController`, with an **action** called `Index`.
+
+**Why:** when a browser asks for `/Tickets`, ASP.NET Core looks for a controller called `Tickets` and runs its `Index` method. A method that answers a request is called an **action**.
+
+**1. Create a class called `TicketsController`** in the `Controllers` folder. It asks for the repository, and passes the tickets to a view:
+
+<Box type create="SupportDesk.Staff/Controllers/TicketsController.cs">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Controllers;
+
+public class TicketsController(TicketRepository tickets) : Controller
+{
+    public async Task<IActionResult> Index(CancellationToken ct) => View(await tickets.SearchAsync(ct));
+}
+```
+
+</Box>
+
+- The name must end in `Controller`. The part before it, `Tickets`, is the address.
+- `IActionResult` is whatever the action sends back: here, a page.
+- `View(…)` finds `Views/Tickets/Index.cshtml`, and gives it the list.
+- ASP.NET Core supplies `ct`, and cancels it when the visitor leaves.
+
+<Pattern name="Model-View-Controller">
+The **controller** handles the request, the **model** holds the data, and the **view** makes the HTML. **Use it when** the server makes the pages.
+</Pattern>
+
+<Principle name="Inheritance">
+`: Controller` means that your class receives everything that `Controller` can do, such as `View` and `NotFound`.
+</Principle>
+
+<Pattern name="Dependency injection">
+The controller asks for a `TicketRepository` in its constructor, and ASP.NET Core supplies one. The controller does not know how it is made. **Use it when** a class needs a database, a clock, email or anything else outside itself.
+</Pattern>
+
+### Tell the app how to make each part
+
+**What you build:** a few changes to the template's `Program.cs`, which sets up the app when it starts.
+
+**Why:** ASP.NET Core can only supply a `TicketRepository` if you tell it how to make one. `Program.cs` is where an app lists what it can supply, and how it handles each request. The template's version is nearly right, so you change only what this app needs.
+
+Open `SupportDesk.Staff/Program.cs`, and read it first. Above `builder.Build()` is a list of what the app can supply. Below it is how each request is handled, in order.
+
+**1. Delete the template's comments.** They are the lines that start with `//`. They explain the template, and change nothing.
+
+**2. Add the `using` lines** at the top of the file, for the classes that you wrote in `Core`:
+
+<Box type open="SupportDesk.Staff/Program.cs" fromTemplate note="add at the top of the file">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+```
+
+</Box>
+
+**3. Read the connection string.** Add this below the line that creates `builder`:
+
+<Box type open="SupportDesk.Staff/Program.cs" note="add below `var builder = WebApplication.CreateBuilder(args);`">
+
+```csharp
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+```
+
+</Box>
+
+- `WebApplication.CreateBuilder(args)`, already in the template, reads the settings from `appsettings.json` and the environment.
+- `GetConnectionString("SupportDesk")` reads one of them. `?? throw …` stops the app at once, with a clear message, if it is missing.
+
+**4. Tell the app how to make the factory and the repository.** Add these above `builder.Services.AddControllersWithViews();`:
+
+<Box type open="SupportDesk.Staff/Program.cs" note="add above `builder.Services.AddControllersWithViews();`">
+
+```csharp
+
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
+builder.Services.AddScoped<TicketRepository>();
+```
+
+</Box>
+
+- `AddSingleton` gives the app one object to share for its whole life. The factory holds only the connection string, so one is enough.
+- `AddScoped<TicketRepository>()` creates a new repository for each request. ASP.NET Core sees that it needs a `SqlConnectionFactory`, and passes in the shared one.
+- `AddControllersWithViews`, already in the template, turns on controllers and views.
+
+**5. Send errors to your error page.** The template points to `/Home/Error`, which you deleted. Change that line:
+
+<Box type open="SupportDesk.Staff/Program.cs" note="change the line with `UseExceptionHandler`">
+
+```csharp
+    app.UseExceptionHandler("/Error");
+```
+
+</Box>
+
+This line is inside `if (!app.Environment.IsDevelopment())`, so it is used only when the app is not on your Mac. On your Mac, you want to see the full error.
+
+**6. Insist on HTTPS only outside your Mac.** Move the line `app.UseHttpsRedirection();` up, into the same block, below `app.UseHsts();`. The block now looks like this:
+
+<Box type open="SupportDesk.Staff/Program.cs" note="the `if` block, after you move the line">
+
+```csharp
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+```
+
+</Box>
+
+The app on your Mac, and in the tests, uses plain `http`. Outside the block, every request would be sent to an `https` address that does not exist there.
+
+**7. Make the ticket list the home page.** In `MapControllerRoute`, change `Home` to `Tickets`:
+
+<Box type open="SupportDesk.Staff/Program.cs" note="in `MapControllerRoute`, change `Home` to `Tickets`">
+
+```csharp
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")
+```
+
+</Box>
+
+The route turns an address into a controller and an action. `controller=Tickets` means that `/` on its own goes to `TicketsController.Index`.
+
+<details>
+<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
+builder.Services.AddScoped<TicketRepository>();
+builder.Services.AddControllersWithViews();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseRouting();
+
+app.UseAuthorization();
+
+app.MapStaticAssets();
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")
+    .WithStaticAssets();
+
+app.Run();
+```
+
+</Box>
+
+</details>
+
+<Pattern name="Singleton">
+Everybody shares one object. Here, it is the `SqlConnectionFactory`. **Use it when** the object holds nothing that belongs to one user.
+</Pattern>
+
+<Pattern name="Chain of responsibility">
+A request passes through each `app.Use…` line in turn, and each one can handle it or pass it on. This is called **middleware**, and the order matters. **Use it when** several steps apply to every request.
+</Pattern>
+
+### Add a page for errors
+
+**What you build:** a controller called `ErrorController`, for the address that `UseExceptionHandler` uses.
+
+**Why:** when something goes wrong, the visitor should see an apology, and not the details of your code.
+
+**1. Create a class called `ErrorController`:**
+
+<Box type create="SupportDesk.Staff/Controllers/ErrorController.cs">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+
+namespace SupportDesk.Staff.Controllers;
+
+public class ErrorController : Controller
+{
+    [ResponseCache(NoStore = true)]
+    public IActionResult Index() => View("Error");
+}
+```
+
+</Box>
+
+`ResponseCache(NoStore = true)` tells the browser not to keep the page, so an old error is never shown again.
+
+### Write the views
+
+**What you build:** the HTML for the list, the frame around every page, and the error page. In MVC, these are **views**, in files that end in `.cshtml`.
+
+**Why:** the controller hands over a list. A view turns it into HTML.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** you can see whether a page is right by looking at it, and the tests check the rest.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Write the views for the staff app. `_Layout.cshtml`: a simple header with a link to the
+tickets, and no footer. `Tickets/Index.cshtml`: takes `IReadOnlyList<TicketSummary>` and
+shows a table with the reference, subject, customer, category, priority, status, owner and
+created time. Show "Unassigned" when there is no owner, and a message when there are no
+tickets. `Shared/Error.cshtml`: a short apology without technical details. Add the tickets
+namespace to `_ViewImports.cshtml`. Make `TicketListTests` pass without changing it.
+```
+
+</Box>
+
+</details>
+
+**1. Tell every view where the tickets are.** `_ViewImports.cshtml` holds the `using` lines that all the views share:
+
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" fromTemplate note="replace everything in the file">
+
+```html
+@using SupportDesk.Core.Tickets
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+```
+
+</Box>
+
+`@addTagHelper` turns on **tag helpers**, such as `asp-controller` below, which write links for you.
+
+**2. Replace the frame around every page.** `_Layout.cshtml` is the frame. Each view appears where `@RenderBody()` is:
+
+<Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" fromTemplate note="replace everything in the file">
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Support desk</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="page-header">
+            <a class="brand" asp-controller="Tickets" asp-action="Index">Support desk</a>
+        </nav>
+    </header>
+    <main>
+        @RenderBody()
+    </main>
+</body>
+</html>
+```
+
+</Box>
+
+- `@ViewData["Title"]` is the title that each view sets for itself.
+- `~/css/site.css` is a file in `wwwroot`. `asp-append-version` adds a code to the address, so browsers fetch it again when it changes.
+- `asp-controller` and `asp-action` make the link's address from a controller and an action, so it never goes out of date.
+
+**3. Replace the error page:**
+
+<Box copy open="SupportDesk.Staff/Views/Shared/Error.cshtml" fromTemplate note="replace everything in the file">
+
+```html
+@{
+    ViewData["Title"] = "Something went wrong";
+}
+
+<h1>Something went wrong</h1>
+<p>Sorry about that. The problem has been recorded. Please try again in a moment.</p>
+```
+
+</Box>
+
+It apologises, and gives no details. An error message can tell an attacker about your code.
+
+**4. Create the view for the list,** in a new folder, `Views/Tickets`:
+
+<Box copy create="SupportDesk.Staff/Views/Tickets/Index.cshtml" newFolder>
+
+```html
+@model IReadOnlyList<TicketSummary>
+@{
+    ViewData["Title"] = "Tickets";
+}
+
+<h1>Tickets</h1>
+
+@if (Model.Count == 0)
+{
+    <p>There are no tickets to show.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Reference</th>
+                <th>Subject</th>
+                <th>Customer</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Owner</th>
+                <th>Created</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ticket in Model)
+            {
+                <tr>
+                    <td>@ticket.Reference</td>
+                    <td>@ticket.Subject</td>
+                    <td>@ticket.Customer</td>
+                    <td>@ticket.Category</td>
+                    <td>@ticket.Priority</td>
+                    <td>@ticket.Status</td>
+                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>
+                    <td>@ticket.CreatedAt</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `@model IReadOnlyList<TicketSummary>` says what type of data the page receives, so a misspelt property does not compile.
+- `@{ … }` is a block of C# inside the page.
+- `@if` and `@foreach` are ordinary C#. Everything else is HTML.
+- `@ticket.Subject` writes the value into the page as plain text.
+- `@(ticket.AssignedTo ?? "Unassigned")` needs brackets, because it is more than one word of C#.
+- The created time is in UTC for now. Step 14 shows it in UK time.
+
+<Principle name="Cross-site scripting (XSS)">
+somebody saves a script as ordinary text, and it runs in another person's browser. Razor prevents it, because `@ticket.Subject` always writes plain text. Never use `Html.Raw` with anything that a user typed.
+</Principle>
+
+### Connect the app to your database
+
+**What you build:** the connection string that the app reads when it runs on your Mac.
+
+**Why:** `Program.cs` stops at once without it. The tests give the app their own, but `dotnet run` needs yours.
+
+**1. Add the connection string** to the settings for your Mac:
+
+<Box type open="SupportDesk.Staff/appsettings.Development.json" fromTemplate note="add inside the outer `{ }`, with a comma after the section before it">
+
+```json
+  "ConnectionStrings": {
+    "SupportDesk": "Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true"
+  }
+```
+
+</Box>
+
+It is safe in Git, because it is only the practice password. For a real one, use `dotnet user-secrets`, which keeps it outside the project.
+
+### See it work
+
+**1. Run the tests:**
+
+<ItShouldPass />
+
+All four tests pass: the one from step 11, and the three new ones.
+
+**2. Start the app:**
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**3. Open [http://localhost:5100](http://localhost:5100).** You should see a table of 50 tickets. It looks plain, because step 14 adds the CSS. You can ignore the warning about HTTPS. Stop the app with **Control+C**.
+
+<Rider push="feat: list the newest tickets" />
+
+<Rider tag="step-13" />
+
+### Remember
+
+- Controllers choose, repositories call procedures, and views hold HTML.
+- The tests start the app in memory, so they check the page, the C# and the procedure together.

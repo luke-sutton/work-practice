@@ -1,0 +1,189 @@
+---
+title: "Create the first tables"
+stage: 1
+minutes: [30, 40]
+goal: "tables for users, categories and tickets in your database."
+why: "the first page lists tickets, so it needs somewhere to read them from."
+---
+
+### Design the tables
+
+**What you build:** nothing yet. You decide which tables there are, and how they link.
+
+**Why:** a developer sketches the tables before writing SQL. A table is hard to change once it holds data.
+
+<Box read>
+
+```text
+Users ──────< Tickets >────── Categories
+(customers        │
+ and staff)       └── AssignedToId points to Users as well
+```
+
+</Box>
+
+One user has many tickets, and each ticket belongs to one customer. This **one-to-many** link is stored as the customer's ID on the ticket. Staff are users too, so the owner of a ticket also points to `Users`.
+
+<Principle name="Normalisation">
+the ticket stores the customer's ID, and not their name. The name lives in one place, so you only ever correct it once.
+</Principle>
+
+### Create the users table
+
+**What you build:** the first **migration**, a numbered SQL file that DbUp runs once. It starts with the `Users` table.
+
+**Why:** customers and staff both sign in and appear on tickets, so they share one table, with a role.
+
+**1. Create a file called `0001_create_tables.sql`** in a new folder, `Migrations`, with the `Users` table:
+
+<Box type create="SupportDesk.Database/Migrations/0001_create_tables.sql" newFolder>
+
+```sql
+create table dbo.Users
+(
+    UserId      int           not null identity constraint PK_Users primary key,
+    Email       nvarchar(254) not null constraint UQ_Users_Email unique,
+    DisplayName nvarchar(100) not null,
+    Role        nvarchar(20)  not null,
+    CreatedAt   datetime2(0)  not null constraint DF_Users_CreatedAt default sysutcdatetime(),
+
+    constraint CK_Users_Role check (Role in ('Customer', 'Agent', 'Manager'))
+);
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `dbo` is the default **schema**, a group of tables. Always write it, so SQL Server never has to guess.
+- `int` is a whole number. `identity` numbers the rows 1, 2, 3 and so on.
+- `constraint PK_Users primary key` makes `UserId` the column that identifies each row.
+- `nvarchar(254)` stores text in any language, up to 254 characters, the longest an email can be.
+- `unique` refuses a second user with the same email.
+- `not null` means that a value is required.
+- `datetime2(0)` is a date and time, to the second. `default sysutcdatetime()` fills it with the current time in UTC.
+- `check (Role in (…))` refuses any role that is not in the list.
+- Every constraint has a name, such as `CK_Users_Role`, so that error messages make sense.
+
+### Create the categories table
+
+**What you build:** the `Categories` table, in the same file.
+
+**Why:** every ticket has a category, such as Billing. Managers will hide old ones, without deleting them.
+
+**1. Add the `Categories` table** below `Users`:
+
+<Box type open="SupportDesk.Database/Migrations/0001_create_tables.sql" note="add to the end">
+
+```sql
+
+create table dbo.Categories
+(
+    CategoryId int           not null identity constraint PK_Categories primary key,
+    Name       nvarchar(100) not null constraint UQ_Categories_Name unique,
+    IsActive   bit           not null constraint DF_Categories_IsActive default 1
+);
+```
+
+</Box>
+
+- `bit` is a yes-or-no value, stored as 1 or 0. `default 1` means a new category is active.
+
+### Create the tickets table
+
+**What you build:** the `Tickets` table, which points to the other two.
+
+**Why:** this is the table that the whole project is about.
+
+**1. Add the `Tickets` table** below `Categories`:
+
+<Box type open="SupportDesk.Database/Migrations/0001_create_tables.sql" note="add to the end">
+
+```sql
+
+create table dbo.Tickets
+(
+    TicketId     int           not null identity constraint PK_Tickets primary key,
+    Reference    as ('SD-' + right('000000' + cast(TicketId as varchar(10)), 6)) persisted,
+    CustomerId   int           not null constraint FK_Tickets_Customer references dbo.Users (UserId),
+    CategoryId   int           not null constraint FK_Tickets_Category references dbo.Categories (CategoryId),
+    AssignedToId int           null     constraint FK_Tickets_AssignedTo references dbo.Users (UserId),
+    Subject      nvarchar(200) not null,
+    Description  nvarchar(max) not null,
+    Status       nvarchar(20)  not null constraint DF_Tickets_Status default 'New',
+    Priority     nvarchar(20)  not null constraint DF_Tickets_Priority default 'Normal',
+    CreatedAt    datetime2(0)  not null constraint DF_Tickets_CreatedAt default sysutcdatetime(),
+    UpdatedAt    datetime2(0)  not null constraint DF_Tickets_UpdatedAt default sysutcdatetime(),
+
+    constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved')),
+    constraint CK_Tickets_Priority check (Priority in ('Low', 'Normal', 'High', 'Urgent'))
+);
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `Reference` is a **computed column**. SQL Server works it out from the ID, so ticket 42 is always `SD-000042`. `persisted` stores it, so that it can be searched quickly.
+- `references dbo.Users (UserId)` is a **foreign key**. A ticket cannot point to a user who does not exist.
+- `AssignedToId` may be null, because a new ticket has no owner.
+- `nvarchar(max)` has no fixed limit, for long descriptions.
+- `Status` and `Priority` have defaults, and checks that refuse anything else.
+
+<Principle name="Referential integrity">
+a **foreign key** means that a ticket cannot point to a customer who does not exist.
+</Principle>
+
+### Run the migration
+
+**What you build:** the three tables, in your `SupportDesk` database.
+
+**Why:** a SQL file does nothing until it runs. DbUp runs it, and remembers that it has.
+
+**1. Run your program:**
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+It lists `0001_create_tables.sql` as executed.
+
+**2. Look at the tables.** Refresh the **Database** window in Rider, and open `SupportDesk`. It has `Users`, `Categories`, `Tickets`, and one more, `SchemaVersions`.
+
+**3. Run it again:**
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+It says that there is nothing new to run. This is the list that DbUp keeps:
+
+<Box sql>
+
+```sql
+select ScriptName, Applied from dbo.SchemaVersions;
+```
+
+</Box>
+
+When you add `0002`, DbUp sees that it is not in the list, and runs only that one.
+
+**So never edit a migration that has already run.** Add a new file with the next number.
+
+<Rider push="feat: add users, categories and tickets" />
+
+<Rider tag="step-07" />
+
+### Remember
+
+- Let the database refuse bad data, with keys and checks.
+- Store each fact once, and point to it.
+- Never edit a migration that has run. Add a new one.

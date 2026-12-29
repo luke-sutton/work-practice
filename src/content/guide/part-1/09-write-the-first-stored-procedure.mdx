@@ -1,0 +1,137 @@
+---
+title: "Write the first stored procedure"
+stage: 2
+minutes: [25, 40]
+intro: "You will build one small feature through every layer: the stored procedure, the C# and the page. This is called a **vertical slice**. Every feature after it follows the same path."
+goal: "a stored procedure that returns the newest tickets."
+why: "the page needs this data, and you can check a procedure before any C# exists."
+---
+
+A **stored procedure** is a named piece of SQL that lives in the database. Apps call it by name.
+
+### Write the query first
+
+**What you build:** a query that returns the newest tickets, with names and not IDs.
+
+**Why:** a developer starts with an ordinary query, because it is easy to run and change. Only when it is right does it become a procedure.
+
+**1. Get the newest tickets.** Run this in a query console:
+
+<Box sql>
+
+```sql
+select top (10) TicketId, Reference, Subject, Status, CustomerId, AssignedToId
+from dbo.Tickets
+order by CreatedAt desc;
+```
+
+</Box>
+
+- `top (10)` returns only the first 10 rows.
+- `order by CreatedAt desc` puts the newest first. `desc` means descending.
+
+It shows IDs where people expect names.
+
+**2. Join the other tables, to show names:**
+
+<Box sql>
+
+```sql
+select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo
+from dbo.Tickets t
+join dbo.Users c on c.UserId = t.CustomerId
+left join dbo.Users a on a.UserId = t.AssignedToId
+order by t.CreatedAt desc;
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `t`, `c` and `a` are **aliases**, or short names. `Users` appears twice, once for the customer and once for the owner.
+- `join` keeps only the rows that have a match.
+- `left join` keeps a ticket even when it has no owner. With a plain `join`, those tickets would silently disappear.
+
+**3. See the most common mistake in SQL.** Change `left join` to `join`, and run it again. Some tickets disappear: the ones that nobody owns. Change it back.
+
+### Turn it into a procedure
+
+**What you build:** a stored procedure called `dbo.Ticket_Search`.
+
+**Why:** the app will call the procedure by name, and never see the tables. Each column that the page needs is listed by name.
+
+**1. Create a file called `Ticket_Search.sql`** in a new folder, `StoredProcedures`:
+
+<Box type create="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" newFolder>
+
+```sql
+create or alter procedure dbo.Ticket_Search
+as
+begin
+    set nocount on;
+
+    select top (50)
+        t.TicketId,
+        t.Reference,
+        t.Subject,
+        t.Status,
+        t.Priority,
+        cat.Name        as Category,
+        c.DisplayName   as Customer,
+        a.DisplayName   as AssignedTo,
+        t.CreatedAt
+    from dbo.Tickets t
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Users c on c.UserId = t.CustomerId
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    order by t.CreatedAt desc, t.TicketId desc;
+end
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `create or alter` creates the procedure, or replaces it.
+- `set nocount on` goes at the top of every procedure. It stops messages such as "50 rows affected".
+- Never use `select *` here, because a new column would then change what every app receives.
+- `t.TicketId desc` settles ties, so the order is always the same.
+
+**2. Put it in the database.** **Saving the file does not change the database.** Run this after every change to a table or procedure file:
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+**3. Call it:**
+
+<Box sql>
+
+```sql
+exec dbo.Ticket_Search;
+```
+
+</Box>
+
+You see 50 tickets, newest first, with names.
+
+<Principle name="Encapsulation">
+the procedure hides how the data is stored. You can change the tables, and the apps will not notice if the columns that come back stay the same.
+</Principle>
+
+<Principle name="Least privilege">
+a live app can be allowed to run procedures, and not to read the tables. Somebody who breaks in can then only do what the procedures do.
+</Principle>
+
+<Rider push="feat: add ticket search procedure" />
+
+<Rider tag="step-09" />
+
+### Remember
+
+- Write the query first, then wrap it in a procedure.
+- Use `left join` when the other row might not exist.

@@ -1,0 +1,359 @@
+---
+title: "Check that the apps are healthy"
+stage: 8
+minutes: [30, 40]
+goal: "each app has a `/health` address that says whether it can reach the database."
+why: "a monitoring tool needs one address to call, to find out whether the app works."
+claude: true
+apps: ["api", "customer"]
+---
+
+You are still on the branch `feat/observability`.
+
+### Say whether the API is healthy
+
+**What you build:** a **health check** in the API, at `/health`.
+
+**Why:** a monitoring tool can call it every minute, and warn you when it fails.
+
+**1. Write the test:**
+
+<Box type create="SupportDesk.Tests/HealthTests.cs">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class HealthTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task Both_apps_say_that_they_are_healthy_without_signing_in()
+    {
+        Assert.Equal("Healthy", await fixture.Staff.CreateClient().GetStringAsync("/health"));
+        Assert.Equal("Healthy", await fixture.Api.CreateClient().GetStringAsync("/health"));
+    }
+}
+```
+
+</Box>
+
+**What this code does:** a monitoring tool has no account, so the address must work without signing in.
+
+<ItShouldFail />
+
+**2. Add the check.** Replace the line that adds `SqlConnectionFactory`:
+
+<Box type open="SupportDesk.Api/Program.cs" note="replace the line that adds `SqlConnectionFactory`">
+
+```csharp
+var db = new SqlConnectionFactory(connectionString);
+builder.Services.AddSingleton(db);
+builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
+{
+    await using var connection = db.Create();
+    await connection.OpenAsync(ct);
+    return HealthCheckResult.Healthy();
+});
+```
+
+</Box>
+
+**3. Give it an address,** above `app.MapAccountEndpoints()`:
+
+<Box type open="SupportDesk.Api/Program.cs" note="add above `app.MapAccountEndpoints()`">
+
+```csharp
+app.MapHealthChecks("/health").AllowAnonymous();
+```
+
+</Box>
+
+It needs `using Microsoft.Extensions.Diagnostics.HealthChecks;` at the top.
+
+<details>
+<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using SupportDesk.Api.Accounts;
+using SupportDesk.Api.Tickets;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Categories;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Email;
+using SupportDesk.Core.Tickets;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+
+var db = new SqlConnectionFactory(connectionString);
+builder.Services.AddSingleton(db);
+builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
+{
+    await using var connection = db.Create();
+    await connection.OpenAsync(ct);
+    return HealthCheckResult.Healthy();
+});
+builder.Services.AddSingleton(TimeProvider.System);
+builder.AddCustomerSignIn();
+builder.Services.AddScoped<TicketRepository>();
+builder.Services.AddScoped<CategoryRepository>();
+builder.Services.AddScoped<CustomerTicketService>();
+
+var customerAppUrl = builder.Configuration["CustomerAppUrl"]
+    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");
+
+builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));
+builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
+    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")),
+    services.GetRequiredService<ILogger<LoggingEmailSender>>()));
+builder.Services.AddScoped<PasswordResetService>();
+
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(customerAppUrl)
+    .WithMethods("GET", "POST")
+    .WithHeaders("Content-Type")
+    .AllowCredentials()));
+
+builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapAccountEndpoints();
+app.MapTicketEndpoints();
+
+app.Run();
+```
+
+</Box>
+
+</details>
+
+**What this code does:** opens a real connection. If the database cannot be reached, `/health` answers **Unhealthy** with status 503.
+
+The test still fails, because the staff app has no check yet.
+
+### Do the same in the staff app
+
+**What you build:** the same check in the staff app, and a README for a new developer.
+
+**Why:** the staff app depends on the same database, so it needs the same check. With that, the project is finished, and the README should say how to run it.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the health check copies code that you have just written. You would then follow the README yourself, because AI can invent commands that do not exist.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Add the same `/health` check to the staff app as `SupportDesk.Api` has. Make `HealthTests`
+pass without changing it. Then improve `README.md` for a developer who has just joined. Keep
+what is there, and add what they need to install, how to create the database for the first
+time, how to run the tests, and the sample accounts. Take every command from the `Makefile`
+and the project files. Do not invent any.
+```
+
+</Box>
+
+</details>
+
+**1. Add the check.** Replace the line that adds `SqlConnectionFactory`:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="replace the line that adds `SqlConnectionFactory`">
+
+```csharp
+var db = new SqlConnectionFactory(connectionString);
+builder.Services.AddSingleton(db);
+builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
+{
+    await using var connection = db.Create();
+    await connection.OpenAsync(ct);
+    return HealthCheckResult.Healthy();
+});
+```
+
+</Box>
+
+**2. Give it an address,** above `app.MapStaticAssets()`:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add above `app.MapStaticAssets()`">
+
+```csharp
+app.MapHealthChecks("/health").AllowAnonymous();
+```
+
+</Box>
+
+It needs `using Microsoft.Extensions.Diagnostics.HealthChecks;` at the top, as in the API.
+
+**3. Make the README useful to a developer who has just joined.** Every command comes from the `Makefile` and the project files:
+
+<Box copy open="README.md" note="add to the end, below the table of apps">
+
+```markdown
+
+## Install
+.NET 11, Node, Docker, Git, Rider and WebStorm.
+
+## The first time
+1. `make up` starts Docker and SQL Server
+2. `make db-reset` creates the database, brings it up to date and adds sample data
+3. In `customer-app`, run `npm install`
+
+## Tests
+- `make test` runs the .NET tests and the customer app's tests
+- `make check` also checks the formatting and the lint rules
+
+## Sample accounts
+Every password is `password1234`.
+
+| Who | Email |
+|---|---|
+| Manager | `maya@supportdesk.test` |
+| Agent | `sam@supportdesk.test` |
+| Customer | `alex@example.test` |
+```
+
+</Box>
+
+**Follow it yourself,** from the top, to check that nothing is missing.
+
+<details>
+<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using SupportDesk.Core.Categories;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Reports;
+using SupportDesk.Core.Tickets;
+using SupportDesk.Staff.Extensions;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+
+var db = new SqlConnectionFactory(connectionString);
+builder.Services.AddSingleton(db);
+builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
+{
+    await using var connection = db.Create();
+    await connection.OpenAsync(ct);
+    return HealthCheckResult.Healthy();
+});
+builder.Services.AddScoped<TicketRepository>();
+builder.Services.AddScoped<TicketService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<CategoryRepository>();
+builder.Services.AddScoped<ReportRepository>();
+builder.AddSignIn();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapStaticAssets().AllowAnonymous();
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")
+    .WithStaticAssets();
+
+app.Run();
+```
+
+</Box>
+
+</details>
+
+<ItShouldPass />
+
+### Break it on purpose
+
+**Why:** see a failure now, when nothing depends on it.
+
+Start the API and the customer app, each in a terminal of its own:
+
+<Box run in="SupportDesk.Api">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+<Box run in="customer-app">
+
+```bash
+npm run dev
+```
+
+</Box>
+
+Then, in another terminal, stop the database:
+
+<Box run in="support-desk">
+
+```bash
+docker compose stop
+curl -i http://localhost:5200/health
+```
+
+</Box>
+
+After a short wait you see `503` and `Unhealthy`. Try to sign in at [http://localhost:5173](http://localhost:5173). The page shows a polite message, and the API's terminal shows the real error. Start the database again:
+
+<Box run in="support-desk">
+
+```bash
+make up
+```
+
+</Box>
+
+<FinishTheBranch step={64} branch="feat/observability" message="feat: add logging and health checks" description="Adds structured logs, and a health check for each app" />
+
+### Remember
+
+- A health check should test what the app depends on.
+
+**The project is complete.** You have a database, an API, two frontends, sign-in, tests and monitoring.

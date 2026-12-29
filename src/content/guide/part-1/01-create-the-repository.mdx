@@ -1,0 +1,100 @@
+---
+title: "Create the repository"
+stage: 1
+minutes: [10, 15]
+goal: "a folder for the project, with Git recording its history."
+why: "everything you build goes in this folder, and Git lets you go back to any point that you save."
+before: "Open **Terminal**. This step needs nothing else running."
+noSqlServer: true
+---
+
+### Create the folder
+
+**What you build:** a folder called `support-desk`, which holds the whole project.
+
+**Why:** every app, test and script in this guide lives in one folder, so that one repository holds all of it.
+
+**1. Create the folder, and go into it.** Run this in the folder where you keep your projects:
+
+<Box run note="in the folder where you keep your projects">
+
+```bash
+mkdir support-desk
+cd support-desk
+```
+
+</Box>
+
+- `mkdir` makes a directory, which is another word for a folder.
+- `cd` changes the directory that the terminal is working in.
+
+### Start a Git repository
+
+**What you build:** a Git repository, and a list of files that Git should ignore.
+
+**Why:** Git records the history of the project. You can see what changed, and go back when something breaks. Some files, such as build output, should never be recorded.
+
+**1. Start the repository:**
+
+<Box run in="support-desk">
+
+```bash
+git init
+```
+
+</Box>
+
+`git init` creates a hidden folder called `.git`, where Git keeps the history.
+
+**2. Create the list of files to ignore:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet new gitignore
+```
+
+</Box>
+
+This creates `.gitignore`, a list of files that Git should leave out. The .NET version already lists build output, such as the `bin` and `obj` folders.
+
+### Open it in Rider
+
+**What you build:** nothing new. You open the folder in Rider, where you will do most of the work.
+
+**Why:** Rider shows the files, runs the apps, and does Git for you, so you rarely need the terminal for it.
+
+**1. Open the `support-desk` folder in Rider.** Choose **Open**, and select the folder.
+
+**2. Check the name of the branch.** It is at the top of the window, and should be `main`. If it is `master`, click it, choose **Rename**, and type `main`.
+
+**3. Ignore Claude Code's personal settings.** Claude Code keeps your own settings in a file that should not be shared. Add it to the end of `.gitignore`:
+
+<Box type open=".gitignore" fromTemplate note="add to the end">
+
+```ini
+.claude/settings.local.json
+```
+
+</Box>
+
+### Save the first commit
+
+**What you build:** the first point in the project's history.
+
+**Why:** a **commit** saves a point that you can come back to. Starting with a small one shows you how it works.
+
+**1. Open the Commit window** with **Command+0**.
+
+**2. Tick `.gitignore`.** If Rider asks whether to add new files to Git, choose **Add**.
+
+**3. Paste this message, and click Commit:**
+
+<Rider commit="chore: start the repository" />
+
+From now on, you will only see the purple box. The first word of a message says what kind of change it is, such as `feat` for a feature, `fix`, `test`, `docs`, or `chore` for setup.
+
+### Remember
+
+- `git init` starts the history. `.gitignore` keeps build output out of it.
+- A commit is a point that you can come back to.

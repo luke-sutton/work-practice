@@ -1,0 +1,486 @@
+---
+title: "Serve a customer's own tickets"
+stage: 6
+minutes: [35, 50]
+goal: "a service in `Core` that lists, reads, raises and answers tickets for one customer."
+why: "the procedures protect the data. The API needs C# that calls them, and nothing that lets staff-only work through."
+---
+
+You are still on the branch `feat/customer-tickets`.
+
+### Read the customer's plan
+
+**What you build:** a `SupportPlan` on `User`, and a method called `GetAsync` on `UserRepository`.
+
+**Why:** when a customer raises a ticket, their plan decides when it is due.
+
+**1. Add the plan** to the `User` record. Replace the `PasswordHash` property:
+
+<Box type open="SupportDesk.Core/Accounts/UserRepository.cs" note="replace the `PasswordHash` property with these two">
+
+```csharp
+    public string? PasswordHash { get; init; }
+    public SupportPlan SupportPlan { get; init; }
+```
+
+</Box>
+
+It needs `using SupportDesk.Core.ResponseTimes;` at the top.
+
+**2. Add `GetAsync`,** above `RegisterAsync`:
+
+<Box type open="SupportDesk.Core/Accounts/UserRepository.cs" note="add above `RegisterAsync`">
+
+```csharp
+    public async Task<User> GetAsync(int userId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        return await connection.QuerySingleAsync<User>(new CommandDefinition(
+            "dbo.User_GetById", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+```
+
+</Box>
+
+`QuerySingleAsync` expects exactly one row, and fails otherwise.
+
+<details>
+<summary><strong>Compare: the finished <code>UserRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.ResponseTimes;
+
+namespace SupportDesk.Core.Accounts;
+
+public enum UserRole { Customer, Agent, Manager }
+
+public sealed record User
+{
+    public required int UserId { get; init; }
+    public required string Email { get; init; }
+    public required string DisplayName { get; init; }
+    public required UserRole Role { get; init; }
+    public string? PasswordHash { get; init; }
+    public SupportPlan SupportPlan { get; init; }
+}
+
+public sealed record StaffMember(int UserId, string DisplayName);
+
+public sealed class UserRepository(SqlConnectionFactory db)
+{
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(
+            "dbo.User_GetByEmail", new { Email = email },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    public async Task<User> GetAsync(int userId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        return await connection.QuerySingleAsync<User>(new CommandDefinition(
+            "dbo.User_GetById", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    /// <summary>Returns null if the email is already taken.</summary>
+    public async Task<User?> RegisterAsync(string email, string displayName, string passwordHash, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        try
+        {
+            return await connection.QuerySingleAsync<User>(new CommandDefinition(
+                "dbo.User_Register", new { Email = email, DisplayName = displayName, PasswordHash = passwordHash },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }
+        catch (SqlException exception) when (exception.Number is 2601 or 2627)
+        {
+            return null;
+        }
+    }
+
+    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(
+            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return staff.AsList();
+    }
+}
+```
+
+</Box>
+
+</details>
+
+### Read a ticket as a customer
+
+**What you build:** a method called `GetForCustomerAsync` on `TicketRepository`.
+
+**Why:** two methods are safer than one with an optional customer, because nobody can forget to pass it.
+
+**1. Split `GetAsync` in two.** Replace its first line with these. The rest of the method stays, and now belongs to `ReadAsync`:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the first line of `GetAsync` with these. The rest of the method stays, and now belongs to `ReadAsync`">
+
+```csharp
+    public Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct) => ReadAsync(ticketId, null, ct);
+
+    /// <summary>Returns null if the ticket belongs to somebody else. Leaves out private notes.</summary>
+    public Task<TicketDetails?> GetForCustomerAsync(int ticketId, int customerId, CancellationToken ct) =>
+        ReadAsync(ticketId, customerId, ct);
+
+    private async Task<TicketDetails?> ReadAsync(int ticketId, int? customerId, CancellationToken ct)
+```
+
+</Box>
+
+Staff and customers get a method each, and both use the private `ReadAsync`.
+
+**2. Pass the customer to the procedure:**
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the line that calls `Ticket_GetById`">
+
+```csharp
+            "dbo.Ticket_GetById", new { TicketId = ticketId, CustomerId = customerId },
+```
+
+</Box>
+
+### List and raise tickets
+
+**What you build:** a record called `NewTicket`, and two more methods: `ListForCustomerAsync` and `CreateAsync`.
+
+**Why:** the list is like the staff list. Raising a ticket needs everything that the customer chose, in one object.
+
+**1. Describe a new ticket.** Create a file called `CustomerTicketService.cs`. The service goes in it later, and starts with the record that it takes:
+
+<Box type create="SupportDesk.Core/Tickets/CustomerTicketService.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);
+```
+
+</Box>
+
+A record with its values in brackets is a positional record, as `TicketComment` is.
+
+**2. Add the methods** to the end of `TicketRepository`:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
+
+```csharp
+
+    public async Task<IReadOnlyList<TicketSummary>> ListForCustomerAsync(int customerId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_ListForCustomer", new { CustomerId = customerId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return tickets.AsList();
+    }
+
+    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>
+    public async Task<int?> CreateAsync(NewTicket ticket, DateTime createdAt, DateTime dueAt, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        return await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
+            "dbo.Ticket_Create",
+            new
+            {
+                ticket.CustomerId,
+                ticket.CategoryId,
+                Subject = ticket.Subject.Trim(),
+                Description = ticket.Description.Trim(),
+                Priority = ticket.Priority.ToString(),
+                CreatedAt = createdAt,
+                DueAt = dueAt,
+            },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+```
+
+</Box>
+
+- `ListForCustomerAsync` reads the list into `TicketSummary`, the type that the staff list uses.
+- `ExecuteScalarAsync<int?>` reads one value, and returns null if the procedure refused the category.
+
+<details>
+<summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+    // Matches the number that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;
+
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+    {
+        var page = Math.Max(1, filter.Page);
+
+        await using var connection = db.Create();
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(
+            new CommandDefinition(
+                "dbo.Ticket_Search",
+                new
+                {
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
+                    Status = filter.Status?.ToString(),
+                    Priority = filter.Priority?.ToString(),
+                    filter.CategoryId,
+                    SortBy = filter.SortBy.ToString(),
+                    SortDescending = filter.Descending,
+                    Page = page,
+                    TicketFilter.PageSize,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),
+            (ticket, totalCount) => (ticket, totalCount),
+            splitOn: "TotalCount");
+
+        var list = rows.AsList();
+        return new PagedResult<TicketSummary>(
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
+    }
+
+    public Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct) => ReadAsync(ticketId, null, ct);
+
+    /// <summary>Returns null if the ticket belongs to somebody else. Leaves out private notes.</summary>
+    public Task<TicketDetails?> GetForCustomerAsync(int ticketId, int customerId, CancellationToken ct) =>
+        ReadAsync(ticketId, customerId, ct);
+
+    private async Task<TicketDetails?> ReadAsync(int ticketId, int? customerId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            "dbo.Ticket_GetById", new { TicketId = ticketId, CustomerId = customerId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();
+        if (ticket is null)
+        {
+            return null;
+        }
+
+        return ticket with
+        {
+            Comments = (await results.ReadAsync<TicketComment>()).AsList(),
+            History = (await results.ReadAsync<TicketHistory>()).AsList(),
+        };
+    }
+
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.TicketComment_Add",
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>
+    public async Task<bool> UpdateAsync(
+        int ticketId, TicketChange change, DateTime dueAt, int changedById, byte[] rowVersion, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "dbo.Ticket_Update",
+                new
+                {
+                    TicketId = ticketId,
+                    Status = change.Status.ToString(),
+                    Priority = change.Priority.ToString(),
+                    change.AssignedToId,
+                    DueAt = dueAt,
+                    ChangedById = changedById,
+                    RowVersion = rowVersion,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            return true;
+        }
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
+        {
+            return false;
+        }
+    }
+
+    public async Task<IReadOnlyList<TicketSummary>> ListForCustomerAsync(int customerId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_ListForCustomer", new { CustomerId = customerId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return tickets.AsList();
+    }
+
+    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>
+    public async Task<int?> CreateAsync(NewTicket ticket, DateTime createdAt, DateTime dueAt, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        return await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
+            "dbo.Ticket_Create",
+            new
+            {
+                ticket.CustomerId,
+                ticket.CategoryId,
+                Subject = ticket.Subject.Trim(),
+                Description = ticket.Description.Trim(),
+                Priority = ticket.Priority.ToString(),
+                CreatedAt = createdAt,
+                DueAt = dueAt,
+            },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+}
+```
+
+</Box>
+
+</details>
+
+
+### Write the service
+
+**What you build:** a class called `CustomerTicketService`, in the file that holds `NewTicket`.
+
+**Why:** a service that only customers use cannot offer them anything that only staff may do.
+
+**1. Add the service** below the record:
+
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add below the `NewTicket` record">
+
+```csharp
+
+/// <summary>Everything that a customer can do with their own tickets.</summary>
+public sealed class CustomerTicketService(TicketRepository tickets, UserRepository users, TimeProvider clock)
+{
+    public Task<IReadOnlyList<TicketSummary>> ListAsync(int customerId, CancellationToken ct) =>
+        tickets.ListForCustomerAsync(customerId, ct);
+
+    public Task<TicketDetails?> GetAsync(int ticketId, int customerId, CancellationToken ct) =>
+        tickets.GetForCustomerAsync(ticketId, customerId, ct);
+
+    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>
+    public async Task<int?> CreateAsync(NewTicket ticket, CancellationToken ct)
+    {
+        var customer = await users.GetAsync(ticket.CustomerId, ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)); // the column stores whole seconds
+
+        return await tickets.CreateAsync(
+            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);
+    }
+
+    /// <summary>Returns false if the ticket belongs to somebody else.</summary>
+    public async Task<bool> ReplyAsync(int ticketId, int customerId, string body, CancellationToken ct)
+    {
+        if (await tickets.GetForCustomerAsync(ticketId, customerId, ct) is null)
+        {
+            return false;
+        }
+
+        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);
+        return true;
+    }
+}
+```
+
+</Box>
+
+It needs `using SupportDesk.Core.Accounts;` and `using SupportDesk.Core.ResponseTimes;` at the top.
+
+<details>
+<summary><strong>Compare: the finished <code>CustomerTicketService.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.ResponseTimes;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);
+
+/// <summary>Everything that a customer can do with their own tickets.</summary>
+public sealed class CustomerTicketService(TicketRepository tickets, UserRepository users, TimeProvider clock)
+{
+    public Task<IReadOnlyList<TicketSummary>> ListAsync(int customerId, CancellationToken ct) =>
+        tickets.ListForCustomerAsync(customerId, ct);
+
+    public Task<TicketDetails?> GetAsync(int ticketId, int customerId, CancellationToken ct) =>
+        tickets.GetForCustomerAsync(ticketId, customerId, ct);
+
+    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>
+    public async Task<int?> CreateAsync(NewTicket ticket, CancellationToken ct)
+    {
+        var customer = await users.GetAsync(ticket.CustomerId, ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)); // the column stores whole seconds
+
+        return await tickets.CreateAsync(
+            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);
+    }
+
+    /// <summary>Returns false if the ticket belongs to somebody else.</summary>
+    public async Task<bool> ReplyAsync(int ticketId, int customerId, string body, CancellationToken ct)
+    {
+        if (await tickets.GetForCustomerAsync(ticketId, customerId, ct) is null)
+        {
+            return false;
+        }
+
+        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);
+        return true;
+    }
+}
+```
+
+</Box>
+
+</details>
+
+**What this code does**
+
+- Every method takes the customer's ID, so none can be called without saying who is asking.
+- `CreateAsync` works out the due time, with the policy from step 35.
+- The time is cut to whole seconds, because the column stores whole seconds. Otherwise the due time and the stored time would not match.
+- `ReplyAsync` checks that the ticket belongs to the customer. `false` becomes a 404 in the API.
+
+<Principle name="Single responsibility (the S in SOLID)">
+`TicketService` changes when *staff* work differently, and this one when *customers* do. The API never gets the staff version, so it cannot call `ChangeAsync` by mistake.
+</Principle>
+
+**Why type this yourself:** it decides who may see what.
+
+<ItShouldPass />
+
+<Rider push="feat: add the customer ticket service" />
+
+<Rider tag="step-47" />
+
+### Remember
+
+- Give each kind of user a service of their own.
+- Make every method say who is asking.

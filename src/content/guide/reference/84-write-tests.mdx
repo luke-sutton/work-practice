@@ -1,0 +1,779 @@
+---
+title: "Write tests"
+description: "How to decide what to test, with examples in C#, SQL, MVC, Vue and a real browser"
+group: "Doing it well"
+---
+
+A **test** is a small piece of code that uses your code, and checks that the answer is right. This section starts from nothing. Read as far as [Your first test](/reference/84-write-tests/#your-first-test), and do that part at the keyboard. After that, use the rest to look things up.
+
+| I want to… | Go to |
+|---|---|
+| Understand the idea | [What every test looks like](/reference/84-write-tests/#what-every-test-looks-like) |
+| Know what I should test | [Decide what to test](/reference/84-write-tests/#decide-what-to-test) |
+| Practise from the beginning | [Your first test](/reference/84-write-tests/#your-first-test) |
+| Know which kind of test I need | [Choose the kind of test](/reference/84-write-tests/#choose-the-kind-of-test) |
+| Write one | [A C# rule](/reference/84-write-tests/#test-a-c-rule), [a stored procedure](/reference/84-write-tests/#test-a-stored-procedure), [an MVC page](/reference/84-write-tests/#test-an-mvc-page), [the API](/reference/84-write-tests/#test-the-api), [Vue](/reference/84-write-tests/#test-vue), [end to end](/reference/84-write-tests/#test-from-end-to-end) |
+| Work with Claude | [Share the work with Claude](/reference/84-write-tests/#share-the-work-with-claude) |
+| Know whether a test is any good | [Check the test itself](/reference/84-write-tests/#check-the-test-itself) |
+
+### Why tests matter more when AI writes the code
+
+If you ask Claude for a feature *and* its tests in one message, both come from the same understanding. If it misunderstood you, the code is wrong, the tests agree with it, and everything is green.
+
+So somebody else has to say what "right" means, and that is you. This is the part to keep:
+
+- **You decide what must be true.** Which cases matter, and what the answer is for each one.
+- **You decide before the code exists.** Otherwise it is easy to look at what the code does, and call that correct.
+- **You do not have to type every line.** Creating users, signing in and filling in forms is plumbing. Claude can write that, as long as you read it.
+
+While you are learning, do type them yourself. After ten or twenty, they feel ordinary, and you will be able to tell a good one from a bad one.
+
+### What every test looks like
+
+Every test has the same three parts, in every language:
+
+| Part | The question it answers | Also called |
+|---|---|---|
+| **Set up** | What is the situation? | Arrange |
+| **Do** | What one thing happens? | Act |
+| **Check** | What must be true now? | Assert |
+
+Here they are in C#:
+
+<Box read>
+
+```csharp
+[Fact]
+public void A_premium_urgent_ticket_is_due_in_one_hour()
+{
+    // Set up
+    var created = new DateTime(2027, 1, 15, 16, 0, 0);
+
+    // Do
+    var due = new PremiumResponsePolicy().DueAt(created, TicketPriority.Urgent);
+
+    // Check
+    Assert.Equal(new DateTime(2027, 1, 15, 17, 0, 0), due);
+}
+```
+
+</Box>
+
+And here they are in Vue:
+
+<Box read>
+
+```ts
+it('says so when there are no tickets', () => {
+  // Set up
+  const list = mount(TicketList, { props: { tickets: [] } })
+
+  // Check
+  expect(list.text()).toContain('You have no tickets here.')
+})
+```
+
+</Box>
+
+The second has no "do", because showing the component is all that happens. Leave an empty line between the parts, and you will not need the comments.
+
+**The name is a sentence that is true.** `A_premium_urgent_ticket_is_due_in_one_hour` tells you what broke without opening the file. `Test1` and `DueAt_Works` do not.
+
+### Decide what to test
+
+This is the skill that matters most, and it needs no code. Take the request, and write a list in plain words. These five questions find nearly everything:
+
+| Ask | For "customers can reply to a ticket" |
+|---|---|
+| **What normally happens?** | The reply appears in the conversation |
+| **What if something is empty or missing?** | An empty reply is refused, with a message |
+| **What happens right at the limit?** | 10,000 letters are allowed, and 10,001 are not |
+| **Who must not be able to do it?** | Somebody else's ticket gives "not found" |
+| **What could go wrong?** | The API cannot be reached, and the text is not lost |
+
+Each line becomes one test. Three to six is usual for a feature.
+
+**Do not test** what somebody else already tests, such as whether Dapper reads a row or `v-if` hides a line. Leave out code that decides nothing, such as a class that only holds values.
+
+<Principle name="Not sure whether something needs a test?">
+Ask: "If this broke, would anybody be harmed, or would I be embarrassed?" Money, dates, who may see what, and anything that has already broken once always deserve one.
+</Principle>
+
+### Your first test
+
+This takes about fifteen minutes. You write the tests, and Claude writes the code. Nothing here is part of the app, so throw it away at the end.
+
+> **From Maya, manager:** "A customer can reopen a resolved ticket for 14 days. After that, they must raise a new one."
+
+<Rider branch="practice/first-test" />
+
+**1. Write the list.** Do this before you look at any code:
+
+- Resolved today: yes.
+- Resolved exactly 14 days ago: yes. Maya said "for 14 days", so the last moment counts.
+- One second later: no.
+- Never resolved: no, because there is nothing to reopen.
+
+The second line needed a decision. If you are not sure, ask the person who made the request. Finding that question *now* is half the value of writing tests first.
+
+**2. Write an empty shape.** It gives the test something to call, and does nothing yet:
+
+<Box type create="SupportDesk.Core/Tickets/ReopenRule.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public static class ReopenRule
+{
+    public static bool CanReopen(DateTime? resolvedAt, DateTime now) => throw new NotImplementedException();
+}
+```
+
+</Box>
+
+**What this code does:** `NotImplementedException` means "nobody has written this yet". The time comes in as a parameter. If the method looked at the clock itself, the answer would depend on the day you run the test.
+
+**3. Write the first test.** Begin with the ordinary case:
+
+<Box type create="SupportDesk.Tests/ReopenRuleTests.cs">
+
+```csharp
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class ReopenRuleTests
+{
+    [Fact]
+    public void A_ticket_can_be_reopened_on_the_day_it_was_resolved()
+    {
+        var resolved = new DateTime(2027, 1, 1, 12, 0, 0);
+
+        var allowed = ReopenRule.CanReopen(resolved, now: resolved.AddHours(2));
+
+        Assert.True(allowed);
+    }
+}
+```
+
+</Box>
+
+**What this code does:** `[Fact]` tells xUnit that this method is a test. `Assert.True` fails the test if the value is false. The file name ends in `Tests`, and matches the class that it tests.
+
+**4. See it fail:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet test --project SupportDesk.Tests --filter-class "*ReopenRuleTests"
+```
+
+</Box>
+
+It should fail with `NotImplementedException`. That is good news: the test runs, and it can notice when something is wrong. In Rider, you can also click the green arrow beside the test.
+
+**5. Add the other cases.** They differ only in their values, so one test can run several times:
+
+<Box type open="SupportDesk.Tests/ReopenRuleTests.cs" note="add below the first test">
+
+```csharp
+    [Theory]
+    [InlineData("2027-01-15 12:00:00", true)]  // exactly 14 days
+    [InlineData("2027-01-15 12:00:01", false)] // one second too late
+    public void Reopening_ends_after_fourteen_days(string now, bool expected)
+    {
+        var resolved = new DateTime(2027, 1, 1, 12, 0, 0);
+
+        Assert.Equal(expected, ReopenRule.CanReopen(resolved, DateTime.Parse(now)));
+    }
+
+    [Fact]
+    public void A_ticket_that_was_never_resolved_cannot_be_reopened()
+    {
+        Assert.False(ReopenRule.CanReopen(resolvedAt: null, now: new DateTime(2027, 1, 1)));
+    }
+```
+
+</Box>
+
+**What this code does:** `[Theory]` runs the same test once for each `[InlineData]` line, and passes in the values. `Assert.Equal` takes the value you **expect** first, and the real one second. The other way round, the message would tell you the opposite of what happened.
+
+I worked out the dates by hand. Writing `resolved.AddDays(14)` here would only repeat what the code is going to do.
+
+**6. Commit the tests.** You can then see at once if anything changes them:
+
+<Rider commit="test: describe when a ticket can be reopened" />
+
+**7. Ask Claude for the code:**
+
+<Box ask session="new">
+
+```text
+`ReopenRuleTests` fails, because `ReopenRule.CanReopen` is not written yet. Write it, so that
+all the tests pass. Do not edit the tests. Change only `ReopenRule.cs`. Run
+`dotnet test --project SupportDesk.Tests --filter-class "*ReopenRuleTests"` and show me the result.
+```
+
+</Box>
+
+All four should pass. Two of them come from the same `[Theory]`.
+
+**8. Check what changed.** Click **Review Code** at the top of the session, and choose **Local changes**. Only `ReopenRule.cs` should be listed. If `ReopenRuleTests.cs` is there too, Claude edited your tests. Right-click it in the **Commit** window, choose **Rollback**, and ask again.
+
+The code is probably close to this:
+
+<Box read>
+
+```csharp
+public static bool CanReopen(DateTime? resolvedAt, DateTime now) => now <= resolvedAt?.AddDays(14);
+```
+
+</Box>
+
+If `resolvedAt` is null, the comparison is false. That is short, but not obvious, and it is a good thing to ask about if you did not know it.
+
+**9. Break it on purpose.** Change `14` to `13`, and run the tests. Then put it back, change `<=` to `<`, and run them again. Each time, exactly one test should fail. You have just shown that they protect the rule.
+
+**10. Throw it away.** In the **Commit** window, select everything and choose **Rollback**. Then check out `main`, and delete `practice/first-test`.
+
+That is the whole routine: **list, test, red, commit, code, green, break it.** Everything below is the same thing with different plumbing.
+
+### Choose the kind of test
+
+Choose the **smallest** kind that could notice the mistake. Small tests are quick, and when one fails, you know where to look.
+
+| What you changed | Test it with | Real parts | Speed |
+|---|---|---|---|
+| A rule or a sum in C# | [A plain C# test](/reference/84-write-tests/#test-a-c-rule), called a **unit test** | Only your class | Under a millisecond |
+| A stored procedure or a repository | [A database test](/reference/84-write-tests/#test-a-stored-procedure) | SQL Server | A few milliseconds |
+| A page or a form in the staff app | [A page test](/reference/84-write-tests/#test-an-mvc-page) | The app and SQL Server | Tens of milliseconds |
+| An endpoint | [An API test](/reference/84-write-tests/#test-the-api) | The API and SQL Server | Tens of milliseconds |
+| A component, a store or a page in Vue | [A Vue test](/reference/84-write-tests/#test-vue) | Vue, with a pretend API | Tens of milliseconds |
+| Something that crosses the apps | [An end-to-end test](/reference/84-write-tests/#test-from-end-to-end) | Everything, in a real browser | Seconds |
+
+Tests that use several real parts together are called **integration tests**. This project has many, because most of its mistakes would be in SQL, permissions, or the join between two parts, where a unit test sees nothing.
+
+### Test a C# rule
+
+**Use it for** anything that decides or calculates, and needs no database.
+
+`IsOverdue` in `TicketSummary.cs` has three conditions, and no test of its own. A ticket needs many values, and only one or two matter here, so put the rest in a small helper:
+
+<Box type create="SupportDesk.Tests/OverdueTests.cs">
+
+```csharp
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class OverdueTests
+{
+    private static readonly DateTime Due = new(2027, 1, 13, 12, 0, 0);
+
+    [Fact]
+    public void A_ticket_is_overdue_only_after_its_due_time()
+    {
+        Assert.False(Ticket().IsOverdue(now: Due));
+        Assert.True(Ticket().IsOverdue(now: Due.AddSeconds(1)));
+    }
+
+    [Fact]
+    public void An_answered_ticket_is_never_overdue()
+    {
+        var ticket = Ticket() with { FirstResponseAt = Due.AddHours(-1) };
+
+        Assert.False(ticket.IsOverdue(now: Due.AddDays(1)));
+    }
+
+    [Fact]
+    public void A_resolved_ticket_is_never_overdue()
+    {
+        var ticket = Ticket() with { Status = TicketStatus.Resolved };
+
+        Assert.False(ticket.IsOverdue(now: Due.AddDays(1)));
+    }
+
+    private static TicketSummary Ticket() => new()
+    {
+        TicketId = 1,
+        Reference = "SD-000001",
+        Subject = "Broken chair",
+        Status = TicketStatus.New,
+        Priority = TicketPriority.Normal,
+        Category = "Technical",
+        Customer = "Nadia",
+        CreatedAt = Due.AddDays(-1),
+        DueAt = Due,
+    };
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `Ticket()` makes an ordinary ticket. Each test changes only what it is about, and `with` makes a copy with that one difference. You can see at once what matters.
+- There is one test for each condition. If somebody removes one of the three, one test fails, and its name says which.
+
+**When something is in the way,** give the code a stand-in that you control:
+
+| The problem | What to do | Example |
+|---|---|---|
+| It depends on the time | Pass the time in | `IsOverdue(now)` |
+| It sends an email | Pass in a sender that only remembers | `RecordingEmailSender.cs` |
+| It writes a log | Pass in `NullLogger` | `LoggingEmailSenderTests.cs` |
+| It uses the database | Do not pretend. Write a [database test](/reference/84-write-tests/#test-a-stored-procedure). | `TicketFilterTests.cs` |
+
+A stand-in is often called a **mock** or a **fake**. Use as few as you can, because a test full of them mostly checks the stand-ins. If a rule is hard to test, that is often a sign that it is mixed up with something else. Move the rule into a small class, as step 35 did with `ResponsePolicy`.
+
+### Test a stored procedure
+
+**Use it for** filters, sorting, permissions inside a query, and anything that saves. Call the procedure through its repository, so the test also checks that the names and types match.
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add to the end of the class">
+
+```csharp
+    [Fact]
+    public async Task An_underscore_is_an_ordinary_character()
+    {
+        await fixture.AddTicketAsync("Error in user_name field");
+
+        var exact = await _tickets.SearchAsync(new TicketFilter { Search = "user_name" }, default);
+        var wildcard = await _tickets.SearchAsync(new TicketFilter { Search = "user_nam_" }, default);
+
+        Assert.Single(exact.Items);
+        Assert.Empty(wildcard.Items);
+    }
+```
+
+</Box>
+
+**What this code does**
+
+- `fixture` is the shared `SupportDeskFixture`. It creates a separate database, `SupportDeskTests`, so your sample data is never touched.
+- `AddTicketAsync` adds one ticket, and a customer and a category for it. Give it only the values that matter to the test.
+- `Assert.Single` fails unless there is exactly one. `Assert.Empty` fails if there are any.
+- In SQL, `_` normally means "any one letter", so `user_nam_` would find this ticket. It must not, because people who type an underscore mean an underscore.
+- `default` stands for the cancellation token, which a test does not need.
+
+**All these tests share one database,** and run at the same time. So never write a test that expects the table to be empty, or that counts everything in it. Give your test something of its own to look for, such as unusual words, or a new category from `fixture.AddCategoryAsync()`.
+
+**To check that something was saved,** save it, read it again, and check what you read. `TicketChangeTests.cs` does that.
+
+### Test an MVC page
+
+**Use it for** who may open a page, what a form does with bad values, and whether the page shows what it should.
+
+`TestBrowser` signs in and sends forms, as a person would:
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add to the end of the class">
+
+```csharp
+    [Fact]
+    public async Task A_name_that_is_too_long_is_refused()
+    {
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
+        var name = new string('x', 101);
+
+        var response = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+
+        Assert.Contains("maximum length of 100", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain($"<td>{name}", await manager.ReadAsync("/Categories"));
+    }
+```
+
+</Box>
+
+**What this code does**
+
+- `SignedInAsync(fixture, "Manager")` creates a new manager, and signs them in. Use `"Agent"` for the ordinary role.
+- `SubmitAsync` takes the page that holds the form, the address that it is sent to, and the values. The names must match the `name` of each input.
+- The first check is about the message. The second makes sure that nothing was saved. A form that complains and saves anyway would pass the first one.
+
+**For most pages, write three:** it works, bad values are refused, and the wrong person cannot open it.
+
+Look for words that a person would read, and not for exact HTML. Otherwise, a new CSS class breaks the test although the page still works.
+
+### Test the API
+
+**Use it for** status codes, permissions, and what is in the JSON. **For most endpoints, write four:**
+
+| Case | Expect |
+|---|---|
+| It works | `200`, `201` or `204`, and the change can be read again |
+| Not signed in | `401` |
+| Somebody else's data | `404` |
+| Bad values | `400`, with a reason that a person can understand |
+
+<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add above `SignedInAsync`">
+
+```csharp
+    [Fact]
+    public async Task Strangers_cannot_read_or_raise_tickets()
+    {
+        var stranger = fixture.Api.CreateClient();
+
+        var read = await stranger.GetAsync("/api/tickets");
+        var raise = await stranger.PostAsJsonAsync("/api/tickets", new { subject = "Hello" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, raise.StatusCode);
+    }
+```
+
+</Box>
+
+**What this code does:** `CreateClient` is a visitor with no cookie, so nobody is signed in. To act as a customer, use `SignedInAsync`, which is at the bottom of the same file.
+
+**The "somebody else's data" test is the most valuable one in the project.** This mistake is easy to make, looks fine when you try the app yourself, and is serious. `Customers_cannot_see_or_answer_somebody_elses_ticket` is the one to copy.
+
+### Test Vue
+
+**Test what a person sees and does,** and not what is inside. A test that types and clicks still passes after you rewrite the component. A test that reads its variables does not.
+
+There are four kinds, from the simplest up. Run one file while you work, and it runs again each time you save:
+
+<Box run in="customer-app">
+
+```bash
+npx vitest StatusBadge
+```
+
+</Box>
+
+#### A component with props
+
+<Box type create="customer-app/src/components/__tests__/StatusBadge.spec.ts">
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import type { TicketStatus } from '@/api/types'
+import StatusBadge from '../StatusBadge.vue'
+
+describe('StatusBadge', () => {
+  it.each<[TicketStatus, string]>([
+    ['New', 'New'],
+    ['InProgress', 'In progress'],
+    ['Waiting', 'Waiting for you'],
+    ['Resolved', 'Resolved'],
+  ])('shows %s as "%s"', (status, words) => {
+    const badge = mount(StatusBadge, { props: { status } })
+
+    expect(badge.text()).toBe(words)
+  })
+})
+```
+
+</Box>
+
+**What this code does**
+
+- `describe` puts tests about one thing in a group. `it` is one test, and its name reads as a sentence: "StatusBadge shows Waiting as…".
+- `mount` draws the component in a pretend page. No browser opens.
+- `it.each` is the Vitest version of `[Theory]`. Each `%s` in the name is replaced with a value.
+
+#### A component that somebody uses
+
+Type and click, then check what the component tells its parent. `TicketForm.spec.ts` is the one to copy:
+
+<Box read>
+
+```ts
+const form = mount(TicketForm, { props: { categories, busy: false } })
+
+await form.get('input').setValue('Broken chair')
+await form.get('form').trigger('submit')
+
+expect(form.emitted('submit')).toHaveLength(1)
+```
+
+</Box>
+
+**`await` matters.** Vue changes the page a moment *after* the data changes. Without `await`, you check the old page. If a test sees old values, look for a missing `await` first.
+
+#### A page that calls the API
+
+Replace the API with a pretend one. You choose what it answers, so you can also test what is hard to cause by hand, such as an error:
+
+<Box type open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add below the last test, inside `describe`">
+
+```ts
+
+  it('keeps the reply when it cannot be sent', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('No connection'))
+    const page = mount(TicketView, { props: { id: 1 } })
+    await flushPromises()
+
+    await page.get('textarea').setValue('A long and careful reply')
+    await page.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(page.get('[role=alert]').text()).toContain('We cannot reach the server.')
+    expect(page.get('textarea').element.value).toBe('A long and careful reply')
+  })
+```
+
+</Box>
+
+**What this code does**
+
+- `vi.spyOn(api, 'post')` replaces one function. `mockRejectedValue` makes it fail, and `mockResolvedValue` makes it succeed.
+- `flushPromises` waits for the pretend answers. Use it after `mount`, and after anything that sends a request.
+- `beforeEach`, at the top of that file, puts everything back before each test, so one test cannot affect the next.
+
+**For most pages, write three:** it shows the data, it does its job, and it says something sensible when the API fails.
+
+#### A store or a function
+
+These need no page. Call them, and check the result. A store needs a fresh Pinia each time, or it remembers values from the test before. `session.spec.ts` shows how:
+
+<Box read>
+
+```ts
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
+```
+
+</Box>
+
+### Test from end to end
+
+An **end-to-end test** opens a real browser and uses the real apps, as a person would. It is the only kind that notices when the parts work alone and fail together, such as a wrong address or a cookie that is not sent.
+
+It is also the slowest kind, and the one that breaks most often for reasons that do not matter. So write **a few**, for the journeys that would be a disaster if they broke. For this project, two or three are enough.
+
+The tool is called **Playwright**. Wait until you have finished step 64, because the settings below use its health checks.
+
+#### Set it up once
+
+<Box run in="customer-app">
+
+```bash
+npm init playwright@latest
+```
+
+</Box>
+
+It asks a few questions. Choose **TypeScript**, type `e2e` for the folder, say **no** to the GitHub Actions workflow, and **yes** to installing the browsers. The project is already set up to keep `e2e` apart from the Vue tests.
+
+**Git:** commit `playwright.config.ts` and the `e2e` folder. The installer adds the folders for reports and recordings to `customer-app/.gitignore` for you, so commit that change too.
+
+Delete the example test, `customer-app/e2e/example.spec.ts`. Then tell Playwright how to start your apps:
+
+<Box copy create="customer-app/playwright.config.ts" note="replace everything in the file">
+
+```ts
+import { defineConfig, devices } from '@playwright/test'
+
+export default defineConfig({
+  testDir: './e2e',
+  use: {
+    baseURL: 'http://localhost:5173',
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'dotnet run --project ../SupportDesk.Api',
+      url: 'http://localhost:5200/health',
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+    {
+      command: 'dotnet run --project ../SupportDesk.Staff',
+      url: 'http://localhost:5100/health',
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: true,
+    },
+  ],
+})
+```
+
+</Box>
+
+**What this code does**
+
+- `webServer` starts all three apps, and waits until each one answers. If one is already running, `reuseExistingServer` uses that.
+- `baseURL` lets a test write `/tickets/new` in place of the whole address.
+- `trace` keeps a recording when a test fails. You can step through it and see the page at each moment.
+
+#### Write one journey
+
+This is the whole point of the project: a customer asks, somebody answers, and the customer sees it.
+
+<Box type create="customer-app/e2e/conversation.spec.ts" newFolder>
+
+```ts
+import { expect, test } from '@playwright/test'
+
+test('a customer raises a ticket and reads the answer', async ({ page, browser }) => {
+  const subject = `Broken chair ${Date.now()}`
+
+  // The customer raises a ticket.
+  await page.goto('/tickets/new')
+  await page.getByLabel('Email').fill('priya@example.test')
+  await page.getByLabel('Password').fill('password1234')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByLabel('Subject').fill(subject)
+  await page.getByLabel('What happened?').fill('It fell over.')
+  await page.getByLabel('Category').selectOption('Billing')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByRole('heading', { name: subject })).toBeVisible()
+
+  // Lena answers, in a browser window of her own.
+  const staff = await (await browser.newContext({ baseURL: 'http://localhost:5100' })).newPage()
+  await staff.goto('/Tickets')
+  await staff.getByLabel('Email').fill('lena@supportdesk.test')
+  await staff.getByLabel('Password').fill('password1234')
+  await staff.getByRole('button', { name: 'Sign in' }).click()
+  await staff.getByRole('row', { name: subject }).getByRole('link').click()
+  await staff.getByLabel('Reply').fill('A new chair is on its way.')
+  await staff.getByRole('button', { name: 'Send' }).click()
+  await expect(staff.getByText('A new chair is on its way.')).toBeVisible()
+
+  // The customer reads the answer.
+  await page.reload()
+  await expect(page.getByText('A new chair is on its way.')).toBeVisible()
+})
+```
+
+</Box>
+
+**What this code does**
+
+- `getByLabel` and `getByRole` find things as a person does, by the words on the page. Avoid CSS classes, which change when the design changes.
+- `getByRole('row', …).getByRole('link')` finds the row for this ticket, and then the link inside it.
+- `browser.newContext` opens a separate window with its own cookies. Two people can then be signed in at once.
+- `await expect(…).toBeVisible()` keeps looking for a few seconds. Never add a fixed pause, because it is too long on a good day and too short on a bad one.
+- `Date.now()` makes the subject different each time, so the test cannot find a ticket from an earlier run.
+
+#### Run it
+
+<Box run in="support-desk">
+
+```bash
+make up
+cd customer-app
+npx playwright test
+```
+
+</Box>
+
+One test should pass. If it does not, these help:
+
+| Command | What it does |
+|---|---|
+| `npx playwright test --ui` | Shows every step, with a picture of the page. Begin here. |
+| `npx playwright test --headed` | Lets you watch the browser |
+| `npx playwright show-report` | Opens the results of the last run |
+| `npx playwright codegen http://localhost:5173` | Writes down what you click, as the start of a test. Start the apps first, and tidy up what it writes. |
+
+These tests use your sample data, and each run leaves a ticket behind. `make db-reset` clears them out. They are not part of `make check`, so run them before you merge something that touches both apps.
+
+### Share the work with Claude
+
+There are three sensible ways. Use the first while you are learning:
+
+| Way | You write | Claude writes | Good for |
+|---|---|---|---|
+| **By hand** | The tests | The code | Learning, rules, money, and who may see what |
+| **Fill in the gaps** | The names, and the answer for each | The set-up, and then the code | Most everyday work |
+| **Suggest, and you choose** | Nothing at first | A list of cases, in words | Old code that has no tests |
+
+**Fill in the gaps.** You keep the decisions, and hand over the typing:
+
+<Box ask session="new">
+
+```text
+Write tests for [the feature] in `[TestClass]`, in the style of `[a similar test class]`.
+Write exactly these, with these answers:
+
+- [Resolved exactly 14 days ago]: [can be reopened]
+- [One second later]: [cannot be reopened]
+- [Never resolved]: [cannot be reopened]
+
+Do not write or change any code outside the tests. Run them, and show me that each one fails
+for the reason I would expect. If one of my answers looks wrong, tell me before you begin.
+```
+
+</Box>
+
+Read them, commit them, and *then* ask for the code, with [Make a failing test pass](/reference/86-work-well-with-ai/#messages-to-copy-and-adapt).
+
+**Find what you missed.** Use a second session, which has not seen how the code was written:
+
+<Box ask session="second" note="in plan mode, so it cannot edit anything">
+
+```text
+Read `[TestClass]` and the request below. List the cases that no test covers, in one line each,
+with the most harmful first. Say what you think the answer should be, and mark any that I have
+to decide. Do not write any tests.
+
+[Paste the request here.]
+```
+
+</Box>
+
+**Add tests to old code.** First record what it does today, right or wrong, so that you notice if you change it. The [messy class in Part 2](/part-2/69-c-and-api-tasks/#c-4-tidy-up-a-messy-class) is an example:
+
+<Box ask session="new" note="in plan mode, so it cannot edit anything">
+
+```text
+Read `[the class]`, and list what it does now as short sentences that could be names of tests.
+Include odd behaviour, and mark anything that looks like a bug. Do not fix or write anything.
+```
+
+</Box>
+
+**Three rules keep it honest:**
+
+1. **Never ask for the code and its tests in one message.**
+2. **Commit your tests before you ask for the code.** **Review Code** then shows whether they were touched.
+3. **A failing test means that the code is wrong,** until you have decided otherwise yourself. Never accept "I updated the test to match".
+
+### Check the test itself
+
+A test can pass and prove nothing. For any test, yours or Claude's, do this once: **break the code on purpose, and see it fail.** Change a `<` to `<=`, or delete a line. If everything stays green, the test does not protect that line.
+
+These are the usual ways to go wrong:
+
+| What you see | Why it proves nothing | Better |
+|---|---|---|
+| `Assert.NotNull(result)`, and nothing else | A wrong answer is not null either | Check the value |
+| The expected value is worked out by the code being tested | They always agree | Work it out by hand, and write it down |
+| Everything is a stand-in | It only tests the stand-ins | Use the real parts, as in a [database test](/reference/84-write-tests/#test-a-stored-procedure) |
+| "Not found" is checked, but the thing was never created | It would be missing anyway | Create it first, for somebody else |
+| One test checks ten things | The first failure hides the rest | One idea for each test |
+| It passes alone, and fails with the others | It depends on what another test left behind | Give it its own data |
+
+**Here is the second one, because Claude does it often:**
+
+<Box read>
+
+```csharp
+// Proves nothing: it does the same sum as the code. If 14 is wrong, both are wrong.
+Assert.Equal(now <= resolved.AddDays(ReopenRule.Days), ReopenRule.CanReopen(resolved, now));
+
+// Proves something: a person decided this answer.
+Assert.True(ReopenRule.CanReopen(resolved, new DateTime(2027, 1, 15, 12, 0, 0)));
+```
+
+</Box>
+
+### When a test fails
+
+1. **Read its name.** It says what is no longer true.
+2. **Read the message.** *Expected* is what the test wants, and *Actual* is what the code gave.
+3. **Run only that test.** If it passes alone, another test is affecting it.
+4. **Ask which one is wrong.** Usually it is the code. If the request has changed, change the test *first*, on purpose, and then the code.
+
+For anything harder, [Find out why something is broken](/part-2/71-find-out-why-something-is-broken/) has a full routine.
+
+> **Remember:** list the cases in plain words, write the answer before the code, see it fail, and break it once to be sure.

@@ -1,0 +1,151 @@
+---
+title: "Create the projects"
+stage: 2
+minutes: [15, 25]
+goal: "a library for the shared code, and a project for the tests, that build."
+why: "the next step writes the first test, and a test needs a project to live in."
+leaveOutOfGit: "`bin` and `obj` in each new project. They are already ignored."
+---
+
+### Create a library for the shared code
+
+**What you build:** a **class library** called `SupportDesk.Core`. A class library is code for other projects to use. It cannot run on its own.
+
+**Why:** the staff app and, later, the API both read tickets from the same database. If that code lived in one of the apps, the other would have to copy it. In a library of its own, both can use it.
+
+**1. Create the project.** In the main folder, run:
+
+<Box run in="support-desk">
+
+```bash
+dotnet new classlib -n SupportDesk.Core
+```
+
+</Box>
+
+`-n` gives the project its name. .NET creates a folder with that name, and a `.csproj` file inside it that describes the project.
+
+**2. Add it to the solution.** The solution, from step 6, is the list of projects that Rider and `dotnet` work with together:
+
+<Box run in="support-desk">
+
+```bash
+dotnet sln add SupportDesk.Core
+```
+
+</Box>
+
+**3. Add the packages that talk to SQL Server:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet add SupportDesk.Core package Dapper
+dotnet add SupportDesk.Core package Microsoft.Data.SqlClient
+dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography
+```
+
+</Box>
+
+- `Dapper` turns rows into C# objects.
+- `Microsoft.Data.SqlClient` connects .NET to SQL Server.
+- `Microsoft.Bcl.Cryptography` replaces an unsafe version that `SqlClient` asks for, as in step 6.
+
+**4. Delete the sample class.** The template adds an empty class called `Class1`, which you will not use. `rm` does not use the Bin, so check the name first:
+
+<Box run in="support-desk">
+
+```bash
+rm SupportDesk.Core/Class1.cs
+```
+
+</Box>
+
+### Create a project for the tests
+
+**What you build:** a project called `SupportDesk.Tests`, which holds the automated tests.
+
+**Why:** a test is code that checks other code. It lives in a project of its own, so that it is never part of the app that people use.
+
+**1. Create the project.** It uses **xUnit**, the test framework that most .NET teams use:
+
+<Box run in="support-desk">
+
+```bash
+dotnet new xunit --xunit-version v3 -n SupportDesk.Tests
+```
+
+</Box>
+
+Without `--xunit-version v3`, .NET creates the older version 2.
+
+**2. Add it to the solution:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet sln add SupportDesk.Tests
+```
+
+</Box>
+
+**3. Let the tests use the other projects.** A project can only use another one's code if you add a **reference**:
+
+<Box run in="support-desk">
+
+```bash
+dotnet add SupportDesk.Tests reference SupportDesk.Core SupportDesk.Database
+```
+
+</Box>
+
+The tests use `Core`, which brings Dapper and `SqlClient` with it. They use `Database` to bring a database of their own up to date.
+
+**4. Delete the sample test:**
+
+<Box run in="support-desk">
+
+```bash
+rm SupportDesk.Tests/UnitTest1.cs
+```
+
+</Box>
+
+**5. Tell `dotnet test` to use xUnit's newer test runner.** Create this file in the main folder. If it already exists, make it say the same:
+
+<Box copy create="global.json">
+
+```json
+{
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  }
+}
+```
+
+</Box>
+
+### Check that it builds
+
+**1. Build everything:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet build
+```
+
+</Box>
+
+It ends with **Build succeeded**. There are no tests yet, so `dotnet test` would say that nothing ran. The next step writes the first one.
+
+**2. Open the solution in Rider,** if it is not open. The **Solution** window now shows `SupportDesk.Core` and `SupportDesk.Tests` beside `SupportDesk.Database`.
+
+<Rider push="chore: add the core and test projects" />
+
+<Rider tag="step-10" />
+
+### Remember
+
+- A class library holds code that several apps share.
+- A project can use another project's code only through a reference.

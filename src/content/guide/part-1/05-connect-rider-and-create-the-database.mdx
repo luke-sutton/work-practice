@@ -1,0 +1,58 @@
+---
+title: "Connect Rider and create the database"
+stage: 1
+minutes: [10, 20]
+goal: "a database called `SupportDesk`, which you can see and query in Rider."
+why: "the program in the next step needs a database to build the tables in."
+---
+
+### Connect Rider to SQL Server
+
+**What you build:** a connection in Rider's **Database** window.
+
+**Why:** Rider has the same database tools as DataGrip, so you can see the tables and run SQL without opening another program.
+
+**1. Open the Database window.** In Rider, choose **View**, **Tool Windows**, **Database**.
+
+**2. Add a data source.** Click **+**, then **Data Source**, and choose **Azure SQL Database**. Do not choose Microsoft SQL Server, because the container runs the Azure version.
+
+**3. Fill in the connection.** Choose **User & Password**, and fill in these boxes:
+
+| Box | Type this |
+|---|---|
+| Host | `localhost` |
+| Port | `1433` |
+| User | `sa` |
+| Password | `Practice-Pass1` |
+| Database | `master` |
+
+**4. Trust the container's certificate.** On the **Advanced** tab, set `trustServerCertificate` to `true`. The container makes its own certificate, and Rider refuses it otherwise. Only do this for a database on your own Mac.
+
+**5. Test it.** If Rider offers to download a driver, accept. Click **Test Connection**, and then **OK**.
+
+### Create the database
+
+**What you build:** an empty database called `SupportDesk`.
+
+**Why:** `master` belongs to SQL Server itself. Your tables need a database of their own.
+
+**1. Open a query console.** Right-click the connection, and choose **New**, **Query Console**.
+
+**2. Run this:**
+
+<Box sql>
+
+```sql
+create database SupportDesk;
+```
+
+</Box>
+
+**3. Use it from now on.** Right-click the connection, choose **Properties**, and change its database to `SupportDesk`.
+
+If Rider says **Inconsistent language** above a SQL file, click **Use Azure SQL Database**.
+
+### Remember
+
+- A **query console** runs SQL directly. Try SQL there before you put it anywhere else.
+- `master` belongs to SQL Server. Your data goes in `SupportDesk`.

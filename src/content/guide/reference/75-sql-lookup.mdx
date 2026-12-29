@@ -1,0 +1,87 @@
+---
+title: "SQL lookup"
+description: "Queries, joins, grouping and procedures"
+group: "By technology"
+---
+
+### Read rows
+
+| I want to… | Write |
+|---|---|
+| Filter only when a value is given | `where (@Status is null or Status = @Status)` |
+| Search inside text | `where Subject like '%' + @Text + '%'` |
+| Find rows with no value | `where AssignedToId is null`, and never `= null` |
+| Match any of several values | `where Priority in ('High', 'Urgent')` |
+| Use a range of dates | `where Day >= @From and Day < @To` |
+| Replace null | `coalesce(Name, 'Nobody')` |
+| Turn a value into words | `case Priority when 'Urgent' then 'Today' else 'Later' end` |
+| Sort, then break ties | `order by CreatedAt desc, TicketId desc` |
+| Get one page | `offset (@Page - 1) * @Size rows fetch next @Size rows only` |
+
+### Join tables
+
+| I want… | Write |
+|---|---|
+| Only rows that match on both sides | `join` |
+| Every row on the left, matched or not | `left join` |
+| Rows on the left with *no* match | `left join … where t.TicketId is null`, or `not exists` |
+| To filter the second table of a `left join` | Put the condition in `on`. In `where`, it removes the rows without a match. |
+
+### Group and count
+
+| I want to… | Write |
+|---|---|
+| Count rows for each value | `select Status, count(*) from … group by Status` |
+| Count only some rows | `sum(case when Status = 'New' then 1 else 0 end)` |
+| Filter the groups | `having count(*) > 5`, after `group by` |
+| Get a percentage | `100.0 * a / b`. With `100`, the decimals are lost. |
+| Keep a running total | `sum(Amount) over (order by Day)` |
+| Number the rows in each group | `row_number() over (partition by CustomerId order by CreatedAt desc)` |
+| Compare with the row before | `lag(Total) over (order by Month)` |
+| Join text from many rows | `string_agg(Name, ', ')` |
+
+SQL Server does not work in the order that you write. It runs `from` and `join`, then `where`, `group by`, `having`, `select`, and last `order by`. That is why a name you give in `select` works in `order by`, but not in `where`.
+
+### Change rows
+
+| I want to… | Write |
+|---|---|
+| Get the ID of a new row | `select cast(scope_identity() as int)` |
+| Know how many rows changed | `@@rowcount`, on the very next line |
+| See what an update changed | `output inserted.TicketId into @Changed` |
+| Change several tables safely | `set xact_abort on; begin transaction; … commit transaction;` |
+| Refuse with an error of your own | `throw 50001, 'Message', 1;` |
+| Try a change without keeping it | `begin transaction; … rollback transaction;` |
+
+### The shape of a procedure
+
+<Box read>
+
+```sql
+create or alter procedure dbo.Ticket_ListForCustomer
+    @CustomerId int
+as
+begin
+    set nocount on;
+
+    select TicketId, Reference, Subject
+    from dbo.Tickets
+    where CustomerId = @CustomerId
+    order by CreatedAt desc, TicketId desc;
+end
+```
+
+</Box>
+
+Try it in a query console with `exec dbo.Ticket_ListForCustomer @CustomerId = 4;`
+
+### Change a table
+
+| I want to… | Write |
+|---|---|
+| Add a column that may be empty | `alter table dbo.Tickets add Notes nvarchar(200) null;` |
+| Add a required column to a table with rows | Add it with `not null` and a `default`. Or add it as null, fill it in, and then make it required. |
+| Add an index | `create index IX_Tickets_Status on dbo.Tickets (Status);` |
+| Use a new column in the same script | Put `go` between the two parts |
+
+Views, temporary tables and other features are in [SQL you may meet in older databases](/part-2/66-sql-warm-ups/#sql-you-may-meet-in-older-databases).

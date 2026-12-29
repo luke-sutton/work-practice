@@ -12,7 +12,6 @@ const steps = (await getPages()).filter((page) => page.part === 'part-1')
     <p>Allow <b>{inWords(totalTime(steps))}</b> in all. <a href="/#how-long-it-takes">How long it takes</a> says what that includes.</p>
     <div class="meter"><i></i></div>
     <p class="count" data-steps={steps.length}>{steps.length} steps</p>
-    <p class="btns"><a class="resume" href={steps[0].url}>Begin with step 1</a></p>
     <div class="cards">
       {stages.map((name, i) => {
         const inStage = steps.filter((step) => step.data.stage === i + 1)

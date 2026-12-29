@@ -5,7 +5,7 @@ Do this every few months, and after each new .NET, which comes out in November.
 | In Claude Code, type | It reviews |
 |---|---|
 | `/review-guide` | Everything |
-| `/review-guide step 9` | One step or section |
+| `/review-guide step 24` | One step or section |
 | `/review-guide security` | One subject |
 
 **The aim is to change as little as possible.** Newer is not a reason by itself. Change something when it is wrong, unsafe, out of support, or clearly no longer what most teams do.
@@ -19,7 +19,7 @@ Check each point against the official documentation, and not from memory.
 - **SQL Server:** is the Azure container still in preview? Has its name, or the list of what it cannot do, changed?
 - **Tools:** menus and names in Rider, WebStorm, DataGrip, Air, Claude Code, Docker Desktop and GitHub.
 - **Best practice:** does a page still teach the usual way to do this at work?
-- **Working with AI:** compare section 45, the start page and every "At work, this is a good job for AI" note with the current Claude Code documentation, and with how careful teams use AI now. Is each note still on a part that suits AI? Does a section without a note now suit one? Does each example message still ask the way a careful developer would: the result, the pattern to follow, the limits, a check it can run, and the exact public members that other code calls? AI should never write both a rule's tests and its code. Are the commands, modes and menus still right?
+- **Working with AI:** compare section 86, the start page and every "At work, this is a good job for AI" note with the current Claude Code documentation, and with how careful teams use AI now. Is each note still on a part that suits AI? Does a section without a note now suit one? Does each example message still ask the way a careful developer would: the result, the pattern to follow, the limits, a check it can run, and the exact public members that other code calls? AI should never write both a rule's tests and its code. Are the commands, modes and menus still right?
 - **A better built-in way:** can a new feature replace code that the reader writes by hand, without hiding something worth learning?
 - **Workarounds:** are the ones in `DECISIONS.md` still needed?
 - **Clarity:** has wordiness crept back in? Is anything explained twice, or before it is needed?

@@ -1,0 +1,129 @@
+---
+title: "Start SQL Server"
+stage: 1
+minutes: [15, 25]
+goal: "SQL Server running in Docker on your Mac, started and stopped with one short command."
+why: "the apps need data to show, so the database comes first. Running it in Docker means there is nothing to install."
+before: "Open **Rider**. There is nothing to start yet, because this step sets up SQL Server."
+---
+
+### Describe the container
+
+**What you build:** a file called `compose.yaml`, which tells Docker how to run SQL Server.
+
+**Why:** Docker runs programs in **containers**, which are kept apart from the rest of your Mac. A file that describes the container means that it is the same every time, and on every Mac.
+
+**1. Create a file called `compose.yaml`** in the main folder:
+
+<Box copy create="compose.yaml">
+
+```yaml
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/azure-sql-db-server:latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: Practice-Pass1
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "select 1"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  sqlserver-data:
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `services` lists the containers. There is one, called `sqlserver`.
+- `image` is Microsoft's Azure SQL Database, which runs directly on Apple chips. It all stays on your Mac.
+- `MSSQL_SA_PASSWORD` is the password for the main account, `sa`. It only protects this practice server, so it can go in Git. A real password never should.
+- `ports` lets your apps connect, on port 1433. `127.0.0.1` means only your own Mac can.
+- `volumes` keeps your data when the container is removed.
+- `healthcheck` tells Docker when SQL Server is ready to use.
+
+> **Do you already have a SQL Server container?** [Stop it first](/reference/83-the-sql-server-container/#if-you-have-an-older-sql-server-container), because both use port 1433.
+
+### Start it
+
+**What you build:** a running SQL Server.
+
+**Why:** you need it running before you can create a database.
+
+**1. Start Docker, and then the container:**
+
+<Box run in="support-desk">
+
+```bash
+docker desktop start
+docker compose up -d --wait
+```
+
+</Box>
+
+- `docker desktop start` opens Docker, if it is not open.
+- `up -d` starts the containers in `compose.yaml`, and gives you the terminal back.
+- `--wait` waits until the health check says that SQL Server is ready.
+
+The first time, this downloads a large file. It has worked when it says `Healthy`.
+
+### Give the commands short names
+
+**What you build:** a file called `Makefile`, with two commands: `make up` and `make down`.
+
+**Why:** you will start and stop SQL Server at the beginning and end of every session. Short names are easier to remember than the full commands, and everyone on a team runs them the same way.
+
+**1. Create a file called `Makefile`** in the main folder. The indented lines must start with a **tab**, and not with spaces:
+
+<Box copy create="Makefile" note="indent with tabs, not spaces">
+
+```makefile
+.PHONY: up down
+
+up:
+	docker info > /dev/null 2>&1 || docker desktop start
+	docker compose up -d --wait
+
+down:
+	docker compose down
+	test -n "$$(docker ps -q)" || docker desktop stop
+```
+
+</Box>
+
+- Each name followed by `:` is a **target**. The lines below it are what it runs.
+- `make up` starts Docker if it is not running, and then SQL Server.
+- `make down` stops SQL Server, and keeps your data. It stops Docker too, unless another project is using it.
+- `.PHONY` says that these are commands, and not files.
+
+**2. Try them:**
+
+<Box run in="support-desk">
+
+```bash
+make down
+make up
+```
+
+</Box>
+
+If it says "missing separator", copy the file again with the **Copy** button, so that it keeps its tabs.
+
+<Rider push="feat: run SQL Server in Docker" />
+
+**Commit and Push** is behind the arrow beside **Commit**. It also sends your commits to GitHub.
+
+<Rider tag="step-04" />
+
+### Remember
+
+- SQL Server runs in a container, so there is nothing to install.
+- `make up` starts it, and `make down` stops it. Your data is kept.

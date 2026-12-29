@@ -1,0 +1,283 @@
+---
+title: "Raise a ticket"
+stage: 7
+minutes: [45, 60]
+goal: "customers can raise a new ticket from the app."
+why: "customers can see their tickets. Now they need to ask for help."
+webstorm: true
+apps: ["staff", "api", "customer"]
+---
+
+You are still on the branch `feat/customer-app-tickets`.
+
+### Keep the categories in a store
+
+**What you build:** a store called `useCategoriesStore`.
+
+**Why:** several pages may need the categories, and they rarely change.
+
+**1. Create it** in `src/stores`:
+
+<Box type create="customer-app/src/stores/categories.ts">
+
+```ts
+import { ref } from 'vue'
+import { defineStore } from 'pinia'
+import { api } from '@/api/client'
+import type { Category } from '@/api/types'
+
+export const useCategoriesStore = defineStore('categories', () => {
+  const items = ref<Category[]>([])
+
+  async function load() {
+    if (items.value.length > 0) return
+    items.value = await api.get<Category[]>('/api/categories')
+  }
+
+  return { items, load }
+})
+```
+
+</Box>
+
+It asks the API only the first time.
+
+### Write the tests for the form
+
+**What you build:** a test file for a component called `TicketForm`.
+
+**1. Create it:**
+
+<Box type create="customer-app/src/components/__tests__/TicketForm.spec.ts">
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import TicketForm from '../TicketForm.vue'
+
+const categories = [
+  { id: 1, name: 'Billing' },
+  { id: 2, name: 'Technical' },
+]
+
+describe('TicketForm', () => {
+  it('tells its parent what the customer wrote', async () => {
+    const form = mount(TicketForm, { props: { categories, busy: false } })
+
+    await form.get('input').setValue('Broken chair')
+    await form.get('textarea').setValue('It fell over.')
+    await form.get('select').setValue(2)
+    await form.get('form').trigger('submit')
+
+    expect(form.emitted('submit')).toEqual([
+      [
+        {
+          subject: 'Broken chair',
+          description: 'It fell over.',
+          categoryId: 2,
+          priority: 'Normal',
+        },
+      ],
+    ])
+  })
+
+  it('cannot be sent twice', () => {
+    const form = mount(TicketForm, { props: { categories, busy: true } })
+
+    expect(form.get('button').attributes('disabled')).toBeDefined()
+  })
+})
+```
+
+</Box>
+
+- It fills in the form as a person would, and checks the event that comes out.
+- `trigger('submit')` sends the form.
+
+<ItShouldFail vue />
+
+### Write the form
+
+**What you build:** a component called `TicketForm`.
+
+**Why:** the form only collects answers. The page that uses it decides what to do with them.
+
+**1. Create it** in `src/components`:
+
+<Box type create="customer-app/src/components/TicketForm.vue">
+
+```vue
+<script setup lang="ts">
+import { reactive } from 'vue'
+import type { Category, NewTicket, TicketPriority } from '@/api/types'
+import BaseField from './BaseField.vue'
+
+defineProps<{ categories: Category[]; busy: boolean }>()
+const emit = defineEmits<{ submit: [ticket: NewTicket] }>()
+
+const priorities: TicketPriority[] = ['Low', 'Normal', 'High', 'Urgent']
+
+const draft = reactive<NewTicket>({
+  subject: '',
+  description: '',
+  categoryId: 0,
+  priority: 'Normal',
+})
+</script>
+
+<template>
+  <form @submit.prevent="emit('submit', { ...draft })">
+    <BaseField v-model="draft.subject" label="Subject" maxlength="200" />
+    <label class="field">
+      What happened?
+      <textarea v-model="draft.description" rows="6" required maxlength="10000"></textarea>
+    </label>
+    <label class="field">
+      Category
+      <select v-model="draft.categoryId" required>
+        <option :value="0" disabled>Choose one</option>
+        <option v-for="category in categories" :key="category.id" :value="category.id">
+          {{ category.name }}
+        </option>
+      </select>
+    </label>
+    <label class="field">
+      Priority
+      <select v-model="draft.priority">
+        <option v-for="priority in priorities" :key="priority">{{ priority }}</option>
+      </select>
+    </label>
+    <button type="submit" :disabled="busy">Send</button>
+  </form>
+</template>
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `defineEmits` lists the events that the component can send to its parent.
+- `reactive` is like `ref`, but for an object. You write `draft.subject`, without `.value`.
+- `:value="0"` with `disabled` is a first choice that cannot be chosen.
+- `{ ...draft }` sends a copy, so later typing cannot change it.
+
+<ItShouldPass vue />
+
+### Build the page
+
+**What you build:** a view called `NewTicketView`, its route, and a link to it.
+
+**1. Create the view:**
+
+<Box type create="customer-app/src/views/NewTicketView.vue">
+
+```vue
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { api, messageFrom } from '@/api/client'
+import type { NewTicket } from '@/api/types'
+import TicketForm from '@/components/TicketForm.vue'
+import { useCategoriesStore } from '@/stores/categories'
+
+const categories = useCategoriesStore()
+const router = useRouter()
+const busy = ref(false)
+const error = ref('')
+
+onMounted(() => run(() => categories.load()))
+
+function raise(ticket: NewTicket) {
+  return run(async () => {
+    const { id } = await api.post<{ id: number }>('/api/tickets', ticket)
+    await router.push({ name: 'ticket', params: { id } })
+  })
+}
+
+async function run(action: () => Promise<void>) {
+  busy.value = true
+  error.value = ''
+  try {
+    await action()
+  } catch (problem) {
+    error.value = messageFrom(problem)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <h1>Raise a ticket</h1>
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <TicketForm :categories="categories.items" :busy="busy" @submit="raise" />
+</template>
+```
+
+</Box>
+
+- The view does the work, and the form collects the answers.
+- `run` handles loading and errors for both requests.
+- `const { id } = …` takes `id` out of the answer.
+
+**2. Add the route** below the `tickets` route:
+
+<Box type open="customer-app/src/router/index.ts" note="add below the `tickets` route">
+
+```ts
+    {
+      path: '/tickets/new',
+      name: 'new-ticket',
+      component: () => import('@/views/NewTicketView.vue'),
+    },
+```
+
+</Box>
+
+It comes before the ticket route, so that `/tickets/new` is not read as a ticket.
+
+**3. Link to it** from the tickets page, below the heading:
+
+<Box type open="customer-app/src/views/TicketsView.vue" note="add below `<h1>Your tickets</h1>`">
+
+```vue
+  <p><RouterLink :to="{ name: 'new-ticket' }">Raise a ticket</RouterLink></p>
+```
+
+</Box>
+
+<ItShouldPass vue />
+
+Start the API, the customer app and the staff app, each in a terminal of its own:
+
+<Box run in="SupportDesk.Api">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+<Box run in="customer-app">
+
+```bash
+npm run dev
+```
+
+</Box>
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** raise a ticket as Alex. Then open [http://localhost:5100](http://localhost:5100), sign in as `sam@supportdesk.test`, and find it in the list.
+
+<FinishTheBranch step={56} branch="feat/customer-app-tickets" message="feat: list and raise tickets" description="Part of #7" />
+
+### Remember
+
+- A form component collects answers, and sends them up in an event.

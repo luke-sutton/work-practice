@@ -1,0 +1,98 @@
+---
+title: "Write the plan"
+stage: 1
+minutes: [10, 15]
+goal: "a short specification of the project, and the rules that Claude Code follows."
+why: "a mistake in a plan takes a minute to correct. A mistake in code takes much longer."
+before: "Open **Rider**, with the `support-desk` folder. This step needs nothing else running."
+noSqlServer: true
+---
+
+### Write the specification
+
+**What you build:** a file called `SPEC.md`, which says what the project does, and what it does not do.
+
+**Why:** a developer writes down what they are building before they build it. Every later step comes from this list.
+
+**1. Create a file called `SPEC.md`** in a new folder, `docs`:
+
+<Box type create="docs/SPEC.md" newFolder>
+
+```markdown
+# Support desk
+
+Customers ask for help. Staff answer them.
+
+## Staff app (MVC)
+- Staff sign in. They see tickets in a table.
+- Search, filter, sort and page through the tickets.
+- Open a ticket, reply, add a private note, and change its status, priority
+  and owner. Every change is recorded.
+- Managers can edit categories and see reports.
+
+## Customer app (Vue, using the API)
+- Register, sign in and sign out. Reset a forgotten password by email.
+- Raise a ticket, see my own tickets, and reply.
+
+## Rules
+- Every ticket has a time by which staff must answer. It depends on the
+  priority and on the customer's support plan.
+- Customers never see private notes or other people's tickets.
+- If two people change a ticket at once, the second is told.
+- All database access goes through stored procedures.
+
+## Not included
+- Attachments, live chat, payments, a screen for creating staff accounts.
+```
+
+</Box>
+
+The last part matters, because an AI agent often adds things that you did not ask for.
+
+### Write the rules for Claude
+
+**What you build:** a file called `CLAUDE.md`, which Claude Code reads at the start of every session.
+
+**Why:** you will ask Claude Code to review your work and answer questions. These rules stop it from doing more than you ask.
+
+**1. Create a file called `CLAUDE.md`** in the main folder:
+
+<Box type create="CLAUDE.md">
+
+```markdown
+# Support desk
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.
+- Follow the patterns already in the code.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.
+- Ask before adding a package.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.
+```
+
+</Box>
+
+You will add more rules in step 17.
+
+### Commit the plan
+
+**What you build:** a commit with both files.
+
+**Why:** the plan is part of the project's history, like the code.
+
+**1. Commit both files:**
+
+<Rider commit="docs: add specification" />
+
+### Know when to commit
+
+- When a small piece works.
+- Just before you ask Claude to change files, so that you can tell its changes from yours.
+- When you have checked what Claude did.
+- Before you stop. Begin the message with `wip:`, for "work in progress".
+
+That is usually every 20 to 60 minutes. The purple boxes mark the best moments.
+
+### Remember
+
+- Write down what you will **not** build, too.
+- Commit small pieces, and always before Claude changes something.

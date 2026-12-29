@@ -1,6 +1,6 @@
 # Work Practice
 
-A website that teaches by building. The reader makes a support desk with SQL Server, Dapper, .NET MVC, a .NET minimal API, Vue and plain CSS (Part 1, steps 1 to 23). Then they practise on it (Part 2, sections 24 to 31) and look things up (Reference, sections 32 to 46).
+A website that teaches by building. The reader makes a support desk with SQL Server, Dapper, .NET MVC, a .NET minimal API, Vue and plain CSS (Part 1, steps 1 to 64). Then they practise on it (Part 2, sections 65 to 72) and look things up (Reference, sections 73 to 87).
 
 **The owner of this project is also its reader.** They use this technology at work, and are working through the guide while asking for changes. It should let them pick up any part of the stack calmly and with confidence.
 
@@ -18,9 +18,12 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 
 - Plain, simple British English, in short sentences. Say "you". No jokes, no hype, and no "simply" or "just".
 - Say why before how. `**Why now:**` takes one or two sentences.
-- After a box of code, explain only what is new, as `**What this code does:**` with a sentence or a short list. Do not explain the same thing twice.
+- **Keep steps small.** Each step builds one thing, and ends with its tests passing. Each part of a step is a `###` heading that starts with `**What you build:**` and `**Why:**`, and then numbered instructions such as "**1. Create a class called `X`.**" or "**2. Add a method called `Y` that…**", each followed by its own box of code.
+- **Change a file the way a developer would.** When a template or an earlier step made the file, say what to delete, and then add or change only the lines needed, each with its own box. Show the whole file afterwards in **Compare: the finished file**. Replace a whole file only when almost nothing of it is kept.
+- **The reader is a beginner, so show how a developer gets there.** Build each file in small pieces, in the order that a developer would write them. Start each piece with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a piece with a **Check:** the reader can see, such as a red underline going away. Detail that helps a beginner understand how the code is written is not padding.
+- After a box of code, explain each new piece of syntax or idea the first time that it appears in the guide, as `**What this code does, line by line**`, or `**What this code does:**` when there is only one thing. Do not explain the same thing twice: in later steps, explain only what is new.
 - The reader is not very experienced with unit tests. Explain tests simply, and have the reader type most of them, because a test says what "correct" means.
-- When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 39 links to these notes by their titles, so do not rename one without changing the link.
+- When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 80 links to these notes by their titles, so do not rename one without changing the link.
 - Every box of code has a label, and every file has its exact name and folder.
 - Say when something should be **left out** of Git. Do not tell the reader to commit after every file.
 
@@ -29,7 +32,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **Terminal:** create projects and add packages, `git init`, create `.gitignore`, and run `make`. Use default commands with no version numbers and no flags that are not needed.
 - **Rider:** commits, pushes, branches, pull requests, tags and conflicts. Also SQL, in the **Database** window, with an **Azure SQL Database** connection.
 - **WebStorm:** the Vue app. Git still happens in Rider.
-- **DataGrip:** only for work that is purely SQL, which is the warm-ups in section 25.
+- **DataGrip:** only for work that is purely SQL, which is the warm-ups in section 66.
 - **Claude Code in Rider's Air, in the Terminal view:** for reviews and questions. The reader does not ask it for code. Any section that would be a good job to hand to AI has a folded note, "At work, this is a good job for AI", which says why and gives an example of the message a developer would send. When other code calls the result, the message lists the exact public members.
 - **Start and stop:** `make up` and `make down` also start and stop Docker.
 
@@ -39,7 +42,7 @@ It is a static site made with [Astro](https://docs.astro.build). There is no CMS
 
 | Path | What it is |
 |---|---|
-| `src/content/guide/part-1` | One file for each step: `07-search-and-filter.mdx` is step 7 |
+| `src/content/guide/part-1` | One file for each step: `18-filter-tickets-in-the-procedure.mdx` is step 18 |
 | `src/content/guide/part-2`, `reference` | One file for each practice section and each lookup page |
 | `src/content/guide/start.mdx` | The text of the start page. The top of that page is in `src/pages/index.astro`. |
 | `src/components` | The parts that the pages use, such as `Box` and `Pattern` |
@@ -99,20 +102,20 @@ The first word says what the reader does:
 |---|---|
 | `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider |
 | `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests. Add `vue` for the customer app. |
-| `<Principle name="…">`, `<Pattern name="…">` | A note. Section 39 links to it by its name, so if you change a name, change that link. |
-| `<FinishTheBranch step={7} branch="…" message="…" description="…" />` | The list at the end of steps 7 to 23 |
+| `<Principle name="…">`, `<Pattern name="…">` | A note. Section 80 links to it by its name, so if you change a name, change that link. |
+| `<FinishTheBranch step={18} branch="…" message="…" description="…" />` | The list at the end of steps 18 to 64 |
 | `<Time minutes={[20, 30]} />` | How long a practice task takes, below its heading |
 | `<Checklist>`, `<Label kind="type">` | A list to tick off, and a label on its own |
 
 A folded part is ordinary HTML: `<details>`, then `<summary><strong>Show the solution</strong></summary>`, an empty line, the text, and `</details>`.
 
-Links start from the root: `[step 2](/part-1/02-create-the-database/#start-sql-server)`. In ordinary text, write `{` and `<` inside backticks, because MDX reads them as code.
+Links start from the root: `[step 4](/part-1/04-start-sql-server/#describe-the-container)`. In ordinary text, write `{` and `<` inside backticks, because MDX reads them as code.
 
 ### Things to keep in step
 
 - **"Compare: the finished file"** shows a whole file at the end of a step. If you change a box, change this copy too, in this step and in later ones.
 - **`minutes`** at the top of a practice section is the total of its tasks, plus the reading. The "Allow" column in `start.mdx` is written by hand.
-- **The bugs in section 30** are scrambled patches made from the finished code. If you change `Ticket_Search.sql`, `ReportsController.cs`, `ResponsePolicies.cs`, `TicketsView.vue` or `TicketContracts.cs`, check that they still fit. **Never tell the reader what the bugs are.**
+- **The bugs in section 71** are scrambled patches made from the finished code. If you change `Ticket_Search.sql`, `ReportsController.cs`, `ResponsePolicies.cs`, `TicketsView.vue` or `TicketContracts.cs`, check that they still fit. **Never tell the reader what the bugs are.**
 - **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.
 
 ## When you change code in the guide

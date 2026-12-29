@@ -1,0 +1,344 @@
+---
+title: "Add sort and page links"
+stage: 3
+minutes: [40, 55]
+goal: "staff can click a column to sort by it, and move through the pages, without losing their filters."
+why: "the procedure and the C# can sort and page. The page needs links to ask for it."
+apps: ["staff"]
+---
+
+You are still on the branch `feat/sort-and-page`.
+
+### Write the test
+
+**What you build:** a fourth test in `TicketPagingTests`, which asks for the page.
+
+**Why:** a common bug is moving to page 2 and losing the filters. This test catches it.
+
+**1. Add the test** to the end of the class:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the third test">
+
+```csharp
+
+    [Fact]
+    public async Task Moving_to_another_page_keeps_the_filters()
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)
+        {
+            await fixture.AddTicketAsync($"Row {i}", categoryId: category);
+        }
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync($"/Tickets?categoryId={category}&sortBy=Subject");
+
+        Assert.Contains($"CategoryId={category}", html);
+        Assert.Contains("Page=2", html);
+        Assert.Contains("SortBy=Subject", html);
+    }
+```
+
+</Box>
+
+The link to page 2 must still hold the category and the sort.
+
+<ItShouldFail />
+
+### Build the links in one place
+
+**What you build:** two methods on `TicketListPage`: `LinkToSort` and `LinkToPage`.
+
+**Why:** every link on the page needs the current filters, with one thing changed. One private method lists the filters, so none is forgotten.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the links are repetitive, and easy to check by clicking.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Finish sorting and paging in the staff app. The subject, priority and created headings
+become links that sort by that column, and reverse the order when clicked again. They go back
+to page 1. Below the table, show "Page 1 of 4 (87 tickets)" with previous and next links.
+Every link must keep the current filters. Give `TicketListPage` two public methods that
+return a link's route values, `LinkToSort(TicketSort column)` and `LinkToPage(int page)`, and
+build both in one private method. Make `TicketPagingTests` pass without changing it. Add the
+CSS for the page links to `site.css`.
+```
+
+</Box>
+
+</details>
+
+**1. Open the record's body.** `TicketListPage` ends with `;`. Replace the `;` with braces:
+
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="replace the `;` at the end of the record">
+
+```csharp
+{
+}
+```
+
+</Box>
+
+**2. Add a private method called `RouteFor`** inside the braces. It turns a filter into the values for a link:
+
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add inside the braces">
+
+```csharp
+    private static Dictionary<string, string?> RouteFor(TicketFilter filter) => new()
+    {
+        [nameof(filter.Search)] = filter.Search,
+        [nameof(filter.Status)] = filter.Status?.ToString(),
+        [nameof(filter.Priority)] = filter.Priority?.ToString(),
+        [nameof(filter.CategoryId)] = filter.CategoryId?.ToString(),
+        [nameof(filter.SortBy)] = filter.SortBy.ToString(),
+        [nameof(filter.Descending)] = filter.Descending.ToString(),
+        [nameof(filter.Page)] = filter.Page.ToString(),
+    };
+```
+
+</Box>
+
+- A `Dictionary` holds pairs of a name and a value. A link turns each pair into `Name=value` in the address.
+- `nameof(filter.Search)` gives the text `"Search"`, and follows if you rename the property.
+
+**3. Add `LinkToPage`** above `RouteFor`:
+
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add above `RouteFor`">
+
+```csharp
+    public Dictionary<string, string?> LinkToPage(int page) => RouteFor(Filter with { Page = page });
+
+```
+
+</Box>
+
+`Filter with { Page = page }` makes a copy of the filter, with one value changed.
+
+**4. Add `LinkToSort`** below `LinkToPage`:
+
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add below `LinkToPage`">
+
+```csharp
+    public Dictionary<string, string?> LinkToSort(TicketSort column) => RouteFor(Filter with
+    {
+        SortBy = column,
+        Descending = Filter.SortBy == column && !Filter.Descending,
+        Page = 1,
+    });
+
+```
+
+</Box>
+
+- Clicking the column that is already sorted reverses it. `!` means "not".
+- A new sort goes back to page 1.
+
+<Principle name={"DRY (\"don't repeat yourself\")"}>
+the filters are listed once, in `RouteFor`. If every link had its own list, somebody would forget one.
+</Principle>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketListPage.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed record TicketListPage(
+    TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories)
+{
+    public Dictionary<string, string?> LinkToPage(int page) => RouteFor(Filter with { Page = page });
+
+    public Dictionary<string, string?> LinkToSort(TicketSort column) => RouteFor(Filter with
+    {
+        SortBy = column,
+        Descending = Filter.SortBy == column && !Filter.Descending,
+        Page = 1,
+    });
+
+    private static Dictionary<string, string?> RouteFor(TicketFilter filter) => new()
+    {
+        [nameof(filter.Search)] = filter.Search,
+        [nameof(filter.Status)] = filter.Status?.ToString(),
+        [nameof(filter.Priority)] = filter.Priority?.ToString(),
+        [nameof(filter.CategoryId)] = filter.CategoryId?.ToString(),
+        [nameof(filter.SortBy)] = filter.SortBy.ToString(),
+        [nameof(filter.Descending)] = filter.Descending.ToString(),
+        [nameof(filter.Page)] = filter.Page.ToString(),
+    };
+}
+```
+
+</Box>
+
+</details>
+
+### Move the table into its own file
+
+**What you build:** a **partial view** called `_TicketTable.cshtml`, which holds the table.
+
+**Why:** the table is about to grow, with links and page numbers. A file of its own keeps `Index.cshtml` short. A name that starts with `_` is a piece of a page, and not a page.
+
+**1. Create a file called `_TicketTable.cshtml`** in `Views/Tickets`, with one line:
+
+<Box copy create="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml">
+
+```html
+@model TicketListPage
+
+```
+
+</Box>
+
+**2. Move the table.** In `Index.cshtml`, cut everything from `<table>` to `</table>`, and paste it below the `@model` line in `_TicketTable.cshtml`. The table is no longer inside `else { }`, so select it and press **Shift+Tab** to move it one step to the left.
+
+**3. Show the partial view where the table was:**
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="inside `else { }`, where the table was">
+
+```html
+    <partial name="_TicketTable" model="Model" />
+```
+
+</Box>
+
+### Add the links
+
+**1. Make three headings into links.** In `_TicketTable.cshtml`, replace the `Subject`, `Priority` and `Created` headings:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the `<th>` lines for Subject, Priority and Created">
+
+```html
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
+```
+
+</Box>
+
+`asp-all-route-data` turns the dictionary into the address of the link.
+
+**2. Add the page links** below `</table>`:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="add below `</table>`">
+
+```html
+
+<nav class="pages" aria-label="Pages">
+    @if (Model.Tickets.Page > 1)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>
+    }
+    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>
+    @if (Model.Tickets.Page < Model.Tickets.PageCount)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>
+    }
+</nav>
+```
+
+</Box>
+
+- `<nav>` marks a set of links for moving around. `aria-label` names it for screen readers.
+- There is no **Previous** on page 1, and no **Next** on the last page.
+
+<details>
+<summary><strong>Compare: the finished <code>_TicketTable.cshtml</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```html
+@model TicketListPage
+
+<table>
+    <thead>
+        <tr>
+            <th>Reference</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
+            <th>Customer</th>
+            <th>Category</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
+            <th>Status</th>
+            <th>Owner</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var ticket in Model.Tickets.Items)
+        {
+            <tr>
+                <td>@ticket.Reference</td>
+                <td>@ticket.Subject</td>
+                <td>@ticket.Customer</td>
+                <td>@ticket.Category</td>
+                <td>@ticket.Priority</td>
+                <td>@ticket.Status</td>
+                <td>@(ticket.AssignedTo ?? "Unassigned")</td>
+                <td>@UkTime.Format(ticket.CreatedAt)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<nav class="pages" aria-label="Pages">
+    @if (Model.Tickets.Page > 1)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>
+    }
+    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>
+    @if (Model.Tickets.Page < Model.Tickets.PageCount)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>
+    }
+</nav>
+```
+
+</Box>
+
+</details>
+
+**3. Space out the page links** at the end of `site.css`:
+
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
+
+```css
+
+.pages {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+```
+
+</Box>
+
+<ItShouldPass />
+
+Start the staff app:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100). Filter by a category, sort by priority, then move to page 2. The filter and the order should both stay.
+
+<FinishTheBranch step={23} branch="feat/sort-and-page" message="feat: sort and page tickets" description="Closes #2" />
+
+### Remember
+
+- Every link must carry the current filters.
+- List them in one place.

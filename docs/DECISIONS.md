@@ -22,24 +22,28 @@ These were settled while the guide was written. Change one only if the owner ask
 - **Why it is used:** the same numbered SQL files must run on every copy of the database, once each. DbUp remembers which have run. It is an ordinary tool in .NET teams.
 - **How it differs from the seed file:** migrations change the shape of every database, and the live one too. Seed data is only for the reader's own Mac.
 - **It is a small console app,** because DbUp is a library and needs a program to run it.
-- **The reader copies this code.** An earlier version asked Claude to write it, which added length to step 2 and a review before the reader knew how to do one.
-- **Steps 1 and 2 were cut hard** because they had too much explanation. Keep them short. The rebuild files and `make db-reset` arrive in step 3, when there are tables to rebuild.
+- **The reader copies this code.** An earlier version asked Claude to write it, which added length to step 4 and a review before the reader knew how to do one.
+- **Steps 1 to 6 are kept short,** because an early version had too much explanation. The rebuild files and `make db-reset` arrive in step 8, when there are tables to rebuild.
 
 ## Workflow
 
-- **Steps 1 to 6 commit to `main`. Branches and pull requests begin with step 7,** when there are tests worth protecting.
+- **The guide is written for a beginner, and shows how a developer gets there,** and not only the finished file. Each file is built in small pieces. Each piece starts with the question a developer would ask and where the answer comes from, and new syntax is explained line by line the first time. Steps 10 to 14 are the model. The owner asked for this in December 2026, because the finished files alone did not show how to write them.
+- **Steps are small, and each one ends with its tests passing.** The old step 10, which created the projects, the test fixture and the first page, is now steps 10 to 14. Each step has parts that start with **What you build** and **Why**, followed by numbered instructions such as "Create a class called…", each with its own box of code.
+- **Steps 1 to 17 commit to `main`. Branches and pull requests begin with step 18,** when there are tests worth protecting.
+- **One feature is one branch, even when it takes several steps.** The first step creates the branch and says which step it joins `main` at. Each middle step ends with a push and a `step-NN` tag, and the last one ends with `FinishTheBranch`. A developer at work would not open a pull request for half a feature.
+- **When a template or an earlier step made a file, the reader edits it,** and does not replace it: delete what is not needed, then add or change only the lines needed, with a "Compare: the finished file" fold. The owner asked for this in December 2026, because replacing a whole `Program.cs` is not what a developer does.
 - **Git is done in Rider,** apart from `git init` and creating `.gitignore`, which happen in the terminal before the folder is opened.
 - **The reader copies the code that suits AI, and does not ask Claude for it.** Claude's code is different every time, and later steps call it by its exact names and parameters. A reader's test fixture once had its parameters in another order, so the later tests would not compile. Each of these places has a folded note, "At work, this is a good job for AI", which says why and gives a message to send. When other code calls the result, that message lists the exact public members, because that is how a careful developer would ask.
-- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 45.
-- **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 2 it offered to create a test project that was not needed yet.
-- **`make down` stops Docker only if no other container is running.** Step 23 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
+- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 86.
+- **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 4 it offered to create a test project that was not needed yet.
+- **`make down` stops Docker only if no other container is running.** Step 64 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
 - **The file must be called exactly `Makefile`.** On a Mac, `make` ignores `MakeFile`.
 
 ## Who writes what
 
 - **The reader types** the tests, the SQL, the repositories, the rules and anything about access. These are the parts worth thinking about.
 - **The reader copies** markup, CSS and repeated wiring, after seeing the pattern once. A folded note marks these as good work for AI.
-- **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 21.
+- **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 60.
 
 ## The site
 
@@ -48,13 +52,13 @@ These were settled while the guide was written. Change one only if the owner ask
 - **The design is the owner's choice.** It was carried over exactly from the first version. Do not restyle it.
 - **Little JavaScript, and no framework in the browser.** The pages need only search, copy buttons, the contents on a phone and steps marked as done.
 - **Marking a step as done marks all the earlier ones.** Undo clears only that step. It is remembered in the browser.
-- **Each step says what to start and stop.** Section 32 is for the practice tasks, and for coming back after a break.
+- **Each step says what to start and stop.** Section 73 is for the practice tasks, and for coming back after a break.
 
 ## Never tested on a real machine
 
 Written carefully from the documentation, but nobody has confirmed them. If the owner says that one works, remove it from this list.
 
-- Steps 6 to 23 on .NET 11. They were tested on .NET 10, with a stand-in for SQL Server. Steps 1 to 5 of an earlier version did work on the owner's Mac.
+- Every step on .NET 11. The code was tested on .NET 10, with a stand-in for SQL Server, before the guide was split into 64 small steps. The split moved code between steps and has not been compiled. The owner has built the first 14 steps, in their earlier layout.
 - The packages `System.Security.Cryptography.Pkcs` and `Microsoft.Bcl.Cryptography`, which replace versions with known problems.
 - The GitHub Actions file, and the steps on GitHub.
 - The names of some menus in Rider, WebStorm and Air, which came from the JetBrains help pages.

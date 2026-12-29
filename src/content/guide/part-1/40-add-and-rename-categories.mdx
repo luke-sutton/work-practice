@@ -1,0 +1,474 @@
+---
+title: "Add and rename categories"
+stage: 5
+minutes: [35, 50]
+goal: "managers can add, rename and switch off categories."
+why: "the list is there. Managers need to change it."
+apps: ["staff"]
+---
+
+You are still on the branch `feat/manage-categories`.
+
+### Write the procedures
+
+**Why:** as before, the database comes first, so that you can try it by hand.
+
+**What you build:** two procedures: `dbo.Category_Create` and `dbo.Category_Update`.
+
+**1. Create `Category_Create`:**
+
+<Box type create="SupportDesk.Database/StoredProcedures/Category_Create.sql">
+
+```sql
+create or alter procedure dbo.Category_Create
+    @Name nvarchar(100)
+as
+begin
+    set nocount on;
+
+    insert into dbo.Categories (Name)
+    values (@Name);
+end
+```
+
+</Box>
+
+It does not check whether the name exists. The `unique` constraint does that.
+
+**2. Create `Category_Update`:**
+
+<Box type create="SupportDesk.Database/StoredProcedures/Category_Update.sql">
+
+```sql
+create or alter procedure dbo.Category_Update
+    @CategoryId int,
+    @Name       nvarchar(100),
+    @IsActive   bit
+as
+begin
+    set nocount on;
+
+    update dbo.Categories
+    set Name = @Name, IsActive = @IsActive
+    where CategoryId = @CategoryId;
+end
+```
+
+</Box>
+
+**Why is there no delete?** Old tickets point to their category. Switching it off keeps the history, and hides it from new tickets. This is called a **soft delete**.
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+### Write the tests
+
+**Why:** managers must be able to add and rename, and a taken or empty name must be refused with a message.
+
+**What you build:** three more tests in `CategoryPageTests`.
+
+**1. Test that a manager can add and rename:**
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add inside the class, below the first test">
+
+```csharp
+
+    [Fact]
+    public async Task A_manager_can_add_and_rename_a_category()
+    {
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
+        var name = $"New {Guid.NewGuid():N}";
+
+        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+        Assert.Contains(name, await manager.ReadAsync("/Categories"));
+
+        var id = await fixture.AddCategoryAsync();
+        await manager.SubmitAsync($"/Categories/Edit/{id}", $"/Categories/Edit/{id}", ("Name", $"Renamed {name}"), ("IsActive", "true"));
+        Assert.Contains($"Renamed {name}", await manager.ReadAsync("/Categories"));
+    }
+```
+
+</Box>
+
+**2. Test a name that is taken:**
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add inside the class, below the second test">
+
+```csharp
+
+    [Fact]
+    public async Task A_name_that_is_taken_gives_a_friendly_message()
+    {
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
+        var name = $"Twice {Guid.NewGuid():N}";
+        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+
+        var second = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+
+        Assert.Contains("There is already a category with this name.", await second.Content.ReadAsStringAsync());
+    }
+```
+
+</Box>
+
+**3. Test that a name is required:**
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add inside the class, below the third test">
+
+```csharp
+
+    [Fact]
+    public async Task A_name_is_required()
+    {
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
+
+        var response = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", ""));
+
+        Assert.Contains("The Name field is required.", await response.Content.ReadAsStringAsync());
+    }
+```
+
+</Box>
+
+One test for each promise in the goal.
+
+<ItShouldFail />
+
+### Save a category
+
+**What you build:** two methods on `CategoryRepository`: `CreateAsync` and `UpdateAsync`.
+
+**Why:** both can fail for one reason: the name is taken. They share one private method that turns that error into `false`.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** you have written this kind of page already, and the tests describe every rule.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Add category management to the staff app, following `TicketRepository` and
+`TicketsController`. `CategoryRepository` gets `CreateAsync` and `UpdateAsync`, which return
+false when the name is taken, by catching only SQL Server errors 2601 and 2627.
+`CategoriesController` gets `Create` and `Edit`. They share one form in a partial view
+called `_CategoryForm.cshtml`. After saving, redirect to the list. On the list, add an "Add
+a category" link, and an "Edit" link on each row. Make `CategoryPageTests` pass without
+changing it.
+```
+
+</Box>
+
+</details>
+
+**1. Add them** to the end of the class:
+
+<Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add to the end of the class">
+
+```csharp
+
+    /// <summary>Returns false if the name is already taken.</summary>
+    public Task<bool> CreateAsync(string name, CancellationToken ct) =>
+        SaveAsync("dbo.Category_Create", new { Name = name.Trim() }, ct);
+
+    /// <summary>Returns false if the name is already taken.</summary>
+    public Task<bool> UpdateAsync(Category category, CancellationToken ct) =>
+        SaveAsync("dbo.Category_Update", new { category.CategoryId, Name = category.Name.Trim(), category.IsActive }, ct);
+
+    private async Task<bool> SaveAsync(string procedure, object parameters, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                procedure, parameters, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            return true;
+        }
+        catch (SqlException exception) when (exception.Number is 2601 or 2627)
+        {
+            return false;
+        }
+    }
+```
+
+</Box>
+
+It needs `using Microsoft.Data.SqlClient;` at the top.
+
+- 2601 and 2627 are SQL Server's numbers for "this value must be unique".
+- `object parameters` accepts any anonymous object, so both methods can share `SaveAsync`.
+
+### Receive the form
+
+**What you build:** a class called `CategoryForm`, and four actions on `CategoriesController`: a page and a post each, for adding and for editing.
+
+**Why:** each form needs a page that shows it, and an action that receives it.
+
+**1. Create a class called `CategoryForm`** in the `Models` folder:
+
+<Box copy create="SupportDesk.Staff/Models/CategoryForm.cs">
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed class CategoryForm
+{
+    [Required, StringLength(100)]
+    public string Name { get; set; } = "";
+
+    [Display(Name = "Customers can choose this")]
+    public bool IsActive { get; set; } = true;
+}
+```
+
+</Box>
+
+`StringLength(100)` matches the size of the column, so a longer name gets a helpful message.
+
+**2. Add the actions** to the end of `CategoriesController`:
+
+<Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add to the end of the class">
+
+```csharp
+
+    [HttpGet]
+    public IActionResult Create() => View(new CategoryForm());
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CategoryForm form, CancellationToken ct)
+    {
+        if (ModelState.IsValid && !await categories.CreateAsync(form.Name, ct))
+        {
+            ModelState.AddModelError(nameof(form.Name), NameTaken);
+        }
+
+        return ModelState.IsValid ? RedirectToAction(nameof(Index)) : View(form);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id, CancellationToken ct)
+    {
+        var category = (await categories.ListAsync(ct)).FirstOrDefault(c => c.CategoryId == id);
+        return category is null
+            ? NotFound()
+            : View(new CategoryForm { Name = category.Name, IsActive = category.IsActive });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Edit(int id, CategoryForm form, CancellationToken ct)
+    {
+        if (ModelState.IsValid && !await categories.UpdateAsync(new Category(id, form.Name, form.IsActive), ct))
+        {
+            ModelState.AddModelError(nameof(form.Name), NameTaken);
+        }
+
+        return ModelState.IsValid ? RedirectToAction(nameof(Index)) : View(form);
+    }
+```
+
+</Box>
+
+- When the name is taken, `AddModelError` puts the message beside the box, and the form is shown again.
+- `FirstOrDefault` returns the first match, or null.
+
+**3. Add the message** as the first line inside the class, and `using SupportDesk.Staff.Models;` at the top:
+
+<Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add as the first line inside the class">
+
+```csharp
+    private const string NameTaken = "There is already a category with this name.";
+
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>CategoriesController.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Categories;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+[Authorize(Roles = nameof(UserRole.Manager))]
+public class CategoriesController(CategoryRepository categories) : Controller
+{
+    private const string NameTaken = "There is already a category with this name.";
+
+    public async Task<IActionResult> Index(CancellationToken ct) => View(await categories.ListAsync(ct));
+
+    [HttpGet]
+    public IActionResult Create() => View(new CategoryForm());
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CategoryForm form, CancellationToken ct)
+    {
+        if (ModelState.IsValid && !await categories.CreateAsync(form.Name, ct))
+        {
+            ModelState.AddModelError(nameof(form.Name), NameTaken);
+        }
+
+        return ModelState.IsValid ? RedirectToAction(nameof(Index)) : View(form);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id, CancellationToken ct)
+    {
+        var category = (await categories.ListAsync(ct)).FirstOrDefault(c => c.CategoryId == id);
+        return category is null
+            ? NotFound()
+            : View(new CategoryForm { Name = category.Name, IsActive = category.IsActive });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Edit(int id, CategoryForm form, CancellationToken ct)
+    {
+        if (ModelState.IsValid && !await categories.UpdateAsync(new Category(id, form.Name, form.IsActive), ct))
+        {
+            ModelState.AddModelError(nameof(form.Name), NameTaken);
+        }
+
+        return ModelState.IsValid ? RedirectToAction(nameof(Index)) : View(form);
+    }
+}
+```
+
+</Box>
+
+</details>
+
+### Write the forms
+
+**What you build:** one partial view for the form, two pages that use it, and links to them from the list.
+
+**Why:** adding and editing ask for the same things, so they share one form.
+
+**1. Create the shared form:**
+
+<Box copy create="SupportDesk.Staff/Views/Categories/_CategoryForm.cshtml">
+
+```html
+@model CategoryForm
+
+<div>
+    <label asp-for="Name"></label>
+    <input asp-for="Name" />
+    <span asp-validation-for="Name" class="error"></span>
+</div>
+<div class="checkbox">
+    <input asp-for="IsActive" />
+    <label asp-for="IsActive"></label>
+</div>
+<div class="actions">
+    <button type="submit">Save</button>
+    <a asp-action="Index">Cancel</a>
+</div>
+```
+
+</Box>
+
+**2. Create the page for adding:**
+
+<Box copy create="SupportDesk.Staff/Views/Categories/Create.cshtml">
+
+```html
+@model CategoryForm
+@{
+    ViewData["Title"] = "Add a category";
+}
+
+<h1>Add a category</h1>
+<form asp-action="Create" class="form">
+    <partial name="_CategoryForm" model="Model" />
+</form>
+```
+
+</Box>
+
+**3. Create the page for editing:**
+
+<Box copy create="SupportDesk.Staff/Views/Categories/Edit.cshtml">
+
+```html
+@model CategoryForm
+@{
+    ViewData["Title"] = "Edit a category";
+}
+
+<h1>Edit a category</h1>
+<form asp-action="Edit" class="form">
+    <partial name="_CategoryForm" model="Model" />
+</form>
+```
+
+</Box>
+
+Both pages share the same form. A form without an address posts to its own page.
+
+**4. Link to them from the list.** In `Categories/Index.cshtml`, add a link below the heading:
+
+<Box copy open="SupportDesk.Staff/Views/Categories/Index.cshtml" note="add below `<h1>Categories</h1>`">
+
+```html
+<p><a asp-action="Create">Add a category</a></p>
+```
+
+</Box>
+
+**5. Add an empty heading** below the "Customers can choose it" heading, for the column of links:
+
+<Box copy open="SupportDesk.Staff/Views/Categories/Index.cshtml" note="add below `<th>Customers can choose it</th>`">
+
+```html
+            <th></th>
+```
+
+</Box>
+
+**6. Add an "Edit" link to each row,** below the cell that says "Yes" or "No":
+
+<Box copy open="SupportDesk.Staff/Views/Categories/Index.cshtml" note="add below the cell with `category.IsActive`">
+
+```html
+                <td><a asp-action="Edit" asp-route-id="@category.CategoryId">Edit @category.Name</a></td>
+```
+
+</Box>
+
+`asp-route-id` puts the category's ID in the address, as `/Categories/Edit/3`.
+
+<ItShouldPass />
+
+Start the staff app:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `maya@supportdesk.test`. Add a category. Then sign in as Sam. The link has gone, and `/Categories` is refused.
+
+<FinishTheBranch step={40} branch="feat/manage-categories" message="feat: manage categories" description="Part of #5" />
+
+### Remember
+
+- Switch records off when others refer to them. Do not delete them.
+- Let the database enforce "unique", and turn its error into a message.

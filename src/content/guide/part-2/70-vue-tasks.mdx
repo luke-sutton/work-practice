@@ -1,0 +1,587 @@
+---
+title: "Vue tasks"
+description: "Inputs, filters, messages and a bug in the customer app"
+minutes: [155, 220]
+---
+
+**You need** WebStorm, SQL Server, the API and the customer app. [Start the project](/reference/73-start-stop-and-reset/#start-the-project)
+
+These are in `customer-app`. Run one file of tests while you work:
+
+<Box run in="customer-app">
+
+```bash
+npx vitest CharacterCount
+```
+
+</Box>
+
+### Vue 1. Count the letters
+
+<Time minutes={[20, 30]} />
+
+> **From the product team:** "Show how many characters are left when a customer writes a reply, so they are not cut off at 10,000."
+
+**What this practises:** a small component with props and a `computed` value. It is a good way to warm up after a few weeks away from Vue.
+
+**Done when**
+
+- Below the reply box it says "9,990 characters left", and it changes as you type.
+- With fewer than 100 left, it turns red.
+- It is a component of its own, which knows nothing about replies.
+
+<Box type create="customer-app/src/components/__tests__/CharacterCount.spec.ts">
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import CharacterCount from '../CharacterCount.vue'
+
+describe('CharacterCount', () => {
+  it('says how many are left, and follows the text', async () => {
+    const count = mount(CharacterCount, { props: { text: 'Hello', max: 10_000 } })
+    expect(count.text()).toBe('9,995 characters left')
+
+    await count.setProps({ text: 'Hello there' })
+
+    expect(count.text()).toBe('9,989 characters left')
+  })
+
+  it('warns when there is little room left', () => {
+    const count = mount(CharacterCount, { props: { text: 'x'.repeat(950), max: 1000 } })
+
+    expect(count.classes()).toContain('error')
+  })
+})
+```
+
+</Box>
+
+<ItShouldFail vue />
+
+**Look first at** `StatusBadge.vue`. It also takes a prop, and works something out from it.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution create="customer-app/src/components/CharacterCount.vue">
+
+```vue
+<script setup lang="ts">
+import { computed } from 'vue'
+
+const props = defineProps<{ text: string; max: number }>()
+
+const left = computed(() => props.max - props.text.length)
+</script>
+
+<template>
+  <small :class="{ error: left < 100 }">{{ left.toLocaleString('en-GB') }} characters left</small>
+</template>
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketView.vue" note="add below the line with `<textarea>`">
+
+```html
+        <CharacterCount :text="reply" :max="10000" />
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketView.vue" note="add above the import of `StatusBadge`">
+
+```ts
+import CharacterCount from '@/components/CharacterCount.vue'
+```
+
+</Box>
+
+If your version does not change as you type, you probably wrote `const left = props.max - props.text.length`. That runs once. `computed` runs again when something it uses has changed.
+
+</details>
+
+<ItShouldPass vue />
+
+### Vue 2. Keep a filter in the address
+
+<Time minutes={[45, 60]} />
+
+> **From a customer:** "I filter my tickets by status, open one, and go back. The filter has gone, and I have to choose it again."
+
+**What this practises:** choosing where a value should live. Many bugs in web apps come from keeping the same thing in two places.
+
+**Done when**
+
+- The list page has a filter by status.
+- Choosing one changes the address, such as `/?status=Waiting`.
+- Going back, reloading, or sending the link to yourself all keep it.
+
+The best place to keep something like this is the address itself. Then there is only one copy, and the browser's own buttons work.
+
+<Box type create="customer-app/src/views/__tests__/TicketsView.spec.ts">
+
+```ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { flushPromises, mount } from '@vue/test-utils'
+import { api } from '@/api/client'
+import type { TicketListItem, TicketStatus } from '@/api/types'
+import TicketsView from '../TicketsView.vue'
+
+function ticket(id: number, subject: string, status: TicketStatus): TicketListItem {
+  return {
+    id,
+    subject,
+    status,
+    reference: `SD-${id}`,
+    category: 'Billing',
+    createdAt: '2027-01-13T10:00:00Z',
+  }
+}
+
+async function open(path: string) {
+  const empty = { template: '<div />' }
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'tickets', component: empty },
+      { path: '/tickets/new', name: 'new-ticket', component: empty },
+      { path: '/tickets/:id', name: 'ticket', component: empty },
+    ],
+  })
+  await router.push(path)
+  const page = mount(TicketsView, { global: { plugins: [router] } })
+  await flushPromises()
+  return { page, router }
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  vi.spyOn(api, 'get').mockResolvedValue([
+    ticket(1, 'Broken chair', 'New'),
+    ticket(2, 'Lost key', 'Waiting'),
+  ])
+})
+
+describe('filter by status', () => {
+  it('reads the filter from the address', async () => {
+    const { page } = await open('/?status=Waiting')
+
+    expect(page.text()).toContain('Lost key')
+    expect(page.text()).not.toContain('Broken chair')
+    expect(page.get('select').element.value).toBe('Waiting')
+  })
+
+  it('writes the filter to the address', async () => {
+    const { page, router } = await open('/')
+
+    await page.get('select').setValue('New')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.status).toBe('New')
+    expect(page.text()).not.toContain('Lost key')
+  })
+})
+```
+
+</Box>
+
+<ItShouldFail vue />
+
+**Look first at** `computed` in the Vue documentation, under "writable computed". It can have a `get` and a `set`.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution open="customer-app/src/views/TicketsView.vue" note="replace everything from `const search` down to `onMounted`">
+
+```ts
+const search = ref('')
+
+const route = useRoute()
+const router = useRouter()
+const statuses: TicketStatus[] = ['New', 'InProgress', 'Waiting', 'Resolved']
+
+// The address is the only copy. Reading and writing both go through it.
+const status = computed({
+  get: () => (typeof route.query.status === 'string' ? route.query.status : ''),
+  set: (value) => void router.replace({ query: { ...route.query, status: value || undefined } }),
+})
+
+const found = computed(() => {
+  const text = search.value.trim().toLowerCase()
+  return (tickets.value ?? []).filter(
+    (ticket) =>
+      ticket.subject.toLowerCase().includes(text) &&
+      (status.value === '' || ticket.status === status.value),
+  )
+})
+
+onMounted(load)
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketsView.vue" note="replace the import from `vue`, and the import of the types">
+
+```ts
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { api } from '@/api/client'
+import type { TicketListItem, TicketStatus } from '@/api/types'
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketsView.vue" note="add above `<TicketList …>`">
+
+```html
+    <select v-model="status" aria-label="Status">
+      <option value="">Any status</option>
+      <option v-for="name in statuses" :key="name">{{ name }}</option>
+    </select>
+```
+
+</Box>
+
+- `router.replace` changes the address without adding a step to the history, so the Back button still leaves the page.
+- A common mistake is to keep a `ref` *and* the address, with a `watch` in each direction. Two copies always disagree in the end.
+
+</details>
+
+<ItShouldPass vue />
+
+### Vue 3. Show a message anywhere in the app
+
+<Time minutes={[45, 60]} />
+
+> **From the product team:** "After raising a ticket, show *Your ticket has been sent* for a few seconds. We will want the same on other pages."
+
+**What this practises:** sharing data between components that are not related, and testing something that depends on time.
+
+**Done when**
+
+- Any component can call `notices.show('…')`.
+- The message appears on every page, and disappears by itself after five seconds.
+- Several messages can be shown at once.
+
+Many components need this data, and they are not parent and child. That is when a **store** is the right tool.
+
+<Box type create="customer-app/src/stores/__tests__/notices.spec.ts">
+
+```ts
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useNoticesStore } from '../notices'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  setActivePinia(createPinia())
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('notices store', () => {
+  it('shows each message for five seconds', () => {
+    const notices = useNoticesStore()
+
+    notices.show('First')
+    vi.advanceTimersByTime(3000)
+    notices.show('Second')
+    expect(notices.items.map((notice) => notice.text)).toEqual(['First', 'Second'])
+
+    vi.advanceTimersByTime(2000)
+    expect(notices.items.map((notice) => notice.text)).toEqual(['Second'])
+
+    vi.advanceTimersByTime(3000)
+    expect(notices.items).toEqual([])
+  })
+})
+```
+
+</Box>
+
+`useFakeTimers` gives the test a clock that it can move forward, so it does not really wait.
+
+<ItShouldFail vue />
+
+**Look first at** `stores/categories.ts` for the shape of a store.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution create="customer-app/src/stores/notices.ts">
+
+```ts
+import { ref } from 'vue'
+import { defineStore } from 'pinia'
+
+interface Notice {
+  id: number
+  text: string
+}
+
+export const useNoticesStore = defineStore('notices', () => {
+  const items = ref<Notice[]>([])
+  let nextId = 1
+
+  function show(text: string) {
+    const id = nextId++
+    items.value.push({ id, text })
+    setTimeout(() => {
+      items.value = items.value.filter((notice) => notice.id !== id)
+    }, 5000)
+  }
+
+  return { items, show }
+})
+```
+
+</Box>
+
+<Box solution create="customer-app/src/components/NoticeList.vue">
+
+```vue
+<script setup lang="ts">
+import { useNoticesStore } from '@/stores/notices'
+
+const notices = useNoticesStore()
+</script>
+
+<template>
+  <div class="notices" role="status">
+    <p v-for="notice in notices.items" :key="notice.id">{{ notice.text }}</p>
+  </div>
+</template>
+
+<style scoped>
+.notices {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+}
+
+.notices p {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: #1c2128;
+  color: white;
+}
+</style>
+```
+
+</Box>
+
+<Box solution open="customer-app/src/App.vue" note="replace the line with `<main>`">
+
+```html
+  <main><RouterView /></main>
+  <NoticeList />
+```
+
+</Box>
+
+<Box solution open="customer-app/src/App.vue" note="add above the import of the session store">
+
+```ts
+import NoticeList from '@/components/NoticeList.vue'
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/NewTicketView.vue" note="add below the line that calls `api.post`">
+
+```ts
+    useNoticesStore().show('Your ticket has been sent.')
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/NewTicketView.vue" note="add below the import of the categories store">
+
+```ts
+import { useNoticesStore } from '@/stores/notices'
+```
+
+</Box>
+
+- Each notice has an ID, because two messages may say the same thing. The timer must remove the right one.
+- `role="status"` makes screen readers announce the message. The box is always on the page, because they only notice changes *inside* something that already exists.
+
+</details>
+
+<ItShouldPass vue />
+
+### Vue 4. Remove some repetition
+
+<Time minutes={[25, 40]} />
+
+> **From a code review:** "`TicketsView` and `TicketView` both decide when to show *Loading…*, the error, or the content. Please share that."
+
+**What this practises:** taking out repetition with a slot, and deciding how far to go.
+
+**Done when**
+
+- A `PageState` component takes `loading` and `error`, and shows its content only when there is neither.
+- Both views use it.
+- No existing test has changed, and all of them pass.
+
+<Box type create="customer-app/src/components/__tests__/PageState.spec.ts">
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import PageState from '../PageState.vue'
+
+function open(props: { loading: boolean; error: string }) {
+  return mount(PageState, { props, slots: { default: '<p>The content</p>' } })
+}
+
+describe('PageState', () => {
+  it('shows one thing at a time', () => {
+    expect(open({ loading: true, error: '' }).text()).toBe('Loading…')
+    expect(open({ loading: false, error: 'It broke.' }).get('[role=alert]').text()).toBe(
+      'It broke.',
+    )
+    expect(open({ loading: false, error: '' }).text()).toBe('The content')
+  })
+})
+```
+
+</Box>
+
+<ItShouldFail vue />
+
+**Look first at** how `BaseField.vue` uses a slot. This one has no name, so it is the **default slot**.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution create="customer-app/src/components/PageState.vue">
+
+```vue
+<script setup lang="ts">
+defineProps<{ loading: boolean; error: string }>()
+</script>
+
+<template>
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <p v-else-if="loading">Loading…</p>
+  <slot v-else />
+</template>
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketsView.vue" note='replace everything from the "Loading…" line down to the closing `</template>`'>
+
+```html
+  <PageState :loading="loading" :error="error">
+    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />
+    <TicketList :tickets="found" />
+  </PageState>
+</template>
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketsView.vue" note="add above the import of `TicketList`">
+
+```ts
+import PageState from '@/components/PageState.vue'
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketView.vue" note="replace the first three lines inside `<template>`">
+
+```html
+  <PageState :loading="loading && !ticket" :error="error" />
+  <template v-if="ticket && !error">
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketView.vue" note="add above the import of `StatusBadge`">
+
+```ts
+import PageState from '@/components/PageState.vue'
+```
+
+</Box>
+
+**How it works:** whatever the parent writes between `<PageState>` and `</PageState>` goes into the `<slot>`. The component decides *when* to show it, and the parent decides *what* it is.
+
+`TicketView` keeps its content outside the slot. It keeps showing the old conversation while a new one loads, and inside a slot, TypeScript would not know that `ticket` is no longer null. **Sharing is not always total.** Share the part that is truly the same.
+
+</details>
+
+<ItShouldPass vue />
+
+### Vue 5. Fix the reply that stayed
+
+<Time minutes={[20, 30]} />
+
+> **Bug, from a customer:** "I began a reply on one ticket, then used the address bar to open another. My half-written reply was still in the box, and I nearly sent it to the wrong one."
+
+**What this practises:** what Vue keeps when only a route parameter changes. This catches nearly everybody at least once.
+
+**Done when**
+
+- Opening another ticket empties the reply box, and removes any old error.
+- Reloading the *same* ticket after a reply works as before.
+
+Add this test inside the `describe` block of the existing file:
+
+<Box type open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add above the last test">
+
+```ts
+  it('does not carry a half-written reply to another ticket', async () => {
+    const page = mount(TicketView, { props: { id: 1 } })
+    await flushPromises()
+    await page.get('textarea').setValue('For ticket 1 only')
+
+    await page.setProps({ id: 2 })
+    await flushPromises()
+
+    expect(page.get('textarea').element.value).toBe('')
+  })
+```
+
+</Box>
+
+<ItShouldFail vue />
+
+**Look first at** what `watch` does in `TicketView.vue`, and what Vue keeps when only a route parameter changes.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution open="customer-app/src/views/TicketView.vue" note="replace the line `const busy = ref(false)`">
+
+```ts
+const busy = ref(false)
+
+watch(
+  () => props.id,
+  () => {
+    reply.value = ''
+    replyError.value = ''
+  },
+)
+```
+
+</Box>
+
+Vue keeps the same component when only the ID changes, so everything in it stays too, including `reply`.
+
+There is another good answer. In `App.vue`, write `<RouterView :key="$route.path" />`. The key makes Vue build a new page for each address, so nothing can be left behind. It costs a little speed, and it fixes this kind of bug on every page. Can you see which you would choose, and why?
+
+</details>
+
+<ItShouldPass vue />

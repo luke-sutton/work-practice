@@ -1,0 +1,238 @@
+---
+title: "Create the program that builds the tables"
+stage: 1
+minutes: [25, 35]
+goal: "a small program that runs your SQL files on any copy of the database."
+why: "you will write your tables as SQL files. The same files must run on your database, the one for the tests, and one day a live one."
+leaveOutOfGit: "`bin` and `obj`, which the build creates. They are already ignored."
+---
+
+A small program does this for you. It uses **DbUp**, a package that remembers which files each database has already had, and runs only the new ones.
+
+### Create the solution and the project
+
+**What you build:** a **solution** called `SupportDesk`, and a **project** called `SupportDesk.Database`.
+
+**Why:** a solution is a list of projects, so that they open and build together. The web apps join it later. This first project is a `console` app, the simplest kind of program: it starts, does its job and stops.
+
+**1. Create the solution:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet new sln -n SupportDesk
+```
+
+</Box>
+
+This creates `SupportDesk.slnx`.
+
+**2. Create the project, and add it to the solution:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet new console -n SupportDesk.Database
+dotnet sln add SupportDesk.Database
+```
+
+</Box>
+
+**3. Add DbUp:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet add SupportDesk.Database package dbup-sqlserver
+dotnet add SupportDesk.Database package System.Security.Cryptography.Pkcs
+```
+
+</Box>
+
+The second line adds a newer version of a package that DbUp uses, because the one that it asks for has a security problem.
+
+**4. Open `SupportDesk.slnx` in Rider.** To see files outside the projects, such as `docs`, change the panel on the left from **Solution** to **File System**.
+
+### Pack the SQL files into the program
+
+**What you build:** a setting in the project file that includes your SQL files.
+
+**Why:** the program must carry the SQL files with it, so that it can run them wherever it runs.
+
+**1. Add this to the project file,** above the last line, `</Project>`:
+
+<Box copy open="SupportDesk.Database/SupportDesk.Database.csproj" fromTemplate note="add above the last line, `</Project>`">
+
+```xml
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations/*.sql;StoredProcedures/*.sql" />
+  </ItemGroup>
+```
+
+</Box>
+
+- `EmbeddedResource` packs files into the program.
+- `Migrations` will hold the files that change tables. `StoredProcedures` will hold the procedures.
+
+### Write the class that runs the files
+
+**What you build:** a class called `DatabaseMigrator`, with a method called `Migrate`.
+
+**Why:** the tests will need to build their own database too. A class, and not code in `Program.cs`, lets them call it.
+
+**1. Create a class called `DatabaseMigrator`:**
+
+<Box copy create="SupportDesk.Database/DatabaseMigrator.cs">
+
+```csharp
+using System.Reflection;
+using DbUp;
+using DbUp.Engine;
+using DbUp.Helpers;
+
+namespace SupportDesk.Database;
+
+public static class DatabaseMigrator
+{
+    public static void Migrate(string connectionString)
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+
+        // Tables: each script runs once, and DbUp remembers which ones have run.
+        Check(DeployChanges.To.SqlDatabase(connectionString)
+            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".Migrations."))
+            .WithTransactionPerScript()
+            .LogToConsole()
+            .Build()
+            .PerformUpgrade());
+
+        // Stored procedures: every script runs every time.
+        Check(DeployChanges.To.SqlDatabase(connectionString)
+            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".StoredProcedures."))
+            .JournalTo(new NullJournal())
+            .WithTransactionPerScript()
+            .LogToConsole()
+            .Build()
+            .PerformUpgrade());
+    }
+
+    private static void Check(DatabaseUpgradeResult result)
+    {
+        if (!result.Successful)
+        {
+            throw new InvalidOperationException("Database migration failed.", result.Error);
+        }
+    }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `static class` holds methods that need no object. You call `DatabaseMigrator.Migrate(…)` directly.
+- Files in a folder called `Migrations` change tables. Each one runs **once**, because creating a table twice would fail.
+- Files in a folder called `StoredProcedures` run **every time**, because a procedure holds no data and is safe to replace. `NullJournal` tells DbUp not to remember them.
+- `WithTransactionPerScript` means a file that fails changes nothing.
+- `Check` stops the program if a file fails.
+
+<Pattern name="Builder">
+`DeployChanges.To.….Build()` sets up something complicated, one step at a time. You will see it again in the web apps, as `WebApplication.CreateBuilder`.
+</Pattern>
+
+<Pattern name="Null object">
+`NullJournal` is a journal that does nothing. DbUp can use it like any other, so it needs no special case for "no journal".
+</Pattern>
+
+### Start the program
+
+**What you build:** a `Program.cs` that reads the connection string, and calls `Migrate`.
+
+**Why:** the program needs to know where the database is. A **connection string** says where it is, and how to sign in.
+
+**1. Delete the template's code.** `Program.cs` holds one line, which prints "Hello, World!". Delete it.
+
+**2. Read the connection string, and run the files:**
+
+<Box copy open="SupportDesk.Database/Program.cs" fromTemplate note="the file is empty now">
+
+```csharp
+using SupportDesk.Database;
+
+var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__SupportDesk")
+    ?? throw new InvalidOperationException("Set ConnectionStrings__SupportDesk before running migrations.");
+
+DatabaseMigrator.Migrate(connectionString);
+```
+
+</Box>
+
+- `Environment.GetEnvironmentVariable` reads a setting from the terminal that runs the program.
+- `??` means "use the left side, unless it is null". `throw` stops the program with a message.
+
+<Principle name="Fail fast">
+if the setting is missing, the program stops at once and says so. That is much easier to fix than a strange error later.
+</Principle>
+
+### Run it with one command
+
+**What you build:** a `make migrate` command, which gives the program the connection string and runs it.
+
+**Why:** you will run it often, and the connection string is long.
+
+**1. Add the connection string** at the very top of the `Makefile`:
+
+<Box copy open="Makefile" note="add at the very top of the file">
+
+```makefile
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
+
+```
+
+</Box>
+
+`export` gives the setting to every command in the `Makefile`.
+
+**2. Add `migrate` to the list of commands:**
+
+<Box copy open="Makefile" note="change the `.PHONY` line">
+
+```makefile
+.PHONY: up down migrate
+```
+
+</Box>
+
+**3. Add the `migrate` target** at the end of the file:
+
+<Box copy open="Makefile" note="add to the end. Indent with a tab">
+
+```makefile
+
+migrate:
+	dotnet run --project SupportDesk.Database
+```
+
+</Box>
+
+**4. Run it:**
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+It should say that no new scripts need to be executed. That is right, because you have not written any yet. It proves that everything is connected.
+
+<Rider push="feat: add a program for database changes" />
+
+<Rider tag="step-06" />
+
+### Remember
+
+- A **solution** is a list of projects. A **project** is one program.
+- `SupportDesk.Database` runs your SQL files. The web apps do not use it.
+- Table files run once. Procedure files run every time.
