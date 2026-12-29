@@ -4,7 +4,6 @@ stage: 3
 minutes: [90, 120]
 goal: "staff can search for text, and filter by status, priority and category."
 why: "a list of 50 tickets is easy to read. A list of 5,000 is not."
-claude: true
 apps: ["staff"]
 ---
 
@@ -370,11 +369,16 @@ public static class HtmlExtensions
 `this` lets you call the method as if it belonged to `Html`. `<TEnum>` makes it **generic**, so one method works for every enum.
 </Principle>
 
-Commit your own work first:
-
 <Rider commit="feat: pass filters to the ticket list" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the behaviour is decided and tested. What is left is form fields.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Change `Tickets/Index.cshtml` to use `TicketListPage`. Above the table, add a form that uses
@@ -388,11 +392,9 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** the behaviour is decided and tested. What is left is form fields.
-
-<Box claude open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="everything in the file">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace everything in the file">
 
 ```html
 @model TicketListPage
@@ -476,7 +478,7 @@ else
 - A search form uses **GET**, so the filters appear in the address and can be bookmarked. A form that *changes* something uses **POST**.
 - `asp-for` and `asp-items` are **tag helpers**. They write the label, and fill in the list.
 
-<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
 
 ```css
 
@@ -538,7 +540,7 @@ button {
 - `@media (max-width: 50rem)` applies only on a narrow screen.
 - Use flex for one row of things, and grid when rows and columns must line up.
 
-<Box claude open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<TicketRepository>`">
+<Box copy open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<TicketRepository>`">
 
 ```csharp
 builder.Services.AddScoped<CategoryRepository>();

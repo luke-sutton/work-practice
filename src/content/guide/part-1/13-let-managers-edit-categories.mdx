@@ -4,7 +4,6 @@ stage: 5
 minutes: [45, 60]
 goal: "managers can add, rename and switch off categories. Agents cannot."
 why: "the daily work is done. This is the first page that only some staff may use."
-claude: true
 apps: ["staff"]
 ---
 
@@ -125,11 +124,16 @@ public sealed class CategoryPageTests(SupportDeskFixture fixture)
 
 ### Implement it
 
-Commit your own work first:
-
 <Rider commit="feat: add category procedures and tests" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** you have written this kind of page already, and the tests describe every rule.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Add category management to the staff app, following `TicketRepository` and
@@ -143,11 +147,9 @@ redirect to the list. Show a "Categories" link in the layout to managers only. M
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** you have written this kind of page already, and the tests describe every rule.
-
-<Box claude open="SupportDesk.Core/Categories/CategoryRepository.cs" note="added to the end of the class">
+<Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add to the end of the class">
 
 ```csharp
     /// <summary>Returns false if the name is already taken.</summary>
@@ -180,7 +182,7 @@ It needs `using Microsoft.Data.SqlClient;` at the top.
 
 **What this code does:** 2601 and 2627 are SQL Server's numbers for "this value must be unique".
 
-<Box claude create="SupportDesk.Staff/Models/CategoryForm.cs">
+<Box copy create="SupportDesk.Staff/Models/CategoryForm.cs">
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -201,7 +203,7 @@ public sealed class CategoryForm
 
 **What this code does:** `StringLength(100)` matches the size of the column, so a longer name gets a helpful message.
 
-<Box claude create="SupportDesk.Staff/Controllers/CategoriesController.cs">
+<Box copy create="SupportDesk.Staff/Controllers/CategoriesController.cs">
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
@@ -263,7 +265,7 @@ public class CategoriesController(CategoryRepository categories) : Controller
 the layout hides the link from agents. The attribute on the controller is what stops them, because anybody can type an address.
 </Principle>
 
-<Box claude create="SupportDesk.Staff/Views/Categories/Index.cshtml" newFolder>
+<Box copy create="SupportDesk.Staff/Views/Categories/Index.cshtml" newFolder>
 
 ```html
 @model IReadOnlyList<Category>
@@ -297,7 +299,7 @@ the layout hides the link from agents. The attribute on the controller is what s
 
 </Box>
 
-<Box claude create="SupportDesk.Staff/Views/Categories/_CategoryForm.cshtml">
+<Box copy create="SupportDesk.Staff/Views/Categories/_CategoryForm.cshtml">
 
 ```html
 @model CategoryForm
@@ -319,7 +321,7 @@ the layout hides the link from agents. The attribute on the controller is what s
 
 </Box>
 
-<Box claude create="SupportDesk.Staff/Views/Categories/Create.cshtml">
+<Box copy create="SupportDesk.Staff/Views/Categories/Create.cshtml">
 
 ```html
 @model CategoryForm
@@ -335,7 +337,7 @@ the layout hides the link from agents. The attribute on the controller is what s
 
 </Box>
 
-<Box claude create="SupportDesk.Staff/Views/Categories/Edit.cshtml">
+<Box copy create="SupportDesk.Staff/Views/Categories/Edit.cshtml">
 
 ```html
 @model CategoryForm
@@ -353,7 +355,7 @@ the layout hides the link from agents. The attribute on the controller is what s
 
 **What this code does:** both pages share the same form. A form without an address posts to its own page.
 
-<Box claude open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="replaces the first line">
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="replace the first line">
 
 ```html
 @using SupportDesk.Core.Categories
@@ -362,7 +364,7 @@ the layout hides the link from agents. The attribute on the controller is what s
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="added above the user's name">
+<Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="add above the user's name">
 
 ```html
                 @if (User.IsInRole("Manager"))

@@ -22,14 +22,15 @@ These were settled while the guide was written. Change one only if the owner ask
 - **Why it is used:** the same numbered SQL files must run on every copy of the database, once each. DbUp remembers which have run. It is an ordinary tool in .NET teams.
 - **How it differs from the seed file:** migrations change the shape of every database, and the live one too. Seed data is only for the reader's own Mac.
 - **It is a small console app,** because DbUp is a library and needs a program to run it.
-- **The reader copies this code.** An earlier version asked Claude to write it, which added length to step 2 and a review before the reader knew how to do one. The first request to Claude is in step 5.
+- **The reader copies this code.** An earlier version asked Claude to write it, which added length to step 2 and a review before the reader knew how to do one.
 - **Steps 1 and 2 were cut hard** because they had too much explanation. Keep them short. The rebuild files and `make db-reset` arrive in step 3, when there are tables to rebuild.
 
 ## Workflow
 
 - **Steps 1 to 6 commit to `main`. Branches and pull requests begin with step 7,** when there are tests worth protecting.
 - **Git is done in Rider,** apart from `git init` and creating `.gitignore`, which happen in the terminal before the folder is opened.
-- **Everything is committed before Claude is asked for code,** so that all the uncommitted changes are Claude's. A question or a plan does not need a commit.
+- **The reader copies the code that suits AI, and does not ask Claude for it.** Claude's code is different every time, and later steps call it by its exact names and parameters. A reader's test fixture once had its parameters in another order, so the later tests would not compile. Each of these places has a folded note, "At work, this is a good job for AI", which says why and gives a message to send. When other code calls the result, that message lists the exact public members, because that is how a careful developer would ask.
+- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 45.
 - **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 2 it offered to create a test project that was not needed yet.
 - **`make down` stops Docker only if no other container is running.** Step 23 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
 - **The file must be called exactly `Makefile`.** On a Mac, `make` ignores `MakeFile`.
@@ -37,7 +38,7 @@ These were settled while the guide was written. Change one only if the owner ask
 ## Who writes what
 
 - **The reader types** the tests, the SQL, the repositories, the rules and anything about access. These are the parts worth thinking about.
-- **Claude writes** markup, CSS and repeated wiring, and only after the reader has seen the pattern once.
+- **The reader copies** markup, CSS and repeated wiring, after seeing the pattern once. A folded note marks these as good work for AI.
 - **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 21.
 
 ## The site

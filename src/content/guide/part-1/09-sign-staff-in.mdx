@@ -84,91 +84,6 @@ dotnet add SupportDesk.Core package BCrypt.Net-Next
 
 ### Write the tests
 
-<Box ask session="new">
-
-```text
-In `SupportDesk.Tests`, write `TestBrowser`, which wraps an `HttpClient`. `ReadAsync(url)`
-returns a page's HTML. `SubmitAsync(page, action, fields)` loads `page`, finds the
-antiforgery token in it, and posts the fields and the token to `action`. A static
-`SignedInAsync(fixture, role)` adds a user with that role and a known password, signs in
-through the staff app's sign-in page, and returns the browser with a `UserId` property.
-Give `AddUserAsync` in the fixture an optional email and password. Store the password as a
-hash made by `SupportDesk.Core.Accounts.PasswordHasher.Hash`. That class and the sign-in page
-do not exist yet, so this will not compile. Do not create them. Keep the user's email
-available to the browser.
-```
-
-</Box>
-
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
-
-**Why use Claude here:** it is plumbing, and the tests below will show at once if it is wrong.
-
-<Box claude create="SupportDesk.Tests/TestBrowser.cs">
-
-```csharp
-using System.Text.RegularExpressions;
-
-namespace SupportDesk.Tests;
-
-public sealed partial class TestBrowser(HttpClient client, int userId, string email)
-{
-    public const string Password = "correct horse battery";
-
-    public int UserId { get; } = userId;
-
-    public string Email { get; } = email;
-
-    public Task<string> ReadAsync(string url) => client.GetStringAsync(url);
-
-    public async Task<HttpResponseMessage> SubmitAsync(
-        string page, string action, params (string Name, string Value)[] fields)
-    {
-        var token = TokenPattern().Match(await ReadAsync(page)).Groups[1].Value;
-        var form = fields.Append((Name: "__RequestVerificationToken", Value: token))
-            .Select(field => KeyValuePair.Create(field.Name, field.Value));
-
-        return await client.PostAsync(action, new FormUrlEncodedContent(form));
-    }
-
-    public static async Task<TestBrowser> SignedInAsync(SupportDeskFixture fixture, string role = "Agent")
-    {
-        var email = $"{Guid.NewGuid():N}@supportdesk.test";
-        var userId = await fixture.AddUserAsync($"Test {role}", role, email, Password);
-        var browser = new TestBrowser(fixture.Staff.CreateClient(), userId, email);
-
-        (await browser.SubmitAsync("/Account/SignIn", "/Account/SignIn", ("Email", email), ("Password", Password)))
-            .EnsureSuccessStatusCode();
-        return browser;
-    }
-
-    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
-    private static partial Regex TokenPattern();
-}
-```
-
-</Box>
-
-**What this code does:** acts like a simple browser. It keeps cookies, and it sends a form with the secret token from the page.
-
-<Box claude open="SupportDesk.Tests/SupportDeskFixture.cs" note="replaces `AddUserAsync`">
-
-```csharp
-    public Task<int> AddUserAsync(
-        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>
-        InsertAsync(
-            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",
-            new
-            {
-                email = email ?? $"{Guid.NewGuid():N}@example.test",
-                name,
-                role,
-                hash = password is null ? null : PasswordHasher.Hash(password),
-            });
-```
-
-</Box>
-
 <Box type create="SupportDesk.Tests/StaffSignInTests.cs">
 
 ```csharp
@@ -236,17 +151,125 @@ public sealed class StaffSignInTests(SupportDeskFixture fixture)
 - The third checks three kinds of failure, and expects one message. Different messages would tell a stranger which emails have accounts.
 - The last describes an attack, which a note below explains.
 
-<ItShouldFail />
-
-### Plan, then implement
-
 Commit your own work first:
+
+The tests use a simple browser, called `TestBrowser`, that can sign in.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** it is plumbing, and the tests will show at once if it is wrong.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+In `SupportDesk.Tests`, write `TestBrowser`, so that `StaffSignInTests` compiles. Do not
+change the tests. It wraps an `HttpClient`. Later tests call it, so use exactly these
+public members:
+
+- `TestBrowser(HttpClient client, int userId, string email)`
+- `const string Password`, a known password for test users.
+- `int UserId` and `string Email`.
+- `Task<string> ReadAsync(string url)`, which returns a page's HTML.
+- `Task<HttpResponseMessage> SubmitAsync(string page, string action,
+  params (string Name, string Value)[] fields)`, which loads `page`, finds the antiforgery
+  token in it, and posts the fields and the token to `action`.
+- `static Task<TestBrowser> SignedInAsync(SupportDeskFixture fixture, string role = "Agent")`,
+  which adds a user with that role and `Password`, and signs in at `/Account/SignIn`.
+
+In the fixture, change `AddUserAsync` to `AddUserAsync(string name = "Test Customer",
+string role = "Customer", string? email = null, string? password = null)`. Store the
+password as a hash made by `SupportDesk.Core.Accounts.PasswordHasher.Hash`. That class and
+the sign-in page do not exist yet, so this will not compile. Do not create them.
+```
+
+</Box>
+
+</details>
+
+<Box copy create="SupportDesk.Tests/TestBrowser.cs">
+
+```csharp
+using System.Text.RegularExpressions;
+
+namespace SupportDesk.Tests;
+
+public sealed partial class TestBrowser(HttpClient client, int userId, string email)
+{
+    public const string Password = "correct horse battery";
+
+    public int UserId { get; } = userId;
+
+    public string Email { get; } = email;
+
+    public Task<string> ReadAsync(string url) => client.GetStringAsync(url);
+
+    public async Task<HttpResponseMessage> SubmitAsync(
+        string page, string action, params (string Name, string Value)[] fields)
+    {
+        var token = TokenPattern().Match(await ReadAsync(page)).Groups[1].Value;
+        var form = fields.Append((Name: "__RequestVerificationToken", Value: token))
+            .Select(field => KeyValuePair.Create(field.Name, field.Value));
+
+        return await client.PostAsync(action, new FormUrlEncodedContent(form));
+    }
+
+    public static async Task<TestBrowser> SignedInAsync(SupportDeskFixture fixture, string role = "Agent")
+    {
+        var email = $"{Guid.NewGuid():N}@supportdesk.test";
+        var userId = await fixture.AddUserAsync($"Test {role}", role, email, Password);
+        var browser = new TestBrowser(fixture.Staff.CreateClient(), userId, email);
+
+        (await browser.SubmitAsync("/Account/SignIn", "/Account/SignIn", ("Email", email), ("Password", Password)))
+            .EnsureSuccessStatusCode();
+        return browser;
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+}
+```
+
+</Box>
+
+**What this code does:** acts like a simple browser. It keeps cookies, and it sends a form with the secret token from the page.
+
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `AddUserAsync`">
+
+```csharp
+    public Task<int> AddUserAsync(
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>
+        InsertAsync(
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",
+            new
+            {
+                email = email ?? $"{Guid.NewGuid():N}@example.test",
+                name,
+                role,
+                hash = password is null ? null : PasswordHasher.Hash(password),
+            });
+```
+
+</Box>
+
+<ItShouldFail />
 
 <Rider commit="test: describe staff sign-in" />
 
-Start a new session, and press **Shift+Tab** until it shows **plan mode**. Claude then plans, and changes nothing. Paste this:
+### Make sign-in work
 
-<Box ask session="new" note="in plan mode, so it cannot edit anything">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the steps are well known. But wrong security code often looks right, so you would check each file closely.
+
+Ask for a plan first, in plan mode, and approve it before any code is written.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Plan sign-in for the staff app so that `StaffSignInTests` passes. Use cookie authentication
@@ -259,20 +282,25 @@ token on every form. Only return to local addresses after signing in. Limit sign
 attempts a minute for each network address, configurable for tests. Put the setup in
 `Extensions/SignInExtensions.cs`. Show the user's name and a "Sign out" button in the header.
 Change `TicketListTests`, `TicketFilterTests` and `TicketPagingTests` only so that they sign
-in first.
+in first. Later code calls these, so use exactly:
+
+- `PasswordHasher.Hash(string password)` and `PasswordHasher.Verify(string password,
+  string? hash)`.
+- A `UserRole` enum of Customer, Agent and Manager, and a `User` record with `UserId`,
+  `Email`, `DisplayName`, `Role` and a nullable `PasswordHash`.
+- `UserRepository.GetByEmailAsync(email, ct)` and
+  `AccountService.CheckPasswordAsync(email, password, ct)`, which both return `User?`.
+- In `SignInExtensions`: `builder.AddSignIn()`, a `RateLimit` constant, `user.ToPrincipal()`
+  and `User.GetUserId()`.
 ```
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
-
-Check that the plan covers each sentence of your message, and approve it.
-
-**Why use Claude here:** the steps are well known. But wrong security code often looks right, so check each file against its note.
+</details>
 
 **The shared part, in `SupportDesk.Core`**
 
-<Box claude create="SupportDesk.Core/Accounts/PasswordHasher.cs" newFolder>
+<Box copy create="SupportDesk.Core/Accounts/PasswordHasher.cs" newFolder>
 
 ```csharp
 namespace SupportDesk.Core.Accounts;
@@ -310,7 +338,7 @@ encrypted data can be turned back. A hash cannot. You only need to know whether 
 this class holds no data and needs nothing from the app, so there is no need to create one.
 </Principle>
 
-<Box claude create="SupportDesk.Core/Accounts/UserRepository.cs">
+<Box copy create="SupportDesk.Core/Accounts/UserRepository.cs">
 
 ```csharp
 using System.Data;
@@ -346,7 +374,7 @@ public sealed class UserRepository(SqlConnectionFactory db)
 
 **What this code does:** `QuerySingleOrDefaultAsync` returns null if nobody has this email address.
 
-<Box claude create="SupportDesk.Core/Accounts/AccountService.cs">
+<Box copy create="SupportDesk.Core/Accounts/AccountService.cs">
 
 ```csharp
 namespace SupportDesk.Core.Accounts;
@@ -376,7 +404,7 @@ Rules live in their own classes, between the pages and the data. The staff app a
 
 **The part for the staff app**
 
-<Box claude create="SupportDesk.Staff/Extensions/SignInExtensions.cs" newFolder>
+<Box copy create="SupportDesk.Staff/Extensions/SignInExtensions.cs" newFolder>
 
 ```csharp
 using System.Security.Claims;
@@ -450,7 +478,7 @@ a page that you forget to mark is locked, and you will notice. The other way rou
 **authentication** asks "who are you?". **Authorisation** asks "are you allowed to do this?".
 </Principle>
 
-<Box claude create="SupportDesk.Staff/Models/SignInForm.cs">
+<Box copy create="SupportDesk.Staff/Models/SignInForm.cs">
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -473,7 +501,7 @@ public sealed class SignInForm
 
 **What this code does:** lists what the form may contain, and the rules. `ReturnUrl` is the page that the person wanted to see.
 
-<Box claude create="SupportDesk.Staff/Controllers/AccountController.cs">
+<Box copy create="SupportDesk.Staff/Controllers/AccountController.cs">
 
 ```csharp
 using Microsoft.AspNetCore.Authentication;
@@ -534,7 +562,7 @@ public class AccountController(AccountService accounts) : Controller
 - `user is null or { Role: UserRole.Customer }` is **pattern matching**.
 - `Url.IsLocalUrl` refuses to send people to another website. Without it, a link to your sign-in page could end on a fake one. This is an **open redirect**.
 
-<Box claude create="SupportDesk.Staff/Views/Account/SignIn.cshtml" newFolder>
+<Box copy create="SupportDesk.Staff/Views/Account/SignIn.cshtml" newFolder>
 
 ```html
 @model SignInForm
@@ -565,7 +593,7 @@ public class AccountController(AccountService accounts) : Controller
 
 **What this code does:** `asp-validation-summary` shows errors about the whole form, and `asp-validation-for` shows errors about one box.
 
-<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
 
 ```css
 
@@ -605,7 +633,7 @@ public class AccountController(AccountService accounts) : Controller
 
 `margin-left: auto` pushes the name to the right-hand side.
 
-<Box claude create="SupportDesk.Staff/Views/Account/NotAllowed.cshtml">
+<Box copy create="SupportDesk.Staff/Views/Account/NotAllowed.cshtml">
 
 ```html
 @{
@@ -620,7 +648,7 @@ public class AccountController(AccountService accounts) : Controller
 
 **What this code does:** this is for somebody who *is* signed in, but may not open a page.
 
-<Box claude open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="added after the link to the tickets">
+<Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="add after the link to the tickets">
 
 ```html
             @if (User.Identity?.IsAuthenticated == true)
@@ -636,7 +664,7 @@ public class AccountController(AccountService accounts) : Controller
 
 **What this code does:** "Sign out" is a button in a form, because it changes something.
 
-<Box claude open="SupportDesk.Staff/Program.cs" note="everything in the file">
+<Box copy open="SupportDesk.Staff/Program.cs" note="replace everything in the file">
 
 ```csharp
 using Microsoft.AspNetCore.Mvc;
@@ -692,7 +720,7 @@ The error page must stay public. In `ErrorController`, add `[AllowAnonymous]` ab
 
 The tests sign in very often, so raise the limit for them. The fixture also needs `using SupportDesk.Core.Accounts;` at the top.
 
-<Box claude open="SupportDesk.Tests/SupportDeskFixture.cs" note="added below the other `UseSetting` line">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the other `UseSetting` line">
 
 ```csharp
             builder.UseSetting("SignInAttemptsPerMinute", "10000");
@@ -815,9 +843,9 @@ var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?
 
 ### Get a second opinion
 
-Leave this session open and start another, so that the reviewer has only the code to go on:
+Ask Claude to review your work. Start a new session, and press **Shift+Tab** until it shows **plan mode**. Claude then reads, and changes nothing:
 
-<Box ask session="second" note="in plan mode, so it cannot edit anything">
+<Box ask session="new" note="in plan mode, so it cannot edit anything">
 
 ```text
 Review this branch's diff against `main` as a security reviewer. Check password handling,
@@ -828,9 +856,9 @@ affect correctness or security, and say so if there are none.
 
 </Box>
 
-**Why use Claude here:** a new session questions things that you and the first one take for granted.
+**Why use Claude here:** a reviewer questions things that you take for granted. At work, a second session reviews what the first one wrote.
 
-If it finds a real problem, paste it into the **first** session and ask for a fix.
+If it finds a real problem, fix it, and run the tests again.
 
 Start the staff app:
 

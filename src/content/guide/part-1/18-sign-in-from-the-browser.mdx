@@ -5,7 +5,6 @@ minutes: [90, 120]
 goal: "customers can register, sign in and sign out, and private pages stay private."
 why: "every other page needs to know who the customer is."
 webstorm: true
-claude: true
 apps: ["api", "customer"]
 ---
 
@@ -340,11 +339,16 @@ export default router
 - `beforeEach` is a **navigation guard**. It runs before every change of page.
 - `meta.public` marks the pages that need no sign-in. Every other page is private.
 
-Commit your own work first:
-
 <Rider commit="feat: add the sign-in page" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** `SignInView.vue` is the pattern to follow.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 In `customer-app`, following `SignInView.vue`, write `RegisterView.vue`. It asks for a name,
@@ -359,11 +363,9 @@ session and show the sign-in page.
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** `SignInView.vue` is the pattern to follow.
-
-<Box claude create="customer-app/src/views/RegisterView.vue">
+<Box copy create="customer-app/src/views/RegisterView.vue">
 
 ```vue
 <script setup lang="ts">
@@ -413,7 +415,7 @@ async function submit() {
 
 </Box>
 
-<Box claude open="customer-app/src/App.vue" note="everything in the file">
+<Box copy open="customer-app/src/App.vue" note="replace everything in the file">
 
 ```vue
 <script setup lang="ts">
@@ -445,7 +447,7 @@ async function signOut() {
 
 **What this code does:** this is the frame around every page, like `_Layout.cshtml`. `<RouterView />` is where the current page appears. `v-if` shows something only when its condition is true.
 
-<Box claude create="customer-app/src/views/TicketsView.vue">
+<Box copy create="customer-app/src/views/TicketsView.vue">
 
 ```vue
 <template>
@@ -455,7 +457,7 @@ async function signOut() {
 
 </Box>
 
-<Box claude open="customer-app/src/api/client.ts" note="added above `async function request`">
+<Box copy open="customer-app/src/api/client.ts" note="add above `async function request`">
 
 ```ts
 let onSignedOut = () => {}
@@ -470,7 +472,7 @@ export function whenSignedOut(handler: () => void) {
 
 **What this code does:** the client must say that a session has ended, but it should not know about pages. So the router gives it a function to call.
 
-<Box claude open="customer-app/src/api/client.ts" note="added above the line that throws">
+<Box copy open="customer-app/src/api/client.ts" note="add above the line that throws">
 
 ```ts
   if (response.status === 401 && !path.startsWith('/api/auth/')) onSignedOut()
@@ -541,7 +543,7 @@ export const api = {
 
 </details>
 
-<Box claude open="customer-app/src/router/index.ts" note="added above the last line">
+<Box copy open="customer-app/src/router/index.ts" note="add above the last line">
 
 ```ts
 whenSignedOut(() => {
@@ -554,7 +556,7 @@ whenSignedOut(() => {
 
 It also needs `import { whenSignedOut } from '@/api/client'` at the top.
 
-<Box claude open="customer-app/src/main.ts" fromTemplate note="added above `import App`">
+<Box copy open="customer-app/src/main.ts" fromTemplate note="add above `import App`">
 
 ```ts
 import './assets/main.css'
@@ -562,7 +564,7 @@ import './assets/main.css'
 
 </Box>
 
-<Box claude create="customer-app/src/assets/main.css" newFolder>
+<Box copy create="customer-app/src/assets/main.css" newFolder>
 
 ```css
 :root {

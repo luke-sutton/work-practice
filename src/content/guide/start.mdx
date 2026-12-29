@@ -45,10 +45,10 @@ Every step in Part 1 has the same shape, so you always know what comes next:
 1. **Goal** and **Why now** say what you will have at the end, and why a developer would do it at this point. Read these first.
 2. **Files in this step** lists everything that you will create or change. Unfold it when you want to see how big the step is.
 3. **Before you start** says what to open, and starts SQL Server if the step needs it.
-4. **The work** is in small pieces. Each box of code says which file it belongs to, and whether to type it, copy it or ask Claude.
+4. **The work** is in small pieces. Each box of code says which file it belongs to, and whether to type it or copy it.
 5. **What this code does** explains it, straight after the code.
 6. **It should fail** and **It should pass** tell you when to run the tests, and what to expect.
-7. **Commit in Rider** marks a good moment to save, usually when a small piece works, or just before Claude changes something.
+7. **Commit in Rider** marks a good moment to save, usually when a small piece works.
 8. **Finish the branch** sends your work to GitHub as a pull request, merges it, and gives it a tag.
 9. **Remember** is the step in two or three lines. Read it again before you begin the next one.
 10. **When you finish** says what to stop and close.
@@ -116,7 +116,6 @@ Every box of code has a label above it, which says what to do with the code. If 
 | <Label kind="type">Type it</Label> | Type it yourself. These are the parts worth thinking about. |
 | <Label kind="copy">Copy it</Label> | Copy and paste it. It is standard setup. |
 | <Label kind="ask">Ask Claude</Label> | Paste this message into Claude Code. |
-| <Label kind="claude">Claude writes this</Label> | Do not type it. Use it to check what Claude wrote. |
 | <Label kind="run">Run in Terminal</Label> | Run it in a terminal, in the folder shown. |
 | <Label kind="run">Run in query console</Label> | Run it in a query console in Rider, because it is SQL. [How](/part-1/02-create-the-database/#create-an-empty-database) |
 | <Label kind="git">New branch in Rider</Label> | Create a branch with this name. [How](/part-1/06-protect-what-works/#switch-to-pull-requests) |
@@ -133,7 +132,7 @@ Two kinds of note explain the thinking behind the code:
 - A **Principle** note names an idea that good developers follow, and says why it matters there.
 - A **Design pattern** note names a well-known way to arrange code. It says when to use the pattern. [Section 39](/reference/39-design-patterns-and-principles/) lists them all, and says when to leave each one out.
 
-Claude's code will not match the example exactly. Keep Claude's version if the tests pass, you understand it, and the file, class and method **names** match, because later steps use them. To work without AI, type or copy those boxes yourself.
+Some steps also have a folded note called **At work, this is a good job for AI**. It says why AI suits that part, and shows the message that a developer would send. Copy the guide's code anyway, so that it matches the later steps.
 
 ### Where files go
 
@@ -143,8 +142,6 @@ Each file is introduced in one of these two ways:
 |---|---|
 | **Create `TicketSummary.cs`** in the folder `SupportDesk.Core/Tickets` | Make a new file with exactly that name, in that folder. If it says that the folder is new, make the folder first. |
 | **Open `TicketRepository.cs`** in the folder `SupportDesk.Core/Tickets` | The file is already there. The label below says which part to change. |
-
-If the line says that **Claude** creates or changes the file, you do not have to. Use it to check that Claude put it in the right place.
 
 Every folder is written starting from `support-desk`, the main folder of the project. This is where everything ends up:
 
@@ -229,7 +226,7 @@ If a command says that it cannot find a project or a file, run `pwd` first. You 
 
 ### When AI helps, and when it does not
 
-What decides is not how hard something is, but how easily you would notice a mistake.
+At work, what decides is not how hard something is, but how easily you would notice a mistake.
 
 | Who | Which parts | Why |
 |---|---|---|
@@ -238,7 +235,7 @@ What decides is not how hard something is, but how easily you would notice a mis
 | **Claude, then you check closely** | Sign-in | The steps are well known, but wrong security code often looks right |
 | **Claude** | Pages, forms, test plumbing, and the second of anything | You can see whether it works, or a test tells you |
 
-Each message to Claude is followed by a line that says why Claude is a good choice for it. Before it, the guide has you commit your own work. After it, you read what Claude did. [Review what Claude wrote](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote) explains both.
+In this guide you write or copy all the code, and the folded notes show where AI would help. You use Claude Code yourself to review your work and to answer questions. [Work well with AI](/reference/45-work-well-with-ai/) shows how to hand over a task at work, and how to review the result.
 
 ### New session or same session?
 

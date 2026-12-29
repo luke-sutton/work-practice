@@ -4,7 +4,6 @@ stage: 5
 minutes: [60, 90]
 goal: "staff can open a ticket, read the conversation, and add a reply or a private note."
 why: "staff can find a ticket, and the app knows who they are."
-claude: true
 apps: ["staff"]
 ---
 
@@ -374,11 +373,16 @@ public sealed record TicketDetails
 
 ### Build the page
 
-Commit your own work first:
-
 <Rider commit="test: describe the ticket page" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** it now has a controller, views and tests to follow.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Add a ticket page to the staff app. `TicketsController.Details(id)` shows
@@ -394,11 +398,9 @@ without changing it.
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** it now has a controller, views and tests to follow.
-
-<Box claude create="SupportDesk.Staff/Models/ReplyForm.cs">
+<Box copy create="SupportDesk.Staff/Models/ReplyForm.cs">
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -419,7 +421,7 @@ public sealed class ReplyForm
 
 The author is missing on purpose. Otherwise, somebody could change it and write in another person's name.
 
-<Box claude create="SupportDesk.Staff/Models/TicketPage.cs">
+<Box copy create="SupportDesk.Staff/Models/TicketPage.cs">
 
 ```csharp
 using SupportDesk.Core.Tickets;
@@ -431,7 +433,7 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="added to the end of the class">
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add to the end of the class">
 
 ```csharp
     public async Task<IActionResult> Details(int id, CancellationToken ct) =>
@@ -466,7 +468,7 @@ It also needs `using SupportDesk.Staff.Extensions;` at the top.
 after a form succeeds, the action redirects. Otherwise, reloading the page would send the reply again.
 </Principle>
 
-<Box claude create="SupportDesk.Staff/Views/Tickets/Details.cshtml">
+<Box copy create="SupportDesk.Staff/Views/Tickets/Details.cshtml">
 
 ```html
 @model TicketPage
@@ -520,7 +522,7 @@ after a form succeeds, the action redirects. Otherwise, reloading the page would
 
 **What this code does:** the names of the inputs match the properties of `ReplyForm`. That is how model binding connects them.
 
-<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
 
 ```css
 
@@ -581,7 +583,7 @@ after a form succeeds, the action redirects. Otherwise, reloading the page would
 
 **What this code does:** `pre-line` shows the line breaks that people type.
 
-<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replaces the cell with the reference">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the cell with the reference">
 
 ```html
                 <td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>

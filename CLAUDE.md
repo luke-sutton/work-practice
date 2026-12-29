@@ -30,7 +30,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **Rider:** commits, pushes, branches, pull requests, tags and conflicts. Also SQL, in the **Database** window, with an **Azure SQL Database** connection.
 - **WebStorm:** the Vue app. Git still happens in Rider.
 - **DataGrip:** only for work that is purely SQL, which is the warm-ups in section 25.
-- **Claude Code in Rider's Air, in the Terminal view:** the reader commits first, asks, reviews with **Review Code**, **Local changes**, and then commits.
+- **Claude Code in Rider's Air, in the Terminal view:** for reviews and questions. The reader does not ask it for code. Any section that would be a good job to hand to AI has a folded note, "At work, this is a good job for AI", which says why and gives an example of the message a developer would send. When other code calls the result, the message lists the exact public members.
 - **Start and stop:** `make up` and `make down` also start and stop Docker.
 
 ## Where things are
@@ -82,7 +82,7 @@ The first word says what the reader does:
 |---|---|---|
 | `type` | Type it | `create` or `open`, with the path of the file |
 | `copy` | Copy it | The same |
-| `claude` | Claude writes this | The same |
+| `claude` | Claude writes this | The same. Not used: the reader copies this code instead. |
 | `solution` | Solution, in Part 2 | The same |
 | `read` | Just read | `file`, if it shows a real file |
 | `run` | Run in Terminal | `in="support-desk"`, the folder |

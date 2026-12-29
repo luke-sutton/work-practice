@@ -4,7 +4,6 @@ stage: 5
 minutes: [90, 120]
 goal: "staff can change the status, priority and owner. Every change is recorded, and nobody's change is silently lost."
 why: "staff can answer a ticket, and now need to move it towards \"resolved\"."
-claude: true
 apps: ["staff"]
 ---
 
@@ -611,11 +610,16 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 ### Change the page
 
-Commit your own work first:
-
 <Rider commit="feat: save ticket changes with their history" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the rules are in the procedure and the tests. This part connects them to a form.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Add a form to the ticket page that changes the status, priority and owner. It posts to
@@ -630,11 +634,9 @@ without changing it.
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** the rules are in the procedure and the tests. This part connects them to a form.
-
-<Box claude open="SupportDesk.Core/Accounts/UserRepository.cs" note="added to the end of the class">
+<Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add to the end of the class">
 
 ```csharp
     public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)
@@ -651,7 +653,7 @@ without changing it.
 
 **What this code does:** reads only an ID and a name, because the page needs nothing else.
 
-<Box claude open="SupportDesk.Core/Accounts/UserRepository.cs" note="added above the class">
+<Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add above the class">
 
 ```csharp
 public sealed record StaffMember(int UserId, string DisplayName);
@@ -709,7 +711,7 @@ public sealed class UserRepository(SqlConnectionFactory db)
 
 </details>
 
-<Box claude open="SupportDesk.Staff/Models/TicketPage.cs" note="everything in the file">
+<Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="replace everything in the file">
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -750,7 +752,7 @@ public sealed class ChangeForm
 - `ChangeForm` receives the form, and `From` fills it with the present values.
 - `RowVersion` is `[Required]`, so a save without a version is refused.
 
-<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="everything in the file">
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace everything in the file">
 
 ```csharp
 using Microsoft.AspNetCore.Mvc;
@@ -826,7 +828,7 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 **What this code does:** `TempData` keeps a message for the next page.
 
-<Box claude open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="everything in the file">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace everything in the file">
 
 ```html
 @model TicketPage
@@ -899,7 +901,7 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 - The loop has no `if` about comments or changes, because each entry answers for itself.
 - `role="alert"` makes a screen reader announce the message.
 
-<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
 
 ```css
 

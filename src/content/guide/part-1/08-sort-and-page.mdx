@@ -4,7 +4,6 @@ stage: 3
 minutes: [90, 120]
 goal: "staff can click a column to sort by it, and move through pages of 25."
 why: "searching, sorting and paging go together in most business apps."
-claude: true
 apps: ["staff"]
 ---
 
@@ -287,29 +286,33 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 ### Change the page
 
-Commit your own work first:
-
 <Rider commit="feat: return one page of tickets" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the links are repetitive, and easy to check by clicking.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Finish sorting and paging in the staff app. `TicketListPage` should hold a
 `PagedResult<TicketSummary>`. The subject, priority and created headings become links that
 sort by that column, and reverse the order when clicked again. They go back to page 1. Below
 the table, show "Page 1 of 4 (87 tickets)" with previous and next links. Every link must keep
-the current filters. Put the code that builds a link's route values in one method on
-`TicketListPage`. Make all the tests pass, and change `TicketFilterTests` only where
+the current filters. Give `TicketListPage` two public methods that return a link's route
+values, `LinkToSort(TicketSort column)` and `LinkToPage(int page)`, and build both in one
+private method. Make all the tests pass, and change `TicketFilterTests` only where
 `SearchAsync` now returns a page. Add the CSS for the page links to `site.css`.
 ```
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** the links are repetitive, and easy to check by clicking.
-
-<Box claude open="SupportDesk.Staff/Models/TicketListPage.cs" note="everything in the file">
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="replace everything in the file">
 
 ```csharp
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -354,7 +357,7 @@ public sealed record TicketListPage(
 the filters are listed once, in `RouteFor`. If every link had its own list, somebody would forget one.
 </Principle>
 
-<Box claude create="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml">
+<Box copy create="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml">
 
 ```html
 @model TicketListPage
@@ -406,7 +409,7 @@ the filters are listed once, in `RouteFor`. If every link had its own list, some
 
 **What this code does:** a name that starts with `_` is a **partial view**, a piece of a page.
 
-<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
 
 ```css
 
@@ -419,7 +422,7 @@ the filters are listed once, in `RouteFor`. If every link had its own list, some
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="everything from `@if (Model.Tickets.Count == 0)` to the end becomes this">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace everything from `@if (Model.Tickets.Count == 0)` to the end">
 
 ```html
 @if (Model.Tickets.Items.Count == 0)

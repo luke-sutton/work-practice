@@ -4,7 +4,6 @@ stage: 8
 minutes: [45, 60]
 goal: "when something breaks, you hear about it and can find the cause."
 why: "so far you have watched every request yourself. On a live system, nobody does."
-claude: true
 apps: ["api", "customer"]
 ---
 
@@ -366,11 +365,16 @@ app.Run();
 
 **What this code does:** opens a real connection. If the database cannot be reached, `/health` answers **Unhealthy** with status 503.
 
-Commit your own work first:
-
 <Rider commit="feat: add a health check to the API" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the health check copies code that you have just written. You would then follow the README yourself, because AI can invent commands that do not exist.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Add the same `/health` check to the staff app as `SupportDesk.Api` has. Make `HealthTests`
@@ -382,11 +386,9 @@ and the project files. Do not invent any.
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** the first part copies code that you have just written. For the second, follow the README yourself, because AI can invent commands that do not exist.
-
-<Box claude open="SupportDesk.Staff/Program.cs" note="replaces the line that adds `SqlConnectionFactory`">
+<Box copy open="SupportDesk.Staff/Program.cs" note="replace the line that adds `SqlConnectionFactory`">
 
 ```csharp
 var db = new SqlConnectionFactory(connectionString);
@@ -401,13 +403,45 @@ builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Program.cs" note="added above `app.MapStaticAssets()`">
+<Box copy open="SupportDesk.Staff/Program.cs" note="add above `app.MapStaticAssets()`">
 
 ```csharp
 app.MapHealthChecks("/health").AllowAnonymous();
 ```
 
 </Box>
+
+Then make the README useful to a developer who has just joined. Every command comes from the `Makefile` and the project files:
+
+<Box copy open="README.md" note="add to the end, below the table of apps">
+
+```markdown
+
+## Install
+.NET 11, Node, Docker, Git, Rider and WebStorm.
+
+## The first time
+1. `make up` starts Docker and SQL Server
+2. `make db-reset` creates the database, brings it up to date and adds sample data
+3. In `customer-app`, run `npm install`
+
+## Tests
+- `make test` runs the .NET tests and the customer app's tests
+- `make check` also checks the formatting and the lint rules
+
+## Sample accounts
+Every password is `password1234`.
+
+| Who | Email |
+|---|---|
+| Manager | `maya@supportdesk.test` |
+| Agent | `sam@supportdesk.test` |
+| Customer | `alex@example.test` |
+```
+
+</Box>
+
+**Follow it yourself,** from the top, to check that nothing is missing.
 
 <details>
 <summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>

@@ -62,6 +62,27 @@ dotnet_diagnostic.xUnit1051.severity = none
 
 ### Run the checks on GitHub
 
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** it is standard setup, and GitHub shows at once whether it works. Check the version of every action, because AI often suggests old ones.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Add a GitHub Actions workflow in `.github/workflows/ci.yaml` that runs on every pull request
+and every push to `main`, with read-only permissions. Start SQL Server 2025 as a service, and
+set `TEST_SQL` to connect to it. Then run `dotnet format --verify-no-changes`, `dotnet test`
+and `dotnet list package --vulnerable --include-transitive`. Use the latest major version of
+each action.
+```
+
+</Box>
+
+</details>
+
 <Box copy create=".github/workflows/ci.yaml" newFolder>
 
 ```yaml

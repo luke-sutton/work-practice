@@ -731,11 +731,16 @@ internal static class DateTimeExtensions
 This is a class that exists only to be sent. `TicketDetails` holds things that customers should not see. With a DTO, only the fields that you list are sent. **Use it when** data leaves your program.
 </Pattern>
 
-Commit your own work first:
-
 <Rider commit="feat: add the customer ticket service" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the rules are in your service, your procedures and your tests. What is left is the wiring.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Add the ticket endpoints to `SupportDesk.Api`, following `AccountEndpoints`. Put them in
@@ -754,11 +759,9 @@ Make `CustomerTicketTests` pass without changing it.
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** the rules are in your service, your procedures and your tests. What is left is the wiring.
-
-<Box claude create="SupportDesk.Api/Tickets/TicketEndpoints.cs">
+<Box copy create="SupportDesk.Api/Tickets/TicketEndpoints.cs">
 
 ```csharp
 using System.Security.Claims;
@@ -821,7 +824,7 @@ public static class TicketEndpoints
 
 **What this code does:** each endpoint takes the ID from the signed-in user, calls the service, and turns the result into a status code. Rules belong in the service.
 
-<Box claude open="SupportDesk.Api/Program.cs" note="added below `AddCustomerSignIn`">
+<Box copy open="SupportDesk.Api/Program.cs" note="add below `AddCustomerSignIn`">
 
 ```csharp
 builder.Services.AddScoped<TicketRepository>();
@@ -831,7 +834,7 @@ builder.Services.AddScoped<CustomerTicketService>();
 
 </Box>
 
-<Box claude open="SupportDesk.Api/Program.cs" note="added below `MapAccountEndpoints`">
+<Box copy open="SupportDesk.Api/Program.cs" note="add below `MapAccountEndpoints`">
 
 ```csharp
 app.MapTicketEndpoints();
@@ -902,7 +905,7 @@ app.Run();
 
 ### Get a second opinion
 
-<Box ask session="second" note="in plan mode, so it cannot edit anything">
+<Box ask session="new" note="in plan mode, so it cannot edit anything">
 
 ```text
 Review this branch's diff against `main` as a security reviewer. Try to find any way for one

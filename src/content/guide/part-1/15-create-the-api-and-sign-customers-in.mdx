@@ -6,7 +6,6 @@ intro: "The staff app is finished. Customers get a different kind of app: a Vue 
 goal: "customers can register, sign in and sign out through the API."
 why: "everything that a customer sees is private, so the API must know who is asking."
 leaveOutOfGit: "`bin` and `obj` in the new project. They are already ignored."
-claude: true
 apps: ["api"]
 ---
 
@@ -446,11 +445,18 @@ public sealed record CustomerResponse(string DisplayName);
 - Each request lists exactly what may be sent. The attributes are checked before your code runs.
 - 72 is the most that bcrypt reads.
 
-Commit your own work first:
-
 <Rider commit="test: describe customer sign-in" />
 
-<Box ask session="new" note="in plan mode, so it cannot edit anything">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** you have already built sign-in once, so you can judge this version.
+
+Ask for a plan first, in plan mode, and approve it before any code is written.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Plan customer sign-in for `SupportDesk.Api`, a minimal API. Follow the staff app's
@@ -466,6 +472,8 @@ Plan customer sign-in for `SupportDesk.Api`, a minimal API. Follow the staff app
 - Every endpoint needs a signed-in user with the Customer role, unless it says otherwise.
 - Limit register and login to 10 a minute for each address, set by `SignInAttemptsPerMinute`.
 - Turn on validation and problem details.
+- Later code calls these, so use exactly: `builder.AddCustomerSignIn()` and a `RateLimit`
+  constant in `CustomerSignInExtensions`, and `app.MapAccountEndpoints()`.
 
 `CustomerAccountTests` must pass without changing it. List any security risk that my tests
 do not cover.
@@ -473,13 +481,9 @@ do not cover.
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-Read the plan. When you agree with it, leave plan mode with **Shift+Tab**, and tell Claude to go ahead.
-
-**Why use Claude here:** you have already built sign-in once, so you can judge this version.
-
-<Box claude open="SupportDesk.Core/Accounts/UserRepository.cs" note="added below `GetByEmailAsync`">
+<Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add below `GetByEmailAsync`">
 
 ```csharp
     /// <summary>Returns null if the email is already taken.</summary>
@@ -505,7 +509,7 @@ It needs `using Microsoft.Data.SqlClient;` at the top.
 
 **What this code does:** lets the database decide whether the email is free. Only that one error becomes null.
 
-<Box claude open="SupportDesk.Core/Accounts/AccountService.cs" note="added to the end of the class">
+<Box copy open="SupportDesk.Core/Accounts/AccountService.cs" note="add to the end of the class">
 
 ```csharp
     /// <summary>Returns null if the email is already taken.</summary>
@@ -515,7 +519,7 @@ It needs `using Microsoft.Data.SqlClient;` at the top.
 
 </Box>
 
-<Box claude create="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs">
+<Box copy create="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs">
 
 ```csharp
 using System.Threading.RateLimiting;
@@ -576,7 +580,7 @@ public static class CustomerSignInExtensions
 this rate limit is nearly the same as the staff app's. That is fine for two copies. When something appears a *third* time, look for a way to share it.
 </Principle>
 
-<Box claude create="SupportDesk.Api/Accounts/AccountEndpoints.cs">
+<Box copy create="SupportDesk.Api/Accounts/AccountEndpoints.cs">
 
 ```csharp
 using System.Security.Claims;
@@ -641,7 +645,7 @@ public static class AccountEndpoints
 - `MapGroup` gives several endpoints the same start to their address.
 - `Results<Ok<…>, ValidationProblem>` lists every answer that the method can give.
 
-<Box claude open="SupportDesk.Api/Program.cs" fromTemplate note="everything in the file">
+<Box copy open="SupportDesk.Api/Program.cs" fromTemplate note="replace everything in the file">
 
 ```csharp
 using System.Text.Json.Serialization;

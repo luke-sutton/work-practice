@@ -5,7 +5,6 @@ minutes: [105, 150]
 goal: "a web page with a table of the newest tickets."
 why: "the data is ready, and a page is the first thing that other people can see."
 leaveOutOfGit: "`bin` and `obj` in each new project. They are already ignored."
-claude: true
 ---
 
 ### Create the projects
@@ -147,51 +146,104 @@ Tell `dotnet test` to use xUnit's newer test runner. If this file already exists
 
 </Box>
 
-### Prepare a database for the tests
+### Write the tests
 
-This is a good first job for Claude. Commit your own work first, so that everything uncommitted afterwards is Claude's:
+The tests need a database of their own, so that they never damage your data. A class called `SupportDeskFixture` will prepare it. You write the tests first, and then that class.
 
-<Rider commit="chore: add the staff app, core and test projects" />
+<Box type create="SupportDesk.Tests/TicketListTests.cs">
 
-The project does not build yet, because you deleted parts of the template. That is fine for now.
+```csharp
+namespace SupportDesk.Tests;
 
-The tests need a database of their own, so that they never damage your data. This class creates one, called `SupportDeskTests`, on every run.
+public sealed class TicketListTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task The_list_shows_tickets_with_names_and_not_ids()
+    {
+        var customer = await fixture.AddUserAsync("Nadia Customer");
+        var agent = await fixture.AddUserAsync("Oscar Agent", "Agent");
+        await fixture.AddTicketAsync("Printer on fire", customer, assignedToId: agent);
 
-Click **New Session** at the top of Rider, leave it on **Local**, and paste this:
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
 
-<Box ask session="new">
+        Assert.Contains("Printer on fire", html);
+        Assert.Contains("Nadia Customer", html);
+        Assert.Contains("Oscar Agent", html);
+    }
 
-```text
-In `SupportDesk.Tests`, write `SupportDeskFixture`, an xUnit v3 assembly fixture. When the
-tests start, delete the `SupportDeskTests` database if it exists, create it, and run
-`DatabaseMigrator`. Read the server's connection string from the `TEST_SQL` environment
-variable, or use the local container. Provide a `Staff` property, a
-`WebApplicationFactory` for the staff app that uses the "Testing" environment and the test
-database. Use `TicketsController` as its type. I will write that class next, so this file
-will not compile yet. Do not create the class. Add `AddUserAsync`, `AddCategoryAsync` and
-`AddTicketAsync` helpers that insert rows with Dapper and return the id.
+    [Fact]
+    public async Task Unassigned_tickets_are_listed_too()
+    {
+        await fixture.AddTicketAsync("Nobody owns this yet");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+
+        Assert.Contains("Nobody owns this yet", html);
+    }
+
+    [Fact]
+    public async Task A_script_in_a_subject_is_shown_as_text()
+    {
+        await fixture.AddTicketAsync("<script>alert(1)</script>");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+
+        Assert.DoesNotContain("<script>alert(1)</script>", html);
+    }
+}
 ```
 
 </Box>
 
-**Why use Claude here:** it is fiddly to write and easy to check, because no test will run without it.
+**What this code does**
 
-#### Review what Claude wrote
+- Each test has three parts: set up some data, do one thing, check the result.
+- They ask the running app for a real page, so they check the procedure and the C# together.
+- The second one protects the `left join` from step 4.
+- `fixture` is the class that you add next. These calls decide its shape: `AddUserAsync` takes a name and then a role, and `AddTicketAsync` takes the subject first.
 
-Claude changes your files, and does not commit them. Check its work every time:
+**Why type the tests yourself:** a test says what "correct" means. At work, if AI writes the test *and* the code, it can misunderstand you in both.
 
-1. Click **Review Code** at the top of the session, and choose **Local changes**.
-2. Read each file, and compare it with the boxes below. It does not have to be the same, but the names should match, and you should understand it.
-3. To ask for a change, select the lines and click **Add Note for Agent**. Then click **Finish & Attach Notes**, and send "Address these notes".
-4. Run the tests when the guide says so, and commit.
+### Prepare a database for the tests
 
-To throw a change away, right-click the file in the **Commit** window, and choose **Rollback**.
+This class creates the `SupportDeskTests` database on every run, and gives the tests helpers that add rows.
 
-**If Claude offers to do more than you asked,** such as creating a test project, say no. The guide adds each thing when it is needed.
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
 
-**Commit before you ask only when Claude will change files.** For a question or a plan, there is no need.
+**Why:** it is fiddly to write, and easy to check, because no test will run without it.
 
-<Box claude create="SupportDesk.Tests/SupportDeskFixture.cs">
+The message lists the public members, because other code calls them. Without them, AI chooses its own names and order, and the tests do not compile. You decide how code is called, and AI fills in the inside.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+In `SupportDesk.Tests`, write `SupportDeskFixture`, an xUnit v3 assembly fixture, so that
+`TicketListTests` compiles. Do not change the tests. When the tests start, delete the
+`SupportDeskTests` database if it exists, create it, and run `DatabaseMigrator`. Read the
+server's connection string from the `TEST_SQL` environment variable, or use the local
+container. Later tests call this class, so use exactly these public members:
+
+- `string ConnectionString`, for the test database.
+- `WebApplicationFactory<TicketsController> Staff`, for the staff app, with the "Testing"
+  environment and the test database. Start its server when the tests start.
+- `Task<int> AddUserAsync(string name = "Test Customer", string role = "Customer")`
+- `Task<int> AddCategoryAsync()`
+- `Task<int> AddTicketAsync(string subject, int? customerId = null, int? categoryId = null,
+  int? assignedToId = null, string status = "New", string priority = "Normal",
+  DateTime? createdAt = null)`, which adds a customer and a category when none is given.
+
+Each helper inserts a row with Dapper and returns its ID. I will write `TicketsController`
+next, so this will not compile yet. Do not create it.
+```
+
+</Box>
+
+</details>
+
+<Box copy create="SupportDesk.Tests/SupportDeskFixture.cs">
 
 ```csharp
 using Dapper;
@@ -282,60 +334,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 - `WebApplicationFactory` starts the staff app in memory. It needs a type from that app, and you write `TicketsController` below.
 - The helpers have default values, so each test only mentions what matters to it.
 
-### Write the tests and see them fail
-
-<Box type create="SupportDesk.Tests/TicketListTests.cs">
-
-```csharp
-namespace SupportDesk.Tests;
-
-public sealed class TicketListTests(SupportDeskFixture fixture)
-{
-    [Fact]
-    public async Task The_list_shows_tickets_with_names_and_not_ids()
-    {
-        var customer = await fixture.AddUserAsync("Nadia Customer");
-        var agent = await fixture.AddUserAsync("Oscar Agent", "Agent");
-        await fixture.AddTicketAsync("Printer on fire", customer, assignedToId: agent);
-
-        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
-
-        Assert.Contains("Printer on fire", html);
-        Assert.Contains("Nadia Customer", html);
-        Assert.Contains("Oscar Agent", html);
-    }
-
-    [Fact]
-    public async Task Unassigned_tickets_are_listed_too()
-    {
-        await fixture.AddTicketAsync("Nobody owns this yet");
-
-        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
-
-        Assert.Contains("Nobody owns this yet", html);
-    }
-
-    [Fact]
-    public async Task A_script_in_a_subject_is_shown_as_text()
-    {
-        await fixture.AddTicketAsync("<script>alert(1)</script>");
-
-        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
-
-        Assert.DoesNotContain("<script>alert(1)</script>", html);
-    }
-}
-```
-
-</Box>
-
-**What this code does**
-
-- Each test has three parts: set up some data, do one thing, check the result.
-- They ask the running app for a real page, so they check the procedure and the C# together.
-- The second one protects the `left join` from step 4.
-
-**Why type the tests yourself:** a test says what "correct" means. If Claude writes the test *and* the code, it can misunderstand you in both.
+### See the tests fail
 
 <Box run in="support-desk">
 
@@ -544,11 +543,16 @@ public class ErrorController : Controller
 
 **What this code does:** gives the app one page for anything that goes wrong.
 
-Commit your own work first:
-
 <Rider commit="feat: read the newest tickets" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** you can see whether a page is right by looking at it.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Write the views for the staff app. Use plain CSS in `wwwroot/css/site.css`, with no
@@ -558,18 +562,16 @@ after what it is for, such as `page-header`, and not after how it looks.
 `Tickets/Index.cshtml`: takes `IReadOnlyList<TicketSummary>` and shows a table with the
 reference, subject, customer, category, priority, status, owner and created time. Show
 "Unassigned" when there is no owner, and a message when there are no tickets.
-`Shared/Error.cshtml`: a short apology without technical details. Add a `UkTime` class in
-`Models` that turns UTC into UK time as "15 Jul 2027, 20:30". Add the namespaces for tickets
-and models to `_ViewImports.cshtml`.
+`Shared/Error.cshtml`: a short apology without technical details. Add a static `UkTime`
+class in `Models`, with `string Format(DateTime utc)`, which turns UTC into UK time as
+"15 Jul 2027, 20:30". Add the namespaces for tickets and models to `_ViewImports.cshtml`.
 ```
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** you can see whether a page is right by looking at it.
-
-<Box claude open="SupportDesk.Staff/Views/_ViewImports.cshtml" fromTemplate note="everything in the file">
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" fromTemplate note="replace everything in the file">
 
 ```html
 @using SupportDesk.Core.Tickets
@@ -579,7 +581,7 @@ and models to `_ViewImports.cshtml`.
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" fromTemplate note="everything in the file">
+<Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" fromTemplate note="replace everything in the file">
 
 ```html
 <!DOCTYPE html>
@@ -607,7 +609,7 @@ and models to `_ViewImports.cshtml`.
 
 **What this code does:** this is the frame around every page. Each view appears where `@RenderBody()` is.
 
-<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" fromTemplate note="everything in the file">
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" fromTemplate note="replace everything in the file">
 
 ```css
 /* Change a colour here, and it changes everywhere. */
@@ -682,7 +684,7 @@ tbody tr:hover {
 - `display: flex` puts items in a row, and `gap` is the space between them.
 - `rem` follows the reader's own font size.
 
-<Box claude open="SupportDesk.Staff/Views/Shared/Error.cshtml" fromTemplate note="everything in the file">
+<Box copy open="SupportDesk.Staff/Views/Shared/Error.cshtml" fromTemplate note="replace everything in the file">
 
 ```html
 @{
@@ -697,7 +699,7 @@ tbody tr:hover {
 
 **What this code does:** apologises, and gives no details. An error message can tell an attacker about your code.
 
-<Box claude create="SupportDesk.Staff/Models/UkTime.cs">
+<Box copy create="SupportDesk.Staff/Models/UkTime.cs">
 
 ```csharp
 using System.Globalization;
@@ -718,7 +720,7 @@ public static class UkTime
 
 **What this code does:** the database stores UTC, and this converts it. In summer, UK time is one hour ahead.
 
-<Box claude create="SupportDesk.Staff/Views/Tickets/Index.cshtml" newFolder>
+<Box copy create="SupportDesk.Staff/Views/Tickets/Index.cshtml" newFolder>
 
 ```html
 @model IReadOnlyList<TicketSummary>

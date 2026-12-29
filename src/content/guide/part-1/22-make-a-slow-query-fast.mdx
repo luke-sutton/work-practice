@@ -10,6 +10,26 @@ why: "with 300 rows, every query looks fast."
 
 ### Create a realistic amount of data
 
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** sample data is tedious to write, and easy to check by counting the rows.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Write `SupportDesk.Database/Local/load-many-tickets.sql`, which adds 1,000 customers and
+200,000 resolved tickets for testing speed. Use set-based SQL, with no loops. Give the
+customers emails that end in `@load.test`, and spread the created times over the past few
+years. Follow the columns in the migrations, and do not change any table.
+```
+
+</Box>
+
+</details>
+
 <Box copy create="SupportDesk.Database/Local/load-many-tickets.sql">
 
 ```sql

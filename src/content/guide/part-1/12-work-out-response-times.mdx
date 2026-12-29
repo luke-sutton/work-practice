@@ -4,7 +4,6 @@ stage: 5
 minutes: [75, 105]
 goal: "every ticket has a time by which staff must answer, and late ones stand out."
 why: "the priority can now change, and the time to answer depends on it."
-claude: true
 apps: ["staff"]
 ---
 
@@ -723,11 +722,16 @@ what "overdue" means is written once, on the ticket.
 
 ### Update the pages
 
-Commit your own work first:
-
 <Rider commit="feat: store when a ticket is due" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** it is a small change in many places, and the tests can check it.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Finish response times in the staff app. Register `TicketService` and use it in
@@ -741,11 +745,9 @@ Make all the tests pass.
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** it is a small change in many places, and the tests can check it.
-
-<Box claude open="SupportDesk.Tests/SupportDeskFixture.cs" note="replaces the two lines of SQL in `AddTicketAsync`">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace the two lines of SQL in `AddTicketAsync`">
 
 ```csharp
             insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)
@@ -755,7 +757,7 @@ Make all the tests pass.
 
 </Box>
 
-<Box claude open="SupportDesk.Core/Tickets/TicketFilter.cs" note="one new choice">
+<Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add one new choice">
 
 ```csharp
 public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
@@ -773,7 +775,7 @@ await _tickets.UpdateAsync(ticket.TicketId, resolved, ticket.DueAt, agent, ticke
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replaces the class line">
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the class line">
 
 ```csharp
 public class TicketsController(
@@ -782,7 +784,7 @@ public class TicketsController(
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replaces the end of `Change`">
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the end of `Change`">
 
 ```csharp
         switch (await service.ChangeAsync(id, change, User.GetUserId(), form.RowVersion, ct))
@@ -885,7 +887,7 @@ public class TicketsController(
 
 **What this code does:** there are now three possible results, so an enum and a `switch` replace true and false.
 
-<Box claude open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<TicketRepository>`">
+<Box copy open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<TicketRepository>`">
 
 ```csharp
 builder.Services.AddScoped<TicketService>();
@@ -894,7 +896,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replaces the first line">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the first line">
 
 ```html
 @model TicketListPage
@@ -903,7 +905,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note='added below the "Created" heading'>
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note='add below the "Created" heading'>
 
 ```html
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>
@@ -911,7 +913,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="added below the cell with the created time">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="add below the cell with the created time">
 
 ```html
                 <td>
@@ -991,7 +993,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 **What this code does:** `@inject` gives a view something from the container.
 
-<Box claude open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replaces the line with the reference">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace the line with the reference">
 
 ```html
     @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt).
@@ -1000,7 +1002,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/wwwroot/css/site.css" note="added to the end">
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
 
 ```css
 

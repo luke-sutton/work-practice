@@ -29,7 +29,7 @@ Difficulty is not what decides. Ask yourself: **if this were wrong, how soon wou
 7. **Run the tests,** and look at it in the browser.
 8. **Commit.** A small commit is easy to undo, so the next piece is safe to try.
 
-[Review what Claude wrote](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote) shows step 6 in full. When you do not like the result, you can go back in three ways:
+[Review what Claude wrote](#review-what-claude-wrote) shows step 6 in full. When you do not like the result, you can go back in three ways:
 
 | To undo | Do this |
 |---|---|
@@ -39,11 +39,26 @@ Difficulty is not what decides. Ask yourself: **if this were wrong, how soon wou
 
 Skip the first two steps when you could describe the whole change in one sentence.
 
+### Review what Claude wrote
+
+Claude changes your files, and does not commit them. Check its work every time, in this order:
+
+1. Click **Review Code** at the top of the session, and choose **Local changes**.
+2. Read each file. Check that it does what you asked, with the names and parameters from your message, and that you understand every line. If you do not, ask Claude to explain it.
+3. To ask for a change, select the lines and click **Add Note for Agent**. Then click **Finish & Attach Notes**, and send "Address these notes".
+4. Run the tests, and look at it in the browser.
+5. Commit.
+
+**If a test fails,** do not change the test. Give Claude the output, in the same session, with the message **Fix a failing test** below. The test stays the same, because it says what "correct" means.
+
+**If Claude offers to do more than you asked,** say no. Do one thing at a time.
+
 ### What a good message contains
 
 | Part | Example |
 |---|---|
 | **The result you want** | "Managers can hide a category from customers." |
+| **The names other code uses** | "Add `Task<int> AddCategoryAsync()` to the fixture. Later tests call it." |
 | **The pattern to copy** | "Follow `CategoriesController` and its views." |
 | **The limits** | "No new packages. Do not change the tables." |
 | **How it can check itself** | "`CategoryPageTests` must pass, and so must `make check`." |
@@ -100,6 +115,19 @@ decide. Keep it short. Do not write the code yet.
 `[TestClass]` fails, because [the feature] does not exist yet. Make it pass, following the
 pattern in `[a similar file]`. Do not edit the tests. Change only what is needed. Run
 `make check`, and show me the result.
+```
+
+</Box>
+
+**Fix a failing test:**
+
+<Box ask session="same">
+
+```text
+`dotnet test` fails with the output below. Find the cause and fix it. Do not change the
+tests.
+
+[the output of dotnet test]
 ```
 
 </Box>

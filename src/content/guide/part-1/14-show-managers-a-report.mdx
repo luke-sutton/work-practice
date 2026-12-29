@@ -4,7 +4,6 @@ stage: 5
 minutes: [60, 90]
 goal: "managers can see how many tickets each category has, how many are late, and how long answers take."
 why: "there is enough data to learn from, and reports are the best way to practise SQL."
-claude: true
 apps: ["staff"]
 ---
 
@@ -199,11 +198,16 @@ public sealed class ReportTests(SupportDeskFixture fixture)
 
 ### Show it on a page
 
-Commit your own work first:
-
 <Rider commit="test: describe the reports" />
 
-<Box ask session="new">
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the thinking is in the SQL, which you wrote and tested.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/45-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
 
 ```text
 Add a reports page for managers only. Create `ReportRepository` in
@@ -216,11 +220,9 @@ place. Add a link in the layout for managers. Make `ReportTests` pass without ch
 
 </Box>
 
-**When it has finished,** read its work with **Review Code**, and compare it with the boxes below. [How to review](/part-1/05-show-tickets-in-the-staff-app/#review-what-claude-wrote)
+</details>
 
-**Why use Claude here:** the thinking is in the SQL, which you wrote and tested.
-
-<Box claude create="SupportDesk.Core/Reports/ReportRepository.cs" newFolder>
+<Box copy create="SupportDesk.Core/Reports/ReportRepository.cs" newFolder>
 
 ```csharp
 using System.Data;
@@ -270,7 +272,7 @@ public sealed class ReportRepository(SqlConnectionFactory db)
 
 **What this code does:** both reports take the same two dates, so one generic method runs either.
 
-<Box claude create="SupportDesk.Staff/Models/ReportPage.cs">
+<Box copy create="SupportDesk.Staff/Models/ReportPage.cs">
 
 ```csharp
 using SupportDesk.Core.Reports;
@@ -283,7 +285,7 @@ public sealed record ReportPage(
 
 </Box>
 
-<Box claude create="SupportDesk.Staff/Controllers/ReportsController.cs">
+<Box copy create="SupportDesk.Staff/Controllers/ReportsController.cs">
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
@@ -316,7 +318,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 **What this code does:** people think that "to 31 March" includes that day, so the controller asks for midnight *after* it.
 
-<Box claude create="SupportDesk.Staff/Views/Reports/Index.cshtml" newFolder>
+<Box copy create="SupportDesk.Staff/Views/Reports/Index.cshtml" newFolder>
 
 ```html
 @model ReportPage
@@ -391,7 +393,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 **What this code does:** `"0.0"` shows one decimal place. `"+0;-0;0"` shows a plus sign for an increase.
 
-<Box claude open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note='added below the "Categories" link'>
+<Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note='add below the "Categories" link'>
 
 ```html
                     <a asp-controller="Reports" asp-action="Index">Reports</a>
@@ -399,7 +401,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 </Box>
 
-<Box claude open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<CategoryRepository>`">
+<Box copy open="SupportDesk.Staff/Program.cs" note="added below `AddScoped<CategoryRepository>`">
 
 ```csharp
 builder.Services.AddScoped<ReportRepository>();
