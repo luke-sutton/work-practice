@@ -1,0 +1,102 @@
+---
+title: "Create the Vue app"
+stage: 7
+minutes: [20, 30]
+goal: "an empty Vue app for customers, running in your browser."
+why: "customers get an app of their own, which runs in the browser and calls the API."
+leaveOutOfGit: "`node_modules`, which `npm install` creates. It is already ignored."
+webstorm: true
+apps: ["customer"]
+---
+
+This step, and the next two, create the **customer app** and connect it to the API. They share one branch, which joins `main` at the end of step 53.
+
+<Rider branch="feat/customer-app" />
+
+### Create the project
+
+**What you build:** a Vue project called `customer-app`.
+
+**Why:** `npm` downloads JavaScript packages, as NuGet does for .NET. `create vue` is Vue's version of `dotnet new`.
+
+**1. Create it:**
+
+<Box run in="support-desk">
+
+```bash
+npm create vue@latest
+```
+
+</Box>
+
+**Keep `@latest`,** or you may get an old copy.
+
+**2. Answer its questions.** If it asks whether to install `create-vue`, press Return. Then answer like this:
+
+| Question | Answer |
+|---|---|
+| Project name | `customer-app` |
+| Use TypeScript? | Yes |
+| Features | Router, Pinia, Vitest, Linter and Prettier. Choose each with the space bar, then press Return. |
+| Experimental features | None. Press Return. |
+| Skip all example code? | Yes |
+
+At the end, it suggests `git init`. **Do not run that,** because the folder is already inside your repository.
+
+**3. Install the packages, and delete the samples:**
+
+<Box run in="support-desk">
+
+```bash
+cd customer-app
+npm install
+rm src/stores/counter.ts
+rm -r src/__tests__
+```
+
+</Box>
+
+- `npm install` downloads the packages listed in `package.json` into a folder called `node_modules`.
+- The `rm` lines delete the samples.
+
+You can ignore a note about vulnerabilities, or about paying for packages.
+
+Git already leaves out `node_modules`. **Do commit `package-lock.json`.** It records the exact version of every package.
+
+**4. Open the `customer-app` folder in WebStorm,** and keep the solution open in Rider. **Go on using Rider for Git.** Its **Commit** window lists the changes in `customer-app` too.
+
+**5. Check that the empty app runs:**
+
+<Box run in="customer-app">
+
+```bash
+npm run dev
+```
+
+</Box>
+
+Open [http://localhost:5173](http://localhost:5173). You should see "You did it!". Leave it running, because the page updates when you save a file.
+
+### How a Vue app is put together
+
+You will meet each of these in the next few steps:
+
+| Piece | What it is for | Folder |
+|---|---|---|
+| **View** | One whole page, shown by the router | `src/views` |
+| **Component** | A part of a page, used inside views | `src/components` |
+| **Router** | Decides which view belongs to which address | `src/router` |
+| **Store (Pinia)** | Data that many pages share, such as who is signed in | `src/stores` |
+| **Composable** | Logic that several components reuse | `src/composables` |
+| **API client** | The only place that talks to the API | `src/api` |
+
+<ItShouldPass />
+
+<Rider push="chore: create the customer app" />
+
+<Rider tag="step-51" />
+
+### Remember
+
+- Commit `package-lock.json`, and never `node_modules`.
+- Use Rider for Git, even for the Vue app.

@@ -1,0 +1,236 @@
+---
+title: "Use Git when you are interrupted"
+description: "Urgent fixes, merge conflicts and undoing mistakes"
+minutes: [50, 75]
+---
+
+[Section 67](/part-2/67-how-to-practise/#switching-between-tasks-without-worry) shows how to pause a task and pick it up again. This one covers the moments when Git itself gets in the way. **Nearly everything can be undone if it was committed,** so when you are nervous, commit first.
+
+### Where am I?
+
+Look at three places in Rider before you do anything else, whenever you feel lost. Looking changes nothing:
+
+| Look at | It tells you |
+|---|---|
+| The branch name, at the top of the window | Which branch you are on |
+| The **Commit** window (**Command+0**) | What is not committed yet |
+| The **Log** tab of the **Git** window (**Command+9**) | Every commit on every branch, with lines that show how they join |
+
+### Leave a half-finished task
+
+| | In Rider | Good when |
+|---|---|---|
+| **A `wip:` commit** | Commit everything, with a message such as `wip: next, …` | Nearly always. It has a name, it stays on its branch, and you can push it. |
+| **A shelf** | In the **Commit** window, right-click the changes and choose **Shelve Changes**. Later, open the **Shelf** tab, right-click and choose **Unshelve**. | You will be back in a few minutes |
+| **A worktree** | In the terminal, `git worktree add ../support-desk-fix main` | You need both open at once, for example while a long test runs. It is a second folder, with its own branch. Remove it afterwards with `git worktree remove`. |
+
+A shelf is easy to forget, because no branch shows it. It is also only on your own Mac. Git has something similar, called a **stash**, and you may hear colleagues use that word.
+
+**Your database does not change with your branch.** If the branches have different migrations, run `make db-reset` after you switch.
+
+### Resolve a merge conflict
+
+A **conflict** means that two branches changed the same lines, and Git will not guess which is right. Nothing is broken. Rider opens a **Conflicts** window. If you closed it, choose **Git**, then **Resolve Conflicts**.
+
+1. **Find out why each side changed.** Right-click the file, and choose **Git**, then **Show History**. It names the people and the commits. If you cannot tell which is right, ask the person. That is quicker than guessing.
+2. **Click Merge.** Rider shows three versions. Yours is on the left, theirs is on the right, and the result is in the middle.
+3. **Make the middle say what the code should be now.** It may be one side, the other, or a mixture. The arrows copy a side into the middle, and you can also type there. Then click **Apply**.
+4. **Run the tests.** Code from two people can merge without a conflict and still not work together.
+5. **Commit,** if Rider has not done it for you.
+
+If it goes wrong, choose **Git**, then **Abort Merge**. That takes you back to just before it.
+
+In the file itself, a conflict looks like this. Rider's window hides it, but you will meet it elsewhere:
+
+<Box read>
+
+```text
+<<<<<<< HEAD
+<h1>All tickets</h1>
+=======
+<h1>Support tickets</h1>
+>>>>>>> main
+```
+
+</Box>
+
+The first part is from your branch, and the second is from the branch that you are merging.
+
+**To have fewer conflicts,** bring `main` into your branch every day or so. Several small merges are easier than one large one:
+
+1. Choose **Git**, then **Fetch**.
+2. Click the branch name at the top, find `origin/main` under **Remote**, and choose **Merge 'origin/main' into** your branch.
+
+Some teams choose **Rebase** in that menu instead. It gives a tidier history, and it changes commits that you have already made. Do what your team does, and never rebase a branch that somebody else is using.
+
+### Undo something
+
+Find the line that matches what you have done so far. **Log** means the **Log** tab of the **Git** window:
+
+| What happened | In Rider | What it keeps |
+|---|---|---|
+| I changed a file, and want it back as it was | **Commit** window: right-click the file, **Rollback** | Nothing in Git. If you regret it, right-click the file and try **Local History**, which Rider keeps for a few days. |
+| The last commit has the wrong message | **Log**: right-click it, **Edit Commit Message** | Everything. Only before you push. |
+| I forgot a file in the last commit | **Commit** window: tick the file and **Amend**, then click **Amend Commit** | Everything. Only before you push. |
+| The last commit was a mistake, or on the wrong branch | **Log**: right-click it, **Undo Commit** | Your changes, ready to commit again. Only before you push. |
+| A commit that others already have is wrong | **Log**: right-click it, **Revert Commit** | The whole history. It adds a new commit that does the opposite. |
+| A merged pull request is wrong | **Revert** on its page on GitHub | The whole history |
+| I lost a commit | In the terminal, `git reflog`, then `git branch rescue <commit>` | Everything that you committed in the last few weeks |
+
+**The rule behind the table:** before you push, you may change a commit. After you push, add a new one. Changing history that others already have gives them a conflict that they did not cause.
+
+If a command in the terminal opens a strange editor and nothing you type makes sense, it is probably Vim. Press **Esc**, type `:wq` and press **Enter** to save and leave.
+
+### Before the Git tasks
+
+These tasks use a pretend `main`, called `practice/main`, so your real one is never touched. At work, you would open a pull request each time this guide merges into it.
+
+- **To start a branch from a tag,** find the tag on the **Log** tab, right-click it and choose **New Branch**.
+- **To merge a branch,** first check out the one that should *receive* the work. Then click the branch name at the top, right-click the other branch, and choose **Merge … into …**.
+
+### Git 1. Drop everything
+
+<Time minutes={[10, 15]} />
+
+You are in the middle of a feature when something urgent comes in.
+
+**Set it up.** Create this branch from the `step-66` tag:
+
+<Rider branch="practice/main" />
+
+Then create this one from it, in the usual way:
+
+<Rider branch="practice/feature" />
+
+Now be in the middle of something. In `SupportDesk.Staff/wwwroot/css/site.css`, add a new line at the end that says `.help {` and nothing more. Then create `docs/help-ideas.md`, with any words in it. Do not commit.
+
+> **From Maya, manager, urgent:** "The page that says *You do not have access to this page* tells people to ask a manager. They are all ringing me. Please make it say *please email support@example.test* instead. Can it go out this morning?"
+
+**Done when**
+
+- The fix is on `practice/main`, without any of your unfinished work.
+- You are back on `practice/feature`. Your unfinished line and your new file are still there, and so is the fix.
+
+**Try it with the notes above before you open the solution.** Set a timer if you like, but only to see that it takes a few minutes and not an hour.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+**1. Put your own work away.** Tick both files, including the new one:
+
+<Rider commit="wip: next, finish the .help style" />
+
+**2. Start the fix from `practice/main`.** Check out `practice/main`, and create the branch from there. **Starting it from your feature branch is the usual mistake,** because the half-finished work would go out with it:
+
+<Rider branch="practice/fix" />
+
+**3. Make the fix.** Change the sentence in `SupportDesk.Staff/Views/Account/NotAllowed.cshtml`, and look at it in the browser:
+
+<Rider commit="fix: tell people to email support" />
+
+**4. Send it out.** Check out `practice/main`, and merge `practice/fix` into it.
+
+**5. Go back, and bring the fix with you.** Check out `practice/feature`, and merge `practice/main` into it.
+
+Look at the **Log** tab. You can see where the fix left, and where it came back.
+
+</details>
+
+Clean up when you are done. Check out `main`, and delete `practice/main`, `practice/feature` and `practice/fix`.
+
+### Git 2. Two people, one line
+
+<Time minutes={[10, 15]} />
+
+**Set it up** by being both people. First, be your colleague. Create the first branch from the `step-66` tag, and the second one from the first:
+
+<Rider branch="practice/main" />
+
+<Rider branch="practice/colleague" />
+
+In `SupportDesk.Staff/Views/Tickets/Index.cshtml`, change the heading `<h1>Tickets</h1>` to `<h1>All tickets</h1>`:
+
+<Rider commit="feat: say that the list has every ticket" />
+
+Check out `practice/main`, and merge `practice/colleague` into it.
+
+Now be yourself. Start a branch from *before* that change, which means from the `step-66` tag again:
+
+<Rider branch="practice/mine" />
+
+Change the same heading to `<h1>Support tickets</h1>`:
+
+<Rider commit="feat: use the name that customers know" />
+
+Now merge `practice/main` into your branch. The **Conflicts** window opens. Your colleague is at lunch, but their commit message tells you what they wanted.
+
+**Done when**
+
+- The heading says something that suits both of you.
+- The **Commit** window is empty, and there are no `<<<<<<<` marks in the project. Search for them with **Command+Shift+F**.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+Both people wanted something different, and both can have it. In the **Conflicts** window, click **Merge**. Make the middle say this, and click **Apply**:
+
+<Box read>
+
+```html
+<h1>All support tickets</h1>
+```
+
+</Box>
+
+Clicking **Accept Yours** or **Accept Theirs** without reading is how somebody's work quietly disappears.
+
+Do it a second time, and choose **Git**, **Abort Merge** when the conflict appears. It is worth seeing for yourself that you can always go back.
+
+</details>
+
+Clean up when you are done. Check out `main`, and delete `practice/main`, `practice/colleague` and `practice/mine`.
+
+### Git 3. Four small mistakes
+
+<Time minutes={[10, 15]} />
+
+Make each mistake on purpose, then put it right using the table. **Do them in this order, on the same branch.** Create it from the `step-66` tag:
+
+<Rider branch="practice/undo" />
+
+1. **An edit that you do not want.** Delete a few lines from `README.md`, and save it. Get the file back.
+2. **A commit too soon.** Add a line to `README.md` and commit it with the message `oops`. Take the commit back, but keep your line, and commit again with a better message.
+3. **A commit that others have.** Pretend that you pushed that last commit. Undo it without changing the history.
+4. **A commit that you lost.** On the **Log** tab, right-click the commit that has the `step-66` tag. Choose **Reset Current Branch to Here**, and then **Hard**. That throws away your last two commits. Get them back.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+**1.** In the **Commit** window, right-click `README.md` and choose **Rollback**. The file returns to how it was in the last commit.
+
+**2.** On the **Log** tab, right-click `oops` and choose **Undo Commit**. Your line is back in the **Commit** window. Commit it again:
+
+<Rider commit="docs: explain how to start" />
+
+If you only wanted a better message, **Edit Commit Message** would have been enough.
+
+**3.** Right-click that commit and choose **Revert Commit**. Rider adds a second commit that removes your line again. Both are in the history.
+
+**4.** This one needs the terminal. `git reflog` lists everywhere that you have been, with the newest first. `HEAD@{1}` is where you were before the last move:
+
+<Box run in="support-desk">
+
+```bash
+git reflog -5
+git reset --hard "HEAD@{1}"
+```
+
+</Box>
+
+Look at the **Log** tab again. Both commits are back.
+
+A **Hard** reset also throws away anything that you have *not* committed, and the reflog cannot bring that back. Look at the **Commit** window before you use it.
+
+</details>
+
+Clean up when you are done. Check out `main`, and delete `practice/undo`.

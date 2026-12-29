@@ -19,7 +19,7 @@ Check each point against the official documentation, and not from memory.
 - **SQL Server:** is the Azure container still in preview? Has its name, or the list of what it cannot do, changed?
 - **Tools:** menus and names in Rider, WebStorm, DataGrip, Air, Claude Code, Docker Desktop and GitHub.
 - **Best practice:** does a page still teach the usual way to do this at work?
-- **Working with AI:** compare section 86, the start page and every "At work, this is a good job for AI" note with the current Claude Code documentation, and with how careful teams use AI now. Is each note still on a part that suits AI? Does a section without a note now suit one? Does each example message still ask the way a careful developer would: the result, the pattern to follow, the limits, a check it can run, and the exact public members that other code calls? AI should never write both a rule's tests and its code. Are the commands, modes and menus still right?
+- **Working with AI:** compare section 88, the start page and every "At work, this is a good job for AI" note with the current Claude Code documentation, and with how careful teams use AI now. Is each note still on a part that suits AI? Does a section without a note now suit one? Does each example message still ask the way a careful developer would: the result, the pattern to follow, the limits, a check it can run, and the exact public members that other code calls? AI should never write both a rule's tests and its code. Are the commands, modes and menus still right?
 - **A better built-in way:** can a new feature replace code that the reader writes by hand, without hiding something worth learning?
 - **Workarounds:** are the ones in `DECISIONS.md` still needed?
 - **Clarity:** has wordiness crept back in? Is anything explained twice, or before it is needed?
@@ -39,7 +39,9 @@ Follow `CLAUDE.md`. Use one commit for each subject.
 
 `npm run build` checks the pages and the links, and not the guide's code. After a change to code, test it for real in a new folder outside this one. Follow the guide's own commands and boxes up to the step that changed, then build it and run its tests.
 
-**Be careful with the database.** The test folder uses the same container and database names as the owner's own project. Ask before running `make up`, `make down`, or anything that begins with `make db-`. The .NET tests use a database of their own, called `SupportDeskTests`, but still ask.
+**In a full review, and after each new .NET or `create-vue`, build the whole of Part 1.** Follow every step from 1 to the end, run each step's tests, and run `make check` at the end. Reading is not enough: new templates and SDKs change what a default command gives, and that breaks steps that have not changed. Compare each "Compare: the finished file" fold with the file you built. Delete the test folder, its container and its volume afterwards.
+
+**Keep away from the owner's own project.** Give the test folder a different name, such as `sdtest`. Docker Compose names the container and the volume after the folder, so they are separate from the owner's. Change only the ports, and only in the test folder: SQL Server to `14333`, and the staff app to `5101`. Never run `docker desktop stop`, and stop only the programs that you started.
 
 ## 5. Finish
 
@@ -52,3 +54,4 @@ Follow `CLAUDE.md`. Use one commit for each subject.
 | Date | What was checked | What changed |
 |---|---|---|
 | December 2026 | The guide was finished | |
+| December 2026 | Built the whole of Part 1 on .NET 11 | Fixed steps 15 and 65, which failed to build, and wording in several steps |

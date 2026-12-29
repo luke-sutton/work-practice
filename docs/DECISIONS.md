@@ -34,16 +34,16 @@ These were settled while the guide was written. Change one only if the owner ask
 - **When a template or an earlier step made a file, the reader edits it,** and does not replace it: delete what is not needed, then add or change only the lines needed, with a "Compare: the finished file" fold. The owner asked for this in December 2026, because replacing a whole `Program.cs` is not what a developer does.
 - **Git is done in Rider,** apart from `git init` and creating `.gitignore`, which happen in the terminal before the folder is opened.
 - **The reader copies the code that suits AI, and does not ask Claude for it.** Claude's code is different every time, and later steps call it by its exact names and parameters. A reader's test fixture once had its parameters in another order, so the later tests would not compile. Each of these places has a folded note, "At work, this is a good job for AI", which says why and gives a message to send. When other code calls the result, that message lists the exact public members, because that is how a careful developer would ask.
-- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 86.
+- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 88.
 - **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 4 it offered to create a test project that was not needed yet.
-- **`make down` stops Docker only if no other container is running.** Step 64 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
+- **`make down` stops Docker only if no other container is running.** Step 66 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
 - **The file must be called exactly `Makefile`.** On a Mac, `make` ignores `MakeFile`.
 
 ## Who writes what
 
 - **The reader types** the tests, the SQL, the repositories, the rules and anything about access. These are the parts worth thinking about.
 - **The reader copies** markup, CSS and repeated wiring, after seeing the pattern once. A folded note marks these as good work for AI.
-- **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 60.
+- **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 62.
 
 ## The site
 
@@ -52,13 +52,13 @@ These were settled while the guide was written. Change one only if the owner ask
 - **The design is the owner's choice.** It was carried over exactly from the first version. Do not restyle it.
 - **Little JavaScript, and no framework in the browser.** The pages need only search, copy buttons, the contents on a phone and steps marked as done.
 - **Marking a step as done marks all the earlier ones.** Undo clears only that step. It is remembered in the browser.
-- **Each step says what to start and stop.** Section 73 is for the practice tasks, and for coming back after a break.
+- **Each step says what to start and stop.** Section 75 is for the practice tasks, and for coming back after a break.
 
 ## Never tested on a real machine
 
 Written carefully from the documentation, but nobody has confirmed them. If the owner says that one works, remove it from this list.
 
-- Every step on .NET 11. The code was tested on .NET 10, with a stand-in for SQL Server, before the guide was split into 64 small steps. The split moved code between steps and has not been compiled. The owner has built the first 14 steps, in their earlier layout.
+- Steps 26, 27, 46 and 47 as they are now. The whole of Part 1 was built on .NET 11 in December 2026, and then steps 26 and 46 were each split in two. The split moved code between steps, and has not been compiled.
 - The packages `System.Security.Cryptography.Pkcs` and `Microsoft.Bcl.Cryptography`, which replace versions with known problems.
 - The GitHub Actions file, and the steps on GitHub.
 - The names of some menus in Rider, WebStorm and Air, which came from the JetBrains help pages.

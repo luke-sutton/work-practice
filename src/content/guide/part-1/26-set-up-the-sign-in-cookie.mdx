@@ -1,0 +1,288 @@
+---
+title: "Set up the sign-in cookie"
+stage: 4
+minutes: [20, 30]
+goal: "the staff app can create and read a sign-in cookie, and limits sign-in attempts."
+why: "the service can check a password. Before the staff app asks for one, it needs a cookie that remembers who signed in."
+apps: ["staff"]
+---
+
+You are still on the branch `feat/staff-sign-in`.
+
+### Set up the cookie
+
+**What you build:** a class called `SignInExtensions`, which sets up the cookie and a limit on attempts.
+
+**Why:** `Program.cs` stays short if each feature sets itself up in one method.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** the steps are well known. At work this step and the next two would be one job, and you would write `StaffSignInTests` first. But wrong security code often looks right, so you would check each file closely.
+
+Ask for a plan first, in plan mode, and approve it before any code is written.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/88-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Plan sign-in for the staff app so that `StaffSignInTests` passes. Use cookie authentication
+with our own `Users` table, and not ASP.NET Core Identity. Check passwords with the existing
+`AccountService.CheckPasswordAsync` in `SupportDesk.Core/Accounts`. Only agents and managers
+can sign in. Every page must need sign-in unless marked `[AllowAnonymous]`. Check the antiforgery
+token on every form. Only return to local addresses after signing in. Limit sign-in to 10
+attempts a minute for each network address, configurable for tests. Put the setup in
+`Extensions/SignInExtensions.cs`. Show the user's name and a "Sign out" button in the header.
+Change `TicketListTests`, `TicketFilterTests` and `TicketPagingTests` only so that they sign
+in first. Later code calls these, so use exactly these, in `SignInExtensions`:
+`builder.AddSignIn()`, a `RateLimit` constant and `user.ToPrincipal()`.
+```
+
+</Box>
+
+</details>
+
+**1. Create a class called `SignInExtensions`,** in a new folder, `Extensions`:
+
+<Box copy create="SupportDesk.Staff/Extensions/SignInExtensions.cs" newFolder>
+
+```csharp
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using SupportDesk.Core.Accounts;
+
+namespace SupportDesk.Staff.Extensions;
+
+public static class SignInExtensions
+{
+    public const string RateLimit = "sign-in";
+
+    public static void AddSignIn(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddScoped<UserRepository>();
+        builder.Services.AddScoped<AccountService>();
+
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options =>
+            {
+                options.Cookie.Name = "supportdesk-staff";
+                options.LoginPath = "/Account/SignIn";
+                options.ExpireTimeSpan = TimeSpan.FromHours(10);
+            });
+
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));
+        });
+    }
+
+    public static ClaimsPrincipal ToPrincipal(this User user) =>
+        new(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                new Claim(ClaimTypes.Name, user.DisplayName),
+                new Claim(ClaimTypes.Role, user.Role.ToString()),
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme));
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `this WebApplicationBuilder builder` makes it an extension method, so `Program.cs` can call `builder.AddSignIn()`.
+- `AddCookie` creates and reads the cookie. Scripts on the page cannot read it.
+- `LoginPath` is where a visitor who is not signed in is sent.
+- The rate limit allows 10 attempts a minute for each network address, so guessing passwords is too slow to be useful. The tests can raise it with a setting.
+- `ToPrincipal` decides what goes in the cookie. Each piece, such as the ID or the role, is called a **claim**.
+
+**2. Use it in `Program.cs`.** Add this below `AddScoped<CategoryRepository>()`:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<CategoryRepository>();`">
+
+```csharp
+builder.AddSignIn();
+```
+
+</Box>
+
+Add the `using` line at the top of the file. Rider offers it with **Option+Enter**:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using SupportDesk.Staff.Extensions;
+```
+
+</Box>
+
+**3. Turn on the rate limit and the cookie** for each request. Add these two lines between `app.UseRouting();` and `app.UseAuthorization();`:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add between `app.UseRouting();` and `app.UseAuthorization();`">
+
+```csharp
+app.UseRateLimiter();
+app.UseAuthentication();
+```
+
+</Box>
+
+`UseAuthentication` reads the cookie. It must come before `UseAuthorization`, because requests pass through these lines in order.
+
+**4. Check the token on every form.** Change `AddControllersWithViews()`:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="replace `builder.Services.AddControllersWithViews();`">
+
+```csharp
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+```
+
+</Box>
+
+Add the `using` line at the top of the file:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+```
+
+</Box>
+
+<Principle name="Cross-site request forgery (CSRF)">
+another website makes your browser send a form to an app that you are signed in to. The **antiforgery token**, a secret value in each form, stops it. The filter checks it on every form.
+</Principle>
+
+**5. Raise the limit for the tests,** which sign in very often. In the fixture, add this below the other `UseSetting` line:
+
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the other `UseSetting` line">
+
+```csharp
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>SupportDeskFixture.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Dapper;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Database;
+using SupportDesk.Staff.Controllers;
+
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]
+
+namespace SupportDesk.Tests;
+
+public sealed class SupportDeskFixture : IAsyncLifetime
+{
+    private const string LocalServer =
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";
+
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;
+
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";
+
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        await using (var server = new SqlConnection($"{Server};Database=master"))
+        {
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");
+            await server.ExecuteAsync("create database SupportDeskTests");
+        }
+
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        Staff = new WebApplicationFactory<TicketsController>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");
+        });
+        Staff.StartServer(); // now, because the tests will all ask for it at once
+    }
+
+    public Task<int> AddUserAsync(
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>
+        InsertAsync(
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",
+            new
+            {
+                email = email ?? $"{Guid.NewGuid():N}@example.test",
+                name,
+                role,
+                hash = password is null ? null : PasswordHasher.Hash(password),
+            });
+
+    public Task<int> AddCategoryAsync() =>
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });
+
+    public async Task<int> AddTicketAsync(
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>
+        await InsertAsync(
+            """
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt)
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt)
+            """,
+            new
+            {
+                customerId = customerId ?? await AddUserAsync(),
+                categoryId = categoryId ?? await AddCategoryAsync(),
+                assignedToId,
+                subject,
+                status,
+                priority,
+                createdAt = createdAt ?? DateTime.UtcNow,
+            });
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Staff is not null) await Staff.DisposeAsync();
+    }
+
+    private async Task<int> InsertAsync(string sql, object values)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);
+    }
+}
+```
+
+</Box>
+
+</details>
+
+### Check that nothing broke
+
+**What you build:** nothing new. Nothing uses the cookie yet, so every page works as before.
+
+**Why:** a step that only adds setup should change nothing that you can see. The tests show that.
+
+<ItShouldPass />
+
+<Rider push="feat: set up the staff sign-in cookie" />
+
+<Rider tag="step-26" />
+
+### Remember
+
+- Set up a feature in one extension method, so that `Program.cs` stays short.
+- Check the antiforgery token on every form.

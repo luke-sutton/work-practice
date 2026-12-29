@@ -55,7 +55,7 @@ The link to page 2 must still hold the category and the sort.
 
 **Why:** the links are repetitive, and easy to check by clicking.
 
-A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/88-work-well-with-ai/#review-what-claude-wrote) describes.
 
 <Box read>
 
@@ -106,9 +106,9 @@ CSS for the page links to `site.css`.
 - A `Dictionary` holds pairs of a name and a value. A link turns each pair into `Name=value` in the address.
 - `nameof(filter.Search)` gives the text `"Search"`, and follows if you rename the property.
 
-**3. Add `LinkToPage`** above `RouteFor`:
+**3. Add `LinkToPage`** above the `RouteFor` method:
 
-<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add above `RouteFor`">
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add above the `RouteFor` method">
 
 ```csharp
     public Dictionary<string, string?> LinkToPage(int page) => RouteFor(Filter with { Page = page });

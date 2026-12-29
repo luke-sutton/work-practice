@@ -1,0 +1,187 @@
+---
+title: "Save changes safely in the database"
+stage: 5
+minutes: [35, 50]
+goal: "a procedure that changes a ticket, records each change, and refuses a change based on an old copy."
+why: "staff can answer a ticket, and now need to move it towards \"resolved\". Two people may try at once."
+---
+
+This step, and the next three, let staff **change a ticket safely**. They share one branch, which joins `main` at the end of step 35.
+
+<Rider branch="feat/change-ticket" />
+
+### Think about two people at once
+
+Sam and Lena open the same ticket. Lena sets it to "Resolved". A minute later, Sam changes the priority, but his page still says "In progress". Saving it would undo Lena's work. This is a **lost update**.
+
+The answer is a version number. If the ticket has a newer version than the one you opened, your save is refused.
+
+<Pattern name="Optimistic lock">
+Everybody can work, and clashes are caught when they save. **Use it when** clashes are rare and trying again is easy.
+</Pattern>
+
+### Add a version and a history
+
+**What you build:** the fourth migration. It adds a version and a resolved time to `Tickets`, and a table called `TicketHistory`.
+
+**Why:** the version catches clashes. The history answers "who changed this, and when?", which is called an **audit trail**.
+
+**1. Create a file called `0004_add_ticket_history.sql`:**
+
+<Box type create="SupportDesk.Database/Migrations/0004_add_ticket_history.sql">
+
+```sql
+alter table dbo.Tickets add
+    RowVersion rowversion   not null,
+    ResolvedAt datetime2(0) null;
+
+create table dbo.TicketHistory
+(
+    HistoryId   int           not null identity constraint PK_TicketHistory primary key,
+    TicketId    int           not null constraint FK_TicketHistory_Ticket references dbo.Tickets (TicketId),
+    ChangedById int           not null constraint FK_TicketHistory_ChangedBy references dbo.Users (UserId),
+    Field       nvarchar(20)  not null,
+    OldValue    nvarchar(100) null,
+    NewValue    nvarchar(100) null,
+    ChangedAt   datetime2(0)  not null constraint DF_TicketHistory_ChangedAt default sysutcdatetime()
+);
+
+create index IX_TicketHistory_TicketId on dbo.TicketHistory (TicketId, ChangedAt);
+```
+
+</Box>
+
+- `rowversion` changes by itself every time the row does. You never set it.
+- `OldValue` and `NewValue` are text, so one table can record any field.
+
+**2. Empty the new table in the sample data.** History points to tickets, so it goes first:
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace the line `delete from dbo.TicketComments;` with these two">
+
+```sql
+delete from dbo.TicketHistory;
+delete from dbo.TicketComments;
+```
+
+</Box>
+
+**3. Rebuild the database:**
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+### Change a ticket, only from the latest version
+
+**What you build:** a procedure called `dbo.Ticket_Update`.
+
+**Why:** the check and the change must happen together, in one transaction. Otherwise somebody could save in between.
+
+**1. Create the procedure:**
+
+<Box type create="SupportDesk.Database/StoredProcedures/Ticket_Update.sql">
+
+```sql
+create or alter procedure dbo.Ticket_Update
+    @TicketId     int,
+    @Status       nvarchar(20),
+    @Priority     nvarchar(20),
+    @AssignedToId int,
+    @ChangedById  int,
+    @RowVersion   binary(8)
+as
+begin
+    set nocount on;
+    set xact_abort on;
+
+    declare @OldStatus nvarchar(20), @OldPriority nvarchar(20), @OldOwner nvarchar(100);
+
+    begin transaction;
+
+    select @OldStatus = t.Status, @OldPriority = t.Priority, @OldOwner = a.DisplayName
+    from dbo.Tickets t with (updlock)
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where t.TicketId = @TicketId and t.RowVersion = @RowVersion;
+
+    if @OldStatus is null
+        throw 50001, 'This ticket was changed by somebody else.', 1;
+
+    update dbo.Tickets
+    set Status       = @Status,
+        Priority     = @Priority,
+        AssignedToId = @AssignedToId,
+        ResolvedAt   = case when @Status = 'Resolved' then coalesce(ResolvedAt, sysutcdatetime()) end,
+        UpdatedAt    = sysutcdatetime()
+    where TicketId = @TicketId;
+
+    insert into dbo.TicketHistory (TicketId, ChangedById, Field, OldValue, NewValue)
+    select @TicketId, @ChangedById, Changes.Field, Changes.OldValue, Changes.NewValue
+    from (values
+        ('Status',   @OldStatus,   @Status),
+        ('Priority', @OldPriority, @Priority),
+        ('Owner',    @OldOwner,    (select DisplayName from dbo.Users where UserId = @AssignedToId))
+    ) as Changes (Field, OldValue, NewValue)
+    where isnull(Changes.OldValue, '') <> isnull(Changes.NewValue, '');
+
+    commit transaction;
+end
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `declare` makes three variables, to hold the old values.
+- The `select` looks for the ticket *and* the version that the user saw. If the version is old, it finds nothing, and `@OldStatus` stays null.
+- `with (updlock)` reserves the row until the transaction ends.
+- `throw` stops the procedure with an error of your own, numbered 50000 or higher, and undoes the transaction.
+- `coalesce` returns the first value that is not null, so a ticket keeps the time when it was first resolved.
+- `values (…)` lists three possible changes, and the `where` keeps the real ones. `isnull` is needed because in SQL, null never equals anything.
+
+<Principle name="Race conditions">
+if you check first and save later, somebody can slip in between. Here, the check and the change are in one transaction, so there is no gap.
+</Principle>
+
+### Try it
+
+**1. Put it in the database:**
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+**2. Change a ticket twice, from the same version.** Run this all at once:
+
+<Box sql>
+
+```sql
+declare @Id int = (select max(TicketId) from dbo.Tickets);
+declare @Version binary(8) = (select RowVersion from dbo.Tickets where TicketId = @Id);
+declare @Sam int = (select UserId from dbo.Users where Email = 'sam@supportdesk.test');
+
+exec dbo.Ticket_Update @Id, 'Resolved', 'Normal', @Sam, @Sam, @Version;
+exec dbo.Ticket_Update @Id, 'New', 'Urgent', @Sam, @Sam, @Version;
+```
+
+</Box>
+
+The first works. The second says "This ticket was changed by somebody else." Look in `TicketHistory` to see what the first one recorded.
+
+<ItShouldPass />
+
+<Rider push="feat: record ticket changes in the database" />
+
+<Rider tag="step-32" />
+
+### Remember
+
+- Send the row version with every edit, and refuse an old one.
+- Check and change in one transaction, so there is no gap.

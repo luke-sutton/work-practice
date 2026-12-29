@@ -29,7 +29,7 @@ The class that provides these is called a **test fixture**. You will call it `Su
 
 The message lists the public members, because other code calls them. Without them, AI chooses its own names and order, and the later tests do not compile. You decide how code is called, and AI fills in the inside. Building it yourself once, as this step does, is what lets you review it.
 
-A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/88-work-well-with-ai/#review-what-claude-wrote) describes.
 
 <Box read>
 
@@ -190,9 +190,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 - `private` means only this class can see it. `public` means any class can.
 - `const` is a value fixed when the code is built. It suits text that never changes.
 
-**2. Use GitHub's server when there is one.** Add this below `LocalServer`:
+**2. Use GitHub's server when there is one.** Add this below the `LocalServer` constant:
 
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below `LocalServer`">
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `LocalServer` constant">
 
 ```csharp
     private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;
@@ -204,9 +204,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 - `static readonly` is a value worked out once, when the program runs. An environment variable is only known then, so it cannot be a `const`.
 - `GetEnvironmentVariable` returns null when the variable is not set, as on your Mac, so `??` uses `LocalServer`.
 
-**3. Add a property with the connection string for the test database.** Add this below `Server`:
+**3. Add a property with the connection string for the test database.** Add this below the `Server` field:
 
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below `Server`">
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Server` field">
 
 ```csharp
     public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";

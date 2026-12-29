@@ -1,0 +1,462 @@
+---
+title: "Put the rule in a service"
+stage: 5
+minutes: [35, 50]
+goal: "changing a ticket's priority works out a new due time, using the customer's plan."
+why: "when the priority changes, somebody must work out the new time. It is a rule, so it does not belong in the repository or the controller."
+---
+
+You are still on the branch `feat/response-times`.
+
+### Write the test
+
+**What you build:** a second test in `TicketServiceTests`.
+
+**Why:** raising the priority must bring the due time forward.
+
+**1. Add the test** above the first one:
+
+<Box type open="SupportDesk.Tests/TicketServiceTests.cs" note="add inside the class, above the first test">
+
+```csharp
+    [Fact]
+    public async Task Changing_the_priority_changes_the_due_time()
+    {
+        var created = new DateTime(2027, 1, 13, 10, 0, 0);
+        var agent = await fixture.AddUserAsync("Agent", "Agent");
+        var ticket = (await _tickets.GetAsync(await fixture.AddTicketAsync("Due", createdAt: created), default))!;
+
+        var result = await new TicketService(_tickets).ChangeAsync(
+            ticket.TicketId, new TicketChange(TicketStatus.New, TicketPriority.Urgent, null), agent, ticket.RowVersion, default);
+
+        Assert.Equal(ChangeResult.Saved, result);
+        Assert.Equal(
+            ResponsePolicies.For(SupportPlan.Standard).DueAt(created, TicketPriority.Urgent),
+            (await _tickets.GetAsync(ticket.TicketId, default))!.DueAt);
+    }
+
+```
+
+</Box>
+
+The expected time comes from the policy itself, which its own tests already check.
+
+<ItShouldFail />
+
+### Save the due time
+
+**What you build:** a new parameter on `Ticket_Update`, and on `UpdateAsync`.
+
+**1. Add the parameter** to the procedure:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Update.sql" note="replace the line `@AssignedToId int,` with these two">
+
+```sql
+    @AssignedToId int,
+    @DueAt        datetime2(0),
+```
+
+</Box>
+
+**2. Save it:**
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Update.sql" note="replace the line `AssignedToId = @AssignedToId,` with these two">
+
+```sql
+        AssignedToId = @AssignedToId,
+        DueAt        = @DueAt,
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>Ticket_Update.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+create or alter procedure dbo.Ticket_Update
+    @TicketId     int,
+    @Status       nvarchar(20),
+    @Priority     nvarchar(20),
+    @AssignedToId int,
+    @DueAt        datetime2(0),
+    @ChangedById  int,
+    @RowVersion   binary(8)
+as
+begin
+    set nocount on;
+    set xact_abort on;
+
+    declare @OldStatus nvarchar(20), @OldPriority nvarchar(20), @OldOwner nvarchar(100);
+
+    begin transaction;
+
+    select @OldStatus = t.Status, @OldPriority = t.Priority, @OldOwner = a.DisplayName
+    from dbo.Tickets t with (updlock)
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where t.TicketId = @TicketId and t.RowVersion = @RowVersion;
+
+    if @OldStatus is null
+        throw 50001, 'This ticket was changed by somebody else.', 1;
+
+    update dbo.Tickets
+    set Status       = @Status,
+        Priority     = @Priority,
+        AssignedToId = @AssignedToId,
+        DueAt        = @DueAt,
+        ResolvedAt   = case when @Status = 'Resolved' then coalesce(ResolvedAt, sysutcdatetime()) end,
+        UpdatedAt    = sysutcdatetime()
+    where TicketId = @TicketId;
+
+    insert into dbo.TicketHistory (TicketId, ChangedById, Field, OldValue, NewValue)
+    select @TicketId, @ChangedById, Changes.Field, Changes.OldValue, Changes.NewValue
+    from (values
+        ('Status',   @OldStatus,   @Status),
+        ('Priority', @OldPriority, @Priority),
+        ('Owner',    @OldOwner,    (select DisplayName from dbo.Users where UserId = @AssignedToId))
+    ) as Changes (Field, OldValue, NewValue)
+    where isnull(Changes.OldValue, '') <> isnull(Changes.NewValue, '');
+
+    commit transaction;
+end
+```
+
+</Box>
+
+</details>
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+**3. Pass it from `UpdateAsync`.** Change its first two lines:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the first two lines of `UpdateAsync`">
+
+```csharp
+    public async Task<bool> UpdateAsync(
+        int ticketId, TicketChange change, DateTime dueAt, int changedById, byte[] rowVersion, CancellationToken ct)
+```
+
+</Box>
+
+**4. Send it to the procedure:**
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the line `change.AssignedToId,` with these two">
+
+```csharp
+                    change.AssignedToId,
+                    DueAt = dueAt,
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+    // Matches the number that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+    {
+        var page = Math.Max(1, filter.Page);
+
+        await using var connection = db.Create();
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(
+            new CommandDefinition(
+                "dbo.Ticket_Search",
+                new
+                {
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
+                    Status = filter.Status?.ToString(),
+                    Priority = filter.Priority?.ToString(),
+                    filter.CategoryId,
+                    SortBy = filter.SortBy.ToString(),
+                    SortDescending = filter.Descending,
+                    Page = page,
+                    TicketFilter.PageSize,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),
+            (ticket, totalCount) => (ticket, totalCount),
+            splitOn: "TotalCount");
+
+        var list = rows.AsList();
+        return new PagedResult<TicketSummary>(
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
+    }
+
+    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            "dbo.Ticket_GetById", new { TicketId = ticketId },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();
+        if (ticket is null)
+        {
+            return null;
+        }
+
+        return ticket with
+        {
+            Comments = (await results.ReadAsync<TicketComment>()).AsList(),
+            History = (await results.ReadAsync<TicketHistory>()).AsList(),
+        };
+    }
+
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.TicketComment_Add",
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>
+    public async Task<bool> UpdateAsync(
+        int ticketId, TicketChange change, DateTime dueAt, int changedById, byte[] rowVersion, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "dbo.Ticket_Update",
+                new
+                {
+                    TicketId = ticketId,
+                    Status = change.Status.ToString(),
+                    Priority = change.Priority.ToString(),
+                    change.AssignedToId,
+                    DueAt = dueAt,
+                    ChangedById = changedById,
+                    RowVersion = rowVersion,
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            return true;
+        }
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
+        {
+            return false;
+        }
+    }
+}
+```
+
+</Box>
+
+</details>
+
+**5. Update the older tests.** In `TicketChangeTests`, each call to `UpdateAsync` gets the due time as its third value:
+
+<Box read>
+
+```csharp
+await _tickets.UpdateAsync(ticket.TicketId, resolved, ticket.DueAt, agent, ticket.RowVersion, default)
+```
+
+</Box>
+
+### Write the service
+
+**What you build:** a class called `TicketService`, with a method called `ChangeAsync`.
+
+**Why:** a service sits between the controller and the repository, and holds the rule.
+
+**1. Create a class called `TicketService`:**
+
+<Box type create="SupportDesk.Core/Tickets/TicketService.cs">
+
+```csharp
+using SupportDesk.Core.ResponseTimes;
+
+namespace SupportDesk.Core.Tickets;
+
+public enum ChangeResult { Saved, NotFound, ChangedBySomebodyElse }
+
+public sealed class TicketService(TicketRepository tickets)
+{
+    public async Task<ChangeResult> ChangeAsync(
+        int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)
+    {
+        var ticket = await tickets.GetAsync(ticketId, ct);
+        if (ticket is null)
+        {
+            return ChangeResult.NotFound;
+        }
+
+        var dueAt = change.Priority == ticket.Priority
+            ? ticket.DueAt
+            : ResponsePolicies.For(ticket.SupportPlan).DueAt(ticket.CreatedAt, change.Priority);
+
+        return await tickets.UpdateAsync(ticketId, change, dueAt, changedById, rowVersion, ct)
+            ? ChangeResult.Saved
+            : ChangeResult.ChangedBySomebodyElse;
+    }
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `ChangeResult` has three answers, so an enum replaces true and false.
+- If the priority changed, the customer's plan decides the new time. The service never asks *which* plan it is.
+
+### Use the service in the staff app
+
+**What you build:** a registration in `Program.cs`, and a new end to the `Change` action.
+
+**1. Register the service** below `AddScoped<TicketRepository>()`:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<TicketRepository>();`">
+
+```csharp
+builder.Services.AddScoped<TicketService>();
+```
+
+</Box>
+
+**2. Ask for it in the controller:**
+
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the class line">
+
+```csharp
+public class TicketsController(
+    TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller
+```
+
+</Box>
+
+**3. Use it in `Change`.** Replace everything from `if (!await tickets.UpdateAsync` to the end of the method:
+
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the end of `Change`">
+
+```csharp
+        switch (await service.ChangeAsync(id, change, User.GetUserId(), form.RowVersion, ct))
+        {
+            case ChangeResult.NotFound:
+                return NotFound();
+            case ChangeResult.ChangedBySomebodyElse:
+                TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";
+                break;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+```
+
+</Box>
+
+A `switch` statement runs the `case` that matches. `break` leaves it.
+
+<details>
+<summary><strong>Compare: the finished <code>TicketsController.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Categories;
+using SupportDesk.Core.Tickets;
+using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+public class TicketsController(
+    TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller
+{
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)
+    {
+        var found = await tickets.SearchAsync(filter, ct);
+        var choices = await categories.ListAsync(ct);
+
+        return View(new TicketListPage(
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));
+    }
+
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>
+        await ShowAsync(id, new ReplyForm(), ct);
+
+    [HttpPost]
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return await ShowAsync(id, form, ct);
+        }
+
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Change(int id, ChangeForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
+        var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);
+        switch (await service.ChangeAsync(id, change, User.GetUserId(), form.RowVersion, ct))
+        {
+            case ChangeResult.NotFound:
+                return NotFound();
+            case ChangeResult.ChangedBySomebodyElse:
+                TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";
+                break;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)
+    {
+        var ticket = await tickets.GetAsync(id, ct);
+        if (ticket is null)
+        {
+            return NotFound();
+        }
+
+        var staff = await users.ListStaffAsync(ct);
+        return View(nameof(Details), new TicketPage(
+            ticket, reply, ChangeForm.From(ticket),
+            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));
+    }
+}
+```
+
+</Box>
+
+</details>
+
+<ItShouldPass />
+
+<Rider push="feat: work out the due time when the priority changes" />
+
+<Rider tag="step-38" />
+
+### Remember
+
+- Rules go in services, between the controller and the repository.
+- Use an enum when there are more than two answers.

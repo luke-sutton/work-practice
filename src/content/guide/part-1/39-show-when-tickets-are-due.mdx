@@ -1,0 +1,323 @@
+---
+title: "Show when tickets are due"
+stage: 5
+minutes: [30, 45]
+goal: "the ticket list has a \"Due\" column that can be sorted, and late tickets stand out."
+why: "the times are stored and kept up to date. Staff need to see them."
+apps: ["staff"]
+---
+
+You are still on the branch `feat/response-times`.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** it is a small change in many places, and the tests can check it.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/88-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Finish response times in the staff app. Register `TicketService` and use it in
+`TicketsController.Change`. In the ticket table, add a "Due" column that can be sorted, by
+adding `DueAt` to `TicketSort`. Show overdue tickets with a red "Overdue" badge, styled in
+`site.css`, using `IsOverdue` and the injected `TimeProvider`. Show the due time on the
+ticket page. In the test fixture, `AddTicketAsync` must now insert a `DueAt`, two days after
+the created time. Update the calls to `UpdateAsync` in `TicketChangeTests` to pass the ticket's own due time.
+Make all the tests pass.
+```
+
+</Box>
+
+</details>
+
+### Sort by the due time
+
+**What you build:** a new choice in `TicketSort`, and a sort for it in `Ticket_Search`.
+
+**Why:** staff want the most urgent tickets first. The column needs a way to sort, like the others.
+
+**1. Add a choice** to `TicketSort`:
+
+<Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add one new choice">
+
+```csharp
+public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
+```
+
+</Box>
+
+**2. Sort by it** in `Ticket_Search`:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
+
+```sql
+        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,
+        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>Ticket_Search.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+create or alter procedure dbo.Ticket_Search
+    @Search         nvarchar(100) = null,
+    @Status         nvarchar(20)  = null,
+    @Priority       nvarchar(20)  = null,
+    @CategoryId     int           = null,
+    @SortBy         nvarchar(20)  = 'CreatedAt',
+    @SortDescending bit           = 1,
+    @Page           int           = 1,
+    @PageSize       int           = 25
+as
+begin
+    set nocount on;
+
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.
+    declare @Pattern nvarchar(400) =
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';
+
+    with Matches as
+    (
+        select
+            t.TicketId,
+            t.Reference,
+            t.Subject,
+            t.Status,
+            t.Priority,
+            cat.Name        as Category,
+            c.DisplayName   as Customer,
+            a.DisplayName   as AssignedTo,
+            t.CreatedAt,
+            t.DueAt,
+            t.FirstResponseAt,
+            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder
+        from dbo.Tickets t
+        join dbo.Categories cat on cat.CategoryId = t.CategoryId
+        join dbo.Users c on c.UserId = t.CustomerId
+        left join dbo.Users a on a.UserId = t.AssignedToId
+        where (@Status is null or t.Status = @Status)
+          and (@Priority is null or t.Priority = @Priority)
+          and (@CategoryId is null or t.CategoryId = @CategoryId)
+          and (@Search is null
+               or t.Subject like @Pattern
+               or t.Reference like @Pattern
+               or c.DisplayName like @Pattern)
+    )
+    select
+        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,
+        CreatedAt, DueAt, FirstResponseAt,
+        count(*) over () as TotalCount
+    from Matches
+    order by
+        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,
+        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,
+        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,
+        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,
+        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,
+        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,
+        TicketId desc
+    offset (@Page - 1) * @PageSize rows
+    fetch next @PageSize rows only
+    option (recompile);
+end
+```
+
+</Box>
+
+</details>
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+### Give the pages a clock
+
+**What you build:** a `TimeProvider` that the pages can ask for the time.
+
+**Why:** "overdue" depends on the time now. A clock that comes from the container can be replaced in a test.
+
+**1. Register the system clock** below `AddScoped<TicketService>()`:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<TicketService>();`">
+
+```csharp
+builder.Services.AddSingleton(TimeProvider.System);
+```
+
+</Box>
+
+<Principle name="Dependency inversion (the D in SOLID)">
+the page depends on `TimeProvider`, the *idea* of a clock, and not on the computer's own. A test can supply a clock that is stuck on a Monday.
+</Principle>
+
+### Show the due time
+
+**What you build:** a "Due" column in the list, with a badge for late tickets, and the due time on the ticket page.
+
+**Why:** a late ticket should stand out without anybody working it out.
+
+**1. Ask for the clock** in `_TicketTable.cshtml`:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the first line">
+
+```html
+@model TicketListPage
+@inject TimeProvider Clock
+```
+
+</Box>
+
+`@inject` gives a view something from the container.
+
+**2. Add the heading:**
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note='add below the "Created" heading'>
+
+```html
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>
+```
+
+</Box>
+
+**3. Add the cell,** with a badge for late tickets:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="add below the cell with the created time">
+
+```html
+                <td>
+                    @UkTime.Format(ticket.DueAt)
+                    @if (ticket.IsOverdue(Clock.GetUtcNow().UtcDateTime))
+                    {
+                        <span class="badge">Overdue</span>
+                    }
+                </td>
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>_TicketTable.cshtml</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```html
+@model TicketListPage
+@inject TimeProvider Clock
+
+<table>
+    <thead>
+        <tr>
+            <th>Reference</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
+            <th>Customer</th>
+            <th>Category</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
+            <th>Status</th>
+            <th>Owner</th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var ticket in Model.Tickets.Items)
+        {
+            <tr>
+                <td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>
+                <td>@ticket.Subject</td>
+                <td>@ticket.Customer</td>
+                <td>@ticket.Category</td>
+                <td>@ticket.Priority</td>
+                <td>@ticket.Status</td>
+                <td>@(ticket.AssignedTo ?? "Unassigned")</td>
+                <td>@UkTime.Format(ticket.CreatedAt)</td>
+                <td>
+                    @UkTime.Format(ticket.DueAt)
+                    @if (ticket.IsOverdue(Clock.GetUtcNow().UtcDateTime))
+                    {
+                        <span class="badge">Overdue</span>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<nav class="pages" aria-label="Pages">
+    @if (Model.Tickets.Page > 1)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>
+    }
+    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>
+    @if (Model.Tickets.Page < Model.Tickets.PageCount)
+    {
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>
+    }
+</nav>
+```
+
+</Box>
+
+</details>
+
+**4. Style the badge** at the end of `site.css`:
+
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
+
+```css
+
+.badge {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: white;
+  font-size: 0.85rem;
+}
+```
+
+</Box>
+
+The badge says "Overdue" in words too, because some people cannot tell red from green.
+
+**5. Show the due time on the ticket page:**
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace the line with the reference">
+
+```html
+    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt).
+    Answer by @UkTime.Format(Model.Ticket.DueAt).
+```
+
+</Box>
+
+<ItShouldPass />
+
+Start the staff app:
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Sort by "Due". Old tickets without an owner should be marked as overdue.
+
+<FinishTheBranch step={39} branch="feat/response-times" message="feat: add response times" description="Closes #4" />
+
+### Remember
+
+- Depend on the idea of a clock, so a test can choose the time.
+- Never show a meaning with colour alone.
