@@ -1,0 +1,6 @@
+---
+// A practice task in the table of the Practice plan, with a box to tick when it is done.
+const { id, href } = Astro.props
+---
+
+<span class="task"><button type="button" class="tick" data-task={id} aria-pressed="false" aria-label="Done"></button><a href={href}><slot /></a></span>

@@ -15,14 +15,7 @@ A small company answers its customers' questions with this system. It has two ap
 
 ### How the two parts work together
 
-**Part 1 builds the project. Part 2 practises on it.** Most of Part 2 starts from the finished project, so finish Part 1 first. There are two exceptions that you can use much earlier:
-
-| Practice | What it needs |
-|---|---|
-| [SQL warm-ups](/part-2/69-sql-warm-ups/) | Steps 1 to 8 |
-| [How to find a bug](/part-2/74-find-out-why-something-is-broken/#the-routine) and [how to use Git when interrupted](/part-2/75-use-git-when-you-are-interrupted/), to read | Nothing |
-| The SQL, MVC, C# and Vue tasks | All of Part 1 |
-| The five planted bugs, and the three Git tasks | All of Part 1 |
+**Part 1 builds the project. Part 2 practises on it.** Every task in Part 2 starts from the finished project, so finish Part 1 first.
 
 You never damage the finished project by practising. Each task starts on a new branch from the `step-67` tag, and you delete the branch afterwards.
 
@@ -31,12 +24,11 @@ You never damage the finished project by practising. Each task starts on a new b
 | Your situation | Do this |
 |---|---|
 | **This is my first time here** | Read this page, then begin [step 1](/part-1/01-create-the-repository/). Work through Part 1 in order. |
-| **I have finished Part 1** | Go to [How to practise](/part-2/68-how-to-practise/), and choose one task |
+| **I have finished Part 1** | Go to the [Practice plan](/part-2/68-practice-plan/), and choose a task |
 | **I have a task at work tomorrow** in one technology | Read its lookup page in the Reference, then do its first practice task |
-| **I want a short exercise** | One set of [SQL warm-ups](/part-2/69-sql-warm-ups/) |
-| **I have been away for a while** | [Come back after a few weeks](/reference/76-start-stop-and-reset/#come-back-after-a-few-weeks) if Part 1 is finished. If not, open the step that you had reached. |
-| **Something is broken** | [Fix common problems](/reference/85-fix-common-problems/), and then [the routine](/part-2/74-find-out-why-something-is-broken/#the-routine) |
-| **I must switch tasks, and it feels like too much** | [Switching between tasks without worry](/part-2/68-how-to-practise/#switching-between-tasks-without-worry) |
+| **I have been away for a while** | [Come back after a few weeks](/reference/73-start-stop-and-reset/#come-back-after-a-few-weeks) if Part 1 is finished. If not, open the step that you had reached. |
+| **Something is broken** | [Fix common problems](/reference/82-fix-common-problems/) |
+| **I must switch tasks, and it feels like too much** | [Switching between tasks without worry](/part-2/68-practice-plan/#switching-between-tasks-without-worry) |
 
 ### How to work through a step
 
@@ -58,13 +50,13 @@ When you finish a step, press **Mark step as done** at the bottom of the page. I
 
 1. Read the first error, and not the last.
 2. Unfold **Compare: the finished file** if the step has one, and look for a difference.
-3. Search this guide for a few words of the error, or look in [Fix common problems](/reference/85-fix-common-problems/).
+3. Search this guide for a few words of the error, or look in [Fix common problems](/reference/82-fix-common-problems/).
 4. Ask Claude to explain, and not to fix: "Explain this error and what usually causes it. Do not change any files."
 5. Throw away what you have not committed, and try the piece again. In the **Commit** window, select the files, right-click and choose **Rollback**. A smaller second attempt is often quicker than a long search.
 
 ### What to install first
 
-You need .NET 11, Node, Docker, Git, Rider and WebStorm. DataGrip is useful for the SQL warm-ups, but Rider can run them too. Update Rider to 2026.3 or later, because that is the first version with **Air** built in. Air is the part of Rider that runs Claude Code.
+You need .NET 11, Node, Docker, Git, Rider and WebStorm. Update Rider to 2026.3 or later, because that is the first version with **Air** built in. Air is the part of Rider that runs Claude Code.
 
 To use Air with a Claude Pro subscription, open the arrow beside **New Session**, choose **Manage Agents**, and choose **Terminal** on the Claude card. Your subscription covers that view, and not the chat view.
 
@@ -118,7 +110,7 @@ Every box of code has a label above it, which says what to do with the code. If 
 Two kinds of note explain the thinking behind the code:
 
 - A **Principle** note names an idea that good developers follow, and says why it matters there.
-- A **Design pattern** note names a well-known way to arrange code. It says when to use the pattern. [Section 83](/reference/83-design-patterns-and-principles/) lists them all, and says when to leave each one out.
+- A **Design pattern** note names a well-known way to arrange code. It says when to use the pattern. [Section 80](/reference/80-design-patterns-and-principles/) lists them all, and says when to leave each one out.
 
 Some steps also have a folded note called **At work, this is a good job for AI**. It says why AI suits that part, and shows the message that a developer would send. Copy the guide's code anyway, so that it matches the later steps.
 
@@ -186,7 +178,6 @@ Each step begins with a list of the files that it creates and changes. When a fi
 | The Vue app | **WebStorm**, with the `customer-app` folder open |
 | Git: commits, branches and pull requests | **Rider**, even for changes to the Vue app |
 | Running SQL, and looking at data | The **Database** window in **Rider**. WebStorm has the same window. |
-| Work that is only SQL, such as the warm-ups | **DataGrip** |
 | Claude Code | **Air**, in Rider |
 | Creating projects, adding packages, and `make` commands | **A terminal** |
 
@@ -223,7 +214,7 @@ At work, what decides is not how hard something is, but how easily you would not
 | **Claude, then you check closely** | Sign-in | The steps are well known, but wrong security code often looks right |
 | **Claude** | Pages, forms, test plumbing, and the second of anything | You can see whether it works, or a test tells you |
 
-In this guide you write or copy all the code, and the folded notes show where AI would help. You use Claude Code yourself to review your work and to answer questions. [Work well with AI](/reference/89-work-well-with-ai/) shows how to hand over a task at work, and how to review the result.
+In this guide you write or copy all the code, and the folded notes show where AI would help. You use Claude Code yourself to review your work and to answer questions. [Work well with AI](/reference/86-work-well-with-ai/) shows how to hand over a task at work, and how to review the result.
 
 ### New session or same session?
 

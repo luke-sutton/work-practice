@@ -3,7 +3,7 @@ title: "C# and API tasks"
 description: "Rules, validation, tidying up and time zones"
 ---
 
-**You need** Rider and SQL Server. The tests start the API by themselves, so you do not run any apps. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
+**You need** Rider and SQL Server. The tests start the API by themselves, so you do not run any apps. [Start the project](/reference/73-start-stop-and-reset/#start-the-project)
 
 These are in `SupportDesk.Core` and `SupportDesk.Api`. When you add a migration, run `make migrate`.
 
@@ -122,6 +122,8 @@ This is where naming the constraint pays off. You could write `drop constraint` 
 
 <ItShouldPass />
 
+<TaskDone id="csharp-1" />
+
 ### C# 2. Let customers resolve a ticket
 
 > **From the product team:** "Customers often solve the problem themselves. Let them mark their own ticket as resolved."
@@ -229,6 +231,8 @@ public sealed class ResolveTicketTests(SupportDeskFixture fixture)
 
 <ItShouldPass />
 
+<TaskDone id="csharp-2" />
+
 ### C# 3. Add a validation rule of your own
 
 > **From the security team:** "People use their own email address as their password. Please refuse a password that contains the first part of the email."
@@ -307,6 +311,8 @@ The rule belongs beside the request because it is about what may be *sent*. The 
 </details>
 
 <ItShouldPass />
+
+<TaskDone id="csharp-3" />
 
 ### C# 4. Tidy up a messy class
 
@@ -480,6 +486,8 @@ Was it worth it? For three messages that never change, perhaps not. It was worth
 
 <ItShouldPass />
 
+<TaskDone id="csharp-4" />
+
 ### C# 5. Fix times that are an hour late
 
 > **Bug, from Lena, agent:** "Since the clocks changed in March, tickets raised first thing in the morning are due an hour too late. In winter it was fine."
@@ -557,3 +565,5 @@ Two lessons for real projects. **Store UTC, and convert at the edges.** And when
 </details>
 
 <ItShouldPass />
+
+<TaskDone id="csharp-5" />

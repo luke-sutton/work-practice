@@ -21,7 +21,7 @@ const { data, number, part } = page
 const { Content } = await render(page)
 const isStep = part === 'part-1'
 const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
-  : part === 'part-2' ? (page.id.endsWith('sql-warm-ups') ? 'Needs steps 1 to 8' : 'Needs the finished project') : ''
+  : part === 'part-2' ? 'Needs the finished project' : ''
 ---
 
 <Site title={data.title} part={part} page={page}>

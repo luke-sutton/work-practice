@@ -3,7 +3,7 @@ title: "MVC tasks"
 description: "Sorting, filters, forms and exports in the staff app"
 ---
 
-**You need** Rider, SQL Server and the staff app. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
+**You need** Rider, SQL Server and the staff app. [Start the project](/reference/73-start-stop-and-reset/#start-the-project)
 
 These are in `SupportDesk.Staff`, with changes to `Core` and the database where they are needed. When you change a procedure, run `make migrate` before you try the page.
 
@@ -83,6 +83,8 @@ public enum TicketSort { CreatedAt, Subject, Customer, Priority, DueAt }
 </details>
 
 <ItShouldPass />
+
+<TaskDone id="mvc-1" />
 
 ### MVC 2. Show only unassigned tickets
 
@@ -187,6 +189,8 @@ Did you forget `RouteFor`? Most people do, because the filter seems to work unti
 </details>
 
 <ItShouldPass />
+
+<TaskDone id="mvc-2" />
 
 ### MVC 3. Let staff change their name
 
@@ -353,6 +357,8 @@ The ID comes from the cookie, and the form has no field for it. That is what sto
 
 <ItShouldPass />
 
+<TaskDone id="mvc-3" />
+
 ### MVC 4. Export the list to a file
 
 > **From Maya, manager:** "I need the tickets in Excel for a meeting. Export whatever I have filtered, and not only the page I am looking at."
@@ -511,6 +517,8 @@ public static class Csv
 
 <ItShouldPass />
 
+<TaskDone id="mvc-4" />
+
 ### MVC 5. Fix the page past the end
 
 > **Bug, from Sam, agent:** "I had page 9 of a search open. Lena closed some tickets, and when I reloaded it said *There are no tickets to show*. There were plenty."
@@ -589,3 +597,5 @@ This costs up to two more calls, but only in a rare case. Always counting separa
 </details>
 
 <ItShouldPass />
+
+<TaskDone id="mvc-5" />

@@ -17,7 +17,7 @@ group: "Problems and setup"
 | It has been committed | Add the line to `.gitignore`. Then run `git rm -r --cached the-folder` in the terminal, and commit. `--cached` keeps the files on your Mac, and removes them only from Git. |
 | It holds a password, and you have **pushed** it | **Change the password first.** Removing the file does not remove it from the history, so treat the old one as public. |
 
-[Decide what goes in Git](/reference/84-terminal-commands/#decide-what-goes-in-git) has the rule for choosing.
+[Decide what goes in Git](/reference/81-terminal-commands/#decide-what-goes-in-git) has the rule for choosing.
 
 ### Docker and SQL Server
 
@@ -26,7 +26,7 @@ group: "Problems and setup"
 | "Cannot connect to the Docker daemon" | Docker is not running | `make up`, which starts it |
 | "service sqlserver is not running" | The container is stopped | `make up` |
 | "no configuration file provided" | You are not in the folder with `compose.yaml` | Go to `support-desk` |
-| "port is already allocated" | Another container is using port 1433 | [Stop the other one](/reference/86-the-sql-server-container/#if-you-have-an-older-sql-server-container) |
+| "port is already allocated" | Another container is using port 1433 | [Stop the other one](/reference/83-the-sql-server-container/#if-you-have-an-older-sql-server-container) |
 | "Login failed for user 'sa'" | The password does not match your container | Correct it in the `Makefile`, both `appsettings.Development.json` files and `SupportDeskFixture.cs` |
 | "A network-related or instance-specific error" | SQL Server is still starting, or is stopped | Run `make up`, which waits until it is ready |
 | "The certificate chain was issued by an authority that is not trusted" | The container uses a certificate that it made itself | Add `TrustServerCertificate=true`, for local use only |
@@ -37,7 +37,7 @@ group: "Problems and setup"
 | "Could not find stored procedure" | The procedure has not been created here | `make migrate` |
 | "Procedure has too many arguments specified" | The C# sends a parameter that the procedure does not have | Compare their names, then run `make migrate` |
 | "Invalid column name" in a new script | The column was added in the same batch | Put `go` between the two parts |
-| The container stops by itself | It has too little memory, or its password is too simple | See [section 86](/reference/86-the-sql-server-container/) |
+| The container stops by itself | It has too little memory, or its password is too simple | See [section 83](/reference/83-the-sql-server-container/) |
 
 ### .NET
 

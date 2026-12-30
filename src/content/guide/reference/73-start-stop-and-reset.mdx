@@ -18,7 +18,7 @@ make up
 
 </Box>
 
-**2. Create a branch from the `step-67` tag,** as in [Start and finish a practice task](/part-2/68-how-to-practise/#start-and-finish-a-practice-task). Then put fresh data in the database:
+**2. Create a branch from the `step-67` tag,** as in [Start and finish a practice task](/part-2/68-practice-plan/#start-and-finish-a-practice-task). Then put fresh data in the database:
 
 <Box run in="support-desk">
 
@@ -32,14 +32,10 @@ make db-reset
 
 | You are practising | Open | Start |
 |---|---|---|
-| SQL warm-ups | DataGrip only. You do not need a branch. | No apps |
 | SQL tasks | Rider | No apps |
 | MVC tasks | Rider | The staff app |
 | C# and API tasks | Rider | No apps. The tests start the API by themselves. |
 | Vue tasks | WebStorm, and Rider for Git | The API and the customer app |
-| Bugs 1 and 2 | Rider | The staff app |
-| Bugs 3, 4 and 5 | Rider and WebStorm | The API and the customer app |
-| Git tasks | Rider | The staff app, for Git 1 only |
 
 Each app needs a terminal of its own:
 
@@ -65,7 +61,7 @@ The password is always `password1234`:
 ### Stop the project
 
 1. Press **Control+C** in each terminal that is running an app.
-2. [Finish the practice task](/part-2/68-how-to-practise/#start-and-finish-a-practice-task), or commit what you have if you want to carry on later.
+2. [Finish the practice task](/part-2/68-practice-plan/#start-and-finish-a-practice-task), or commit what you have if you want to carry on later.
 3. Stop SQL Server and Docker:
 
 <Box run in="support-desk">
@@ -122,4 +118,4 @@ If the tests pass, everything works, and you can choose a task.
 | "Address already in use" | The app is still running in another terminal. Run `lsof -i :5100`, with the port from the message. Then run `kill` with the number under `PID`. |
 | "We cannot reach the server", in the customer app | The API is not running |
 
-[Section 85](/reference/85-fix-common-problems/) has many more.
+[Section 82](/reference/82-fix-common-problems/) has many more.

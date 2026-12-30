@@ -1,0 +1,183 @@
+---
+title: "MVC and API lookup"
+description: "Controllers, Razor, endpoints, settings, sign-in and status codes"
+group: "By technology"
+---
+
+In this project, the staff app is `SupportDesk.Staff`. It uses **MVC**: a controller in `Controllers` answers each request, a class in `Models` holds what the page needs, and a view in `Views` makes the HTML. The customer API is `SupportDesk.Api`. It uses **minimal APIs**: each feature has a folder, such as `Tickets`, with its endpoints and the records that it receives and sends. Both apps call `SupportDesk.Core` for the data and the rules.
+
+### A controller
+
+| I want to… | Write |
+|---|---|
+| Show a page | `return View(model);` |
+| Go to another page after saving | `return RedirectToAction(nameof(Details), new { id });` |
+| Say that it does not exist | `return NotFound();` |
+| Show the form again, with its errors | `if (!ModelState.IsValid) return View(form);` |
+| Add an error of my own | `ModelState.AddModelError(nameof(form.Name), "…");` |
+| Accept only a form that was sent | `[HttpPost]` |
+| Allow only managers | `[Authorize(Roles = "Manager")]` |
+| Allow everybody | `[AllowAnonymous]` |
+| Send one message to the next page | `TempData["Message"] = "…";` |
+
+After a form is saved, always redirect. Otherwise, reloading the page sends the form again.
+
+**In the project:** the first controller in [step 14](/part-1/14-show-tickets-on-a-page/#answer-the-request-for-the-page), a form in [step 28](/part-1/28-add-the-sign-in-page/#receive-the-form), and pages for managers only in [step 41](/part-1/41-list-categories-for-managers/#show-the-list-to-managers-only).
+
+### Where a value comes from
+
+ASP.NET Core fills in each parameter of an action or an endpoint by itself. This is called **model binding**.
+
+| The parameter | Comes from |
+|---|---|
+| `int id`, when the route has `{id}` | The address: `/Tickets/Details/42` |
+| `string? search`, or a record such as `TicketFilter` in a `GET` | The query string: `?search=printer&status=New` |
+| A form class, such as `ReplyForm`, in an MVC `[HttpPost]` | The fields of the form, matched by name |
+| A record, such as `CreateTicketRequest`, in a minimal API `POST` | The JSON body |
+| A registered class, such as `TicketRepository`, in a minimal API | Dependency injection |
+| `ClaimsPrincipal user` | The sign-in cookie |
+| `CancellationToken ct` | The request. It is cancelled when the visitor leaves. |
+
+If a value is always null or 0, compare its name with the name in the address, the form or the JSON.
+
+### A Razor page
+
+| I want to… | Write |
+|---|---|
+| Say what data the page receives | `@model CategoryForm` |
+| Show a value, safely | `@Model.Name` |
+| Repeat | `@foreach (var row in Model.Rows) { … }` |
+| Show something only sometimes | `@if (Model.Rows.Count == 0) { <p>No tickets.</p> }` |
+| Link to an action | `<a asp-action="Edit" asp-route-id="@row.CategoryId">` |
+| A form that posts to an action | `<form asp-action="Edit" method="post">`. It adds the antiforgery token. |
+| A label and an input for a property | `<label asp-for="Name"></label>` and `<input asp-for="Name" />` |
+| Show the error for a property | `<span asp-validation-for="Name" class="error"></span>` |
+| Reuse a part of a page | `<partial name="_CategoryForm" />` |
+| Use a registered class in a view | `@inject TimeProvider Clock` |
+
+`Views/Categories/Edit.cshtml` belongs to the `Edit` action of `CategoriesController`. If the names do not match, the page is not found.
+
+**In the project:** the first views in [step 14](/part-1/14-show-tickets-on-a-page/#write-the-views), a form in [step 21](/part-1/21-add-the-filter-form/#add-the-form-to-the-page), and a shared form in [step 42](/part-1/42-add-and-rename-categories/#write-the-forms).
+
+### Check what somebody typed
+
+<Box read>
+
+```csharp
+public sealed class CategoryForm
+{
+    [Required, StringLength(100)]
+    public string Name { get; set; } = "";
+
+    [Display(Name = "Customers can choose this")]
+    public bool IsActive { get; set; } = true;
+}
+```
+
+</Box>
+
+The same attributes work on the API's request types. Check in the browser too if you like, but always check on the server, because anybody can send anything.
+
+### A minimal API
+
+| I want to… | Write |
+|---|---|
+| Answer a request for data | `app.MapGet("/api/categories", ListCategoriesAsync);` |
+| Accept something new | `tickets.MapPost("/", CreateAsync);` |
+| Take a number from the address | `tickets.MapGet("/{id:int}", GetAsync);` |
+| Share the start of an address | `var tickets = app.MapGroup("/api/tickets");` |
+| Answer with data | `TypedResults.Ok(data)` |
+| Answer that something was created | `TypedResults.Created($"/api/tickets/{id}", new TicketCreated(id))` |
+| Answer with nothing | `TypedResults.NoContent()` |
+| Say that it does not exist | `TypedResults.NotFound()` |
+| Say what was wrong with the request | `TypedResults.ValidationProblem(errors)` |
+| List every answer a method can give | `Task<Results<Ok<TicketResponse>, NotFound>>` |
+| Know who is asking | A `ClaimsPrincipal user` parameter, and `user.GetUserId()` |
+
+Never take the customer's ID from the address or the body. Take it from the session.
+
+**In the project:** the sign-in endpoints in [step 48](/part-1/48-add-the-sign-in-endpoints/#register-a-customer), and the ticket endpoints in [step 51](/part-1/51-add-the-ticket-endpoints/#write-the-endpoints).
+
+### Status codes
+
+| Code | Meaning here |
+|---|---|
+| 200, 201, 204 | It worked: with data, with something new, or with nothing to say |
+| 400 | The request is wrong. The reasons are in the body. |
+| 401 | Nobody is signed in |
+| 403 | Signed in, but not allowed |
+| 404 | It does not exist, or it is not yours |
+| 409 | Somebody else changed it first |
+| 429 | Too many attempts |
+| 500 | A bug. Look in the API's terminal. |
+
+### Read settings
+
+| I want to… | Write |
+|---|---|
+| Read the connection string | `builder.Configuration.GetConnectionString("SupportDesk")` |
+| Read any other setting | `builder.Configuration["CustomerAppUrl"]` |
+| Use a different value on my Mac | Put it in `appsettings.Development.json`, which is read only in development |
+| Keep a real password out of Git | `dotnet user-secrets set "ConnectionStrings:SupportDesk" "…"` in the project's folder |
+
+**In the project:** the connection string in [step 14](/part-1/14-show-tickets-on-a-page/#connect-the-app-to-your-database).
+
+### Who is signed in
+
+| I want to… | Write |
+|---|---|
+| Lock every page unless it says otherwise | A **fallback policy** in `Program.cs`, as in [step 29](/part-1/29-lock-every-page/) |
+| Know whether somebody is signed in | `User.Identity?.IsAuthenticated == true` |
+| Show their name | `@User.Identity.Name` |
+| Check their role in code | `User.IsInRole("Manager")` |
+| Read their ID | `User.GetUserId()`, from [step 32](/part-1/32-reply-to-a-ticket/) |
+
+### Give a class what it needs
+
+Register it in `Program.cs`, then ask for it in a constructor. "Unable to resolve service" means that the first half is missing.
+
+| Lifetime | One object for… | Use it for |
+|---|---|---|
+| `AddSingleton` | The whole app | Things that everybody can safely share, such as `SqlConnectionFactory` |
+| `AddScoped` | One web request | Repositories and services |
+| `AddTransient` | Each time it is asked for | Small helpers that hold no data |
+
+A singleton must never hold a scoped object.
+
+**In the project:** [step 14](/part-1/14-show-tickets-on-a-page/#tell-the-app-how-to-make-each-part).
+
+### The order in Program.cs
+
+The order of the `app.Use…` lines matters, because each request goes through them from top to bottom:
+
+<Box read>
+
+```csharp
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication(); // who are you?
+app.UseAuthorization();  // are you allowed?
+app.MapControllerRoute("default", "{controller=Tickets}/{action=Index}/{id?}");
+```
+
+</Box>
+
+In the API, `app.UseCors()` comes before them, so that the browser's first question is answered before anyone checks who is asking.
+
+### Common mistakes
+
+| What you see | Why | What to do |
+|---|---|---|
+| The page shows the form again, with no message | `ModelState` is not valid, but the view has no `asp-validation-for` | Add `<div asp-validation-summary="All"></div>` to see every error |
+| Reloading the page sends the form again | The action returns a view after saving | `return RedirectToAction(…)` |
+| Status 400 when a staff form is sent | The form has no antiforgery token | Use `asp-action` on the `<form>` |
+| Status 401 from an endpoint that should be open | The fallback policy locks it | Add `.AllowAnonymous()` |
+| An API answers 200, but the Vue app shows nothing | The JSON names differ from the TypeScript | Compare them in the browser's **Network** tab |
+| "Unable to resolve service" | The class is not registered | Add it in `Program.cs` |
+
+[Fix common problems](/reference/82-fix-common-problems/#net) has more error messages.
+
+### Look it up
+
+- **Microsoft's documentation:** search for "ASP.NET Core" and the subject, such as "ASP.NET Core model binding" or "minimal APIs route groups". The pages on learn.microsoft.com have full examples.
+- **Status codes:** search "HTTP status" and the number. MDN Web Docs explains each one.

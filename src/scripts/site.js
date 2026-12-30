@@ -27,7 +27,7 @@ function showProgress() {
     text.textContent = count ? `${count} of ${steps} steps done` : `${steps} steps`
     for (const bar of all('.meter i')) bar.style.width = `${(100 * count) / steps}%`
   }
-  for (const button of all('.reset')) {
+  for (const button of all('.reset:not(.reset-tasks)')) {
     const from = Number(button.dataset.from), to = Number(button.dataset.to)
     button.disabled = !done.some((step) => step >= from && step <= to)
   }
@@ -54,6 +54,35 @@ function reset(button) {
   save('steps-done', done)
   if (everything) { try { localStorage.removeItem('last-page') } catch { /* private window */ } }
   showProgress()
+}
+
+// ---------- practice: the tasks in Part 2 that are done
+
+let tasksDone = load('tasks-done', [])
+
+function showTasks() {
+  for (const element of all('[data-task]')) {
+    const ok = tasksDone.includes(element.dataset.task)
+    element.classList.toggle('ok', ok)
+    element.setAttribute('aria-pressed', ok)
+    if (element.matches('.task-done')) element.textContent = ok ? 'Done. Undo' : 'Mark as done'
+  }
+  const ids = [...new Set(all('.tick').map((tick) => tick.dataset.task))]
+  for (const text of all('.task-count')) text.textContent = `${ids.filter((id) => tasksDone.includes(id)).length} of ${ids.length} done`
+  for (const button of all('.reset-tasks')) button.disabled = tasksDone.length === 0
+}
+
+function toggleTask(id) {
+  tasksDone = tasksDone.includes(id) ? tasksDone.filter((other) => other !== id) : [...tasksDone, id]
+  save('tasks-done', tasksDone)
+  showTasks()
+}
+
+function resetTasks() {
+  if (!confirm('Mark every task as not done?')) return
+  tasksDone = []
+  save('tasks-done', tasksDone)
+  showTasks()
 }
 
 // ---------- "On this page"
@@ -158,7 +187,9 @@ document.addEventListener('click', (event) => {
   const { target } = event, link = target.closest('a')
   if (target.closest('.cp')) copy(target.closest('.cp'))
   if (target.closest('.done')) mark(Number(target.closest('.done').dataset.step))
-  if (target.closest('.reset')) reset(target.closest('.reset'))
+  if (target.closest('[data-task]')) toggleTask(target.closest('[data-task]').dataset.task)
+  if (target.closest('.reset-tasks')) resetTasks()
+  else if (target.closest('.reset')) reset(target.closest('.reset'))
   if (!target.closest('#toc, #menu') || link) closeMenu()
   // A result on the page that is already open does not load a new page, so show the page again first.
   if (link && !results.hidden && link.pathname === location.pathname) { closeSearch(); setTimeout(openFolded) }
@@ -168,5 +199,6 @@ addEventListener('hashchange', openFolded)
 const here = $('[aria-current]', toc)
 if (here) toc.scrollTop = Math.max(0, here.offsetTop - toc.clientHeight / 2)
 showProgress()
+showTasks()
 openFolded()
 markHeading()

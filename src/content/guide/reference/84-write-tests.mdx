@@ -4,17 +4,17 @@ description: "How to decide what to test, with examples in C#, SQL, MVC, Vue and
 group: "Doing it well"
 ---
 
-A **test** is a small piece of code that uses your code, and checks that the answer is right. This section starts from nothing. Read as far as [Your first test](/reference/87-write-tests/#your-first-test), and do that part at the keyboard. After that, use the rest to look things up.
+A **test** is a small piece of code that uses your code, and checks that the answer is right. This section starts from nothing. Read as far as [Your first test](/reference/84-write-tests/#your-first-test), and do that part at the keyboard. After that, use the rest to look things up.
 
 | I want to… | Go to |
 |---|---|
-| Understand the idea | [What every test looks like](/reference/87-write-tests/#what-every-test-looks-like) |
-| Know what I should test | [Decide what to test](/reference/87-write-tests/#decide-what-to-test) |
-| Practise from the beginning | [Your first test](/reference/87-write-tests/#your-first-test) |
-| Know which kind of test I need | [Choose the kind of test](/reference/87-write-tests/#choose-the-kind-of-test) |
-| Write one | [A C# rule](/reference/87-write-tests/#test-a-c-rule), [a stored procedure](/reference/87-write-tests/#test-a-stored-procedure), [an MVC page](/reference/87-write-tests/#test-an-mvc-page), [the API](/reference/87-write-tests/#test-the-api), [Vue](/reference/87-write-tests/#test-vue), [end to end](/reference/87-write-tests/#test-from-end-to-end) |
-| Work with Claude | [Share the work with Claude](/reference/87-write-tests/#share-the-work-with-claude) |
-| Know whether a test is any good | [Check the test itself](/reference/87-write-tests/#check-the-test-itself) |
+| Understand the idea | [What every test looks like](/reference/84-write-tests/#what-every-test-looks-like) |
+| Know what I should test | [Decide what to test](/reference/84-write-tests/#decide-what-to-test) |
+| Practise from the beginning | [Your first test](/reference/84-write-tests/#your-first-test) |
+| Know which kind of test I need | [Choose the kind of test](/reference/84-write-tests/#choose-the-kind-of-test) |
+| Write one | [A C# rule](/reference/84-write-tests/#test-a-c-rule), [a stored procedure](/reference/84-write-tests/#test-a-stored-procedure), [an MVC page](/reference/84-write-tests/#test-an-mvc-page), [the API](/reference/84-write-tests/#test-the-api), [Vue](/reference/84-write-tests/#test-vue), [end to end](/reference/84-write-tests/#test-from-end-to-end) |
+| Work with Claude | [Share the work with Claude](/reference/84-write-tests/#share-the-work-with-claude) |
+| Know whether a test is any good | [Check the test itself](/reference/84-write-tests/#check-the-test-itself) |
 
 ### Why tests matter more when AI writes the code
 
@@ -244,12 +244,12 @@ Choose the **smallest** kind that could notice the mistake. Small tests are quic
 
 | What you changed | Test it with | Real parts |
 |---|---|---|
-| A rule or a sum in C# | [A plain C# test](/reference/87-write-tests/#test-a-c-rule), called a **unit test** | Only your class |
-| A stored procedure or a repository | [A database test](/reference/87-write-tests/#test-a-stored-procedure) | SQL Server |
-| A page or a form in the staff app | [A page test](/reference/87-write-tests/#test-an-mvc-page) | The app and SQL Server |
-| An endpoint | [An API test](/reference/87-write-tests/#test-the-api) | The API and SQL Server |
-| A component, a store or a page in Vue | [A Vue test](/reference/87-write-tests/#test-vue) | Vue, with a pretend API |
-| Something that crosses the apps | [An end-to-end test](/reference/87-write-tests/#test-from-end-to-end) | Everything, in a real browser |
+| A rule or a sum in C# | [A plain C# test](/reference/84-write-tests/#test-a-c-rule), called a **unit test** | Only your class |
+| A stored procedure or a repository | [A database test](/reference/84-write-tests/#test-a-stored-procedure) | SQL Server |
+| A page or a form in the staff app | [A page test](/reference/84-write-tests/#test-an-mvc-page) | The app and SQL Server |
+| An endpoint | [An API test](/reference/84-write-tests/#test-the-api) | The API and SQL Server |
+| A component, a store or a page in Vue | [A Vue test](/reference/84-write-tests/#test-vue) | Vue, with a pretend API |
+| Something that crosses the apps | [An end-to-end test](/reference/84-write-tests/#test-from-end-to-end) | Everything, in a real browser |
 
 Tests that use several real parts together are called **integration tests**. This project has many, because most of its mistakes would be in SQL, permissions, or the join between two parts, where a unit test sees nothing.
 
@@ -322,7 +322,7 @@ public sealed class OverdueTests
 | It depends on the time | Pass the time in | `IsOverdue(now)` |
 | It sends an email | Pass in a sender that only remembers | `RecordingEmailSender.cs` |
 | It writes a log | Pass in `NullLogger` | `LoggingEmailSenderTests.cs` |
-| It uses the database | Do not pretend. Write a [database test](/reference/87-write-tests/#test-a-stored-procedure). | `TicketFilterTests.cs` |
+| It uses the database | Do not pretend. Write a [database test](/reference/84-write-tests/#test-a-stored-procedure). | `TicketFilterTests.cs` |
 
 A stand-in is often called a **mock** or a **fake**. Use as few as you can, because a test full of them mostly checks the stand-ins. If a rule is hard to test, that is often a sign that it is mixed up with something else. Move the rule into a small class, as step 37 did with `ResponsePolicy`.
 
@@ -705,7 +705,7 @@ for the reason I would expect. If one of my answers looks wrong, tell me before 
 
 </Box>
 
-Read them, commit them, and *then* ask for the code, with [Make a failing test pass](/reference/89-work-well-with-ai/#messages-to-copy-and-adapt).
+Read them, commit them, and *then* ask for the code, with [Make a failing test pass](/reference/86-work-well-with-ai/#messages-to-copy-and-adapt).
 
 **Find what you missed.** Use a second session, which has not seen how the code was written:
 
@@ -721,7 +721,7 @@ to decide. Do not write any tests.
 
 </Box>
 
-**Add tests to old code.** First record what it does today, right or wrong, so that you notice if you change it. The [messy class in Part 2](/part-2/72-c-and-api-tasks/#c-4-tidy-up-a-messy-class) is an example:
+**Add tests to old code.** First record what it does today, right or wrong, so that you notice if you change it. The [messy class in Part 2](/part-2/71-c-and-api-tasks/#c-4-tidy-up-a-messy-class) is an example:
 
 <Box ask session="new" note="in plan mode, so it cannot edit anything">
 
@@ -748,7 +748,7 @@ These are the usual ways to go wrong:
 |---|---|---|
 | `Assert.NotNull(result)`, and nothing else | A wrong answer is not null either | Check the value |
 | The expected value is worked out by the code being tested | They always agree | Work it out by hand, and write it down |
-| Everything is a stand-in | It only tests the stand-ins | Use the real parts, as in a [database test](/reference/87-write-tests/#test-a-stored-procedure) |
+| Everything is a stand-in | It only tests the stand-ins | Use the real parts, as in a [database test](/reference/84-write-tests/#test-a-stored-procedure) |
 | "Not found" is checked, but the thing was never created | It would be missing anyway | Create it first, for somebody else |
 | One test checks ten things | The first failure hides the rest | One idea for each test |
 | It passes alone, and fails with the others | It depends on what another test left behind | Give it its own data |
@@ -773,7 +773,5 @@ Assert.True(ReopenRule.CanReopen(resolved, new DateTime(2027, 1, 15, 12, 0, 0)))
 2. **Read the message.** *Expected* is what the test wants, and *Actual* is what the code gave.
 3. **Run only that test.** If it passes alone, another test is affecting it.
 4. **Ask which one is wrong.** Usually it is the code. If the request has changed, change the test *first*, on purpose, and then the code.
-
-For anything harder, [Find out why something is broken](/part-2/74-find-out-why-something-is-broken/) has a full routine.
 
 > **Remember:** list the cases in plain words, write the answer before the code, see it fail, and break it once to be sure.

@@ -35,8 +35,8 @@ These were settled while the guide was written. Change one only if the owner ask
 - **When a template or an earlier step made a file, the reader edits it,** and does not replace it: delete what is not needed, then add or change only the lines needed, with a "Compare: the finished file" fold. The owner asked for this in December 2026, because replacing a whole `Program.cs` is not what a developer does.
 - **Git is done in Rider,** apart from `git init` and creating `.gitignore`, which happen in the terminal before the folder is opened.
 - **The reader copies the code that suits AI, and does not ask Claude for it.** Claude's code is different every time, and later steps call it by its exact names and parameters. A reader's test fixture once had its parameters in another order, so the later tests would not compile. Each of these places has a folded note, "At work, this is a good job for AI", which says why and gives a message to send. When other code calls the result, that message lists the exact public members, because that is how a careful developer would ask.
-- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 89.
-- **Outside Part 1, Claude may write code against the reader's own tests.** Section 68's second attempt, the first test in section 87 and the messages in section 89 do this. Nothing later depends on that code, and it is how the reader will work at work.
+- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 86.
+- **Outside Part 1, Claude may write code against the reader's own tests.** Section 68's second attempt, the first test in section 84 and the messages in section 86 do this. Nothing later depends on that code, and it is how the reader will work at work.
 - **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 4 it offered to create a test project that was not needed yet.
 - **`make down` stops Docker only if no other container is running.** Step 67 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
 - **The file must be called exactly `Makefile`.** On a Mac, `make` ignores `MakeFile`.
@@ -54,7 +54,7 @@ These were settled while the guide was written. Change one only if the owner ask
 - **The design is the owner's choice.** It was carried over exactly from the first version. Do not restyle it.
 - **Little JavaScript, and no framework in the browser.** The pages need only search, copy buttons, the contents on a phone and steps marked as done.
 - **Marking a step as done marks all the earlier ones.** Undo clears only that step. It is remembered in the browser.
-- **Each step says what to start and stop.** Section 76 is for the practice tasks, and for coming back after a break.
+- **Each step says what to start and stop.** Section 73 is for the practice tasks, and for coming back after a break.
 
 ## Never tested on a real machine
 

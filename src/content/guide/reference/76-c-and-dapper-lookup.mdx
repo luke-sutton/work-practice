@@ -1,0 +1,181 @@
+---
+title: "C# and Dapper lookup"
+description: "Calling procedures, types, errors, LINQ, async, logging and tests"
+group: "By technology"
+---
+
+In this project, C# that both apps share lives in `SupportDesk.Core`: one folder for each feature, such as `Tickets` or `Accounts`. Each folder holds the records that describe the data, a **repository** that calls the procedures, and a **service** for any rule. [Where things live](/reference/74-where-things-live/#where-to-put-things) has the full list.
+
+### Call a procedure with Dapper
+
+| The procedure returns… | Use |
+|---|---|
+| Many rows | `QueryAsync<T>` |
+| One row, or none | `QuerySingleOrDefaultAsync<T>` |
+| Exactly one row | `QuerySingleAsync<T>` |
+| One value | `ExecuteScalarAsync<T>` |
+| Nothing | `ExecuteAsync` |
+| Several results | `QueryMultipleAsync`, and then `ReadAsync<T>` for each, in order |
+
+The whole pattern, ready to adapt:
+
+<Box read>
+
+```csharp
+public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)
+{
+    await using var connection = db.Create();
+    var categories = await connection.QueryAsync<Category>(new CommandDefinition(
+        "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+    return categories.AsList();
+}
+```
+
+</Box>
+
+- To send parameters, add `new { CategoryId = id }` after the name of the procedure. The names must match, without the `@`.
+- Dapper matches columns to properties by name. If a property is always null or 0, compare the spelling.
+- `await using` closes the connection at the end of the method, even if something fails.
+
+**In the project:** the first repository in [step 12](/part-1/12-read-tickets-from-csharp/#call-the-procedure), parameters in [step 20](/part-1/20-pass-the-filters-through-csharp/#pass-the-filter-to-the-procedure), and two results at once in [step 31](/part-1/31-show-a-ticket-on-its-own-page/#read-both-results).
+
+### Describe your data
+
+| I want… | Write |
+|---|---|
+| A small type that only holds data | `public sealed record Category(int CategoryId, string Name);` |
+| The same, with named properties | `public sealed record TicketFilter { public string? Search { get; init; } }` |
+| A value that must be given | `public required string Subject { get; init; }` |
+| A fixed list of choices | `public enum TicketPriority { Low, Normal, High, Urgent }` |
+| Something that can be done in several ways | `public interface IEmailSender { Task SendAsync(…); }` |
+| A class that does work | `public sealed class TicketService(TicketRepository tickets) { … }` |
+
+Use a **record** for data, and a **class** for something that does work. Make a class `sealed` unless another class needs to inherit from it.
+
+**In the project:** a record and two enums in [step 12](/part-1/12-read-tickets-from-csharp/#describe-a-ticket-in-c), an abstract class in [step 37](/part-1/37-write-the-response-time-rules/), and an interface in [step 63](/part-1/63-send-a-reset-link-from-the-api/).
+
+### Everyday C#
+
+| I want to… | Write |
+|---|---|
+| Copy a record with one change | `filter with { Page = 2 }` |
+| Use a value only when it is not null | `ticket?.Subject` |
+| Give another value when it is null | `name ?? "Nobody"` |
+| Stop when something is missing | `value ?? throw new InvalidOperationException("…")` |
+| Choose a value from a type or an enum | `priority switch { Urgent => 4, High => 8, _ => 40 }` |
+| Check for null and name it at once | `if (ticket is { } found)` |
+| Put values into text | `$"Ticket {id}"` |
+| Check that text has something in it | `string.IsNullOrWhiteSpace(name)` |
+| Compare text, ignoring capitals | `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)` |
+| Look up a value by a key | `var hours = new Dictionary<TicketPriority, int> { [TicketPriority.High] = 8 };` |
+
+### Handle errors
+
+<Box read>
+
+```csharp
+try
+{
+    await connection.ExecuteAsync(command);
+    return true;
+}
+catch (SqlException exception) when (exception.Number is 2601 or 2627)
+{
+    return false; // the name is already taken
+}
+```
+
+</Box>
+
+- Catch only the error that you expect, and say why. A `catch` that catches everything hides bugs.
+- To pass an error on after logging it, write `throw;` and not `throw exception;`, which loses where it started.
+- Let other errors reach the error page. ASP.NET Core logs them for you.
+
+**In the project:** [step 34](/part-1/34-save-changes-from-csharp/#save-the-change) and [step 42](/part-1/42-add-and-rename-categories/#save-a-category).
+
+### Dates and times
+
+| I want… | Write |
+|---|---|
+| The time now, in a way tests can control | Ask for `TimeProvider clock`, then `clock.GetUtcNow()` |
+| A time in the future | `created.AddHours(4)` |
+| UK time, for a page | `TimeZoneInfo.ConvertTimeFromUtc(time, TimeZoneInfo.FindSystemTimeZoneById("Europe/London"))` |
+
+Keep times in UTC everywhere, and change them only for the page. `DateTime.Now` uses the computer's own time zone, so avoid it.
+
+**In the project:** UK time in [step 15](/part-1/15-style-the-page-and-watch-it-run/), and `TimeProvider` in [step 40](/part-1/40-show-when-tickets-are-due/#give-the-pages-a-clock).
+
+### Lists, with LINQ
+
+| I want to… | Write |
+|---|---|
+| Keep some items | `tickets.Where(t => t.Priority == TicketPriority.High)` |
+| Change each item | `tickets.Select(t => t.Subject)` |
+| Find one, or null | `tickets.FirstOrDefault(t => t.TicketId == id)` |
+| Know whether there are any | `tickets.Any()` |
+| Count some items | `tickets.Count(t => t.Status == TicketStatus.New)` |
+| Sort | `tickets.OrderBy(t => t.DueAt).ThenBy(t => t.TicketId)` |
+| Group | `tickets.GroupBy(t => t.Category)` |
+| Make a list from the result | `[.. tickets.Select(t => t.Subject)]` |
+
+LINQ on a list works in memory. To read fewer rows, filter in the procedure instead.
+
+### Async
+
+- Write `await` before every call that ends in `Async`. Without it, the next line runs before the work is done.
+- A method that uses `await` is `async`, and returns `Task` or `Task<T>`.
+- Never use `.Result` or `.Wait()`. They hold up a thread, and can freeze the app.
+- Pass `CancellationToken ct` on, so that work stops when the visitor leaves.
+
+### Log what happened
+
+<Box read>
+
+```csharp
+public sealed class AccountService(UserRepository users, ILogger<AccountService> logger)
+{
+    // …
+    logger.LogWarning("Sign-in failed for user {UserId}", user?.UserId);
+}
+```
+
+</Box>
+
+- Write `{UserId}` in the message, and not `$"…{id}"`. The log then keeps the value as a field that you can search.
+- `LogInformation` is for events that matter, `LogWarning` for something unusual, and `LogError` for a failure.
+- Never log a password, a token or a whole email address.
+
+**In the project:** [step 66](/part-1/66-log-what-matters/#record-what-matters).
+
+### Tests, with xUnit
+
+| I want to… | Write |
+|---|---|
+| One test | `[Fact]` above a method |
+| The same test with several values | `[Theory]`, with an `[InlineData(…)]` for each |
+| Compare | `Assert.Equal(expected, actual)`, with the expected value first |
+| Expect exactly one item, and use it | `var ticket = Assert.Single(found.Items);` |
+| Expect nothing | `Assert.Empty(found.Items)` |
+| Check a yes or no | `Assert.True(saved)` or `Assert.False(saved)` |
+| Look for text in a page | `Assert.Contains("Printer on fire", html)` |
+| Expect an error | `await Assert.ThrowsAsync<SqlException>(() => …)` |
+
+[Write tests](/reference/84-write-tests/) explains how to decide what to test, and has an example of each kind.
+
+### Common mistakes
+
+| You write | What happens | Write instead |
+|---|---|---|
+| `tickets.SearchAsync(filter, ct);` without `await` | The next line runs too soon, and errors are lost | `await tickets.SearchAsync(filter, ct);` |
+| A property called `Customer_Name` for the column `Customer` | It is always null | The same name as the column |
+| `catch (Exception)` around everything | Real bugs are hidden | Catch only the error you expect |
+| `DateTime.Now` | The wrong time on a server in another zone, and tests that depend on the clock | `TimeProvider`, in UTC |
+| `$"… where Name = '{name}'"` | SQL injection | A parameter: `new { Name = name }` |
+| A `string` that may be null, without `?` | A warning, and later a crash | `string?`, and check it |
+
+### Look it up
+
+- **C#:** search for "C#" and the word, such as "C# switch expression". The pages on learn.microsoft.com explain each feature with examples.
+- **Dapper:** its README on GitHub lists every method, with an example of each.
+- **xUnit:** the documentation at xunit.net explains facts, theories and fixtures.

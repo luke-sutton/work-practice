@@ -6,9 +6,12 @@ import ItShouldFail from './ItShouldFail.astro'
 import ItShouldPass from './ItShouldPass.astro'
 import Label from './Label.astro'
 import Pattern from './Pattern.astro'
+import PracticeProgress from './PracticeProgress.astro'
 import Principle from './Principle.astro'
 import Rider from './Rider.astro'
 import SampleAccounts from './SampleAccounts.astro'
 import Table from './Table.astro'
+import Task from './Task.astro'
+import TaskDone from './TaskDone.astro'
 
-export const components = { Box, Checklist, FinishTheBranch, ItShouldFail, ItShouldPass, Label, Pattern, Principle, Rider, SampleAccounts, table: Table }
+export const components = { Box, Checklist, FinishTheBranch, ItShouldFail, ItShouldPass, Label, Pattern, PracticeProgress, Principle, Rider, SampleAccounts, Task, TaskDone, table: Table }

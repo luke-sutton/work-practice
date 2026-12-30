@@ -1,0 +1,182 @@
+---
+title: "SQL lookup"
+description: "Queries, joins, grouping, procedures, data types and common mistakes"
+group: "By technology"
+---
+
+In this project, SQL lives in `SupportDesk.Database`. Changes to tables go in `Migrations`, and each procedure has its own file in `StoredProcedures`. Try a query in a Rider query console first, and turn it into a procedure when it returns the right rows, as in [step 9](/part-1/09-write-the-first-stored-procedure/#write-the-query-first).
+
+### The four basic statements
+
+<Box read>
+
+```sql
+select TicketId, Subject from dbo.Tickets where Status = 'New';
+
+insert into dbo.Categories (Name) values ('Returns');
+
+update dbo.Tickets set Priority = 'High' where TicketId = 42;
+
+delete from dbo.TicketComments where TicketId = 42;
+```
+
+</Box>
+
+**Always write the `where` of an `update` or `delete` first.** Without it, every row changes. To be safe, run the same `where` in a `select` first, and check what it finds.
+
+**In the project:** a `select` in [step 9](/part-1/09-write-the-first-stored-procedure/), and `insert` and `update` in [step 30](/part-1/30-store-comments/) and [step 33](/part-1/33-save-changes-safely-in-the-database/).
+
+### Read rows
+
+| I want to… | Write |
+|---|---|
+| Filter only when a value is given | `where (@Status is null or Status = @Status)` |
+| Search inside text | `where Subject like @Pattern`, with `%` around the words. Put a `%` that people type in square brackets: `[%]`. |
+| Find rows with no value | `where AssignedToId is null`, and never `= null` |
+| Match any of several values | `where Priority in ('High', 'Urgent')` |
+| Know whether any row matches | `if exists (select 1 from dbo.Tickets where CustomerId = @Id)` |
+| Use a range of dates | `where Day >= @From and Day < @To` |
+| Replace null | `coalesce(Name, 'Nobody')` |
+| Turn a value into words | `case Priority when 'Urgent' then 'Today' else 'Later' end` |
+| Only the first few rows | `select top (50) …`, always with an `order by` |
+| Each value only once | `select distinct Status from dbo.Tickets` |
+| Sort, then break ties | `order by CreatedAt desc, TicketId desc` |
+| Get one page | `offset (@Page - 1) * @Size rows fetch next @Size rows only` |
+
+**In the project:** optional filters and text search in [step 19](/part-1/19-filter-tickets-in-the-procedure/#search-for-text-anywhere), and sorting and pages in [step 22](/part-1/22-sort-and-page-in-the-procedure/#sort-and-page-the-matches).
+
+### Join tables
+
+| I want… | Write |
+|---|---|
+| Only rows that match on both sides | `join` |
+| Every row on the left, matched or not | `left join` |
+| Rows on the left with *no* match | `left join … where t.TicketId is null`, or `not exists` |
+| To filter the second table of a `left join` | Put the condition in `on`. In `where`, it removes the rows without a match. |
+
+**In the project:** [step 9](/part-1/09-write-the-first-stored-procedure/#write-the-query-first) uses a `left join`, because a ticket may have no owner.
+
+### Group and count
+
+| I want to… | Write |
+|---|---|
+| Count rows for each value | `select Status, count(*) from … group by Status` |
+| Count only some rows | `sum(case when Status = 'New' then 1 else 0 end)` |
+| Filter the groups | `having count(*) > 5`, after `group by` |
+| Get a percentage | `100.0 * a / b`. With `100`, the decimals are lost. |
+| Keep a running total | `sum(Amount) over (order by Day)` |
+| Number the rows in each group | `row_number() over (partition by CustomerId order by CreatedAt desc)` |
+| Compare with the row before | `lag(Total) over (order by Month)` |
+| Join text from many rows | `string_agg(Name, ', ')` |
+
+SQL Server does not work in the order that you write. It runs `from` and `join`, then `where`, `group by`, `having`, `select`, and last `order by`. That is why a name you give in `select` works in `order by`, but not in `where`.
+
+**In the project:** both reports in [step 43](/part-1/43-write-the-report-queries/#build-the-query-in-small-steps).
+
+### Dates and text
+
+| I want to… | Write |
+|---|---|
+| The time now, in UTC | `sysutcdatetime()` |
+| Add to a date | `dateadd(hour, 4, CreatedAt)`. Use a negative number to go back. |
+| The gap between two dates | `datediff(day, CreatedAt, ResolvedAt)` |
+| Only the day, without the time | `cast(CreatedAt as date)` |
+| The first day of the month | `datefromparts(year(CreatedAt), month(CreatedAt), 1)` |
+| Join text together | `concat(FirstName, ' ', LastName)`. It treats null as empty. |
+| Remove spaces at each end | `trim(Name)` |
+| The length of some text | `len(Name)` |
+
+Store times in UTC, and change them to UK time only on the page. The staff app does this in [step 15](/part-1/15-style-the-page-and-watch-it-run/).
+
+### Change rows
+
+| I want to… | Write |
+|---|---|
+| Get the ID of a new row | `select cast(scope_identity() as int)` |
+| Know how many rows changed | `@@rowcount`, on the very next line |
+| See what an update changed | `output inserted.TicketId into @Changed` |
+| Change several tables safely | `set xact_abort on; begin transaction; … commit transaction;` |
+| Refuse with an error of your own | `throw 50001, 'Message', 1;` |
+| Try a change without keeping it | `begin transaction; … rollback transaction;` |
+
+**In the project:** a transaction, `@@rowcount` and `throw` in [step 33](/part-1/33-save-changes-safely-in-the-database/#change-a-ticket-only-from-the-latest-version).
+
+### The shape of a procedure
+
+<Box read>
+
+```sql
+create or alter procedure dbo.Ticket_ListForCustomer
+    @CustomerId int,
+    @Status     nvarchar(20) = null
+as
+begin
+    set nocount on;
+
+    select TicketId, Reference, Subject
+    from dbo.Tickets
+    where CustomerId = @CustomerId
+      and (@Status is null or Status = @Status)
+    order by CreatedAt desc, TicketId desc;
+end
+```
+
+</Box>
+
+- `create or alter` creates the procedure, or replaces it if it exists. Run the file again after each change.
+- `= null` after a parameter gives it a default, so the caller can leave it out.
+- `set nocount on` stops SQL Server sending "1 row affected" messages that nothing reads.
+
+Try it in a query console with `exec dbo.Ticket_ListForCustomer @CustomerId = 4;`
+
+### Change a table
+
+| I want to… | Write |
+|---|---|
+| Add a column that may be empty | `alter table dbo.Tickets add Notes nvarchar(200) null;` |
+| Add a required column to a table with rows | Add it with `not null` and a `default`. Or add it as null, fill it in, and then make it required. |
+| Point to a row in another table | `CategoryId int not null constraint FK_Tickets_Category references dbo.Categories (CategoryId)` |
+| Allow only certain values | `constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved'))` |
+| Stop two rows having the same value | `constraint UQ_Users_Email unique (Email)` |
+| Add an index | `create index IX_Tickets_Status on dbo.Tickets (Status);` |
+| Use a new column in the same script | Put `go` between the two parts |
+
+Never change a migration that has already run. Add a new one, numbered after the last.
+
+**In the project:** the first tables in [step 7](/part-1/07-create-the-first-tables/#create-the-tickets-table), a new column in [step 25](/part-1/25-store-password-hashes/), and an index in [step 65](/part-1/65-make-a-slow-query-fast/#add-the-index).
+
+### Choose a data type
+
+| For… | Use | Why |
+|---|---|---|
+| Any text that people type | `nvarchar(100)`, with a sensible length | The `n` allows every language and emoji |
+| Long text, such as a description | `nvarchar(max)` | Has no limit, but cannot be the key of an index |
+| A whole number, or an ID | `int` | `bigint` only if you expect more than two billion rows |
+| Money, or anything that must be exact | `decimal(10, 2)` | `float` is not exact |
+| Yes or no | `bit` | 1 or 0 |
+| A date and time | `datetime2(0)` | `0` keeps whole seconds. Store it in UTC. |
+| A day, without a time | `date` | |
+
+### Find out why a query is slow
+
+1. Run `set statistics io on;` above the query. The **Messages** tab shows the **logical reads**: how many pages SQL Server read. Fewer is faster.
+2. Right-click the query and choose **Explain Plan**. A **scan** reads the whole table. A **seek** goes straight to the rows.
+3. Add an index on the columns in the `where`, and measure again.
+
+[Step 65](/part-1/65-make-a-slow-query-fast/#measure-before-you-change-anything) does this from start to finish.
+
+### Common mistakes
+
+| You write | What happens | Write instead |
+|---|---|---|
+| `where AssignedToId = null` | Finds nothing, ever | `where AssignedToId is null` |
+| `100 * Resolved / Total` | Whole numbers only, so 2 out of 3 is 66 | `100.0 * Resolved / Total` |
+| `top (50)` without `order by` | A different 50 rows each time | Add an `order by` |
+| `where year(CreatedAt) = 2026` | Cannot use an index | `where CreatedAt >= '2026-01-01' and CreatedAt < '2027-01-01'` |
+| A filter on the right table of a `left join`, in `where` | The rows without a match disappear | Put it in the `on` |
+| Values pasted into the SQL text in C# | SQL injection | Send them as parameters |
+
+### Look it up
+
+- **Microsoft's reference:** search for "T-SQL" and the word, such as "T-SQL datediff". The pages on learn.microsoft.com have the full syntax and examples.
+- **To practise,** do the [SQL tasks](/part-2/69-sql-tasks/).

@@ -158,6 +158,10 @@ blockquote:target{outline:2px solid var(--accent);outline-offset:3px}
 .foot .next{grid-column:2;text-align:right}
 .done{min-height:48px;margin-bottom:18px;padding:0 22px;border:0;border-radius:10px;background:light-dark(#1d4fd7,#2f5fe0);color:#fff;font-weight:600;cursor:pointer}
 .done.ok{background:var(--good-bg);color:var(--good)}
+.task{display:inline-flex;align-items:flex-start;gap:8px}.task a{text-decoration:none}.task:has(.ok) a{color:var(--soft);text-decoration:line-through}
+.tick{flex:none;width:20px;height:20px;margin-top:3px;padding:0;border:1.5px solid var(--soft);border-radius:5px;background:none;cursor:pointer}.tick:hover{border-color:var(--accent)}.tick.ok{border-color:var(--good);background:var(--good-bg)}.tick.ok::after{content:"✓";display:block;color:var(--good);font-size:13px;font-weight:700;line-height:17px}
+.task-done{min-height:40px;margin:4px 0 12px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--accent);font-weight:600;cursor:pointer}.task-done.ok{border-color:transparent;background:var(--good-bg);color:var(--good)}
+.practice-progress{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.practice-progress .reset{margin:0}
 .reset{min-height:44px;margin:4px 0 18px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--soft);cursor:pointer}.reset:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.reset:disabled{opacity:.5;cursor:default}
 #results a{display:block;padding:14px 0;border-bottom:1px solid var(--line);font-weight:600;text-decoration:none}
 #results small{display:block;margin-top:2px;color:var(--soft);font-size:14.5px;font-weight:400;overflow-wrap:anywhere}
