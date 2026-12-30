@@ -103,7 +103,7 @@ The first word says what the reader does:
 
 | Component | What it is |
 |---|---|
-| `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider |
+| `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider. `tag` also says to push, so put a `commit` before it, not a `push`, and the commit and its tag go to GitHub together. Add `tagOnly` where there is no commit to push. |
 | `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests. Add `vue` for the customer app. |
 | `<Principle name="…">`, `<Pattern name="…">` | A note. Section 80 links to it by its name, so if you change a name, change that link. |
 | `<FinishTheBranch step={19} branch="…" message="…" description="…" />` | The list at the end of steps 19 to 67 |

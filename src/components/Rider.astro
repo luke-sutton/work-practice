@@ -1,11 +1,16 @@
 ---
 // Something to do with Git in Rider, such as <Rider commit="feat: add tickets" />.
-interface Props { branch?: string; commit?: string; push?: string; tag?: string }
-const { branch, commit, push, tag } = Astro.props
-const label = branch ? 'New branch in Rider' : commit ? 'Commit in Rider' : push ? 'Commit and push in Rider' : 'Tag in Rider'
+// A tag is pushed with the commit before it. Add `tagOnly` where there is no commit to push.
+interface Props { branch?: string; commit?: string; push?: string; tag?: string; tagOnly?: boolean }
+const { branch, commit, push, tag, tagOnly } = Astro.props
+const label = branch ? 'New branch in Rider' : commit ? 'Commit in Rider' : push ? 'Commit and push in Rider'
+  : tagOnly ? 'Tag in Rider' : 'Tag and push in Rider'
 ---
 
 <figure class="code">
   <figcaption><span><span class="tag git">{label}</span></span><button class="cp" type="button">Copy</button></figcaption>
   <pre><code class="language-text">{branch ?? commit ?? push ?? tag}</code></pre>
 </figure>
+{tag && !tagOnly && (
+  <p>On the <strong>Log</strong> tab, right-click the newest commit, choose <strong>New Tag</strong>, and paste the name. Then press <strong>Command+Shift+K</strong>, check that <strong>Push tags</strong> is ticked, and click <strong>Push</strong>.</p>
+)}

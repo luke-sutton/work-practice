@@ -28,5 +28,7 @@ const why = description?.startsWith('Part of') ? 'The description links the pull
   <li><strong>Go back to <code>main</code>.</strong> Click the branch name at the top, choose <code>main</code>, and <strong>Checkout</strong>. Then choose <strong>Git</strong>, <strong>Update Project</strong>.</li>
   <li><strong>Delete the branch.</strong> In the same menu, right-click <code>{branch}</code> and choose <strong>Delete</strong>.</li>
   <li><strong>Add a tag.</strong> On the <strong>Log</strong> tab of the <strong>Git</strong> window, right-click the newest commit, and choose <strong>New Tag</strong>. Name it <code>step-{String(step).padStart(2, '0')}</code>.</li>
+  <li><strong>Send the tag to GitHub.</strong> The merge happened on GitHub, so there is no commit to push. Send the tag on its own:</li>
 </ol>
-<p><strong>Check:</strong> Rider shows <code>main</code> as the current branch. The new tag should be on the merged commit.</p>
+<Command>git push origin step-{String(step).padStart(2, '0')}</Command>
+<p><strong>Check:</strong> Rider shows <code>main</code> as the current branch. The new tag should be on the merged commit, and on GitHub under <strong>Tags</strong> in the branch menu.</p>
