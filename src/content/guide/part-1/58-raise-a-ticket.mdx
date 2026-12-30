@@ -46,6 +46,8 @@ It asks the API only the first time.
 
 **What you build:** a test file for a component called `TicketForm`.
 
+**Why:** the form must hand what the customer wrote to its parent, and must not be sent twice.
+
 **1. Create it:**
 
 <Box type create="customer-app/src/components/__tests__/TicketForm.spec.ts">
@@ -168,6 +170,8 @@ const draft = reactive<NewTicket>({
 ### Build the page
 
 **What you build:** a view called `NewTicketView`, its route, and a link to it.
+
+**Why:** the form only collects answers. The page sends them to the API, and then opens the new ticket.
 
 **1. Create the view:**
 

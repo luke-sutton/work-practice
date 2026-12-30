@@ -21,6 +21,8 @@ There is a trap here. A customer opens ticket 1, which is slow, and then ticket 
 
 **What you build:** a test file for a composable called `useLoader`.
 
+**Why:** the tests say what the composable must do: show that it is loading, keep the reason for a failure, and ignore an old answer.
+
 **1. Create it,** in a new folder, `src/composables/__tests__`:
 
 <Box type create="customer-app/src/composables/__tests__/useLoader.spec.ts" newFolder>
@@ -83,6 +85,8 @@ It fails, because there is no `useLoader` yet.
 
 **What you build:** a function called `useLoader`.
 
+**Why:** the tests are in place, so you write it until they pass.
+
 **1. Create it** in `src/composables`. It holds three values, `data`, `loading` and `error`, and a function, `load`, that fills them. Each call to `load` is numbered, so that only the newest answer is kept:
 
 <Box type create="customer-app/src/composables/useLoader.ts">
@@ -128,6 +132,8 @@ export function useLoader<T>(fetchData: () => Promise<T>) {
 ### Use it on the tickets page
 
 **What you build:** a shorter `TicketsView.vue`, which does the same as before.
+
+**Why:** the tickets page has its own loading code. Using `useLoader` there removes it, and shows that the composable works in a real page.
 
 **1. Replace the `<script>` section** of `TicketsView.vue`. Most of its lines become one call to `useLoader`:
 

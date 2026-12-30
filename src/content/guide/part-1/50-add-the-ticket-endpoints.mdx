@@ -146,6 +146,8 @@ They fail, because the API has no ticket addresses yet.
 
 **What you build:** the request and response types, in `TicketContracts.cs`.
 
+**Why:** the API should send only what a customer may see, and not the types from `Core`.
+
 **1. Create the file,** in a new folder, `Tickets`:
 
 <Box type create="SupportDesk.Api/Tickets/TicketContracts.cs" newFolder>
@@ -209,6 +211,8 @@ This is a class that exists only to be sent. `TicketDetails` holds things that c
 ### Write the endpoints
 
 **What you build:** a class called `TicketEndpoints`, with five addresses.
+
+**Why:** the service is ready. Each address needs a method that calls it, and turns the answer into a status code.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>

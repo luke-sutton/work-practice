@@ -34,6 +34,8 @@ Listing the attacks before you write code is called **threat modelling**.
 
 **What you build:** a migration that creates the table `PasswordResets`.
 
+**Why:** each link must be stored, so that the server can check it when the customer comes back.
+
 **1. Create the migration:**
 
 <Box type create="SupportDesk.Database/Migrations/0006_create_password_resets.sql">
@@ -143,9 +145,12 @@ end
 - `declare @Used table` is a **table variable**, a small temporary table.
 - `delete … output deleted.… into` removes the row and tells you what was in it, in one step. If two requests use the same link at once, only one works.
 - The `update` changes the password only if the link has not expired. An expired link is still deleted.
-- `@@rowcount` is the number of rows that the last statement changed.
 
 ### Keep the sample data working
+
+**What you build:** one line in the seed file, and the new table in your database.
+
+**Why:** the new table points to `Users`, so `make db-reset` must empty it before it deletes the users.
 
 **1. Empty the new table in the seed file,** before the users:
 

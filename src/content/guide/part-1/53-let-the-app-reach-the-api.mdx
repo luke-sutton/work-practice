@@ -81,6 +81,8 @@ it protects the *user*. Without it, any website that you visit could use your co
 
 **What you build:** a test, and a CORS policy in the API that trusts one origin.
 
+**Why:** the API must say which origin it trusts, and it should trust only the customer app.
+
 **1. Write the test:**
 
 <Box type create="SupportDesk.Tests/CorsTests.cs">
@@ -107,7 +109,6 @@ public sealed class CorsTests(SupportDeskFixture fixture)
 
 </Box>
 
-- `Origin` is the header that a browser adds, to say where the page came from.
 - The answer must allow the customer app, and no other website.
 
 **2. Give the tests the address.** In the fixture, add this below the line with `SignInAttemptsPerMinute`:

@@ -125,6 +125,8 @@ It fails, because there is no `TicketList` yet. The list needs two smaller piece
 
 **What you build:** a function called `formatTime`.
 
+**Why:** the API sends times in UTC, and people expect UK time, as in the staff app.
+
 **1. Create a file called `format.ts`** in `src`:
 
 <Box type create="customer-app/src/format.ts">
@@ -148,6 +150,8 @@ It creates the formatter once, because that is slow. The time zone is fixed, so 
 ### Show the status in words
 
 **What you build:** a component called `StatusBadge`.
+
+**Why:** a status such as `InProgress` is a name for code. Customers should read "In progress".
 
 **1. Create it** in `src/components`:
 
@@ -200,6 +204,8 @@ const label = computed(() => labels[props.status])
 ### Show the list
 
 **What you build:** a component called `TicketList`.
+
+**Why:** the two smaller pieces are ready, and the tests are waiting for the list.
 
 **1. Create it** in `src/components`:
 
@@ -297,6 +303,8 @@ defineProps<{ id: number }>()
 ### Fill the page
 
 **What you build:** the tickets page, which loads the list and passes it to `TicketList`.
+
+**Why:** `TicketList` only shows tickets. Loading them from the API is the page's job.
 
 **1. Replace the placeholder** in `TicketsView.vue`:
 

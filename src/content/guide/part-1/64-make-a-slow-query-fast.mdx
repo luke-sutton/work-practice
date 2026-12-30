@@ -143,6 +143,8 @@ You should see a scan. SQL Server read 200,000 tickets to find 200.
 
 **What you build:** a migration that adds an index on `CustomerId` and `CreatedAt`.
 
+**Why:** the plan shows a scan. An index lets SQL Server go straight to one customer's tickets.
+
 **1. Create the migration:**
 
 <Box type create="SupportDesk.Database/Migrations/0007_index_tickets_by_customer.sql">

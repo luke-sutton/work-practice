@@ -140,8 +140,7 @@ public sealed record TicketFilter
 
 </Box>
 
-- `{ get; init; }` can be set only when the object is created, as in `new TicketFilter { Search = "x" }`.
-- `?` after a type means it may be null. Null means "no filter".
+**What this code does:** each filter may be null, which means "no filter". `new TicketFilter { Search = "x" }` sets only the values that it names.
 
 <Pattern name="Parameter object">
 `SearchAsync` takes one `TicketFilter`, and not four values. A fifth filter then changes no callers. **Use it when** the same values travel together.

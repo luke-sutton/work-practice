@@ -69,6 +69,8 @@ They fail, because there is no `Reply` action yet.
 
 **What you build:** a method called `AddCommentAsync` on `TicketRepository`.
 
+**Why:** the controller never calls a procedure itself. The repository does, as it does for `SearchAsync`.
+
 **1. Add it** to the end of the class:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
@@ -86,8 +88,6 @@ They fail, because there is no `Reply` action yet.
 ```
 
 </Box>
-
-`ExecuteAsync` runs a procedure that returns no rows.
 
 ### Receive the reply
 
@@ -228,6 +228,10 @@ after a form succeeds, the action redirects. Otherwise, reloading the page would
 </Principle>
 
 ### Add the form to the page
+
+**What you build:** a reply form at the end of the ticket page.
+
+**Why:** the `Reply` action is ready, but nothing on the page sends to it yet.
 
 **1. Change the model** on the first line of `Details.cshtml`:
 

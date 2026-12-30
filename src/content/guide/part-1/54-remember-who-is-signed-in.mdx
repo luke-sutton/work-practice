@@ -15,6 +15,8 @@ This step, and the next two, let customers **sign in from the browser**. They sh
 
 **What you build:** a file called `types.ts`, with the shape of what the API sends.
 
+**Why:** TypeScript can check every use of a customer only if it knows its shape.
+
 **1. Create it** in `src/api`:
 
 <Box type create="customer-app/src/api/types.ts">
@@ -101,6 +103,8 @@ It fails, because there is no `session` store yet.
 ### Write the store
 
 **What you build:** a Pinia store called `useSessionStore`.
+
+**Why:** the tests say what the store must do. This part makes them pass.
 
 **1. Create it** in `src/stores`:
 

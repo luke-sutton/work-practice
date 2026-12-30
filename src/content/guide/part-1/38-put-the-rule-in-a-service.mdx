@@ -49,6 +49,8 @@ It does not compile, because there is no `TicketService` yet.
 
 **What you build:** a new parameter on `Ticket_Update`, and on `UpdateAsync`.
 
+**Why:** a new priority means a new due time, so the procedure must save it with the other changes.
+
 **1. Add the parameter** to the procedure:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Update.sql" note="replace the line `@AssignedToId int,` with these two">
@@ -346,6 +348,8 @@ public sealed class TicketService(TicketRepository tickets)
 ### Use the service in the staff app
 
 **What you build:** a registration in `Program.cs`, and a new end to the `Change` action.
+
+**Why:** the controller should ask the service, and not the repository, so that the rule always runs.
 
 **1. Register the service** below `AddScoped<TicketRepository>()`:
 

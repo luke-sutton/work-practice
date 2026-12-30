@@ -70,6 +70,8 @@ It does not compile. Rider underlines `TicketChange`, `RowVersion` and `UpdateAs
 
 **What you build:** a record called `TicketChange`, and a `RowVersion` on `TicketDetails`.
 
+**Why:** `UpdateAsync` needs to know what was chosen, and which version of the ticket the person saw.
+
 **1. Add `TicketChange`** below `TicketComment`, in `TicketDetails.cs`:
 
 <Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `TicketComment` record">

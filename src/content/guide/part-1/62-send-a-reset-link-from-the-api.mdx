@@ -313,6 +313,8 @@ The build fails, because `IEmailSender` does not exist yet.
 
 **What you build:** an interface called `IEmailSender`, and a version that writes files.
 
+**Why:** the tests and your Mac send emails in different ways. An interface lets each one use its own version.
+
 **1. Create the interface,** in a new folder, `Email`:
 
 <Box type create="SupportDesk.Core/Email/IEmailSender.cs" newFolder>
@@ -365,6 +367,8 @@ An adapter makes something fit an interface that you chose. `FileEmailSender` ma
 
 **What you build:** a class called `ResetToken`.
 
+**Why:** the link needs a token that nobody can guess, and the database needs only its hash.
+
 **1. Create it:**
 
 <Box type create="SupportDesk.Core/Accounts/ResetToken.cs">
@@ -390,13 +394,14 @@ public static class ResetToken
 
 **What this code does**
 
-- `(string Token, byte[] Hash)` is a **tuple**: two values returned together.
 - `RandomNumberGenerator` is made for secrets. Never use `Random` for them, because its numbers can be predicted.
 - **SHA-256** is a fast hash. That is safe here, because nobody can guess 32 random bytes. Passwords need a slow one.
 
 ### Call the procedures
 
 **What you build:** two methods in `UserRepository`.
+
+**Why:** as with every other procedure, only the repository calls them.
 
 **1. Add them** to the end of the class:
 
@@ -430,6 +435,8 @@ Both methods receive a *hash*. The real token never reaches the database.
 ### Put it together in a service
 
 **What you build:** a class called `PasswordResetService`.
+
+**Why:** creating, sending and using a link is the rule. The endpoints only call it.
 
 **1. Create it:**
 
@@ -483,13 +490,14 @@ public sealed class PasswordResetService(
 
 - `PasswordResetOptions` carries the customer app's address from the settings. The link never uses an address from the request.
 - `RequestAsync` returns nothing, so the caller cannot reveal whether an email was sent.
-- `"""` begins text that covers several lines.
 
 **Why type this yourself:** anybody who can reset a password can take over the account.
 
 ### Add the endpoints
 
 **What you build:** two requests and two endpoints.
+
+**Why:** the customer app needs two addresses: one to ask for a link, and one to use it.
 
 **1. Add the requests,** above `CustomerResponse`:
 
@@ -659,7 +667,9 @@ using SupportDesk.Core.Email;
 
 ### Keep the emails out of Git
 
-The app saves its emails in a folder called `sent-emails`. They contain working links, so **keep them out of Git**.
+**What you build:** one line in `.gitignore`.
+
+**Why:** the app saves its emails in a folder called `sent-emails`. They contain working links, so **keep them out of Git**.
 
 **1. Add a line to `.gitignore`** in the main folder:
 

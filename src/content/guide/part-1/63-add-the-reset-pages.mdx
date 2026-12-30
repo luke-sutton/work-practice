@@ -78,13 +78,16 @@ describe('ResetPasswordView', () => {
 </Box>
 
 - `vi.mock('vue-router', …)` replaces the router, so each test can choose the address.
-- `mockRejectedValue` makes the pretend API fail.
 
 <ItShouldFail vue />
 
 It fails, because there is no `ResetPasswordView` yet.
 
 ### Build the pages
+
+**What you build:** two pages: one that asks for a link, and one that uses it.
+
+**Why:** the test is waiting for the second page, and a customer needs the first to get a link.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>

@@ -14,6 +14,8 @@ You are still on the branch `feat/customer-app-sign-in`.
 
 **What you build:** a **view** called `SignInView.vue`.
 
+**Why:** it is the first page that a customer sees, and it uses the store and the field from the last two steps.
+
 **1. Create it,** in a new folder, `src/views`:
 
 <Box type create="customer-app/src/views/SignInView.vue" newFolder>
@@ -175,6 +177,10 @@ the router runs in the visitor's own browser, so it only decides what to *show*.
 </Principle>
 
 ### Add the other pages
+
+**What you build:** a page for registering, a placeholder for the tickets page, and the frame around every page.
+
+**Why:** the routes point to the two new views, so they must exist before the app builds. The frame replaces the temporary `App.vue`.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -479,6 +485,10 @@ export default router
 </details>
 
 ### Style the app
+
+**What you build:** a stylesheet that every page shares.
+
+**Why:** the pages work, but they have no style. As in the staff app, plain CSS is enough.
 
 **1. Create `main.css`,** in a new folder, `src/assets`:
 

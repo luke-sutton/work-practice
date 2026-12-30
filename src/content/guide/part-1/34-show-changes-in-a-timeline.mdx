@@ -77,6 +77,8 @@ They do not compile, because `TicketDetails` has no `Timeline` yet.
 
 **What you build:** a third result from `Ticket_GetById`, and a record to hold each row.
 
+**Why:** the history is in the database, but `GetAsync` does not read it yet.
+
 **1. Add the third `select`** above the last `end`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add above the last `end`">
@@ -412,6 +414,10 @@ public sealed record TicketDetails
 <ItShouldPass />
 
 ### Show the timeline on the page
+
+**What you build:** a timeline in place of the conversation on the ticket page.
+
+**Why:** `Timeline` holds the comments and the changes, in order. The page should show both.
 
 **1. Replace the conversation** in `Details.cshtml`. Replace everything from `<h2>Conversation</h2>` to the end of its `@foreach` loop:
 

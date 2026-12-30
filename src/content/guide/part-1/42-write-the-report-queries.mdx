@@ -94,6 +94,8 @@ end
 
 **What you build:** a procedure called `dbo.Report_TicketsByMonth`, with a running total.
 
+**Why:** managers also want to see whether the number of tickets is going up or down.
+
 **1. Create the procedure:**
 
 <Box type create="SupportDesk.Database/StoredProcedures/Report_TicketsByMonth.sql">
@@ -218,6 +220,8 @@ They do not compile, because there is no `ReportRepository` yet.
 ### Run the reports from C#
 
 **What you build:** a class called `ReportRepository`, with a record for each kind of row.
+
+**Why:** the page needs the rows as C# objects, as with tickets.
 
 **1. Create it,** in a new folder, `Reports`:
 

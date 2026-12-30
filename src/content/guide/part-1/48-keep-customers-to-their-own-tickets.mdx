@@ -142,6 +142,8 @@ private notes never leave the database, so a mistake in the C# or the Vue app ca
 
 **What you build:** a procedure called `dbo.Ticket_ListForCustomer`.
 
+**Why:** the list starts from the customer's own ID, so that it can never include anybody else's tickets.
+
 **1. Create it:**
 
 <Box type create="SupportDesk.Database/StoredProcedures/Ticket_ListForCustomer.sql">

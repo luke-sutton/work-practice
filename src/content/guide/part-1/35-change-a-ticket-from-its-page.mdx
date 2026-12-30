@@ -13,6 +13,8 @@ You are still on the branch `feat/change-ticket`.
 
 **What you build:** the last test in `TicketChangeTests`, which uses the real page.
 
+**Why:** the tests in step 33 check the rule. This one checks that the page uses it, and tells the second person what happened.
+
 **1. Add the test** above the `NewTicketAsync` method:
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the `NewTicketAsync` method, at the end of the class">
@@ -183,6 +185,8 @@ public sealed class UserRepository(SqlConnectionFactory db)
 ### Receive the change
 
 **What you build:** a class called `ChangeForm`, two more values on `TicketPage`, and an action called `Change`.
+
+**Why:** as with replies, a form class lists what may be sent, and the action checks it before anything is saved.
 
 **1. Add a class called `ChangeForm`** to the end of `TicketPage.cs`:
 
@@ -443,6 +447,10 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 </details>
 
 ### Add the form to the page
+
+**What you build:** a form for the status, the priority and the owner, and a place for the message.
+
+**Why:** the `Change` action is ready, but nothing on the page sends to it yet.
 
 **1. Replace the list of facts** in `Details.cshtml`. Replace everything from `<dl class="facts">` to `</dl>` with a short line, the message, and the form:
 
