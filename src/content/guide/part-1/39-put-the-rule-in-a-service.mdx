@@ -1,12 +1,29 @@
 ---
 title: "Put the rule in a service"
 stage: 5
-minutes: [35, 50]
 goal: "changing a ticket's priority works out a new due time, using the customer's plan."
 why: "when the priority changes, somebody must work out the new time. It is a rule, so it does not belong in the repository or the controller."
 ---
 
 You are still on the branch `feat/response-times`.
+
+Suppose Sam changes a ticket from Normal to Urgent. Which part knows how to calculate the new deadline?
+
+<Box read>
+
+```text
+TicketsController       receives the edited form
+    ↓
+TicketService           reads the ticket and plan
+    ↓
+ResponsePolicies        chooses the rule for that plan
+    ↓
+TicketRepository        passes the change and due time to SQL
+    ↓
+dbo.Ticket_Update       checks the version and saves the change
+```
+
+</Box>
 
 ### Write the test
 

@@ -1,7 +1,6 @@
 ---
 title: "Share the loading logic"
 stage: 7
-minutes: [30, 45]
 goal: "a tested composable that handles loading and errors, used by the tickets page."
 why: "you are about to write `loading`, `error`, `try` and `catch` for the third time."
 webstorm: true
@@ -23,9 +22,87 @@ There is a trap here. A customer opens ticket 1, which is slow, and then ticket 
 
 **Why:** the tests say what the composable must do: show that it is loading, keep the reason for a failure, and ignore an old answer.
 
-**1. Create it,** in a new folder, `src/composables/__tests__`:
+**1. Which states can the page observe?** Start a test group for the loader. It needs no mounted page because you can read its values directly.
 
 <Box type create="customer-app/src/composables/__tests__/useLoader.spec.ts" newFolder>
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '@/api/client'
+import { useLoader } from '../useLoader'
+
+describe('useLoader', () => {
+})
+```
+
+</Box>
+
+**2. When should the loading indicator disappear?** Save the promise and check the flag on both sides of `await`.
+
+<Box type open="customer-app/src/composables/__tests__/useLoader.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('shows that it is loading, and then the data', async () => {
+    const { data, loading, load } = useLoader(async () => 'hello')
+
+    const finished = load()
+    expect(loading.value).toBe(true)
+    await finished
+
+    expect(loading.value).toBe(false)
+    expect(data.value).toBe('hello')
+  })
+```
+
+</Box>
+
+**3. What does a failed request leave behind?** Provide a function that throws. Check the message and the absence of data.
+
+<Box type open="customer-app/src/composables/__tests__/useLoader.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('keeps the reason when it fails', async () => {
+    const { data, error, load } = useLoader(async () => {
+      throw new ApiError(404, 'We could not find that.')
+    })
+
+    await load()
+
+    expect(error.value).toBe('We could not find that.')
+    expect(data.value).toBeNull()
+  })
+```
+
+</Box>
+
+**4. Which answer wins?** Keep both callbacks and finish the second request first. The page should keep the newer answer after the older one arrives.
+
+<Box type open="customer-app/src/composables/__tests__/useLoader.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('ignores an old answer that arrives late', async () => {
+    const answers: ((value: string) => void)[] = []
+    const { data, load } = useLoader(() => new Promise<string>((resolve) => answers.push(resolve)))
+
+    const first = load()
+    const second = load()
+    answers[1]?.('second')
+    await second
+    answers[0]?.('first')
+    await first
+
+    expect(data.value).toBe('second')
+  })
+```
+
+</Box>
+
+`answers[1]?.('second')` calls the second answer's function, if there is one.
+
+<details>
+<summary><strong>Compare: the finished <code>useLoader.spec.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -73,9 +150,7 @@ describe('useLoader', () => {
 
 </Box>
 
-- The first test starts `load`, checks `loading` before it finishes, and again after.
-- The third starts two requests, answers the second first, and then the first.
-- `answers[1]?.('second')` calls the second answer's function, if there is one.
+</details>
 
 <ItShouldFail vue />
 
@@ -85,11 +160,67 @@ It fails, because there is no `useLoader` yet.
 
 **What you build:** a function called `useLoader`.
 
-**Why:** the tests are in place, so you write it until they pass.
+**Why:** every page needs its own loading state. The same function can create a fresh set of values each time a page calls it.
 
-**1. Create it** in `src/composables`. It holds three values, `data`, `loading` and `error`, and a function, `load`, that fills them. Each call to `load` is numbered, so that only the newest answer is kept:
+**1. What does each caller own?** Create the function with the three values a page displays. Keep a request number alongside them to tell which answer belongs to the latest call.
 
 <Box type create="customer-app/src/composables/useLoader.ts">
+
+```ts
+import { ref, shallowRef } from 'vue'
+import { messageFrom } from '@/api/client'
+
+export function useLoader<T>(fetchData: () => Promise<T>) {
+  const data = shallowRef<T | null>(null)
+  const loading = ref(false)
+  const error = ref('')
+  let latest = 0
+}
+```
+
+</Box>
+
+- `shallowRef` is a `ref` that watches only the whole value, and not everything inside it.
+- Every component that calls `useLoader` gets its own data. A store is shared by everybody.
+
+**2. How do you ignore an old answer?** Give each request a number. Check it before changing the data, reporting an error or turning off the loading indicator.
+
+<Box type open="customer-app/src/composables/useLoader.ts" note="inside `useLoader`, above the final `}`">
+
+```ts
+  async function load() {
+    const current = ++latest
+    loading.value = true
+    error.value = ''
+    try {
+      const answer = await fetchData()
+      if (current === latest) data.value = answer
+    } catch (problem) {
+      if (current === latest) error.value = messageFrom(problem)
+    } finally {
+      if (current === latest) loading.value = false
+    }
+  }
+```
+
+</Box>
+
+Each call to `load` takes a number. When its answer arrives, it is ignored if a newer call has started.
+
+**3. What should the page be able to use?** Expose the three values and the function to run. Keep the request number private.
+
+<Box type open="customer-app/src/composables/useLoader.ts" note="inside `useLoader`, above the final `}`">
+
+```ts
+  return { data, loading, error, load }
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>useLoader.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { ref, shallowRef } from 'vue'
@@ -121,11 +252,7 @@ export function useLoader<T>(fetchData: () => Promise<T>) {
 
 </Box>
 
-**What this code does**
-
-- Each call to `load` takes a number. When its answer arrives, it is ignored if a newer call has started.
-- `shallowRef` is a `ref` that watches only the whole value, and not everything inside it.
-- Every component that calls `useLoader` gets its own data. A store is shared by everybody.
+</details>
 
 <ItShouldPass vue />
 

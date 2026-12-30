@@ -1,7 +1,6 @@
 ---
 title: "Remember who is signed in"
 stage: 7
-minutes: [30, 45]
 goal: "a store in the customer app that knows who is signed in, with tests."
 why: "every page needs to know who the customer is. Shared data like this belongs in a store."
 webstorm: true
@@ -37,9 +36,104 @@ An `interface` describes the shape of an object. It matches `CustomerResponse` i
 
 **Why:** the store has four promises: start signed out, remember who signed in, ask the API only once, and forget on sign-out.
 
-**1. Create it,** in a new folder, `src/stores/__tests__`:
+**1. How can each test start signed out?** Create a fresh Pinia before every case. Leave the `describe` block empty for the tests below.
 
 <Box type create="customer-app/src/stores/__tests__/session.spec.ts" newFolder>
+
+```ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { api, ApiError } from '@/api/client'
+import { useSessionStore } from '../session'
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  setActivePinia(createPinia())
+})
+
+describe('session store', () => {
+})
+```
+
+</Box>
+
+`setActivePinia(createPinia())` gives each test a fresh, empty store.
+
+**2. What does a new store know?** Before any request, there is no signed-in customer.
+
+<Box type open="customer-app/src/stores/__tests__/session.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('starts signed out', () => {
+    expect(useSessionStore().isSignedIn).toBe(false)
+  })
+```
+
+</Box>
+
+**3. What changes after sign-in?** Return Nadia from the mock and check both the name and the sign-in flag.
+
+<Box type open="customer-app/src/stores/__tests__/session.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('remembers the customer after signing in', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })
+    const session = useSessionStore()
+
+    await session.signIn('nadia@example.test', 'a password')
+
+    expect(session.isSignedIn).toBe(true)
+    expect(session.customer?.displayName).toBe('Nadia')
+  })
+```
+
+</Box>
+
+- `vi.spyOn(api, 'post')` replaces one method of your own client, so no server is needed.
+- `mockResolvedValue`, from Vitest, makes it answer with that value. `mockRejectedValue` makes it fail.
+
+**4. What if two pages ask at once?** Call `load` twice before either call finishes. A 401 should leave the store signed out and the API should receive one request.
+
+<Box type open="customer-app/src/stores/__tests__/session.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('asks the API only once, however many pages need the answer', async () => {
+    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(401, 'Please sign in.'))
+    const session = useSessionStore()
+
+    await Promise.all([session.load(), session.load()])
+
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(session.isSignedIn).toBe(false)
+  })
+```
+
+</Box>
+
+`Promise.all` runs two calls at once, as two pages might.
+
+**5. What should sign-out clear?** Sign in first so the test would fail if the store kept the previous customer.
+
+<Box type open="customer-app/src/stores/__tests__/session.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('forgets the customer after signing out', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })
+    const session = useSessionStore()
+    await session.signIn('nadia@example.test', 'a password')
+
+    await session.signOut()
+
+    expect(session.isSignedIn).toBe(false)
+  })
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>session.spec.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -91,24 +185,141 @@ describe('session store', () => {
 
 </Box>
 
-- `setActivePinia(createPinia())` gives each test a fresh, empty store.
-- `vi.spyOn(api, 'post')` replaces one method of your own client, so no server is needed.
-- `mockResolvedValue`, from Vitest, makes it answer with that value. `mockRejectedValue` makes it fail.
-- `Promise.all` runs two calls at once, as two pages might.
+</details>
 
 <ItShouldFail vue />
 
 It fails, because there is no `session` store yet.
 
+> **Good place to pause.** The tests describe the four behaviours. The store import is expected to fail until you create the file. Resume at **Write the store**.
+
 ### Write the store
 
 **What you build:** a Pinia store called `useSessionStore`.
 
-**Why:** the tests say what the store must do. This part makes them pass.
+**Why:** both the router and the header need to know who signed in. A single store keeps them in agreement.
 
-**1. Create it** in `src/stores`:
+**1. What must the store remember?** Create the store with a single piece of customer data. The API returns a `Customer` after sign-in. Use `null` until you know who it is.
 
 <Box type create="customer-app/src/stores/session.ts">
+
+```ts
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { api } from '@/api/client'
+import type { Customer } from '@/api/types'
+
+export const useSessionStore = defineStore('session', () => {
+  const customer = ref<Customer | null>(null)
+})
+```
+
+</Box>
+
+- `defineStore`, from Pinia, creates a store that every component shares.
+- `ref<Customer | null>(null)` holds a customer, or nothing. `|` means "or".
+
+**2. How do you know whether someone is signed in?** Derive the answer from `customer`. A separate flag could disagree with the saved name.
+
+<Box type open="customer-app/src/stores/session.ts" note="inside `defineStore`, above the final `})`">
+
+```ts
+  const isSignedIn = computed(() => customer.value !== null)
+```
+
+</Box>
+
+`computed` is a value worked out from others, so `isSignedIn` always follows `customer`.
+
+**3. How do you restore a session?** Ask `/api/auth/me` who is signed in. The test with two callers tells you why you need to keep the promise.
+
+<Box type open="customer-app/src/stores/session.ts" note="inside `defineStore`, above the final `})`">
+
+```ts
+  let loading: Promise<void> | null = null
+
+  /** Asks the API who is signed in. Only the first call does any work. */
+  function load(): Promise<void> {
+    loading ??= api
+      .get<Customer>('/api/auth/me')
+      .then((found) => {
+        customer.value = found
+      })
+      .catch(() => {
+        customer.value = null
+      })
+    return loading
+  }
+```
+
+</Box>
+
+- `loading ??= …` sets `loading` only if it is still null. So the second call reuses the first one's request.
+- Reloading the page empties the store, but the cookie is still there. `load` asks the API who it belongs to.
+
+**Check:** find where `loading` is set. A second call to `load()` should skip the request. WebStorm may still flag the test calls until you return the actions in instruction 7 below.
+
+**4. What changes when someone signs in?** Use the response from `/login` to replace the customer. If the call fails, the assignment never happens.
+
+<Box type open="customer-app/src/stores/session.ts" note="inside `defineStore`, above the final `})`">
+
+```ts
+  async function signIn(email: string, password: string) {
+    customer.value = await api.post<Customer>('/api/auth/login', { email, password })
+  }
+```
+
+</Box>
+
+**5. Does registration need a second sign-in?** Step 48 already signs in new customers. Save the response in the same place.
+
+<Box type open="customer-app/src/stores/session.ts" note="inside `defineStore`, above the final `})`">
+
+```ts
+  async function register(email: string, displayName: string, password: string) {
+    customer.value = await api.post<Customer>('/api/auth/register', {
+      email,
+      displayName,
+      password,
+    })
+  }
+```
+
+</Box>
+
+**6. How do you sign out?** Ask the API to remove the cookie, then forget the name. Keep `clear` separate so the router can use it when a session expires.
+
+<Box type open="customer-app/src/stores/session.ts" note="inside `defineStore`, above the final `})`">
+
+```ts
+  async function signOut() {
+    await api.post('/api/auth/logout')
+    clear()
+  }
+
+  function clear() {
+    customer.value = null
+  }
+```
+
+</Box>
+
+**7. Which parts should the pages use?** Read through the tests again. Return the values and actions the pages need. The promise belongs inside the store.
+
+<Box type open="customer-app/src/stores/session.ts" note="inside `defineStore`, above the final `})`">
+
+```ts
+  return { customer, isSignedIn, load, signIn, register, signOut, clear }
+```
+
+</Box>
+
+**Check:** the store should now expose `isSignedIn`, `customer` and all the actions called from `session.spec.ts`. Look for a missing name in the return value if WebStorm still underlines a call.
+
+<details>
+<summary><strong>Compare: the finished <code>session.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { computed, ref } from 'vue'
@@ -162,14 +373,7 @@ export const useSessionStore = defineStore('session', () => {
 
 </Box>
 
-**What this code does, line by line**
-
-- `defineStore`, from Pinia, creates a store that every component shares.
-- `ref<Customer | null>(null)` holds a customer, or nothing. `|` means "or".
-- `computed` is a value worked out from others, so `isSignedIn` always follows `customer`.
-- `loading ??= …` sets `loading` only if it is still null. So the second call reuses the first one's request.
-- Reloading the page empties the store, but the cookie is still there. `load` asks the API who it belongs to.
-- `return { … }` lists what components may use.
+</details>
 
 <Pattern name="Observer">
 Pages *watch* the store, and Vue tells them when something changes. The store does not know who is watching. **Use it when** several places must react to one change.

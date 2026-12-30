@@ -27,20 +27,6 @@ export async function getPages(): Promise<Page[]> {
     .sort((a, b) => a.number - b.number)
 }
 
-// Turns minutes into words, such as "20 to 30 minutes" or "1½ to 2 hours".
-export function inWords([from, to]: [number, number]) {
-  if (from >= 600) return `${Math.floor(from / 60)} to ${Math.floor(to / 60)} hours`
-  if (from < 60 && to <= 75) return `${from} to ${to} minutes`
-  const hours = (minutes: number) => {
-    const quarters = Math.round(minutes / 15)
-    return `${Math.floor(quarters / 4) || ''}${['', '¼', '½', '¾'][quarters % 4]}`
-  }
-  return `${hours(from)} to ${hours(to)} hours`
-}
-
-export const totalTime = (pages: Page[]) =>
-  pages.reduce<[number, number]>(([from, to], { data }) => [from + (data.minutes?.[0] ?? 0), to + (data.minutes?.[1] ?? 0)], [0, 0])
-
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 // `code` and **bold** in a short piece of text, such as a note on a box.

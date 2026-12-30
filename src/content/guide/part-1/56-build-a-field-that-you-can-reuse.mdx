@@ -1,7 +1,6 @@
 ---
 title: "Build a field that you can reuse"
 stage: 7
-minutes: [25, 35]
 goal: "a tested component for a labelled input, which every form can use."
 why: "every form needs a label and a box, joined correctly. Write it once."
 webstorm: true
@@ -15,9 +14,66 @@ You are still on the branch `feat/customer-app-sign-in`.
 
 **Why:** say what the component should do first: join the label to the box, pass on what is typed, and show a hint only when there is one.
 
-**1. Create it,** in a new folder, `src/components/__tests__`:
+**1. What would a form need from a field?** Start a group of tests for one label and one input. The component import will resolve when you create it below.
 
 <Box type create="customer-app/src/components/__tests__/BaseField.spec.ts" newFolder>
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import BaseField from '../BaseField.vue'
+
+describe('BaseField', () => {
+})
+```
+
+</Box>
+
+**2. Does the label point to this input?** Mount a field, type an address and check the label’s target and the value sent to the parent.
+
+<Box type open="customer-app/src/components/__tests__/BaseField.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('connects the label to the box and passes on what the user types', async () => {
+    const field = mount(BaseField, { props: { label: 'Email', modelValue: '' } })
+
+    await field.get('input').setValue('nadia@example.test')
+
+    expect(field.get('label').attributes('for')).toBe(field.get('input').attributes('id'))
+    expect(field.emitted('update:modelValue')).toEqual([['nadia@example.test']])
+  })
+```
+
+</Box>
+
+- `mount`, from Vue Test Utils, Vue's own library for testing components, draws the component without a browser.
+- `setValue` types into the box. `emitted('update:modelValue')` lists what the component sent to its parent.
+
+**3. What happens without help text?** Compare a field with a hint to one without. Only one should include a `small` element.
+
+<Box type open="customer-app/src/components/__tests__/BaseField.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('shows a hint only when there is one', () => {
+    const plain = mount(BaseField, { props: { label: 'Name', modelValue: '' } })
+    const helpful = mount(BaseField, {
+      props: { label: 'Password', modelValue: '' },
+      slots: { hint: 'At least 12 characters' },
+    })
+
+    expect(plain.find('small').exists()).toBe(false)
+    expect(helpful.get('small').text()).toBe('At least 12 characters')
+  })
+```
+
+</Box>
+
+`slots: { hint: … }` fills the component's `hint` slot, which you write below.
+
+<details>
+<summary><strong>Compare: the finished <code>BaseField.spec.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -49,9 +105,7 @@ describe('BaseField', () => {
 
 </Box>
 
-- `mount`, from Vue Test Utils, Vue's own library for testing components, draws the component without a browser.
-- `setValue` types into the box. `emitted('update:modelValue')` lists what the component sent to its parent.
-- `slots: { hint: … }` fills the component's `hint` slot, which you write below.
+</details>
 
 <ItShouldFail vue />
 
@@ -61,7 +115,7 @@ It fails, because there is no `BaseField.vue` yet.
 
 **What you build:** a component called `BaseField.vue`.
 
-**Why:** every form in the app will use it, so every label is joined to its box in the same way.
+**Why:** the email and password inputs need different IDs even when they appear on the same form. Let Vue generate one for each field.
 
 **1. Create it** in `src/components`:
 
@@ -99,6 +153,8 @@ const id = useId()
 - `$attrs` holds anything else that the parent wrote, such as `type="password"`. `inheritAttrs: false` puts them on the `<input>`, and not on the outer `<div>`.
 
 <ItShouldPass vue />
+
+**Check:** both field tests should pass. If the label test fails, compare the label’s `for` with the input’s `id`. They should use the same value from `useId()`.
 
 <Rider push="feat: add a reusable field" />
 

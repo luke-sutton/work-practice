@@ -1,7 +1,6 @@
 ---
 title: "Add sort and page links"
 stage: 3
-minutes: [40, 55]
 goal: "staff can click a column to sort by it, and move through the pages, without losing their filters."
 why: "the procedure and the C# can sort and page. The page needs links to ask for it."
 apps: ["staff"]
@@ -358,7 +357,9 @@ dotnet run
 
 </Box>
 
-**Try it:** open [http://localhost:5100](http://localhost:5100). Filter by a category, sort by priority, then move to page 2. The filter and the order should both stay.
+**Try it:** open [http://localhost:5100](http://localhost:5100). Choose **Billing**, sort by priority and move to page 2.
+
+**Check:** Billing should still be selected. The address should keep the category and sort order as the page number changes.
 
 <FinishTheBranch step={24} branch="feat/sort-and-page" message="feat: sort and page tickets" description="Closes #2" />
 

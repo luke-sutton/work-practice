@@ -1,7 +1,6 @@
 ---
 title: "Store reset links safely"
 stage: 7
-minutes: [30, 45]
 goal: "a table and two stored procedures that create and use password reset links."
 why: "both ends of the app work, so you can build one feature through every layer, as in most tasks at work. The database comes first."
 ---
@@ -103,9 +102,77 @@ end
 
 **Why:** a link must work once, and only before it expires.
 
-**1. Create it.** In one transaction, it deletes the link, and keeps what was in it. Then it changes the password, but only if the link had not expired. It returns whether the password changed:
+**1. What information will you need after removing a link?** Set up a temporary table for the user ID and expiry. Finish the procedure before running `make migrate`.
 
 <Box type create="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql">
+
+```sql
+create or alter procedure dbo.PasswordReset_Use
+    @TokenHash    binary(32),
+    @PasswordHash nvarchar(100)
+as
+begin
+    set nocount on;
+    set xact_abort on;
+
+    declare @Used table (UserId int not null, ExpiresAt datetime2(0) not null);
+end
+```
+
+</Box>
+
+`declare @Used table` is a **table variable**, a small temporary table.
+
+**2. Which request gets to use the link?** Start a transaction. The delete captures the details of the row it removed. A second request for the same link has no row to capture.
+
+<Box type open="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql" note="add above the final `end`">
+
+```sql
+    begin transaction;
+
+    delete from dbo.PasswordResets
+    output deleted.UserId, deleted.ExpiresAt into @Used
+    where TokenHash = @TokenHash;
+```
+
+</Box>
+
+`delete … output deleted.… into` removes the row and tells you what was in it, in one step. If two requests use the same link at once, only one works.
+
+**3. Whose password may change?** Join to the captured user and check the expiry before updating.
+
+<Box type open="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql" note="add above the final `end`">
+
+```sql
+    update u
+    set PasswordHash = @PasswordHash
+    from dbo.Users u
+    join @Used used on used.UserId = u.UserId
+    where used.ExpiresAt > sysutcdatetime();
+```
+
+</Box>
+
+The `update` changes the password only if the link has not expired. An expired link is still deleted.
+
+**4. What does the caller need to know?** Save the row count immediately after the update. Commit the transaction and return a yes or no answer.
+
+<Box type open="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql" note="add above the final `end`">
+
+```sql
+    declare @Changed int = @@rowcount;
+
+    commit transaction;
+
+    select cast(@Changed as bit) as WasChanged;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>PasswordReset_Use.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```sql
 create or alter procedure dbo.PasswordReset_Use
@@ -140,11 +207,7 @@ end
 
 </Box>
 
-**What this code does, line by line**
-
-- `declare @Used table` is a **table variable**, a small temporary table.
-- `delete … output deleted.… into` removes the row and tells you what was in it, in one step. If two requests use the same link at once, only one works.
-- The `update` changes the password only if the link has not expired. An expired link is still deleted.
+</details>
 
 ### Keep the sample data working
 
@@ -171,6 +234,8 @@ make migrate
 ```
 
 </Box>
+
+**Check:** refresh `SupportDesk` in Rider. Look for the `PasswordResets` table and the two procedures `PasswordReset_Create` and `PasswordReset_Use`. The table should be empty at this point.
 
 <ItShouldPass />
 

@@ -1,10 +1,8 @@
 ---
 title: "Check that the apps are healthy"
 stage: 8
-minutes: [30, 40]
 goal: "each app has a `/health` address that says whether it can reach the database."
 why: "a monitoring tool needs one address to call, to find out whether the app works."
-claude: true
 apps: ["api", "customer"]
 ---
 
@@ -238,7 +236,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 ## The first time
 1. `make up` starts Docker and SQL Server
-2. `make db-reset` creates the database, brings it up to date and adds sample data
+2. `make db-reset` deletes any existing local SupportDesk data, creates the database, brings it up to date and adds sample data
 3. In `customer-app`, run `npm install`
 
 ## Tests
@@ -257,7 +255,7 @@ Every password is `password1234`.
 
 </Box>
 
-**Follow it yourself,** from the top, to check that nothing is missing.
+**Check the README.** Compare its commands with the targets in your `Makefile`. If you already have the sample database, skip the first-time setup because it deletes your local data. Start the apps in **Break it on purpose** below.
 
 <details>
 <summary><strong>Compare: the finished <code>SupportDesk.Staff/Program.cs</code></strong></summary>
@@ -347,7 +345,19 @@ npm run dev
 
 </Box>
 
-Then, in another terminal, stop the database:
+<SampleAccounts customer />
+
+Open the customer app and sign out if you are still signed in. In a separate terminal, check the API while the database is running. Expect `200` and `Healthy`.
+
+<Box run in="support-desk">
+
+```bash
+curl -i http://localhost:5200/health
+```
+
+</Box>
+
+Stop the database and repeat the check.
 
 <Box run in="support-desk">
 
@@ -364,9 +374,12 @@ After a short wait you see `503` and `Unhealthy`. Try to sign in at [http://loca
 
 ```bash
 make up
+curl -i http://localhost:5200/health
 ```
 
 </Box>
+
+**Check:** the status is `200` again, the body says `Healthy` and Alex can sign in. If the health check still fails, look at the API terminal and check that SQL Server is running.
 
 <FinishTheBranch step={67} branch="feat/observability" message="feat: add logging and health checks" description="Adds structured logs, and a health check for each app" />
 

@@ -23,7 +23,7 @@ Check each point against the official documentation, and not from memory.
 - **A better built-in way:** can a new feature replace code that the reader writes by hand, without hiding something worth learning?
 - **Workarounds:** are the ones in `DECISIONS.md` still needed?
 - **Clarity:** has wordiness crept back in? Is anything explained twice, or before it is needed?
-- **External links, and the time estimates.**
+- **External links and places to pause.**
 - **This site:** can Astro and the other packages be updated safely?
 - **The owner's notes:** ask whether their work has changed its versions or tools, and what confused them.
 

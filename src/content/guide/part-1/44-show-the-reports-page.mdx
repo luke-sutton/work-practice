@@ -1,7 +1,6 @@
 ---
 title: "Show the reports page"
 stage: 5
-minutes: [30, 45]
 goal: "managers can see both reports, for the dates that they choose."
 why: "the reports work and are tested. Managers need a page."
 apps: ["staff"]
@@ -240,7 +239,11 @@ dotnet run
 
 </Box>
 
+<SampleAccounts staff />
+
 Open [http://localhost:5100](http://localhost:5100), and sign in as `maya@supportdesk.test`, who is a manager. The password is `password1234`.
+
+**Check:** open **Reports**. You should see **Tickets by category** and **Tickets by month**. Use a date range that covers the sample data and compare the totals with step 43.
 
 <FinishTheBranch step={44} branch="feat/reports" message="feat: add reports for managers" description="Closes #5" />
 

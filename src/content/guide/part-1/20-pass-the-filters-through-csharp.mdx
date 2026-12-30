@@ -1,18 +1,33 @@
 ---
 title: "Pass the filters through C#"
 stage: 3
-minutes: [30, 45]
 goal: "`TicketRepository.SearchAsync` takes a filter, and passes it to the procedure."
 why: "the procedure can filter now, but nothing in C# can ask it to."
 ---
 
 You are still on the branch `feat/search-and-filter`.
 
+Follow one filter from the address to the database. Where does the text from the browser become a SQL parameter?
+
+<Box read>
+
+```text
+/Tickets?status=Waiting
+    ↓
+TicketsController.Index          binds the address to a TicketFilter
+    ↓
+TicketRepository.SearchAsync     passes the status to Dapper
+    ↓
+dbo.Ticket_Search                receives @Status = Waiting
+```
+
+</Box>
+
 ### Write the tests
 
 **What you build:** a test class called `TicketFilterTests`, with three tests that call the repository directly.
 
-**Why:** the tests say what "correct" means before you write the code. Calling the repository is quicker than asking for a whole page.
+**Why:** calling the repository lets you check the SQL parameters before there is a form to send them.
 
 **1. Create the test class:**
 
@@ -144,6 +159,8 @@ public sealed record TicketFilter
 <Pattern name="Parameter object">
 `SearchAsync` takes one `TicketFilter`, and not four values. A fifth filter then changes no callers. **Use it when** the same values travel together.
 </Pattern>
+
+**Check:** `TicketFilter` should now resolve in the tests. The calls to `SearchAsync` still have an extra argument.
 
 ### Pass the filter to the procedure
 

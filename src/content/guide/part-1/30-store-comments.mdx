@@ -1,7 +1,7 @@
 ---
 title: "Store comments"
 stage: 5
-minutes: [30, 45]
+intro: "Staff can sign in and find a ticket. Now they’ll open it, reply, leave private notes and make changes safely. You’ll calculate response deadlines and give managers category controls and reports."
 goal: "a table for replies and private notes, and procedures that read and add them."
 why: "staff can find a ticket, and the app knows who they are. Next, they need to answer it."
 ---
@@ -243,6 +243,8 @@ go
 
 **3. Rebuild the database, and try the procedure:**
 
+> **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
+
 <Box run in="support-desk">
 
 ```bash
@@ -260,7 +262,7 @@ exec dbo.Ticket_GetById @TicketId = @Id;
 
 </Box>
 
-You see two results: one ticket, and its comments.
+**Check:** Rider should show two results. The first has one ticket. The second contains its comments. If the second result is missing, check that you saved the procedure and rebuilt the database.
 
 <ItShouldPass />
 

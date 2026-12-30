@@ -1,7 +1,6 @@
 ---
 title: "Set up sign-in in the API"
 stage: 6
-minutes: [20, 30]
 goal: "the API has a sign-in cookie that answers with status codes, and limits sign-in attempts."
 why: "everything that a customer sees is private, so the API must know who is asking."
 apps: ["api"]
@@ -116,6 +115,8 @@ public static class CustomerSignInExtensions
 <Principle name="The rule of three">
 this rate limit is nearly the same as the staff app's. That is fine for two copies. When something appears a *third* time, look for a way to share it.
 </Principle>
+
+**Check:** compare the cookie name in `CustomerSignInExtensions` with the staff cookie. They must differ because both apps run on `localhost`. This lets you sign in as Sam and Alex in the same browser later.
 
 ### Set up the API
 

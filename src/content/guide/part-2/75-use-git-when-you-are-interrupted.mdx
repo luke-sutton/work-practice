@@ -1,7 +1,6 @@
 ---
 title: "Use Git when you are interrupted"
 description: "Urgent fixes, merge conflicts and undoing mistakes"
-minutes: [50, 75]
 ---
 
 [Section 68](/part-2/68-how-to-practise/#switching-between-tasks-without-worry) shows how to pause a task and pick it up again. This one covers the moments when Git itself gets in the way. **Nearly everything can be undone if it was committed,** so when you are nervous, commit first.
@@ -21,7 +20,7 @@ Look at three places in Rider before you do anything else, whenever you feel los
 | | In Rider | Good when |
 |---|---|---|
 | **A `wip:` commit** | Commit everything, with a message such as `wip: next, …` | Nearly always. It has a name, it stays on its branch, and you can push it. |
-| **A shelf** | In the **Commit** window, right-click the changes and choose **Shelve Changes**. Later, open the **Shelf** tab, right-click and choose **Unshelve**. | You will be back in a few minutes |
+| **A shelf** | In the **Commit** window, right-click the changes and choose **Shelve Changes**. Later, open the **Shelf** tab, right-click and choose **Unshelve**. | You want to put the changes aside briefly |
 | **A worktree** | In the terminal, `git worktree add ../support-desk-fix main` | You need both open at once, for example while a long test runs. It is a second folder, with its own branch. Remove it afterwards with `git worktree remove`. |
 
 A shelf is easy to forget, because no branch shows it. It is also only on your own Mac. Git has something similar, called a **stash**, and you may hear colleagues use that word.
@@ -90,8 +89,6 @@ These tasks use a pretend `main`, called `practice/main`, so your real one is ne
 
 ### Git 1. Drop everything
 
-<Time minutes={[10, 15]} />
-
 You are in the middle of a feature when something urgent comes in.
 
 **Set it up.** Create this branch from the `step-67` tag:
@@ -111,7 +108,7 @@ Now be in the middle of something. In `SupportDesk.Staff/wwwroot/css/site.css`, 
 - The fix is on `practice/main`, without any of your unfinished work.
 - You are back on `practice/feature`. Your unfinished line and your new file are still there, and so is the fix.
 
-**Try it with the notes above before you open the solution.** Set a timer if you like, but only to see that it takes a few minutes and not an hour.
+**Try it with the notes above before you open the solution.**
 
 <details>
 <summary><strong>Show the solution</strong></summary>
@@ -139,8 +136,6 @@ Look at the **Log** tab. You can see where the fix left, and where it came back.
 Clean up when you are done. Check out `main`, and delete `practice/main`, `practice/feature` and `practice/fix`.
 
 ### Git 2. Two people, one line
-
-<Time minutes={[10, 15]} />
 
 **Set it up** by being both people. First, be your colleague. Create the first branch from the `step-67` tag, and the second one from the first:
 
@@ -191,8 +186,6 @@ Do it a second time, and choose **Git**, **Abort Merge** when the conflict appea
 Clean up when you are done. Check out `main`, and delete `practice/main`, `practice/colleague` and `practice/mine`.
 
 ### Git 3. Four small mistakes
-
-<Time minutes={[10, 15]} />
 
 Make each mistake on purpose, then put it right using the table. **Do them in this order, on the same branch.** Create it from the `step-67` tag:
 

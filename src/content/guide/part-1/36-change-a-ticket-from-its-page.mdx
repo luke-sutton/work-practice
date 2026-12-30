@@ -1,7 +1,6 @@
 ---
 title: "Change a ticket from its page"
 stage: 5
-minutes: [45, 60]
 goal: "staff can change the status, priority and owner from the ticket page, and are told when somebody else got there first."
 why: "the rules work and are tested. Staff need a form to use them."
 apps: ["staff"]
@@ -446,6 +445,8 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </details>
 
+> **Good place to pause.** The controller can receive changes. The test still needs the form that sends them. Resume at **Add the form to the page**.
+
 ### Add the form to the page
 
 **What you build:** a form for the status, the priority and the owner, and a place for the message.
@@ -608,7 +609,11 @@ dotnet run
 
 </Box>
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Open the same ticket in two browser tabs. Change the status in the first, then the priority in the second. The second tells you what happened.
+<SampleAccounts staff />
+
+**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Open the same ticket in two browser tabs. Change the status in the first tab and save. Without reloading the second tab, change the priority there and save again.
+
+**Check:** the second tab should say “Somebody else changed this ticket”. Reload the first tab. Its status change should still be there.
 
 <FinishTheBranch step={36} branch="feat/change-ticket" message="feat: change tickets with a history" description="Part of #4" />
 

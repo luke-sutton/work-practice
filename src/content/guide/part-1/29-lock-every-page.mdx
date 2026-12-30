@@ -1,7 +1,6 @@
 ---
 title: "Lock every page"
 stage: 4
-minutes: [30, 45]
 goal: "only staff who have signed in can use the staff app."
 why: "anyone can still open the ticket list. A page that you forget to protect should be locked, and not open."
 claude: true
@@ -362,7 +361,11 @@ dotnet run
 
 </Box>
 
+<SampleAccounts staff />
+
 **Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test` with the password `password1234`.
+
+**Check:** Sam’s name appears in the header. Sign out and open `/Tickets` directly. You should be sent back to the sign-in page.
 
 <FinishTheBranch step={29} branch="feat/staff-sign-in" message="feat: add staff sign-in" description="Closes #3" alreadyCommitted />
 

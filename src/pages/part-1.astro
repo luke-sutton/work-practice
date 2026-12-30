@@ -1,6 +1,6 @@
 ---
 import Site from '../layouts/Site.astro'
-import { getPages, inWords, stages, totalTime } from '../lib/guide'
+import { getPages, stages } from '../lib/guide'
 
 const steps = (await getPages()).filter((page) => page.part === 'part-1')
 ---
@@ -8,8 +8,7 @@ const steps = (await getPages()).filter((page) => page.part === 'part-1')
 <Site title="Part 1: Build" part="part-1">
   <article class="page">
     <h2>Part 1: Build the project</h2>
-    <p>Work through these in order. Each step ends with something that works, so each one is a good place to stop.</p>
-    <p>Allow <b>{inWords(totalTime(steps))}</b> in all. <a href="/#how-long-it-takes">How long it takes</a> says what that includes.</p>
+    <p>Work through these in order. Open the first step of a stage for a recap. Each step ends with something that works, so you can stop there and pick up at the next one.</p>
     <div class="meter"><i></i></div>
     <p class="count" data-steps={steps.length}>{steps.length} steps</p>
     <div class="cards">
@@ -17,8 +16,8 @@ const steps = (await getPages()).filter((page) => page.part === 'part-1')
         const inStage = steps.filter((step) => step.data.stage === i + 1)
         return (
           <div>
-            <strong>{name}</strong><small class="time">About {inWords(totalTime(inStage))}</small>
-            <ol>{inStage.map((step) => <li><a href={step.url} data-step={step.number}><b>{step.number}</b>{step.data.title}<small class="time">{inWords(step.data.minutes!)}</small></a></li>)}</ol>
+            <strong>{name}</strong>
+            <ol>{inStage.map((step) => <li><a href={step.url} data-step={step.number}><b>{step.number}</b>{step.data.title}</a></li>)}</ol>
           </div>
         )
       })}

@@ -1,7 +1,6 @@
 ---
 title: "Add the reset pages"
 stage: 7
-minutes: [35, 50]
 goal: "a customer who has forgotten their password can choose a new one, using a link sent by email."
 why: "the API can reset a password. Customers need pages to ask for a link and to use it."
 webstorm: true
@@ -11,15 +10,123 @@ apps: ["api", "customer"]
 
 You are still on the branch `feat/reset-password`.
 
+Follow the two visits separately. The first ends with an email. The second begins when the customer opens the link.
+
+<Box read>
+
+```text
+ForgotPasswordView     sends the email address
+    ↓
+POST /api/auth/forgot-password
+    ↓
+Local email file       contains the link
+    ↓
+ResetPasswordView      reads the part after #
+    ↓
+POST /api/auth/reset-password
+    ↓
+Sign-in page           accepts the new password
+```
+
+</Box>
+
 ### Write the test for the reset page
 
 **What you build:** a test file for a view called `ResetPasswordView`.
 
-**Why:** the test says what the page must do.
+**Why:** someone may open a valid link, an expired link or an address with no token. Each case needs a different response from the page.
 
-**1. Create it:**
+**1. How can a test open a link without a real router?** Give the route a changeable `hash`. The helper fills in the password only when the page shows a form.
 
 <Box type create="customer-app/src/views/__tests__/ResetPasswordView.spec.ts">
+
+```ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { api, ApiError } from '@/api/client'
+import ResetPasswordView from '../ResetPasswordView.vue'
+
+const route = { hash: '' }
+vi.mock('vue-router', () => ({ useRoute: () => route }))
+
+async function submitWith(hash: string) {
+  route.hash = hash
+  const page = mount(ResetPasswordView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+  if (page.find('form').exists()) {
+    await page.get('input').setValue('a much better password')
+    await page.get('form').trigger('submit')
+    await flushPromises()
+  }
+  return page
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('ResetPasswordView', () => {
+})
+```
+
+</Box>
+
+`vi.mock('vue-router', …)` replaces the router, so each test can choose the address.
+
+**2. Which part of the link goes to the API?** Use a sample fragment and check that the request leaves out the leading `#`. Check the success message too.
+
+<Box type open="customer-app/src/views/__tests__/ResetPasswordView.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('sends the token from the address with the new password', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+
+    const page = await submitWith('#ABC123')
+
+    expect(post).toHaveBeenCalledWith('/api/auth/reset-password', {
+      token: 'ABC123',
+      password: 'a much better password',
+    })
+    expect(page.text()).toContain('Your password has been changed.')
+  })
+```
+
+</Box>
+
+**3. What should someone with an expired link see?** Make the request fail and look for the API’s message in the alert.
+
+<Box type open="customer-app/src/views/__tests__/ResetPasswordView.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('shows why an expired link failed', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(400, 'This link has expired.'))
+
+    const page = await submitWith('#ABC123')
+
+    expect(page.get('[role=alert]').text()).toBe('This link has expired.')
+  })
+```
+
+</Box>
+
+**4. What if the address has no token?** Check for a way to request another link and make sure the password form is absent.
+
+<Box type open="customer-app/src/views/__tests__/ResetPasswordView.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('offers a new link when there is no token', async () => {
+    const page = await submitWith('')
+
+    expect(page.find('form').exists()).toBe(false)
+    expect(page.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'forgot-password' })
+  })
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>ResetPasswordView.spec.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -77,7 +184,7 @@ describe('ResetPasswordView', () => {
 
 </Box>
 
-- `vi.mock('vue-router', …)` replaces the router, so each test can choose the address.
+</details>
 
 <ItShouldFail vue />
 
@@ -87,7 +194,7 @@ It fails, because there is no `ResetPasswordView` yet.
 
 **What you build:** two pages: one that asks for a link, and one that uses it.
 
-**Why:** the test is waiting for the second page, and a customer needs the first to get a link.
+**Why:** a customer who has forgotten their password must be able to reach both pages while signed out.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -269,7 +376,16 @@ npm run dev
 
 </Box>
 
-**Try it:** open [http://localhost:5173](http://localhost:5173), choose **Forgotten your password?**, and ask for a link for `alex@example.test`. Open the new file in `SupportDesk.Api/sent-emails`, follow the link, and choose a password. `make db-reset` changes it back. The new folder should *not* appear in the **Commit** window.
+<SampleAccounts customer />
+
+**Try the complete reset.**
+
+1. Open [http://localhost:5173](http://localhost:5173). Sign out if you are still signed in.
+2. Choose **Forgotten your password?** and ask for a link for `alex@example.test`.
+3. Open the new file in `SupportDesk.Api/sent-emails`. Follow the link and choose a new practice password.
+4. Sign in as Alex with the new password.
+
+**Check:** you should see Alex’s tickets. In Rider, check that `sent-emails` is absent from the **Commit** window. The database reset at the end of step 65 will restore the original sample password and remove local changes.
 
 ### Get a second opinion
 

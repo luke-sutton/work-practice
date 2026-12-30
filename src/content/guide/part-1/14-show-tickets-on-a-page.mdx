@@ -1,7 +1,6 @@
 ---
 title: "Show tickets on a page"
 stage: 2
-minutes: [50, 70]
 goal: "a page in the staff app that lists the newest tickets, with tests that check it."
 why: "the repository from step 12 already returns the tickets. This step carries them to a page that people can see."
 ---
@@ -24,9 +23,7 @@ When it is finished, this is what happens when a browser asks for `/Tickets`:
 
 ### Remove the template's sample pages
 
-**What you build:** nothing. You delete what the template added.
-
-**Why:** the samples would get in the way, and they use Bootstrap, which this project does not. You will write ordinary CSS in step 15.
+The samples would get in the way, and they use Bootstrap, which this project does not. You will write ordinary CSS in step 15.
 
 **1. Delete the sample controller, model and pages.** `rm` does not use the Bin, so check the names first:
 
@@ -314,6 +311,8 @@ dotnet test
 </Box>
 
 The tests do not compile, because the staff app no longer builds: its views still use the sample classes that you deleted. That counts as failing. The rest of this step makes them pass.
+
+> **Good place to pause.** You have the tests and their web server. The build still needs the controller and views. Save your files, then resume at **Answer the request for the page** after starting SQL Server.
 
 ### Answer the request for the page
 

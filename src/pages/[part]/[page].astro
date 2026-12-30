@@ -4,7 +4,6 @@ import { render } from 'astro:content'
 import { components } from '../../components'
 import BeforeYouStart from '../../components/BeforeYouStart.astro'
 import FilesInThisStep from '../../components/FilesInThisStep.astro'
-import Time from '../../components/Time.astro'
 import WhenYouFinish from '../../components/WhenYouFinish.astro'
 import Site from '../../layouts/Site.astro'
 import { getPages, inline, parts, stages } from '../../lib/guide'
@@ -18,6 +17,10 @@ export async function getStaticPaths() {
       params: { part, page: name },
       props: {
         page,
+        stageSteps: page.data.intro
+          ? pages.filter((other) => other.part === page.part && other.data.stage === page.data.stage)
+            .map(({ number, url, data }) => ({ number, url, title: data.title }))
+          : [],
         steps: pages.filter((other) => other.part === 'part-1').length,
         // The first and last page of a part lead to the overview of a part.
         back: last?.part === page.part ? { url: last.url, title: `${last.number}. ${last.data.title}` } : { url: `/${part}/`, title: parts[page.part].name },
@@ -27,7 +30,7 @@ export async function getStaticPaths() {
   })
 }
 
-const { page, steps, back, next } = Astro.props
+const { page, steps, stageSteps, back, next } = Astro.props
 const { data, number, part } = page
 const { Content } = await render(page)
 const isStep = part === 'part-1'
@@ -39,10 +42,19 @@ const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
   <article class="page">
     <p class="crumb"><b>{parts[part].name}</b> {about}</p>
     <h2><span class="n">{number}</span>{data.title}</h2>
-    {data.minutes && <Time minutes={data.minutes} />}
     {isStep && (
       <Fragment>
-        {data.intro && <p set:html={inline(data.intro)} />}
+        {data.intro && (
+          <section>
+            <p><strong>Stage {data.stage}</strong> · <Fragment set:html={inline(data.intro)} /></p>
+            <details>
+              <summary><strong>Steps {number} to {stageSteps.at(-1)?.number} in this stage</strong></summary>
+              <ol start={number}>
+                {stageSteps.map((step) => <li>{step.number === number ? <strong>{step.title}</strong> : <a href={step.url}>{step.title}</a>}</li>)}
+              </ol>
+            </details>
+          </section>
+        )}
         <p><strong>Goal:</strong> <Fragment set:html={inline(data.goal)} /></p>
         <p><strong>Why now:</strong> <Fragment set:html={inline(data.why)} /></p>
         <FilesInThisStep text={page.body} leaveOutOfGit={data.leaveOutOfGit} />

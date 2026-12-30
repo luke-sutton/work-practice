@@ -1,7 +1,6 @@
 ---
 title: "Store when a ticket is due"
 stage: 5
-minutes: [40, 55]
 goal: "every ticket stores when it is due, and when staff first answered it."
 why: "the rules can work out a time. The database must keep it, so that pages can sort and filter by it."
 ---
@@ -191,6 +190,8 @@ go
 
 **4. Rebuild the database:**
 
+> **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
+
 <Box run in="support-desk">
 
 ```bash
@@ -200,6 +201,8 @@ make db-reset
 </Box>
 
 <ItShouldPass />
+
+> **Good place to pause.** The local data now has due times and the tests should pass. You can skip the database reset when you return. Resume at **Record the first answer**.
 
 ### Record the first answer
 

@@ -1,7 +1,7 @@
 ---
 title: "Create the Vue app"
 stage: 7
-minutes: [20, 30]
+intro: "The API can identify a customer and return their tickets. You’ll build a Vue app that uses it to sign in, raise a ticket, follow the conversation and reset a forgotten password."
 goal: "an empty Vue app for customers, running in your browser."
 why: "customers get an app of their own, which runs in the browser and calls the API."
 leaveOutOfGit: "`node_modules`, which `npm install` creates. It is already ignored."
@@ -67,7 +67,7 @@ rm -r src/__tests__
 - `npm install` downloads the packages listed in `package.json` into a folder called `node_modules`.
 - The `rm` lines delete the samples.
 
-You can ignore a note about vulnerabilities, or about paying for packages.
+A funding notice is informational. Review any package warnings separately.
 
 Git already leaves out `node_modules`. **Do commit `package-lock.json`.** It records the exact version of every package.
 
@@ -85,7 +85,9 @@ npm run dev
 
 </Box>
 
-Open [http://localhost:5173](http://localhost:5173). You should see "You did it!". Leave it running, because the page updates when you save a file.
+Open [http://localhost:5173](http://localhost:5173). You should see "You did it!". Leave it open for this check. Use a separate terminal for the .NET tests below, then stop Vue at the end of this step.
+
+**Check:** in Rider, the new files should appear under `customer-app` in the existing repository. Check that `package-lock.json` is listed and `node_modules` is absent.
 
 ### How a Vue app is put together
 

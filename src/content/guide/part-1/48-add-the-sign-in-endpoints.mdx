@@ -1,7 +1,6 @@
 ---
 title: "Add the sign-in endpoints"
 stage: 6
-minutes: [35, 45]
 goal: "customers can register, sign in and sign out through the API."
 why: "the cookie is ready. Customers now need addresses to register, sign in and sign out."
 apps: ["api"]
@@ -15,9 +14,181 @@ You are still on the branch `feat/customer-sign-in`.
 
 **Why:** the tests call the API over HTTP, as the Vue app will, and check the status codes.
 
-**1. Create the test class:**
+**1. Start with a customer and a test client.** Create the class. The fixture will supply the API, and all the tests can use the same sample password.
 
 <Box type create="SupportDesk.Tests/CustomerAccountTests.cs">
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+
+namespace SupportDesk.Tests;
+
+public sealed class CustomerAccountTests(SupportDeskFixture fixture)
+{
+    private const string Password = "correct horse battery";
+}
+```
+
+</Box>
+
+**2. How do you know registration signed someone in?** Use the same client for both requests. It keeps the cookie, so `/me` should recognise Nadia without another sign-in.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task Registering_signs_the_customer_in()
+    {
+        var client = fixture.Api.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/register",
+            new { email = NewEmail(), displayName = "Nadia", password = Password });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Nadia", await client.GetStringAsync("/api/auth/me"));
+    }
+```
+
+</Box>
+
+`PostAsJsonAsync` sends an object as JSON. `new { email = …, … }` gives the names that the API expects.
+
+**Check:** `fixture.Api` and `NewEmail` are still missing. You will add the address helper here and the API to the fixture in the next section.
+
+**3. Check the cookie itself.** Look at the `Set-Cookie` header on the registration response. Both cookie settings from step 47 should be there.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task The_cookie_cannot_be_read_by_scripts_or_sent_by_other_sites()
+    {
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register",
+            new { email = NewEmail(), displayName = "Nadia", password = Password });
+
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        Assert.Contains("httponly", cookie);
+        Assert.Contains("samesite=strict", cookie);
+    }
+```
+
+</Box>
+
+**4. What should a new browser see?** A fresh client has no cookie. Use the answer you saw with `curl` in step 47.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task Without_a_session_the_answer_is_401()
+    {
+        var response = await fixture.Api.CreateClient().GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+```
+
+</Box>
+
+**5. Does signing out really end the session?** Register, sign out and ask for the name again. Reuse the client so the final request tests the effect of signing out.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task Signing_out_ends_the_session()
+    {
+        var client = fixture.Api.CreateClient();
+        await client.PostAsJsonAsync("/api/auth/register", new { email = NewEmail(), displayName = "Nadia", password = Password });
+
+        await client.PostAsync("/api/auth/logout", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+    }
+```
+
+</Box>
+
+**6. Which details can a customer correct?** Use one row per validation rule. Keep the other fields valid so you know which field caused the error.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Theory]
+    [InlineData("not an email", "Nadia", Password, "Enter a valid email address.")]
+    [InlineData("nadia@example.test", "", Password, "Enter your name.")]
+    [InlineData("nadia@example.test", "Nadia", "short", "Use at least 12 characters.")]
+    public async Task Bad_details_are_refused_with_a_reason(string email, string displayName, string password, string reason)
+    {
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, displayName, password });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(reason, await response.Content.ReadAsStringAsync());
+    }
+```
+
+</Box>
+
+**7. Can two people register the same address?** Send the same details twice, using a fresh client the second time.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task An_email_can_only_be_used_once()
+    {
+        var details = new { email = NewEmail(), displayName = "Nadia", password = Password };
+        await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);
+
+        var second = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);
+
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+    }
+```
+
+</Box>
+
+**8. What should a failed sign-in reveal?** Try three different reasons for refusing access. The customer should see the same status for each.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task Wrong_passwords_unknown_emails_and_staff_all_look_the_same()
+    {
+        var customer = NewEmail();
+        var staff = NewEmail();
+        await fixture.AddUserAsync("Customer", "Customer", customer, Password);
+        await fixture.AddUserAsync("Staff", "Agent", staff, Password);
+
+        foreach (var (email, password) in new[] { (customer, "wrong password"), (NewEmail(), Password), (staff, Password) })
+        {
+            var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password });
+
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+    }
+```
+
+</Box>
+
+**9. Give each test a unique address.** Put the helper at the bottom of the class. Only the duplicate registration test deliberately reuses its address.
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    private static string NewEmail() => $"{Guid.NewGuid():N}@example.test";
+```
+
+</Box>
+
+**Check:** `NewEmail` should now resolve everywhere. The missing `Api` property is next.
+
+<details>
+<summary><strong>Compare: the finished <code>CustomerAccountTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using System.Net;
@@ -116,12 +287,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**What this code does**
-
-- `PostAsJsonAsync` sends an object as JSON. `new { email = …, … }` gives the names that the API expects.
-- One test reads the cookie, and checks that scripts and other websites cannot use it.
-- The `[Theory]` checks each reason for refusing a registration.
-- The last checks that every kind of failed sign-in gets the same answer.
+</details>
 
 ### Start the API inside the tests
 
@@ -457,6 +623,8 @@ dotnet test
 </Box>
 
 **Check:** every new test passes except `Signing_out_ends_the_session`, because there is no `/logout` yet.
+
+> **Good place to pause.** Registration works and only `Signing_out_ends_the_session` should still fail. Save the endpoint file and `Program.cs`. Resume at **Sign in and out**.
 
 ### Sign in and out
 

@@ -1,11 +1,9 @@
 ---
 title: "Write the API client"
 stage: 7
-minutes: [35, 50]
 goal: "one tested file that every page uses to call the API."
 why: "every page will call the API. Setup problems are easiest to find while each side is only a few lines long."
 webstorm: true
-apps: ["customer"]
 ---
 
 You are still on the branch `feat/customer-app`.
@@ -34,9 +32,106 @@ Any visitor can read a value that starts with `VITE_`, so never put a password o
 
 **Why:** only this file calls `fetch`. Every other file asks it.
 
-**1. Create it,** in a new folder, `src/api`. Every call goes through one function, `request`. It sends the request with the cookie. If the answer is a failure, it throws an `ApiError` with a sentence that a person can read. Otherwise it returns the JSON:
+**1. Which information must survive a failed request?** Create the file with the base address and an error type. A page can use the status to decide what to do and the message to explain it.
 
 <Box type create="customer-app/src/api/client.ts" newFolder>
+
+```ts
+const baseUrl = import.meta.env.VITE_API_URL
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+```
+
+</Box>
+
+- `import.meta.env.VITE_API_URL` reads the address from `.env.development`.
+- `class ApiError extends Error` is an error that also carries the status code.
+
+**2. What does every request have in common?** Send the cookie and add JSON headers only when there is a body. Check the status before reading any JSON. The missing `reasonFor` function comes next.
+
+<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
+
+```ts
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    credentials: 'include',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))
+  return response.status === 204 ? (undefined as T) : await response.json()
+}
+```
+
+</Box>
+
+- `credentials: 'include'` sends the session cookie. Browsers leave it out between different addresses, unless you ask.
+- `fetch` does **not** fail when the server answers 400 or 500. You must check `response.ok` yourself.
+
+**3. How do you explain an HTTP error?** Start with the field errors you saw in step 48. Give common statuses a specific message and use a general one for the rest.
+
+<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
+
+```ts
+async function reasonFor(response: Response): Promise<string> {
+  if (response.status === 400) {
+    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))
+    const first = Object.values(problem.errors ?? {})[0]?.[0]
+    if (first) return first
+  }
+  if (response.status === 401) return 'Please sign in.'
+  if (response.status === 404) return 'We could not find that.'
+  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'
+  return 'Something went wrong. Please try again.'
+}
+```
+
+</Box>
+
+`Record<string, string[]>` is an object whose keys are strings and whose values are lists of strings, like a `Dictionary<string, string[]>` in C#.
+
+**Check:** `reasonFor` now resolves inside `request`. Follow a 204 through the code. It should skip `response.json()`.
+
+**4. What if there is no HTTP response?** A connection failure never reaches `reasonFor`. Give the view one function to use for both kinds of error.
+
+<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
+
+```ts
+export function messageFrom(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'
+}
+```
+
+</Box>
+
+**5. Which operations do pages need?** Expose `get` and `post`. A call that returns no data, such as signing out, uses the default `void`.
+
+<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
+
+```ts
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
+}
+```
+
+</Box>
+
+`<T>` is a generic, as in C#. `await api.get<Customer>(…)` gives you a `Customer`.
+
+<details>
+<summary><strong>Compare: the finished <code>client.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 const baseUrl = import.meta.env.VITE_API_URL
@@ -86,15 +181,7 @@ export const api = {
 
 </Box>
 
-**What this code does, line by line**
-
-- `import.meta.env.VITE_API_URL` reads the address from `.env.development`.
-- `class ApiError extends Error` is an error that also carries the status code.
-- `credentials: 'include'` sends the session cookie. Browsers leave it out between different addresses, unless you ask.
-- `fetch` does **not** fail when the server answers 400 or 500. You must check `response.ok` yourself.
-- `reasonFor` turns a status code into a sentence. For a 400, it uses the API's own reason.
-- `Record<string, string[]>` is an object whose keys are strings and whose values are lists of strings, like a `Dictionary<string, string[]>` in C#.
-- `<T>` is a generic, as in C#. `api.get<Customer>(…)` returns a `Customer`.
+</details>
 
 <Pattern name="Facade">
 `api.get` and `api.post` hide cookies, JSON and errors behind two simple methods. **Use it when** something complicated is used in many places, always in the same way.
@@ -108,9 +195,97 @@ export const api = {
 
 **Why:** every page depends on this file, so test it now.
 
-**1. Create it,** in a new folder, `src/api/__tests__`:
+**1. How can you try several responses without starting the API?** Create a helper that replaces `fetch` with a response you choose. Restore the real function before each test and start an empty test group.
 
 <Box type create="customer-app/src/api/__tests__/client.spec.ts" newFolder>
+
+```ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError, messageFrom } from '../client'
+
+function answerWith(status: number, body?: unknown) {
+  const response = new Response(body === undefined ? null : JSON.stringify(body), { status })
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('api client', () => {
+})
+```
+
+</Box>
+
+- `describe`, from Vitest, groups tests, and each `it` is one test. `expect(…).toBe(…)` is like `Assert.Equal`.
+- `vi.spyOn(globalThis, 'fetch')`, from Vitest, replaces the browser's `fetch` during the test, so no server is needed. A stand-in like this is called a **mock**.
+- `beforeEach` runs before every test, and puts the real `fetch` back.
+
+If Prettier puts the empty `describe` body on one line, place the cursor between its braces and press Return. Add each `it` inside those braces.
+
+**2. Did the client ask for cookies?** Inspect the options passed to `fetch`. The first call is at index 0 and its second argument holds the options.
+
+<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('sends the session cookie with every request', async () => {
+    const fetch = answerWith(200, { displayName: 'Nadia' })
+
+    await api.get('/api/auth/me')
+
+    expect(fetch.mock.calls[0]?.[1]?.credentials).toBe('include')
+  })
+```
+
+</Box>
+
+**3. What comes back after sign-out?** A 204 has no JSON. This test would fail if the client tried to parse it.
+
+<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('returns nothing when there is nothing to return', async () => {
+    answerWith(204)
+
+    expect(await api.post('/api/auth/logout')).toBeUndefined()
+  })
+```
+
+</Box>
+
+**4. Does the caller get the API’s explanation?** Send a validation error in the same shape as the registration endpoint returns.
+
+<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('passes on the reason when the API refuses', async () => {
+    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })
+
+    await expect(api.post('/api/auth/register', {})).rejects.toEqual(
+      new ApiError(400, 'Use at least 12 characters.'),
+    )
+  })
+```
+
+</Box>
+
+**5. What if the server never answers?** A network error has no HTTP status. Check the message the page will show.
+
+<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('has a sentence for everything else that can go wrong', () => {
+    expect(messageFrom(new TypeError('Failed to fetch'))).toContain('cannot reach the server')
+  })
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>client.spec.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -156,13 +331,11 @@ describe('api client', () => {
 
 </Box>
 
-**What this code does**
-
-- `describe`, from Vitest, groups tests, and each `it` is one test. `expect(…).toBe(…)` is like `Assert.Equal`.
-- `vi.spyOn(globalThis, 'fetch')`, from Vitest, replaces the browser's `fetch` during the test, so no server is needed. A stand-in like this is called a **mock**.
-- `beforeEach` runs before every test, and puts the real `fetch` back.
+</details>
 
 <ItShouldPass vue />
+
+> **Good place to pause.** The four client tests pass without a running API. Next you will make them part of the project checks. Resume at **Run the Vue tests with the others**.
 
 ### Run the Vue tests with the others
 
@@ -239,7 +412,17 @@ It runs beside the .NET job. `npm ci` installs exactly the versions in `package-
 
 </Box>
 
-<ItShouldPass />
+**5. Check both projects together.** Run the target you just changed from the main folder.
+
+<Box run in="support-desk">
+
+```bash
+make check
+```
+
+</Box>
+
+**Check:** you should see the .NET tests, the four Vitest cases, the formatting and lint checks, and a Vue build. If the output stops after the .NET tests, check the two new lines in `Makefile`.
 
 <Rider push="feat: add the API client" />
 

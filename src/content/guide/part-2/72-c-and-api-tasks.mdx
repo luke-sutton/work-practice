@@ -1,7 +1,6 @@
 ---
 title: "C# and API tasks"
 description: "Rules, validation, tidying up and time zones"
-minutes: [170, 260]
 ---
 
 **You need** Rider and SQL Server. The tests start the API by themselves, so you do not run any apps. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
@@ -9,8 +8,6 @@ minutes: [170, 260]
 These are in `SupportDesk.Core` and `SupportDesk.Api`. When you add a migration, run `make migrate`.
 
 ### C# 1. Add a support plan
-
-<Time minutes={[25, 40]} />
 
 > **From sales:** "We are launching an *Enterprise* plan. Urgent and high tickets are answered within one hour, and everything else within two, day and night."
 
@@ -127,8 +124,6 @@ This is where naming the constraint pays off. You could write `drop constraint` 
 
 ### C# 2. Let customers resolve a ticket
 
-<Time minutes={[35, 50]} />
-
 > **From the product team:** "Customers often solve the problem themselves. Let them mark their own ticket as resolved."
 
 **What this practises:** reusing rules that exist, and giving each result its own status code.
@@ -236,8 +231,6 @@ public sealed class ResolveTicketTests(SupportDeskFixture fixture)
 
 ### C# 3. Add a validation rule of your own
 
-<Time minutes={[30, 45]} />
-
 > **From the security team:** "People use their own email address as their password. Please refuse a password that contains the first part of the email."
 
 **What this practises:** a rule that compares two fields, which ordinary attributes cannot do.
@@ -316,8 +309,6 @@ The rule belongs beside the request because it is about what may be *sent*. The 
 <ItShouldPass />
 
 ### C# 4. Tidy up a messy class
-
-<Time minutes={[45, 75]} />
 
 > **From your team lead:** "Somebody wrote this in a hurry. It works, but nobody dares to touch it. Please clean it up before we add a new kind of message."
 
@@ -490,8 +481,6 @@ Was it worth it? For three messages that never change, perhaps not. It was worth
 <ItShouldPass />
 
 ### C# 5. Fix times that are an hour late
-
-<Time minutes={[35, 50]} />
 
 > **Bug, from Lena, agent:** "Since the clocks changed in March, tickets raised first thing in the morning are due an hour too late. In winter it was fine."
 

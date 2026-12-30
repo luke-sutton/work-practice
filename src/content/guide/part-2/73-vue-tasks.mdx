@@ -1,7 +1,6 @@
 ---
 title: "Vue tasks"
 description: "Inputs, filters, messages and a bug in the customer app"
-minutes: [155, 220]
 ---
 
 **You need** WebStorm, SQL Server, the API and the customer app. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
@@ -17,8 +16,6 @@ npx vitest CharacterCount
 </Box>
 
 ### Vue 1. Count the letters
-
-<Time minutes={[20, 30]} />
 
 > **From the product team:** "Show how many characters are left when a customer writes a reply, so they are not cut off at 10,000."
 
@@ -105,8 +102,6 @@ If your version does not change as you type, you probably wrote `const left = pr
 <ItShouldPass vue />
 
 ### Vue 2. Keep a filter in the address
-
-<Time minutes={[45, 60]} />
 
 > **From a customer:** "I filter my tickets by status, open one, and go back. The filter has gone, and I have to choose it again."
 
@@ -254,8 +249,6 @@ import type { TicketListItem, TicketStatus } from '@/api/types'
 <ItShouldPass vue />
 
 ### Vue 3. Show a message anywhere in the app
-
-<Time minutes={[45, 60]} />
 
 > **From the product team:** "After raising a ticket, show *Your ticket has been sent* for a few seconds. We will want the same on other pages."
 
@@ -419,8 +412,6 @@ import { useNoticesStore } from '@/stores/notices'
 
 ### Vue 4. Remove some repetition
 
-<Time minutes={[25, 40]} />
-
 > **From a code review:** "`TicketsView` and `TicketView` both decide when to show *Loading…*, the error, or the content. Please share that."
 
 **What this practises:** taking out repetition with a slot, and deciding how far to go.
@@ -524,8 +515,6 @@ import PageState from '@/components/PageState.vue'
 <ItShouldPass vue />
 
 ### Vue 5. Fix the reply that stayed
-
-<Time minutes={[20, 30]} />
 
 > **Bug, from a customer:** "I began a reply on one ticket, then used the address bar to open another. My half-written reply was still in the box, and I nearly sent it to the wrong one."
 

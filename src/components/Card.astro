@@ -1,6 +1,5 @@
 ---
-import { inWords } from '../lib/guide'
 const { page } = Astro.props
 ---
 
-<a href={page.url}><strong>{page.number}. {page.data.title}</strong><span>{page.data.description}</span>{page.data.minutes && <small class="time">About {inWords(page.data.minutes)}</small>}</a>
+<a href={page.url}><strong>{page.number}. {page.data.title}</strong><span>{page.data.description}</span></a>

@@ -1,7 +1,6 @@
 ---
 title: "Sort and page in the procedure"
 stage: 3
-minutes: [35, 50]
 goal: "`dbo.Ticket_Search` sorts by a chosen column, and returns one page of 25, with the total."
 why: "searching, sorting and paging go together in most business apps. Like the filters, they belong in SQL."
 ---
@@ -69,14 +68,16 @@ fetch next 5 rows only;
 
 This returns rows 6 to 10. Page 2 of a size of 5 skips `(2 - 1) * 5` rows.
 
-**2. Wrap the query in a CTE.** Type `with Matches as (` on a new line above `select top (50)`. Then type `)` on a new line below the `where` clause. Indent everything between them:
+**2. Keep the filters and remove the old limit and ordering.** In `Ticket_Search.sql`, change `select top (50)` to `select`. Delete the final `order by` and `option (recompile);` lines. Keep the `end` that closes the procedure.
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="around the query">
+**3. Wrap the filtered query.** The outline below shows which lines belong inside `Matches`. The dots stand for your existing SQL.
+
+<Box read>
 
 ```sql
     with Matches as
     (
-        select top (50)
+        select
             ...
         where ...
     )
@@ -84,7 +85,28 @@ This returns rows 6 to 10. Page 2 of a size of 5 skips `(2 - 1) * 5` rows.
 
 </Box>
 
-**3. Delete three things** inside the brackets: `top (50)`, the `order by` line and the `option (recompile);` line. Paging replaces the first, and the outer query does the other two.
+Add the opening lines above the `select` you just changed.
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="immediately above the filtered `select`">
+
+```sql
+    with Matches as
+    (
+```
+
+</Box>
+
+Close the CTE after the last filter.
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="below `or c.DisplayName like @Pattern)` and above `end`">
+
+```sql
+    )
+```
+
+</Box>
+
+Indent the query between the brackets one level. It still needs the outer query below before you can run it.
 
 **4. Add a column for sorting by priority** at the end of the `select` list, after `t.CreatedAt`. Add a comma after `t.CreatedAt` first:
 
@@ -222,13 +244,14 @@ make migrate
 <Box sql>
 
 ```sql
+exec dbo.Ticket_Search;
 exec dbo.Ticket_Search @SortBy = 'Priority', @SortDescending = 1, @PageSize = 5;
 exec dbo.Ticket_Search @SortBy = 'Subject', @SortDescending = 0, @Page = 2, @PageSize = 5;
 ```
 
 </Box>
 
-Look at the `TotalCount` column. It is the same on every row.
+**Check:** with the original sample data, the first result has 25 rows and the next two have five each. `TotalCount` stays at 300 throughout. It counts matches before paging.
 
 ### Make the list tests find their own tickets
 

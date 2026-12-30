@@ -19,7 +19,7 @@ A small company answers its customers' questions with this system. It has two ap
 
 | Practice | What it needs |
 |---|---|
-| [SQL warm-ups](/part-2/69-sql-warm-ups/) | Steps 1 to 7 |
+| [SQL warm-ups](/part-2/69-sql-warm-ups/) | Steps 1 to 8 |
 | [How to find a bug](/part-2/74-find-out-why-something-is-broken/#the-routine) and [how to use Git when interrupted](/part-2/75-use-git-when-you-are-interrupted/), to read | Nothing |
 | The SQL, MVC, C# and Vue tasks | All of Part 1 |
 | The five planted bugs, and the three Git tasks | All of Part 1 |
@@ -33,7 +33,7 @@ You never damage the finished project by practising. Each task starts on a new b
 | **This is my first time here** | Read this page, then begin [step 1](/part-1/01-create-the-repository/). Work through Part 1 in order. |
 | **I have finished Part 1** | Go to [How to practise](/part-2/68-how-to-practise/), and choose one task |
 | **I have a task at work tomorrow** in one technology | Read its lookup page in the Reference, then do its first practice task |
-| **I have a quarter of an hour** | One set of [SQL warm-ups](/part-2/69-sql-warm-ups/) |
+| **I want a short exercise** | One set of [SQL warm-ups](/part-2/69-sql-warm-ups/) |
 | **I have been away for a while** | [Come back after a few weeks](/reference/76-start-stop-and-reset/#come-back-after-a-few-weeks) if Part 1 is finished. If not, open the step that you had reached. |
 | **Something is broken** | [Fix common problems](/reference/85-fix-common-problems/), and then [the routine](/part-2/74-find-out-why-something-is-broken/#the-routine) |
 | **I must switch tasks, and it feels like too much** | [Switching between tasks without worry](/part-2/68-how-to-practise/#switching-between-tasks-without-worry) |
@@ -49,7 +49,7 @@ Every step in Part 1 has the same shape, so you always know what comes next:
 5. **What this code does** explains it, straight after the code.
 6. **It should fail** and **It should pass** tell you when to run the tests, and what to expect.
 7. **Commit in Rider** marks a good moment to save, usually when a small piece works.
-8. **Finish the branch** sends your work to GitHub as a pull request, merges it, and gives it a tag.
+8. From step 19, **Finish the branch** appears at the end of a feature. Keep the same branch until you see it.
 9. **Remember** is the step in two or three lines. Read it again before you begin the next one.
 10. **When you finish** says what to stop and close.
 
@@ -71,39 +71,28 @@ To use Air with a Claude Pro subscription, open the arrow beside **New Session**
 
 You do not install SQL Server. It runs in Docker, and [step 4](/part-1/04-start-sql-server/#describe-the-container) sets it up.
 
-### How long it takes
+### Where to pause and how to return
 
-| Part | Allow | At an hour a day |
-|---|---|---|
-| **Part 1: Build** | 34 to 49 hours | Seven to ten weeks of weekday evenings |
-| **Part 2: Practise** | 15 to 23 hours to do everything once | One task on most days |
+**The end of any step is a good place to stop.** Mark it as done and follow **When you finish**. The next time you open the guide, check your branch in Rider and follow **Before you start** on the next step.
 
-Every step and task shows its own time under the heading. They are estimates, and nobody has been timed. They assume that you have met these technologies before, that you type the boxes marked **Type it**, and that you read the explanations and fix a mistake or two on the way.
+In longer steps, **Good place to pause** tells you what should work and where to pick up. If you stop midway, save your files and note the next heading. On a feature branch you can commit unfinished work with a message such as `wip: write the filter test`. Leave the step unmarked until you finish it.
 
-- **It will be quicker** if you copy the code and do not type it, but you will remember much less.
-- **It will be slower** the first time you meet something. Tests are the usual example.
-- **Taking longer is not a sign that you are doing it badly.** Time spent working out why something failed is the most useful time of all.
-
-**One step is a good session.** Step 11 is the longest, so spread it over two sessions if you like.
-
-- **Stop at the end of a step** when you can. Everything works there, so it is easy to come back to.
-- **If you must stop in the middle,** commit and push what you have, with a message that says what comes next, such as `wip: write the filter test`. Then stop everything as it says at the end of the step.
-- **You cannot fall behind.** Doing a step twice is a good use of time.
+If you're returning after a break, open the first step of your stage for a recap and links to each step.
 
 **Good places to stop for a while** are after step 15, when you have a working page with tests, and after step 44, when the staff app is finished.
 
 ### What each stage teaches
 
-| Stage | Steps | You build | You practise | Allow |
-|---|---|---|---|---|
-| 1 | 1 to 8 | The database | Table design, keys, constraints, sample data | 2¼ to 3½ hours |
-| 2 | 9 to 18 | A page of tickets | Procedures, Dapper, MVC, dependency injection, plain CSS, testing | 4½ to 7 hours |
-| 3 | 19 to 24 | Search, sort and paging | Optional filters, `offset`/`fetch`, generics | 3¾ to 5 hours |
-| 4 | 25 to 29 | Staff sign-in | Password hashing, cookies, antiforgery | 2¼ to 3¼ hours |
-| 5 | 30 to 44 | Working on a ticket, and reports | Transactions, inheritance, polymorphism, SOLID, CRUD, `group by` | 9 to 12¾ hours |
-| 6 | 45 to 51 | An API for customers | Minimal APIs, status codes, access control | 3¾ to 5¼ hours |
-| 7 | 52 to 64 | The Vue app | CORS, props, events, Pinia, the router, composables, password reset | 7½ to 10¾ hours |
-| 8 | 65 to 67 | Speed and monitoring | Indexes, execution plans, logging, health checks | 1½ to 2 hours |
+| Stage | Steps | You build | You practise |
+|---|---|---|---|
+| 1 | [1 to 8](/part-1/01-create-the-repository/) | The database | Table design, keys, constraints, sample data |
+| 2 | [9 to 18](/part-1/09-write-the-first-stored-procedure/) | A page of tickets | Procedures, Dapper, MVC, dependency injection, plain CSS, testing |
+| 3 | [19 to 24](/part-1/19-filter-tickets-in-the-procedure/) | Search, sort and paging | Optional filters, `offset`/`fetch`, generics |
+| 4 | [25 to 29](/part-1/25-store-password-hashes/) | Staff sign-in | Password hashing, cookies, antiforgery |
+| 5 | [30 to 44](/part-1/30-store-comments/) | Working on a ticket, and reports | Transactions, inheritance, polymorphism, SOLID, CRUD, `group by` |
+| 6 | [45 to 51](/part-1/45-create-the-api-project/) | An API for customers | Minimal APIs, status codes, access control |
+| 7 | [52 to 64](/part-1/52-create-the-vue-app/) | The Vue app | CORS, props, events, Pinia, the router, composables, password reset |
+| 8 | [65 to 67](/part-1/65-make-a-slow-query-fast/) | Speed and monitoring | Indexes, execution plans, logging, health checks |
 
 Design patterns appear in every stage, each one at the moment the code needs it.
 

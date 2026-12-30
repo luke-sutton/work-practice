@@ -1,7 +1,6 @@
 ---
 title: "Return one page of results"
 stage: 3
-minutes: [40, 55]
 goal: "`SearchAsync` returns one page of tickets, with the total and the number of pages."
 why: "the procedure returns a page and a total. C# needs a type that holds both."
 ---
@@ -330,6 +329,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 </Box>
 
 </details>
+
+> **Good place to pause.** The repository now returns a page. The callers still expect a list, so leave the step unmarked. Resume at **Update the code that calls it**.
 
 ### Update the code that calls it
 

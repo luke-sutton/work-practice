@@ -1,7 +1,6 @@
 ---
 title: "Give Claude firmer rules"
 stage: 2
-minutes: [15, 25]
 goal: "rules that Claude Code follows, and permissions that it cannot get around. From the next step, work joins `main` through pull requests."
 why: "`CLAUDE.md` is advice. Permissions and hooks are enforced. You need both before the code grows."
 ---
@@ -128,9 +127,11 @@ make check
 
 ### Switch to pull requests
 
-`main` must always work. From the next step, each step gets a **branch** of its own, a separate line of commits that does not change `main` until you merge it. Each branch joins `main` through a **pull request**. If your GitHub plan allows it, protect `main` in the repository settings.
+`main` must always work. From step 19, give each **feature** a branch. A branch keeps your commits separate from `main` until you merge them through a **pull request**. If your GitHub plan allows it, protect `main` in the repository settings.
 
-You will do this in every step, in Rider:
+For example, start `feat/search-and-filter` in step 19. Commit, push and tag steps 19 and 20 on that same branch. Open the pull request at the end of step 21, when the form works.
+
+Follow this routine in Rider for each feature.
 
 1. **Start a branch.** Click the branch name at the top, choose **New Branch**, and type the name.
 2. **Commit** each small piece when it works.
@@ -141,7 +142,7 @@ You will do this in every step, in Rider:
 7. **Go back to `main`.** Click the branch name, choose `main`, and **Checkout**. Then choose **Git**, **Update Project**, to bring the merged work down.
 8. **Delete the old branch.** Right-click it in the same menu, and choose **Delete**.
 
-Each step ends with a short version of this list.
+When you come back midway through a feature, check the branch name at the top of Rider. Stay on that branch until the guide says **Finish the branch**.
 
 ### Remember
 

@@ -1,7 +1,6 @@
 ---
 title: "Start SQL Server"
 stage: 1
-minutes: [15, 25]
 goal: "SQL Server running in Docker on your Mac, started and stopped with one short command."
 why: "the apps need data to show, so the database comes first. Running it in Docker means there is nothing to install."
 before: "Open **Rider**. There is nothing to start yet, because this step sets up SQL Server."
@@ -13,7 +12,7 @@ before: "Open **Rider**. There is nothing to start yet, because this step sets u
 
 **Why:** Docker runs programs in **containers**, which are kept apart from the rest of your Mac. A file that describes the container means that it is the same every time, and on every Mac.
 
-**Why Docker:** you need nothing installed but Docker, and a broken database can be deleted and started again in seconds. Most teams run their databases like this on their own machines.
+**Why Docker:** you need nothing installed but Docker, and you can rebuild the database if something goes wrong. Most teams run their databases like this on their own machines.
 
 **1. Create a file called `compose.yaml`** in the main folder:
 
@@ -54,13 +53,9 @@ volumes:
 
 > **Do you already have a SQL Server container?** [Stop it first](/reference/86-the-sql-server-container/#if-you-have-an-older-sql-server-container), because both use port 1433.
 
-### Start it
+### Start SQL Server
 
-**What you build:** a running SQL Server.
-
-**Why:** you need it running before you can create a database.
-
-**1. Start Docker, and then the container:**
+Start Docker and the container. The first run downloads the SQL Server image.
 
 <Box run in="support-desk">
 
@@ -75,7 +70,7 @@ docker compose up -d --wait
 - `up -d` starts the containers in `compose.yaml`, and gives you the terminal back.
 - `--wait` waits until the health check says that SQL Server is ready.
 
-The first time, this downloads a large file. It has worked when it says `Healthy`.
+**Check:** wait for `Healthy` before going on. That means SQL Server answered the test query in `compose.yaml`.
 
 ### Give the commands short names
 

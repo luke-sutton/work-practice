@@ -1,7 +1,6 @@
 ---
 title: "Show a customer's tickets"
 stage: 7
-minutes: [45, 60]
 goal: "customers see a list of their own tickets, which they can search."
 why: "the app knows who the customer is, and the API can already answer."
 webstorm: true
@@ -60,9 +59,92 @@ export interface NewTicket {
 
 **Why:** the list must link to each ticket, show the status and time in words people read, and say so when there is nothing.
 
-**1. Create it:**
+**1. What should a list item look like?** Use the type you just wrote. Choose a summer date and stand in for the router so the test can inspect each link.
 
 <Box type create="customer-app/src/components/__tests__/TicketList.spec.ts">
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { mount, RouterLinkStub } from '@vue/test-utils'
+import type { TicketListItem } from '@/api/types'
+import TicketList from '../TicketList.vue'
+
+const ticket: TicketListItem = {
+  id: 7,
+  reference: 'SD-000007',
+  subject: 'Broken chair',
+  status: 'InProgress',
+  category: 'Technical',
+  createdAt: '2027-07-15T19:30:00Z',
+}
+
+function mountList(tickets: TicketListItem[]) {
+  return mount(TicketList, {
+    props: { tickets },
+    global: { stubs: { RouterLink: RouterLinkStub } },
+  })
+}
+
+describe('TicketList', () => {
+})
+```
+
+</Box>
+
+`RouterLinkStub`, from Vue Test Utils, stands in for the router's link, so the test needs no router.
+
+**2. Does each link open the right ticket?** Show two tickets and check the second link. A link that always opens the first ticket would fail here.
+
+<Box type open="customer-app/src/components/__tests__/TicketList.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('shows each ticket with a link to it', () => {
+    const list = mountList([ticket, { ...ticket, id: 8, subject: 'Lost key' }])
+
+    expect(list.findAll('li')).toHaveLength(2)
+    expect(list.text()).toContain('Broken chair')
+    expect(list.findAllComponents(RouterLinkStub)[1]?.props('to')).toEqual({
+      name: 'ticket',
+      params: { id: 8 },
+    })
+  })
+```
+
+</Box>
+
+`{ ...ticket, id: 8, subject: 'Lost key' }` copies the ticket, and changes two values.
+
+**3. How should the status and time read?** July is in British Summer Time, so the displayed time should be one hour ahead of UTC.
+
+<Box type open="customer-app/src/components/__tests__/TicketList.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('shows the status in words and the time in the UK', () => {
+    const text = mountList([ticket]).text()
+
+    expect(text).toContain('In progress')
+    expect(text).toContain('15 Jul 2027, 20:30')
+  })
+```
+
+</Box>
+
+**4. What should an empty list say?** Pass an empty array and check the exact message.
+
+<Box type open="customer-app/src/components/__tests__/TicketList.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('says so when there are no tickets', () => {
+    expect(mountList([]).text()).toContain('You have no tickets here.')
+  })
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketList.spec.ts</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -113,9 +195,7 @@ describe('TicketList', () => {
 
 </Box>
 
-- `RouterLinkStub`, from Vue Test Utils, stands in for the router's link, so the test needs no router.
-- `{ ...ticket, id: 8, subject: 'Lost key' }` copies the ticket, and changes two values.
-- The time is in July, so the test proves that summer time works.
+</details>
 
 <ItShouldFail vue />
 
@@ -153,9 +233,75 @@ It creates the formatter once, because that is slow. The time zone is fixed, so 
 
 **Why:** a status such as `InProgress` is a name for code. Customers should read "In progress".
 
-**1. Create it** in `src/components`:
+**1. Which labels does the API require?** Look at the four cases in `TicketStatus`. Create the script with one label for each and calculate the current label from the prop.
 
 <Box type create="customer-app/src/components/StatusBadge.vue">
+
+```vue
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { TicketStatus } from '@/api/types'
+
+const props = defineProps<{ status: TicketStatus }>()
+
+const labels: Record<TicketStatus, string> = {
+  New: 'New',
+  InProgress: 'In progress',
+  Waiting: 'Waiting for you',
+  Resolved: 'Resolved',
+}
+
+const label = computed(() => labels[props.status])
+</script>
+```
+
+</Box>
+
+`computed` runs again when `props.status` changes.
+
+**Check:** match the keys to `TicketStatus`. If one is missing, TypeScript will flag the `labels` object.
+
+**2. Which status should stand out?** Apply a second class when a ticket is resolved.
+
+<Box type open="customer-app/src/components/StatusBadge.vue" note="below `</script>`">
+
+```vue
+<template>
+  <span class="badge" :class="{ 'badge-done': status === 'Resolved' }">{{ label }}</span>
+</template>
+```
+
+</Box>
+
+`:class="{ … }"` adds a class only when its condition is true.
+
+**3. Where do the badge colours belong?** Keep them in this file so other elements called `badge` are unaffected.
+
+<Box type open="customer-app/src/components/StatusBadge.vue" note="after the outer `</template>`">
+
+```vue
+<style scoped>
+.badge {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #e3ecfa;
+  font-size: 0.85rem;
+}
+
+.badge-done {
+  background: #e2f2e5;
+}
+</style>
+```
+
+</Box>
+
+`<style scoped>` applies to this component only.
+
+<details>
+<summary><strong>Compare: the finished <code>StatusBadge.vue</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```vue
 <script setup lang="ts">
@@ -194,12 +340,7 @@ const label = computed(() => labels[props.status])
 
 </Box>
 
-**What this code does, line by line**
-
-- With `TicketStatus` as its key, `Record` must have a label for *every* status, or the build fails.
-- `computed` runs again when `props.status` changes.
-- `:class="{ … }"` adds a class only when its condition is true.
-- `<style scoped>` applies to this component only.
+</details>
 
 ### Show the list
 
@@ -207,9 +348,76 @@ const label = computed(() => labels[props.status])
 
 **Why:** the two smaller pieces are ready, and the tests are waiting for the list.
 
-**1. Create it** in `src/components`:
+**1. What must the parent pass in?** Create the script with one prop. The page supplies the tickets so this component needs no API client.
 
 <Box type create="customer-app/src/components/TicketList.vue">
+
+```vue
+<script setup lang="ts">
+import type { TicketListItem } from '@/api/types'
+import { formatTime } from '@/format'
+import StatusBadge from './StatusBadge.vue'
+
+defineProps<{ tickets: TicketListItem[] }>()
+</script>
+```
+
+</Box>
+
+**2. What should happen for zero, one or many rows?** Handle the empty case first. For each ticket link to its ID and use the formatting helpers you just made.
+
+<Box type open="customer-app/src/components/TicketList.vue" note="below `</script>`">
+
+```vue
+<template>
+  <p v-if="tickets.length === 0">You have no tickets here.</p>
+  <ul v-else class="tickets">
+    <li v-for="ticket in tickets" :key="ticket.id">
+      <RouterLink :to="{ name: 'ticket', params: { id: ticket.id } }">{{
+        ticket.subject
+      }}</RouterLink>
+      <StatusBadge :status="ticket.status" />
+      <small
+        >{{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}</small
+      >
+    </li>
+  </ul>
+</template>
+```
+
+</Box>
+
+- `v-if` and `v-else` show one thing or the other.
+- `v-for` repeats an element for each item. `:key` tells Vue which item is which. Use an ID, and never the position in the list.
+- `{{ }}` always writes plain text, so a script in a subject is harmless. Never use `v-html` with text from a user.
+
+**3. How should each row line up?** Let the subject take the available space, with a column for the status.
+
+<Box type open="customer-app/src/components/TicketList.vue" note="after the outer `</template>`">
+
+```vue
+<style scoped>
+.tickets {
+  padding: 0;
+  list-style: none;
+}
+
+.tickets li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+</style>
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketList.vue</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```vue
 <script setup lang="ts">
@@ -253,13 +461,13 @@ defineProps<{ tickets: TicketListItem[] }>()
 
 </Box>
 
-- `v-if` and `v-else` show one thing or the other.
-- `v-for` repeats an element for each item. `:key` tells Vue which item is which. Use an ID, and never the position in the list.
-- `{{ }}` always writes plain text, so a script in a subject is harmless. Never use `v-html` with text from a user.
+</details>
 
 The component knows nothing about the API. It receives tickets and shows them, which makes it easy to test and reuse.
 
 <ItShouldPass vue />
+
+> **Good place to pause.** The list tests should pass. They use a stand-in for the router, so the real ticket links still need an address. Resume at **Give each ticket an address**.
 
 ### Give each ticket an address
 
@@ -306,9 +514,84 @@ defineProps<{ id: number }>()
 
 **Why:** `TicketList` only shows tickets. Loading them from the API is the page's job.
 
-**1. Replace the placeholder** in `TicketsView.vue`:
+**1. Which values change while the page is open?** Replace the placeholder with a script. Start with an empty list and a loading flag so the page can distinguish waiting from an empty result.
 
 <Box type open="customer-app/src/views/TicketsView.vue" note="replace everything in the file">
+
+```vue
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { api, messageFrom } from '@/api/client'
+import type { TicketListItem } from '@/api/types'
+import TicketList from '@/components/TicketList.vue'
+
+const tickets = ref<TicketListItem[]>([])
+const loading = ref(true)
+const error = ref('')
+const search = ref('')
+</script>
+```
+
+</Box>
+
+**2. How should search change the list?** Derive `found` from the search text and the original tickets. Clearing the search should bring back every row.
+
+<Box type open="customer-app/src/views/TicketsView.vue" note="inside the script, above `</script>`">
+
+```vue
+const found = computed(() => {
+  const text = search.value.trim().toLowerCase()
+  return tickets.value.filter((ticket) => ticket.subject.toLowerCase().includes(text))
+})
+```
+
+</Box>
+
+A customer has few tickets, so filtering them in the browser saves another trip to the API.
+
+**3. When should the page ask for tickets?** Fetch them when the view appears. Even a failed request must turn off the loading flag.
+
+<Box type open="customer-app/src/views/TicketsView.vue" note="inside the script, above `</script>`">
+
+```vue
+onMounted(async () => {
+  try {
+    tickets.value = await api.get<TicketListItem[]>('/api/tickets')
+  } catch (problem) {
+    error.value = messageFrom(problem)
+  } finally {
+    loading.value = false
+  }
+})
+```
+
+</Box>
+
+**4. Which state should the customer see?** Show loading, then any error, then the search field and results. Pass `found` to the list so it shows only the matches.
+
+<Box type open="customer-app/src/views/TicketsView.vue" note="below `</script>`">
+
+```vue
+<template>
+  <h1>Your tickets</h1>
+
+  <p v-if="loading">Loading…</p>
+  <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+  <template v-else>
+    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />
+    <TicketList :tickets="found" />
+  </template>
+</template>
+```
+
+</Box>
+
+As you type, `v-model` changes `search`, `found` is worked out again, and the list updates.
+
+<details>
+<summary><strong>Compare: the finished <code>TicketsView.vue</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```vue
 <script setup lang="ts">
@@ -352,11 +635,7 @@ onMounted(async () => {
 
 </Box>
 
-**What this code does**
-
-- The page has three states: loading, failed and ready. Always show something for each.
-- As you type, `v-model` changes `search`, `found` is worked out again, and the list updates.
-- This search runs in the browser, because one customer has few tickets.
+</details>
 
 <ItShouldPass vue />
 
@@ -382,9 +661,11 @@ npm run dev
 
 </Box>
 
+<SampleAccounts customer />
+
 Open [http://localhost:5173](http://localhost:5173), and sign in as `alex@example.test`. Then press **Shift+Option+D**.
 
-Choose **Components**, and then `TicketsView`. Type in the search box, and watch `search` and `found` change. If a page shows the wrong thing, look here first.
+Choose **Components**, and then `TicketsView`. Type part of a visible subject in the search box and watch `search` and `found` change. Clear the search and check that the full list returns. If a page shows the wrong thing, look here first.
 
 <Rider push="feat: list tickets" />
 

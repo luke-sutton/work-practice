@@ -101,7 +101,7 @@ Ask: "If this broke, would anybody be harmed, or would I be embarrassed?" Money,
 
 ### Your first test
 
-This takes about fifteen minutes. You write the tests, and Claude writes the code. Nothing here is part of the app, so throw it away at the end.
+You write the tests, and Claude writes the code. Nothing here is part of the app, so throw it away at the end.
 
 > **From Maya, manager:** "A customer can reopen a resolved ticket for 14 days. After that, they must raise a new one."
 
@@ -242,14 +242,14 @@ That is the whole routine: **list, test, red, commit, code, green, break it.** E
 
 Choose the **smallest** kind that could notice the mistake. Small tests are quick, and when one fails, you know where to look.
 
-| What you changed | Test it with | Real parts | Speed |
-|---|---|---|---|
-| A rule or a sum in C# | [A plain C# test](/reference/87-write-tests/#test-a-c-rule), called a **unit test** | Only your class | Under a millisecond |
-| A stored procedure or a repository | [A database test](/reference/87-write-tests/#test-a-stored-procedure) | SQL Server | A few milliseconds |
-| A page or a form in the staff app | [A page test](/reference/87-write-tests/#test-an-mvc-page) | The app and SQL Server | Tens of milliseconds |
-| An endpoint | [An API test](/reference/87-write-tests/#test-the-api) | The API and SQL Server | Tens of milliseconds |
-| A component, a store or a page in Vue | [A Vue test](/reference/87-write-tests/#test-vue) | Vue, with a pretend API | Tens of milliseconds |
-| Something that crosses the apps | [An end-to-end test](/reference/87-write-tests/#test-from-end-to-end) | Everything, in a real browser | Seconds |
+| What you changed | Test it with | Real parts |
+|---|---|---|
+| A rule or a sum in C# | [A plain C# test](/reference/87-write-tests/#test-a-c-rule), called a **unit test** | Only your class |
+| A stored procedure or a repository | [A database test](/reference/87-write-tests/#test-a-stored-procedure) | SQL Server |
+| A page or a form in the staff app | [A page test](/reference/87-write-tests/#test-an-mvc-page) | The app and SQL Server |
+| An endpoint | [An API test](/reference/87-write-tests/#test-the-api) | The API and SQL Server |
+| A component, a store or a page in Vue | [A Vue test](/reference/87-write-tests/#test-vue) | Vue, with a pretend API |
+| Something that crosses the apps | [An end-to-end test](/reference/87-write-tests/#test-from-end-to-end) | Everything, in a real browser |
 
 Tests that use several real parts together are called **integration tests**. This project has many, because most of its mistakes would be in SQL, permissions, or the join between two parts, where a unit test sees nothing.
 
@@ -651,7 +651,7 @@ test('a customer raises a ticket and reads the answer', async ({ page, browser }
 - `getByLabel` and `getByRole` find things as a person does, by the words on the page. Avoid CSS classes, which change when the design changes.
 - `getByRole('row', …).getByRole('link')` finds the row for this ticket, and then the link inside it.
 - `browser.newContext` opens a separate window with its own cookies. Two people can then be signed in at once.
-- `await expect(…).toBeVisible()` keeps looking for a few seconds. Never add a fixed pause, because it is too long on a good day and too short on a bad one.
+- `await expect(…).toBeVisible()` retries until the element appears or the test times out. Never add a fixed pause, because it is too long on a good day and too short on a bad one.
 - `Date.now()` makes the subject different each time, so the test cannot find a ticket from an earlier run.
 
 #### Run it

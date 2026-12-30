@@ -1,7 +1,6 @@
 ---
 title: "Show a ticket on its own page"
 stage: 5
-minutes: [40, 55]
 goal: "staff can open a ticket from the list, and read its conversation."
 why: "the list shows a line about each ticket. To answer one, staff need to see all of it."
 apps: ["staff"]
@@ -288,7 +287,19 @@ public sealed record TicketDetails
 
 <ItShouldPass />
 
-**Try it:** start the staff app, sign in as `sam@supportdesk.test` with `password1234`, and open a ticket. Private notes have a yellow background.
+<SampleAccounts staff />
+
+Start the staff app.
+
+<Box run in="SupportDesk.Staff">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** open [http://localhost:5100](http://localhost:5100), sign in as `sam@supportdesk.test` with `password1234`, and open a ticket. Private notes have a yellow background.
 
 <Rider push="feat: show a ticket on its own page" />
 

@@ -18,7 +18,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 
 - Plain, simple British English, in short sentences. Say "you". No jokes, no hype, and no "simply" or "just".
 - Say why before how. `**Why now:**` takes one or two sentences.
-- **Keep steps small.** Each step builds one thing, and ends with its tests passing. Each part of a step is a `###` heading that starts with `**What you build:**` and `**Why:**`, and then numbered instructions such as "**1. Create a class called `X`.**" or "**2. Add a method called `Y` that…**", each followed by its own box of code.
+- **Keep steps small.** Each step builds one thing, and ends with its tests passing. Use `###` headings and include `**What you build:**` and `**Why:**` where they explain a decision. Avoid repeating the heading for simple actions. Use numbered instructions such as "**1. Create a class called `X`.**" or "**2. Add a method called `Y` that…**", each followed by its own box of code.
 - **Change a file the way a developer would.** When a template or an earlier step made the file, say what to delete, and then add or change only the lines needed, each with its own box. Show the whole file afterwards in **Compare: the finished file**. Replace a whole file only when almost nothing of it is kept.
 - **Every `using` or `import` line gets its own instruction and box,** such as "Add the `using` line at the top of the file:". Never put one in a sentence after a box, where it is easy to miss.
 - **The reader is a beginner, so show how a developer gets there.** Build each file in small pieces, in the order that a developer would write them. Start each piece with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a piece with a **Check:** the reader can see, such as a red underline going away. Detail that helps a beginner understand how the code is written is not padding.
@@ -68,6 +68,7 @@ Pages are Markdown, with a few components. No page needs to import them.
 
 The top of each file has its settings. `src/content.config.ts` explains them all. In Part 1, the page works out "Files in this step", "Before you start" and "When you finish" by itself, from the boxes in the text and from these settings:
 
+- `intro` on the first step of each stage gives a recap and adds a folded list of the steps in that stage.
 - `webstorm`: the step uses WebStorm.
 - `claude`: the step asks Claude for something.
 - `apps`: the apps that are still running at the end: `staff`, `api` or `customer`.
@@ -107,7 +108,7 @@ The first word says what the reader does:
 | `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests. Add `vue` for the customer app. |
 | `<Principle name="…">`, `<Pattern name="…">` | A note. Section 83 links to it by its name, so if you change a name, change that link. |
 | `<FinishTheBranch step={19} branch="…" message="…" description="…" />` | The list at the end of steps 19 to 67 |
-| `<Time minutes={[20, 30]} />` | How long a practice task takes, below its heading |
+| `<SampleAccounts staff />`, `<SampleAccounts customer />` or both flags | Folded sign-in details for the local sample data |
 | `<Checklist>`, `<Label kind="type">` | A list to tick off, and a label on its own |
 
 A folded part is ordinary HTML: `<details>`, then `<summary><strong>Show the solution</strong></summary>`, an empty line, the text, and `</details>`.
@@ -116,8 +117,8 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#describe-the-c
 
 ### Things to keep in step
 
+- Leave duration estimates out of the site. In longer steps, mark a good place to pause and say where to resume.
 - **"Compare: the finished file"** shows a whole file at the end of a step. If you change a box, change this copy too, in this step and in later ones.
-- **`minutes`** at the top of a practice section is the total of its tasks, plus the reading. The "Allow" column in `start.mdx` is written by hand.
 - **The bugs in section 74** are scrambled patches made from the finished code. If you change `Ticket_Search.sql`, `ReportsController.cs`, `ResponsePolicies.cs`, `TicketsView.vue` or `TicketContracts.cs`, check that they still fit. **Never tell the reader what the bugs are.**
 - **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.
 
@@ -126,7 +127,6 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#describe-the-c
 - The code must work in the order that it appears, and later boxes may depend on it. `npm run build` checks the pages and links, but **nothing here compiles or runs the guide's code**. Say so, or test it properly as `docs/REVIEW.md` describes.
 - Update every place that mentions the same thing: the explanation, the finished project's README, the practice tasks and the lookup pages.
 - If the number of tests changes, search for the old number and update it.
-- If a step becomes much longer or shorter, update its `minutes`, and the "Allow" column in `start.mdx`.
 
 ## Reviews
 

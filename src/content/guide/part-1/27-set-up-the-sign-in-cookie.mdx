@@ -1,10 +1,8 @@
 ---
 title: "Set up the sign-in cookie"
 stage: 4
-minutes: [20, 30]
 goal: "the staff app can create and read a sign-in cookie, and limits sign-in attempts."
 why: "the service can check a password. Before the staff app asks for one, it needs a cookie that remembers who signed in."
-apps: ["staff"]
 ---
 
 You are still on the branch `feat/staff-sign-in`.
@@ -272,9 +270,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 ### Check that nothing broke
 
-**What you build:** nothing new. Nothing uses the cookie yet, so every page works as before.
-
-**Why:** a step that only adds setup should change nothing that you can see. The tests show that.
+The cookie is configured, but there is no sign-in page yet. The existing ticket tests should still pass.
 
 <ItShouldPass />
 

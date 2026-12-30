@@ -1,8 +1,7 @@
 ---
 title: "Write the first stored procedure"
 stage: 2
-minutes: [25, 40]
-intro: "You will build one small feature through every layer: the stored procedure, the C# and the page. This is called a **vertical slice**. Every feature after it follows the same path."
+intro: "You have 300 sample tickets. Follow one feature from a SQL query through C# to a page where staff can read the newest 50 tickets. This path through the layers is called a **vertical slice**. You’ll also set up checks that run locally and on GitHub."
 goal: "a stored procedure that returns the newest tickets."
 why: "the page needs this data, and you can check a procedure before any C# exists."
 ---
@@ -52,7 +51,7 @@ order by t.CreatedAt desc;
 - `join` keeps only the rows that have a match.
 - `left join` keeps a ticket even when it has no owner. With a plain `join`, those tickets would silently disappear.
 
-**3. See the most common mistake in SQL.** Change `left join` to `join`, and run it again. Some tickets disappear: the ones that nobody owns. Change it back.
+**3. See the most common mistake in SQL.** Change `left join` to `join`, and run it again. Both queries return ten rows. Note the references of the two rows with `NULL` in `AssignedTo` in the first result. The second query replaces those tickets with older ones. Change it back.
 
 ### Turn it into a procedure
 

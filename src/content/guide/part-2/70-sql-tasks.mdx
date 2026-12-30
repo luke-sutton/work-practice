@@ -1,7 +1,6 @@
 ---
 title: "SQL tasks"
 description: "Reports, date searches, a slow query and safe deletes"
-minutes: [140, 205]
 ---
 
 **You need** Rider and SQL Server, and no apps. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
@@ -9,8 +8,6 @@ minutes: [140, 205]
 Work in `SupportDesk.Database/StoredProcedures`, and try each query in a Rider query console first. Remember to run `make migrate` after changing a procedure.
 
 ### SQL 1. Find the busiest customers
-
-<Time minutes={[20, 30]} />
 
 > **From Maya, manager:** "Which customers have the most open tickets? Show me the top five, how many each has, and the date of the oldest one."
 
@@ -67,8 +64,6 @@ It groups by `UserId` as well as the name. Two customers may both be called Alex
 
 ### SQL 2. Search between two dates
 
-<Time minutes={[20, 30]} />
-
 > **From Sam, agent:** "I need to find tickets raised between two dates, together with the filters we already have."
 
 **What this practises:** adding an optional filter without breaking anything that already uses the procedure, and the classic mistake with the last day of a period.
@@ -118,8 +113,6 @@ A `date` compared with a date and time counts as midnight, at the *start* of the
 </details>
 
 ### SQL 3. Wake a ticket when the customer replies
-
-<Time minutes={[30, 45]} />
 
 > **From Lena, agent:** "When I set a ticket to *Waiting* and the customer answers, it stays on *Waiting*. I miss replies because of it. Please move it back to *In progress* by itself."
 
@@ -202,8 +195,6 @@ The rule is in the `where` of the update itself, and not in an `if` before it. T
 
 ### SQL 4. Fix a slow report
 
-<Time minutes={[35, 50]} />
-
 > **From the operations team:** "This procedure takes far longer than it should. Please make it faster without changing its answer."
 
 **What this practises:** reading a plan, and rewriting a condition so that an index can be used. Most slow queries at work need exactly this.
@@ -282,8 +273,6 @@ create index IX_Tickets_CreatedAt on dbo.Tickets (CreatedAt) include (Subject, C
 </details>
 
 ### SQL 5. Close old tickets
-
-<Time minutes={[35, 50]} />
 
 > **From Maya, manager:** "Tickets where the customer never answered pile up for ever. Close the ones that have been waiting for more than 30 days. It must show in the history who did it."
 

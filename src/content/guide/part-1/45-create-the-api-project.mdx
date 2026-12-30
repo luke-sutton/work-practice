@@ -1,8 +1,7 @@
 ---
 title: "Create the API project"
 stage: 6
-minutes: [20, 30]
-intro: "The staff app is finished. Customers get a different kind of app: a Vue app that runs in their browser and asks an **API** for data. Both apps share `SupportDesk.Core` and the stored procedures, so much of the work is already done."
+intro: "The staff app is complete. Customers need a way to register, sign in and work with their own tickets. You’ll give them an **API** that shares `SupportDesk.Core` and the stored procedures with the staff app. In the next stage Vue will call it from a browser."
 goal: "an empty API that runs, and a plan for its first addresses."
 why: "customers will sign in through the API. Before writing it, decide what it looks like."
 leaveOutOfGit: "`bin` and `obj` in the new project. They are already ignored."
@@ -11,6 +10,25 @@ leaveOutOfGit: "`bin` and `obj` in the new project. They are already ignored."
 This step, and the next three, let **customers register and sign in** through a new API. They share one branch, which joins `main` at the end of step 48.
 
 <Rider branch="feat/customer-sign-in" />
+
+Compare the two routes to the same data. The customer app runs in a browser, so a server must check each request before it reaches the shared code.
+
+<Box read>
+
+```text
+Staff browser                 Customer browser (Vue)
+      ↓                                  ↓
+Staff app (MVC)                  Customer API (JSON)
+      └─────────────────┬────────────────┘
+                        ↓
+                 SupportDesk.Core
+                        ↓
+           Dapper and stored procedures
+                        ↓
+               SupportDesk database
+```
+
+</Box>
 
 ### Create the project
 
@@ -74,9 +92,7 @@ Open [http://localhost:5200](http://localhost:5200). It says "Hello World!". Sto
 
 ### Decide what the API looks like
 
-**What you build:** nothing yet. You agree on the addresses and answers before you write any code.
-
-**Why:** the Vue app and the API are built separately. If both follow one agreed table, they fit together.
+The Vue app and the API are built separately. If both follow one agreed table, they fit together.
 
 | Request | Answer when it works | Answer when it does not |
 |---|---|---|

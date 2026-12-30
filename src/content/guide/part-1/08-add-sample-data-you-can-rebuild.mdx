@@ -1,7 +1,6 @@
 ---
 title: "Add sample data you can rebuild"
 stage: 1
-minutes: [20, 30]
 goal: "300 realistic tickets, and one command that rebuilds your local database from nothing."
 why: "empty tables are hard to build pages for. And while you learn, you will often want to throw the database away and start again."
 ---
@@ -111,7 +110,7 @@ go
 
 **What you build:** four more `make` commands, and one that runs them all: `make db-reset`.
 
-**Why:** rebuilding takes four commands, in the right order. One name makes it safe to do often.
+**Why:** rebuilding takes four commands, in the right order. One command keeps those steps in order.
 
 **1. Add these to the end of the `Makefile`:**
 
@@ -144,6 +143,8 @@ db-reset: db-teardown db-create migrate db-seed
 
 **2. Rebuild the database:**
 
+> **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
+
 <Box run in="support-desk">
 
 ```bash
@@ -153,8 +154,6 @@ make db-reset
 </Box>
 
 **3. Look at the data.** Refresh the **Database** window in Rider, and open the `Tickets` table. There are 300 rows.
-
-**This command deletes your local data and starts again,** so use it whenever something goes wrong.
 
 If it says that the database is **in use**, stop any app that is running, disconnect in the **Database** window, and run it again.
 

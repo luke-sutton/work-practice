@@ -1,0 +1,21 @@
+---
+interface Props {
+  staff?: boolean
+  customer?: boolean
+}
+const { staff, customer } = Astro.props
+---
+
+<details>
+  <summary><strong>Sample accounts</strong></summary>
+  <p>Use <code>password1234</code> for each of these local accounts after loading the sample data.</p>
+  <ul>
+    {staff && (
+      <Fragment>
+        <li>Sam (agent) signs in to the staff app with <code>sam@supportdesk.test</code>.</li>
+        <li>Maya (manager) signs in to the staff app with <code>maya@supportdesk.test</code>.</li>
+      </Fragment>
+    )}
+    {customer && <li>Alex signs in to the customer app with <code>alex@example.test</code>.</li>}
+  </ul>
+</details>

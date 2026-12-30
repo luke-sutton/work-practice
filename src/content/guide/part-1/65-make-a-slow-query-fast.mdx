@@ -1,7 +1,7 @@
 ---
 title: "Make a slow query fast"
 stage: 8
-minutes: [30, 45]
+intro: "Customers and staff can now work on the same ticket. You’ll measure a slow query, add an index and use logs and health checks to tell when the apps need attention."
 goal: "a customer's tickets load quickly, however many tickets there are."
 why: "with 300 rows, every query looks fast."
 ---
@@ -201,6 +201,8 @@ people are bad at guessing which part of a program is slow. Measure, change one 
 <ItShouldPass />
 
 **Put your ordinary data back:**
+
+> **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
 
 <Box run in="support-desk">
 

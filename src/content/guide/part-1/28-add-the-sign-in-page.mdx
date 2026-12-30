@@ -1,13 +1,29 @@
 ---
 title: "Add the sign-in page"
 stage: 4
-minutes: [35, 45]
 goal: "staff can sign in and out of the staff app."
 why: "the cookie is ready. The staff app now needs a page that asks for the password."
-apps: ["staff"]
 ---
 
 You are still on the branch `feat/staff-sign-in`.
+
+Trace a successful sign-in. The browser sends the cookie back on later requests.
+
+<Box read>
+
+```text
+Sign-in form             sends the email and password
+    ↓
+AccountController        asks the service to check them
+    ↓
+AccountService           reads the user and checks the password
+    ↓
+AccountController        creates the staff cookie and redirects
+    ↓
+Browser                  requests the ticket list
+```
+
+</Box>
 
 ### Write the tests
 

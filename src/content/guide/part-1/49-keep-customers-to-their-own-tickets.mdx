@@ -1,7 +1,6 @@
 ---
 title: "Keep customers to their own tickets"
 stage: 6
-minutes: [35, 50]
 goal: "procedures that list, read, raise and answer tickets for one customer, and never show anyone else's."
 why: "the API knows who is asking, so it can safely show what belongs to them. The protection starts in the database."
 ---
@@ -276,7 +275,7 @@ exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = -1;
 
 </Box>
 
-The owner sees the ticket and its replies, with no private notes and no history. Somebody else sees three empty results.
+**Check:** the owner sees the ticket and its replies, with no private notes and no history. Somebody else sees three empty results.
 
 <ItShouldPass />
 

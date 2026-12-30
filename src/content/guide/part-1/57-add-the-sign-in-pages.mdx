@@ -1,7 +1,6 @@
 ---
 title: "Add the sign-in pages"
 stage: 7
-minutes: [45, 60]
 goal: "customers can register, sign in and sign out, and private pages stay private."
 why: "the store and the field are ready. Customers need pages to use them."
 webstorm: true
@@ -16,9 +15,93 @@ You are still on the branch `feat/customer-app-sign-in`.
 
 **Why:** it is the first page that a customer sees, and it uses the store and the field from the last two steps.
 
-**1. Create it,** in a new folder, `src/views`:
+**1. What does the form need to remember?** Create the script with the session store, the current route and the router. The two inputs, error message and busy flag belong to this page.
 
 <Box type create="customer-app/src/views/SignInView.vue" newFolder>
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ApiError, messageFrom } from '@/api/client'
+import BaseField from '@/components/BaseField.vue'
+import { useSessionStore } from '@/stores/session'
+
+const session = useSessionStore()
+const router = useRouter()
+const route = useRoute()
+
+const email = ref('')
+const password = ref('')
+const error = ref('')
+const busy = ref(false)
+</script>
+```
+
+</Box>
+
+`useRouter`, from Vue Router, moves to another page. `useRoute` reads the current address, such as `?next=…`.
+
+**2. Where should the customer go after signing in?** Use `next` from the address if it is a string. Otherwise go to the ticket list. A failed sign-in should leave the form usable.
+
+<Box type open="customer-app/src/views/SignInView.vue" note="inside the script, above `</script>`">
+
+```vue
+async function submit() {
+  busy.value = true
+  error.value = ''
+  try {
+    await session.signIn(email.value, password.value)
+    await router.push(typeof route.query.next === 'string' ? route.query.next : '/')
+  } catch (problem) {
+    error.value =
+      problem instanceof ApiError && problem.status === 401
+        ? 'The email or password is not right.'
+        : messageFrom(problem)
+  } finally {
+    busy.value = false
+  }
+}
+```
+
+</Box>
+
+`finally` runs whether it worked or not, so the button always comes back.
+
+**3. How do you connect the fields to the script?** Use the component from step 56 twice. Both pressing Return and clicking the button should submit the form.
+
+<Box type open="customer-app/src/views/SignInView.vue" note="below `</script>`">
+
+```vue
+<template>
+  <h1>Sign in</h1>
+  <form @submit.prevent="submit">
+    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
+    <BaseField
+      v-model="password"
+      label="Password"
+      type="password"
+      autocomplete="current-password"
+    />
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <button type="submit" :disabled="busy">Sign in</button>
+  </form>
+  <p>New here? <RouterLink :to="{ name: 'register' }">Create an account</RouterLink></p>
+</template>
+```
+
+</Box>
+
+- `@submit.prevent` runs `submit`, and stops the browser from reloading the page.
+- `:disabled="busy"` stops people from sending the form twice.
+- `<RouterLink>` is a link that changes page without reloading.
+
+**Check:** the two fields use the same `email` and `password` values that `submit` passes to the store. You will add the route for the registration link next.
+
+<details>
+<summary><strong>Compare: the finished <code>SignInView.vue</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```vue
 <script setup lang="ts">
@@ -73,13 +156,7 @@ async function submit() {
 
 </Box>
 
-**What this code does, line by line**
-
-- `useRouter`, from Vue Router, moves to another page. `useRoute` reads the current address, such as `?next=…`.
-- `@submit.prevent` runs `submit`, and stops the browser from reloading the page.
-- `:disabled="busy"` stops people from sending the form twice.
-- `finally` runs whether it worked or not, so the button always comes back.
-- `<RouterLink>` is a link that changes page without reloading.
+</details>
 
 ### Give each page an address
 
@@ -309,6 +386,8 @@ async function signOut() {
 </Box>
 
 This is like `_Layout.cshtml`. `<RouterView />` is where the current page appears.
+
+> **Good place to pause.** All the routes now have views. You still need to handle an expired session before trying the app in the browser. Resume at **Notice when a session ends**.
 
 ### Notice when a session ends
 
@@ -615,6 +694,8 @@ npm run dev
 ```
 
 </Box>
+
+<SampleAccounts customer />
 
 **Try it:** open [http://localhost:5173](http://localhost:5173).
 

@@ -1,7 +1,6 @@
 ---
 title: "Save changes safely in the database"
 stage: 5
-minutes: [40, 55]
 goal: "a procedure that changes a ticket, records each change, and refuses a change based on an old copy."
 why: "staff can answer a ticket, and now need to move it towards \"resolved\". Two people may try at once."
 ---
@@ -67,6 +66,8 @@ delete from dbo.TicketComments;
 
 **3. Rebuild the database:**
 
+> **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
+
 <Box run in="support-desk">
 
 ```bash
@@ -77,9 +78,7 @@ make db-reset
 
 ### Try the version check by hand
 
-**What you build:** nothing yet. You try the idea in a query console first.
-
-**Why:** the whole procedure rests on one question: **how does SQL Server refuse a save from an old version?** Put the version in the `where`. An old version matches no row, so nothing changes. It is quicker to see that by hand than inside a procedure.
+The whole procedure rests on one question: **how does SQL Server refuse a save from an old version?** Put the version in the `where`. An old version matches no row, so nothing changes. It is quicker to see that by hand than inside a procedure.
 
 **1. Run this all at once.** It saves the same ticket twice, from the version read at the start, and then undoes everything:
 

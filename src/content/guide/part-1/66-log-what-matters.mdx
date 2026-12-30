@@ -1,7 +1,6 @@
 ---
 title: "Log what matters"
 stage: 8
-minutes: [30, 40]
 goal: "the apps record failed sign-ins, new tickets and emails."
 why: "so far you have watched every request yourself. On a live system, nobody does."
 ---
@@ -265,6 +264,8 @@ builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
 `services => …` builds the sender when it is first needed, so it can ask for a logger.
 
 <ItShouldPass />
+
+**Check:** read the three logging calls together. A failed sign-in records an ID, a new ticket records the customer ID, ticket ID and priority and a sent email records its subject. The password, reset link and email body should never appear in a log message.
 
 <Rider push="feat: log sign-ins, tickets and emails" />
 

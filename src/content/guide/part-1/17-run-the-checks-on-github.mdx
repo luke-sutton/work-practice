@@ -1,8 +1,7 @@
 ---
 title: "Run the checks on GitHub"
 stage: 2
-minutes: [15, 25]
-goal: "GitHub runs the tests on a clean machine, for every push and pull request."
+goal: "GitHub runs the tests on a clean machine, for each push to `main` and each pull request."
 why: "your Mac may have something that a fresh machine does not. Testing every change on a clean machine is called **continuous integration (CI)**."
 ---
 
@@ -97,11 +96,11 @@ jobs:
 
 <Rider push="ci: run the checks on GitHub" />
 
-**2. Open the repository on GitHub, and choose the Actions tab.** The run takes a few minutes. A green tick means that it passed. If it fails, click it to read which line failed.
+**2. Open the repository on GitHub, and choose the Actions tab.** A green tick means that it passed. If it fails, click it to read which line failed.
 
 <Rider tag="step-17" />
 
 ### Remember
 
-- CI tests every change on a clean machine.
+- CI checks pull requests and pushes to `main` on a clean machine.
 - Check the version of every action, because they change.

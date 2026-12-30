@@ -1,7 +1,6 @@
 ---
 title: "Let the app reach the API"
 stage: 7
-minutes: [30, 45]
 goal: "a page in the customer app that gets an answer from your API."
 why: "the browser blocks an answer from another address, unless the API allows it. You need to see this happen once."
 webstorm: true
@@ -9,6 +8,24 @@ apps: ["api", "customer"]
 ---
 
 You are still on the branch `feat/customer-app`.
+
+You can check the connection without building a sign-in form. Follow the request down and watch where the answer stops.
+
+<Box read>
+
+```text
+App.vue on localhost:5173       asks who is signed in
+    ↓
+client.ts                       calls fetch with credentials
+    ↓
+API on localhost:5200           answers 401 for a signed-out user
+    ↓
+Browser                         checks the CORS headers
+    ↓
+App.vue                         can read the status if allowed
+```
+
+</Box>
 
 ### Ask the API something
 
@@ -51,7 +68,19 @@ onMounted(async () => {
 - `onMounted` runs once, when the component appears.
 - `@/api/client` means `src/api/client`.
 
-**2. Start the API** in a second terminal:
+**2. Start Vue** in its own terminal. This also loads the address you added to `.env.development` in step 53.
+
+<Box run in="customer-app">
+
+```bash
+npm run dev
+```
+
+</Box>
+
+**Check:** Vite should show `http://localhost:5173`. If it chooses a different port, stop the other copy of Vue and restart this one. The policy below uses port 5173.
+
+**3. Start the API** in a second terminal.
 
 <Box run in="SupportDesk.Api">
 
@@ -61,9 +90,11 @@ dotnet run
 
 </Box>
 
+**Check:** the API terminal should show `http://localhost:5200`. Leave both apps running and use a third terminal for the tests.
+
 ### Meet CORS
 
-Open [http://localhost:5173](http://localhost:5173). It says that it cannot reach the server. Open the browser's developer tools with **Option+Command+I**, and the **Console** shows an error about CORS.
+Open [http://localhost:5173](http://localhost:5173) in a private browser window so you start signed out. It says that it cannot reach the server. Open the browser's developer tools with **Option+Command+I**, and the **Console** shows an error about CORS.
 
 An **origin** is the scheme, host and port of an address. Your page is on port 5173 and your API is on 5200, so they are two origins. A browser does not let a page read an answer from another origin, unless that origin allows it. **CORS** is how it says so.
 
@@ -231,7 +262,7 @@ app.Run();
 
 <ItShouldPass />
 
-**Try it:** restart the API and reload the page. It now says **status 401**, which is good news. The page can read the answer, and nobody is signed in yet.
+**Try it:** press **Control+C** in the API terminal, run `dotnet run` again and reload the page. It now says **status 401**, which is good news. The page can read the answer, and nobody is signed in yet.
 
 **6. Add the app to the README:**
 

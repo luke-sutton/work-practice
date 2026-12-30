@@ -1,7 +1,6 @@
 ---
 title: "Find out why something is broken"
 description: "A way to track down any bug, and five to practise on"
-minutes: [130, 245]
 ---
 
 You wrote the code in this guide, so you usually know where to look. At work you often get only a sentence from a user. This section gives you a way to go from that sentence to the line at fault, and five bugs to practise on.
@@ -14,7 +13,7 @@ You wrote the code in this guide, so you usually know where to look. At work you
 4. **Write a test that fails** for the same reason.
 5. **Fix it, and see the test pass.** Then ask whether the same mistake is anywhere else.
 
-If you have been stuck for 15 minutes, write down what you have ruled out. It often shows you what you have not checked, and it is exactly what a colleague will ask for if you want help.
+If you run out of ideas, write down what you have ruled out. It often shows you what you have not checked, and it is exactly what a colleague will ask for if you want help.
 
 ### Follow one request
 
@@ -162,8 +161,6 @@ When you have finished, delete the branch as in [section 68](/part-2/68-how-to-p
 
 ### Bug 1. The search that stops working
 
-<Time minutes={[20, 40]} />
-
 > **From Sam, agent:** "Search is odd today. If I type *Invoice* I get plenty. If I type *Invoice shows the wrong*, I get nothing at all, and I can see the ticket right there in the list."
 
 **Make it happen:** sign in to the staff app as `sam@supportdesk.test`, with the password `password1234`, and try both searches.
@@ -241,8 +238,6 @@ Run `make migrate` to see it work in the app too. It is 400 and not 100, because
 
 ### Bug 2. The day with no tickets
 
-<Time minutes={[20, 40]} />
-
 > **From Maya, manager:** "The report is wrong for single days. I chose yesterday in both boxes, and every total is 0. If I choose the whole week, I get numbers again."
 
 **Make it happen:** sign in to the staff app as `maya@supportdesk.test`, open **Reports**, and choose yesterday in both boxes.
@@ -316,8 +311,6 @@ Put a breakpoint on the `return` line of the controller for this page. Write dow
 
 ### Bug 3. The customer who cannot ask for help
 
-<Time minutes={[20, 40]} />
-
 > **From Alex, customer, by phone:** "I can't raise a ticket. It just says *Something went wrong. Please try again.* I have tried again, five times." Priya tried the same thing, and hers worked.
 
 **Make it happen:** sign in to the customer app as `alex@example.test` and raise a ticket. Then try as `priya@example.test`.
@@ -388,8 +381,6 @@ This test checks every plan, including those that nobody has thought of yet:
 </details>
 
 ### Bug 4. The search box that does nothing
-
-<Time minutes={[20, 40]} />
 
 > **From Priya, customer:** "The search box above my tickets has stopped working. I can type in it, but the list never changes."
 
@@ -486,8 +477,6 @@ const found = computed(() => {
 </details>
 
 ### Bug 5. The page that loads for ever
-
-<Time minutes={[20, 40]} />
 
 > **From Tom, customer:** "Most of my tickets say *Loading…* and stay like that. One that I raised last week opens properly. Nobody has answered that one yet."
 

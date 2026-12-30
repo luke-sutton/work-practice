@@ -1,11 +1,9 @@
 ---
 title: "Send a reset link from the API"
 stage: 7
-minutes: [50, 70]
 goal: "the API emails a reset link, and changes the password when the link is used."
 why: "the database can store links. Now the API must create them, send them and check them."
 leaveOutOfGit: "`sent-emails`, which the app creates. You add it to `.gitignore` in this step."
-apps: ["api"]
 ---
 
 You are still on the branch `feat/reset-password`.
@@ -27,9 +25,161 @@ This step builds the API's half of the reset. You will create these, in this ord
 
 **Why:** nearly every line in the table of attacks gets a test.
 
-**1. Create it:**
+**1. Create the test class.** Give the old and new passwords different values so you can tell which one the API accepts.
 
 <Box type create="SupportDesk.Tests/PasswordResetTests.cs">
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Tests;
+
+public sealed class PasswordResetTests(SupportDeskFixture fixture)
+{
+    private const string OldPassword = "correct horse battery";
+    private const string NewPassword = "a much better password";
+}
+```
+
+</Box>
+
+**2. What proves a reset worked?** Request a link, use it and try both passwords. A successful response alone would miss a password that never changed.
+
+<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task The_link_in_the_email_changes_the_password()
+    {
+        var email = await AddCustomerAsync();
+        var token = await RequestTokenAsync(email);
+
+        var reset = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
+
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(email, OldPassword));
+        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, NewPassword));
+    }
+```
+
+</Box>
+
+**3. Can a link work twice?** Use one token for two requests. The second request should fail even though it sends the same data.
+
+<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task A_link_works_only_once()
+    {
+        var token = await RequestTokenAsync(await AddCustomerAsync());
+        var client = fixture.Api.CreateClient();
+        await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
+
+        var second = await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
+
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+    }
+```
+
+</Box>
+
+**4. How can you test expiry without waiting?** Create a reset in the past through the repository. Check that the old password still works.
+
+<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task An_old_link_does_not_work()
+    {
+        var users = new UserRepository(new SqlConnectionFactory(fixture.ConnectionString));
+        var email = await AddCustomerAsync();
+        var (token, hash) = ResetToken.Create();
+        await users.CreatePasswordResetAsync(email, hash, DateTime.UtcNow.AddMinutes(-1), default);
+
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, OldPassword));
+    }
+```
+
+</Box>
+
+**5. What if the email address is unknown?** Generate an unused address. Check both the response and the messages recorded for that address.
+
+<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    [Fact]
+    public async Task An_unknown_email_gets_the_same_answer_and_no_email()
+    {
+        var unknown = $"{Guid.NewGuid():N}@example.test";
+
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email = unknown });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.DoesNotContain(fixture.Emails.Sent, sent => sent.To == unknown);
+    }
+```
+
+</Box>
+
+**Check:** the four cases cover a valid link, reuse, expiry and an unknown address. The helper methods below set up the customer and read the result.
+
+**6. Give each test a customer.** Return the address so each test can find its own email in the shared fixture.
+
+<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    private async Task<string> AddCustomerAsync()
+    {
+        var email = $"{Guid.NewGuid():N}@example.test";
+        await fixture.AddUserAsync("Nadia", "Customer", email, OldPassword);
+        return email;
+    }
+```
+
+</Box>
+
+**7. Read the link as the customer would.** Ask the API to send a message. Find it by recipient and take the part after `#` from the link.
+
+<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    private async Task<string> RequestTokenAsync(string email)
+    {
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var body = fixture.Emails.Sent.Single(sent => sent.To == email).Body;
+        Assert.Contains("http://localhost:5173/reset-password#", body);
+        return body.Split('#')[1].Split('\n')[0].Trim();
+    }
+```
+
+</Box>
+
+**8. Check a password through the sign-in endpoint.** Use a fresh client on each attempt so a previous sign-in cannot affect the result.
+
+<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
+
+```csharp
+    private async Task<HttpStatusCode> SignInAsync(string email, string password) =>
+        (await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode;
+```
+
+</Box>
+
+The test helpers are in place. The missing pieces now belong to the fixture, the token class and the repository.
+
+<details>
+<summary><strong>Compare: the finished <code>PasswordResetTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using System.Net;
@@ -118,9 +268,7 @@ public sealed class PasswordResetTests(SupportDeskFixture fixture)
 
 </Box>
 
-- `RequestTokenAsync` asks for a link, then reads the token out of the email, after the `#`.
-- `An_old_link_does_not_work` stores a link that expired a minute ago, by calling the repository directly.
-- `fixture.Emails` does not exist yet. You add it next.
+</details>
 
 ### Catch the emails in the tests
 
@@ -363,6 +511,8 @@ An adapter makes something fit an interface that you chose. `FileEmailSender` ma
 
 **Why is there no `ITicketRepository`?** There is only one, and the tests use it. Add an interface when there is a second version.
 
+> **Good place to pause.** The test sender and the file sender now share an interface. The tests still need the token and repository methods. Resume at **Create a token**.
+
 ### Create a token
 
 **What you build:** a class called `ResetToken`.
@@ -438,9 +588,78 @@ Both methods receive a *hash*. The real token never reaches the database.
 
 **Why:** creating, sending and using a link is the rule. The endpoints only call it.
 
-**1. Create it:**
+**1. What does a reset need?** Create the options record and the class. Take the site address from settings and the current time from the clock.
 
 <Box type create="SupportDesk.Core/Accounts/PasswordResetService.cs">
+
+```csharp
+using SupportDesk.Core.Email;
+
+namespace SupportDesk.Core.Accounts;
+
+public sealed record PasswordResetOptions(string CustomerAppUrl);
+
+public sealed class PasswordResetService(
+    UserRepository users, IEmailSender email, TimeProvider clock, PasswordResetOptions options)
+{
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
+}
+```
+
+</Box>
+
+`PasswordResetOptions` carries the customer app's address from the settings. The link never uses an address from the request.
+
+**2. When should an email go out?** Ask the repository to store the request. Only send a message when it succeeds. The caller gets the same result either way.
+
+<Box type open="SupportDesk.Core/Accounts/PasswordResetService.cs" note="inside `PasswordResetService`, above its final `}`">
+
+```csharp
+    /// <summary>Emails a link if the address has an account. Never says whether it does.</summary>
+    public async Task RequestAsync(string address, CancellationToken ct)
+    {
+        var (token, hash) = ResetToken.Create();
+        var to = address.Trim();
+        if (!await users.CreatePasswordResetAsync(to, hash, clock.GetUtcNow().UtcDateTime + Lifetime, ct))
+        {
+            return;
+        }
+
+        await email.SendAsync(
+            new EmailMessage(
+                to,
+                "Choose a new password",
+                $"""
+                Use this link within 30 minutes to choose a new password:
+
+                {options.CustomerAppUrl}/reset-password#{token}
+
+                If you did not ask for this, you can ignore this email.
+                """),
+            ct);
+    }
+```
+
+</Box>
+
+`RequestAsync` returns nothing, so the caller cannot reveal whether an email was sent.
+
+**3. How do you apply the new password?** Use the procedure from step 62 through the repository. It decides whether the link is still valid.
+
+<Box type open="SupportDesk.Core/Accounts/PasswordResetService.cs" note="inside `PasswordResetService`, above its final `}`">
+
+```csharp
+    /// <summary>Returns false if the link is unknown, already used or too old.</summary>
+    public Task<bool> ResetAsync(string token, string newPassword, CancellationToken ct) =>
+        users.UsePasswordResetAsync(ResetToken.Hash(token), PasswordHasher.Hash(newPassword), ct);
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>PasswordResetService.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using SupportDesk.Core.Email;
@@ -486,12 +705,11 @@ public sealed class PasswordResetService(
 
 </Box>
 
-**What this code does**
-
-- `PasswordResetOptions` carries the customer app's address from the settings. The link never uses an address from the request.
-- `RequestAsync` returns nothing, so the caller cannot reveal whether an email was sent.
+</details>
 
 **Why type this yourself:** anybody who can reset a password can take over the account.
+
+> **Good place to pause.** The service can now create and use links. The HTTP tests still need routes that call it. Resume at **Add the endpoints**.
 
 ### Add the endpoints
 

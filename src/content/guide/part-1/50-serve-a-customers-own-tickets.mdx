@@ -1,7 +1,6 @@
 ---
 title: "Serve a customer's own tickets"
 stage: 6
-minutes: [35, 50]
 goal: "a service in `Core` that lists, reads, raises and answers tickets for one customer."
 why: "the procedures protect the data. The API needs C# that calls them, and nothing that lets staff-only work through."
 ---
@@ -162,6 +161,8 @@ Staff and customers get a method each, and both use the private `ReadAsync`.
 
 </Box>
 
+**Check:** trace the two calls to `ReadAsync`. The staff version passes null for the customer, while the customer version passes an ID. Both should still read the same result sets.
+
 ### List and raise tickets
 
 **What you build:** a record called `NewTicket`, and two more methods: `ListForCustomerAsync` and `CreateAsync`.
@@ -182,7 +183,7 @@ public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, s
 
 A record with its values in brackets is a positional record, as `TicketComment` is.
 
-**2. Add the methods** to the end of `TicketRepository`:
+**2. Read one customer’s tickets.** Use the procedure and column names from step 49. Pass the signed-in customer’s ID.
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
@@ -197,7 +198,15 @@ A record with its values in brackets is a positional record, as `TicketComment` 
 
         return tickets.AsList();
     }
+```
 
+</Box>
+
+**3. Save a new ticket.** Send the dates calculated by the service. The procedure returns a single ID, or null for an unavailable category.
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="inside the class, below `ListForCustomerAsync`">
+
+```csharp
     /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>
     public async Task<int?> CreateAsync(NewTicket ticket, DateTime createdAt, DateTime dueAt, CancellationToken ct)
     {
@@ -368,13 +377,15 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 </details>
 
 
+> **Good place to pause.** The repository knows how to read and create tickets. The next class decides when to use those methods. Resume at **Write the service**.
+
 ### Write the service
 
 **What you build:** a class called `CustomerTicketService`, in the file that holds `NewTicket`.
 
 **Why:** a service that only customers use cannot offer them anything that only staff may do.
 
-**1. Add the service** below the record:
+**1. Which reads can a customer make?** Add the service after `NewTicket`. Both methods require a customer ID and forward it to the repository.
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add below the `NewTicket` record">
 
@@ -388,7 +399,16 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 
     public Task<TicketDetails?> GetAsync(int ticketId, int customerId, CancellationToken ct) =>
         tickets.GetForCustomerAsync(ticketId, customerId, ct);
+}
+```
 
+</Box>
+
+**2. Who chooses the due time?** Read the customer’s plan and use the clock once. Pass the same creation time to the policy and the repository.
+
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="inside `CustomerTicketService`, above its final `}`">
+
+```csharp
     /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>
     public async Task<int?> CreateAsync(NewTicket ticket, CancellationToken ct)
     {
@@ -399,7 +419,15 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
         return await tickets.CreateAsync(
             ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);
     }
+```
 
+</Box>
+
+**3. When may the service save a reply?** Look up the ticket for that customer first. If there is no match, return before adding a comment.
+
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="inside `CustomerTicketService`, above its final `}`">
+
+```csharp
     /// <summary>Returns false if the ticket belongs to somebody else.</summary>
     public async Task<bool> ReplyAsync(int ticketId, int customerId, string body, CancellationToken ct)
     {
@@ -411,7 +439,6 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
         await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);
         return true;
     }
-}
 ```
 
 </Box>

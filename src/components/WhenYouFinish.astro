@@ -15,7 +15,7 @@ const stop = [
 {noSqlServer ? <p>Nothing is running, so you can close Rider and Terminal.</p> : (
   <Fragment>
     {stop && <p set:html={inline(`${stop[0].toUpperCase()}${stop.slice(1)}.`)} />}
-    <p><strong>Going straight on to {!last ? `step ${step + 1}` : 'the practice tasks'}?</strong> Leave Docker and SQL Server running. <strong>Stopping for now?</strong> Close Rider{webstorm && ' and WebStorm'}, and run this:</p>
+    <p><strong>Going straight on to {!last ? `step ${step + 1}` : 'the practice tasks'}?</strong> Leave Docker and SQL Server running. <strong>Stopping for now?</strong> Run this in the main folder before closing Rider{webstorm && ' and WebStorm'}:</p>
     <Command>make down</Command>
     <p>Your data is kept. Docker stays open if another project is using it.</p>
   </Fragment>

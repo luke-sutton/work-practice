@@ -1,7 +1,6 @@
 ---
 title: "Register customers in Core"
 stage: 6
-minutes: [30, 40]
 goal: "`SupportDesk.Core` can register a customer, and both apps can turn a user into a cookie's claims."
 why: "the API needs the same sign-in pieces as the staff app, and one new one: registering."
 ---
@@ -98,6 +97,8 @@ make migrate
 ```
 
 </Box>
+
+**Check:** refresh the stored procedures under `SupportDesk` in Rider. Open `dbo.User_Register` and check that its inputs are the email, display name and password hash. The procedure supplies the role itself.
 
 ### Register from C#
 

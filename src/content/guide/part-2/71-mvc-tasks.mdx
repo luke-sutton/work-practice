@@ -1,7 +1,6 @@
 ---
 title: "MVC tasks"
 description: "Sorting, filters, forms and exports in the staff app"
-minutes: [170, 270]
 ---
 
 **You need** Rider, SQL Server and the staff app. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
@@ -9,8 +8,6 @@ minutes: [170, 270]
 These are in `SupportDesk.Staff`, with changes to `Core` and the database where they are needed. When you change a procedure, run `make migrate` before you try the page.
 
 ### MVC 1. Sort by customer
-
-<Time minutes={[20, 30]} />
 
 > **From Sam, agent:** "Please let me click on the *Customer* heading to sort by it, like the other columns."
 
@@ -88,8 +85,6 @@ public enum TicketSort { CreatedAt, Subject, Customer, Priority, DueAt }
 <ItShouldPass />
 
 ### MVC 2. Show only unassigned tickets
-
-<Time minutes={[30, 45]} />
 
 > **From Lena, agent:** "Each morning I pick up tickets that nobody owns. Please add a tick box that shows only those."
 
@@ -194,8 +189,6 @@ Did you forget `RouteFor`? Most people do, because the filter seems to work unti
 <ItShouldPass />
 
 ### MVC 3. Let staff change their name
-
-<Time minutes={[45, 75]} />
 
 > **From Maya, manager:** "Lena is getting married and wants her new name to appear on her replies. Staff should be able to change it themselves."
 
@@ -362,8 +355,6 @@ The ID comes from the cookie, and the form has no field for it. That is what sto
 
 ### MVC 4. Export the list to a file
 
-<Time minutes={[45, 75]} />
-
 > **From Maya, manager:** "I need the tickets in Excel for a meeting. Export whatever I have filtered, and not only the page I am looking at."
 
 **What this practises:** producing a file, and treating what customers type as dangerous even after it leaves your app.
@@ -521,8 +512,6 @@ public static class Csv
 <ItShouldPass />
 
 ### MVC 5. Fix the page past the end
-
-<Time minutes={[30, 45]} />
 
 > **Bug, from Sam, agent:** "I had page 9 of a search open. Lena closed some tickets, and when I reloaded it said *There are no tickets to show*. There were plenty."
 

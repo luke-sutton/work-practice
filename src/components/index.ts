@@ -8,7 +8,7 @@ import Label from './Label.astro'
 import Pattern from './Pattern.astro'
 import Principle from './Principle.astro'
 import Rider from './Rider.astro'
+import SampleAccounts from './SampleAccounts.astro'
 import Table from './Table.astro'
-import Time from './Time.astro'
 
-export const components = { Box, Checklist, FinishTheBranch, ItShouldFail, ItShouldPass, Label, Pattern, Principle, Rider, Time, table: Table }
+export const components = { Box, Checklist, FinishTheBranch, ItShouldFail, ItShouldPass, Label, Pattern, Principle, Rider, SampleAccounts, table: Table }

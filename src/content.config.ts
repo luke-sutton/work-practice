@@ -9,7 +9,6 @@ const guide = defineCollection({
     title: z.string(),
     description: z.string().optional(),            // for the card in Part 2 or the Reference
     group: z.string().optional(),                  // which part of the Reference it belongs to
-    minutes: z.tuple([z.number(), z.number()]).optional(),
 
     // Only for the steps in Part 1
     stage: z.number().optional(),

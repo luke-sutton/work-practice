@@ -1,16 +1,15 @@
 ---
 title: "Build the test fixture"
 stage: 2
-minutes: [60, 90]
-goal: "a first test that passes, and a class that gives every test a database of its own."
-why: "every feature from now on starts with a test, and a test needs somewhere safe to put its data."
+goal: "a passing test and a fixture that builds one fresh database for all the tests in each run."
+why: "the first ticket test will insert real rows. It needs a database separate from your sample tickets."
 ---
 
 ### Decide what the tests need
 
-**What you build:** nothing yet. You write a short list, and turn it into the outline of a class.
+Start with the first database test. It needs to add a ticket, read it back and check its subject. What can you prepare once and share with later tests?
 
-**Why:** every test from now on will add some rows, do one thing, and check the result. Before writing any code, a developer decides what the tests will need. The list becomes the plan for the class.
+The tests share `SupportDeskTests`. Each run starts with an empty database, but rows added by one test can still be there when another test runs. Each test should look for its own rows.
 
 The tests need:
 
@@ -251,6 +250,8 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 - `Database=SupportDeskTests` is a database for the tests alone, so they never touch your own data.
 
 **Check:** `fixture.ConnectionString` is no longer red in the test.
+
+> **Good place to pause.** Save both files. The test still needs `AddTicketAsync`, so a build failure is expected. When you return, run `make up` and continue with **Create a fresh database before the tests**.
 
 ### Create a fresh database before the tests
 
