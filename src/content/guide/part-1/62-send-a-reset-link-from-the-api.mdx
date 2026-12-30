@@ -10,6 +10,17 @@ apps: ["api"]
 
 You are still on the branch `feat/reset-password`.
 
+This step builds the API's half of the reset. You will create these, in this order:
+
+| Part | Its job |
+|---|---|
+| `PasswordResetTests` | Say what a reset must do, and what it must refuse |
+| `IEmailSender` | Sends an email. The tests use a version that keeps a list, and your Mac one that writes files. |
+| `ResetToken` | Makes a random token, and its hash |
+| Two methods on `UserRepository` | Call the two procedures from step 61 |
+| `PasswordResetService` | Creates the link and sends it, and uses a link |
+| Two endpoints | `/api/auth/forgot-password` and `/api/auth/reset-password` |
+
 ### Write the tests
 
 **What you build:** a test class called `PasswordResetTests`.
@@ -164,7 +175,7 @@ It keeps each email in a list. `ConcurrentBag` is a list that several tests can 
 
 </Box>
 
-`ConfigureTestServices` runs after the app's own registrations, so this `IEmailSender` wins.
+`ConfigureTestServices`, from `Mvc.Testing`, runs after the app's own registrations, so this `IEmailSender` wins.
 
 Add the `using` lines at the top of the file:
 

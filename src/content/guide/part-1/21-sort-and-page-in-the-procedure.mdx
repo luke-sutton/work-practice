@@ -37,6 +37,22 @@ The new names are longer, so line up the four old parameters with them. Spaces m
 
 **Why:** sorting and paging happen after the filtering. A CTE gives the filtered rows a name, so that the next part can sort and page them.
 
+By the end of this step, the query has this shape:
+
+<Box read>
+
+```sql
+with Matches as (
+    -- the query that you already have, with its filters
+)
+select …, count(*) over () as TotalCount   -- every match, with the total
+from Matches
+order by …                                  -- the chosen sort
+offset … rows fetch next … rows only;       -- one page
+```
+
+</Box>
+
 **1. Try paging by hand.** `offset` skips rows, and `fetch next` takes some:
 
 <Box sql>

@@ -101,7 +101,7 @@ end
 
 **Why:** a link must work once, and only before it expires.
 
-**1. Create it:**
+**1. Create it.** In one transaction, it deletes the link, and keeps what was in it. Then it changes the password, but only if the link had not expired. It returns whether the password changed:
 
 <Box type create="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql">
 

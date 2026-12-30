@@ -9,6 +9,8 @@ leaveOutOfGit: "`bin` and `obj`, which the build creates. They are already ignor
 
 A small program does this for you. It uses **DbUp**, a package that remembers which files each database has already had, and runs only the new ones.
 
+**Why DbUp:** you write each change as an ordinary SQL file, which suits a project whose SQL is written by hand, in stored procedures. Entity Framework, the other common choice, writes the SQL for you from C# classes. That suits a project that does not use procedures.
+
 ### Create the solution and the project
 
 **What you build:** a **solution** called `SupportDesk`, and a **project** called `SupportDesk.Database`.
@@ -133,11 +135,11 @@ public static class DatabaseMigrator
 - `static class` holds methods that need no object. You call `DatabaseMigrator.Migrate(…)` directly.
 - Files in a folder called `Migrations` change tables. Each one runs **once**, because creating a table twice would fail.
 - Files in a folder called `StoredProcedures` run **every time**, because a procedure holds no data and is safe to replace. `NullJournal` tells DbUp not to remember them.
-- `WithTransactionPerScript` means a file that fails changes nothing.
+- `WithTransactionPerScript`, from DbUp, means a file that fails changes nothing.
 - `Check` stops the program if a file fails.
 
 <Pattern name="Builder">
-`DeployChanges.To.….Build()` sets up something complicated, one step at a time. You will see it again in the web apps, as `WebApplication.CreateBuilder`.
+`DeployChanges.To.….Build()`, from DbUp, sets up something complicated, one step at a time. You will see it again in the web apps, as `WebApplication.CreateBuilder`.
 </Pattern>
 
 <Pattern name="Null object">

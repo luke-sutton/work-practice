@@ -98,7 +98,7 @@ public static class SignInExtensions
 **What this code does, line by line**
 
 - `this WebApplicationBuilder builder` makes it an extension method, so `Program.cs` can call `builder.AddSignIn()`.
-- `AddCookie` creates and reads the cookie. Scripts on the page cannot read it.
+- `AddCookie`, from ASP.NET Core's cookie sign-in, creates and reads the cookie. Scripts on the page cannot read it.
 - `LoginPath` is where a visitor who is not signed in is sent.
 - The rate limit allows 10 attempts a minute for each network address, so guessing passwords is too slow to be useful. The tests can raise it with a setting.
 - `ToPrincipal` decides what goes in the cookie. Each piece, such as the ID or the role, is called a **claim**.

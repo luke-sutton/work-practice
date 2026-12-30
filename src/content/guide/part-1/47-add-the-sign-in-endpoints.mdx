@@ -332,6 +332,8 @@ public sealed record CustomerResponse(string DisplayName);
 
 <ItShouldFail />
 
+They fail, because the API has no sign-in addresses yet.
+
 ### Write the endpoints
 
 **What you build:** a class called `AccountEndpoints`, with the four addresses from the table.
@@ -402,7 +404,7 @@ public static class AccountEndpoints
 
 **What this code does, line by line**
 
-- `MapGroup` gives several endpoints the same start to their address.
+- `MapGroup`, from minimal APIs, gives several endpoints the same start to their address.
 - `MapPost("/register", RegisterAsync)` sends a `POST` to that method. The method's parameters are filled in: the request from the JSON, and the service by the app, as in a constructor.
 - `Results<Ok<…>, ValidationProblem>` lists every answer that the method can give.
 - `TypedResults.Ok(…)` answers 200, with the object as JSON.

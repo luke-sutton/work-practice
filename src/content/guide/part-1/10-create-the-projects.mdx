@@ -65,6 +65,8 @@ dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography
 - `Microsoft.Data.SqlClient` connects .NET to SQL Server.
 - `Microsoft.Bcl.Cryptography` replaces an unsafe version that `SqlClient` asks for, as in step 6.
 
+**Why Dapper:** you write the SQL, or call a procedure, and Dapper turns each row into a C# object. It does almost nothing else, so it is fast, and what runs is exactly what you wrote. Its methods, such as `QueryAsync`, appear on a connection once a file has `using Dapper;`. Entity Framework, the other common choice, writes the SQL for you. This project calls stored procedures, which is where Dapper fits.
+
 **4. Delete the sample class.** The template adds an empty class called `Class1`, which you will not use. `rm` does not use the Bin, so check the name first:
 
 <Box run in="support-desk">
@@ -92,6 +94,8 @@ dotnet new xunit --xunit-version v3 -n SupportDesk.Tests
 </Box>
 
 Without `--xunit-version v3`, .NET creates the older version 2.
+
+**Why xUnit:** it is the most used test framework for .NET, and Microsoft uses it to test .NET itself. It creates a new object for every test, so one test cannot leave anything behind for the next. NUnit and MSTest, which you may meet at work, work in almost the same way.
 
 **2. Add it to the solution:**
 

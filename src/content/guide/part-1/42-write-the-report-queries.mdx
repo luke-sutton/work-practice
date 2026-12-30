@@ -52,7 +52,7 @@ group by c.Name;
 
 **Why:** managers want more than a count: how many are still open, how many were answered late, and how long they took.
 
-**1. Create the procedure:**
+**1. Create the procedure.** It starts from every category, as the query above does, and adds the tickets created between the two dates. For each category, it counts them, counts those still open and those answered late, and averages the hours to resolve them:
 
 <Box type create="SupportDesk.Database/StoredProcedures/Report_TicketsByCategory.sql">
 
@@ -212,6 +212,8 @@ public sealed class ReportTests(SupportDeskFixture fixture)
 - `(r.Total, r.StillOpen)` makes a tuple, so one `Assert` can check both numbers.
 
 <ItShouldFail />
+
+They do not compile, because there is no `ReportRepository` yet.
 
 ### Run the reports from C#
 

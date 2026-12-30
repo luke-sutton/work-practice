@@ -77,6 +77,8 @@ This needs the whole response, and not only the HTML, so that it can check the s
 
 <ItShouldFail />
 
+They fail, because there is no `Details` page yet.
+
 ### Describe the whole ticket
 
 **What you build:** two records: `TicketComment` and `TicketDetails`.
@@ -147,7 +149,7 @@ public sealed record TicketDetails
 
 **What this code does, line by line**
 
-- `QueryMultipleAsync` reads several results from one call, in the order that the procedure returns them.
+- `QueryMultipleAsync`, from Dapper, reads several results from one call, in the order that the procedure returns them.
 - `ReadSingleOrDefaultAsync` means "exactly one, or null".
 - If there is no ticket, it returns null, and does not read the comments.
 - `ticket with { Comments = … }` makes a copy of the ticket, with its comments.

@@ -73,7 +73,7 @@ async function submit() {
 
 **What this code does, line by line**
 
-- `useRouter` moves to another page. `useRoute` reads the current address, such as `?next=…`.
+- `useRouter`, from Vue Router, moves to another page. `useRoute` reads the current address, such as `?next=…`.
 - `@submit.prevent` runs `submit`, and stops the browser from reloading the page.
 - `:disabled="busy"` stops people from sending the form twice.
 - `finally` runs whether it worked or not, so the button always comes back.
@@ -84,6 +84,13 @@ async function submit() {
 **What you build:** the routes, and a **navigation guard** that sends visitors to sign in.
 
 **Why:** the template's router has no routes yet. Each page needs an address, and private pages need a guard.
+
+When it is finished, this is what happens when somebody opens `/tickets`:
+
+1. The guard runs before the page appears.
+2. It asks the session store who is signed in. After a reload, the store asks the API.
+3. If nobody is, the guard sends them to the sign-in page, with `?next=/tickets`.
+4. After signing in, the sign-in page sends them on to that address.
 
 **1. Import the store** in `src/router/index.ts`, below the first line:
 

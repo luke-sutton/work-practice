@@ -47,7 +47,7 @@ onMounted(async () => {
 **What this code does, line by line**
 
 - `<script setup lang="ts">` holds the component's TypeScript. `<template>` holds its HTML.
-- `ref` holds a value that the page watches. Change `answer.value`, and `{{ answer }}` updates by itself. This is **reactivity**.
+- `ref`, from Vue, holds a value that the page watches. Change `answer.value`, and `{{ answer }}` updates by itself. This is **reactivity**.
 - `onMounted` runs once, when the component appears.
 - `@/api/client` means `src/api/client`.
 
@@ -66,6 +66,12 @@ dotnet run
 Open [http://localhost:5173](http://localhost:5173). It says that it cannot reach the server. Open the browser's developer tools with **Option+Command+I**, and the **Console** shows an error about CORS.
 
 An **origin** is the scheme, host and port of an address. Your page is on port 5173 and your API is on 5200, so they are two origins. A browser does not let a page read an answer from another origin, unless that origin allows it. **CORS** is how it says so.
+
+This is what happens:
+
+1. The page asks the API for something, and the browser adds a header called `Origin`, with the page's origin: `http://localhost:5173`.
+2. The API answers.
+3. If the answer has a header called `Access-Control-Allow-Origin` with that origin, the browser hands it to the page. If not, the browser blocks it, and the **Console** shows an error.
 
 <Principle name="What CORS protects">
 it protects the *user*. Without it, any website that you visit could use your cookies to read your data from other sites. It does not protect the API, which must still check who is asking.
@@ -116,6 +122,8 @@ public sealed class CorsTests(SupportDeskFixture fixture)
 
 <ItShouldFail />
 
+It fails, because the API does not allow any other origin yet.
+
 **3. Give the API the address,** in `appsettings.Development.json`, with a comma after it:
 
 <Box type open="SupportDesk.Api/appsettings.Development.json" note="add below the opening `{`">
@@ -143,7 +151,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 
 </Box>
 
-- `WithOrigins` allows one exact origin.
+- `WithOrigins`, from ASP.NET Core's CORS, allows one exact origin.
 - `AllowCredentials` lets the cookie through.
 - Never "fix" a CORS error by allowing every origin.
 

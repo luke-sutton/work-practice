@@ -37,11 +37,20 @@ The app sends a visitor to the sign-in page. `RequestUri` is where the response 
 
 <ItShouldFail />
 
+It fails, because every page is still open to anyone.
+
 ### Protect every page
 
 **What you build:** a **fallback policy**, which needs sign-in on every page that does not say otherwise.
 
 **Why:** marking each page private is easy to forget. Marking the few public pages is not.
+
+With the policy, this is what happens when somebody who has not signed in opens `/Tickets`:
+
+1. The fallback policy sees that nobody has signed in.
+2. The cookie sends them to its `LoginPath`, with the page that they wanted: `/Account/SignIn?ReturnUrl=%2FTickets`.
+3. They sign in, and `AccountController` creates the cookie.
+4. It sends them back to `/Tickets`, which now lets them in.
 
 **1. Add the policy** in `SignInExtensions.AddSignIn`, below `AddCookie`:
 

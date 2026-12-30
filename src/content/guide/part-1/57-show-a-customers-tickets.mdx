@@ -113,11 +113,13 @@ describe('TicketList', () => {
 
 </Box>
 
-- `RouterLinkStub` stands in for the router's link, so the test needs no router.
+- `RouterLinkStub`, from Vue Test Utils, stands in for the router's link, so the test needs no router.
 - `{ ...ticket, id: 8, subject: 'Lost key' }` copies the ticket, and changes two values.
 - The time is in July, so the test proves that summer time works.
 
 <ItShouldFail vue />
+
+It fails, because there is no `TicketList` yet. The list needs two smaller pieces, `formatTime` and `StatusBadge`, so you build those first.
 
 ### Show times in UK time
 

@@ -91,10 +91,12 @@ describe('session store', () => {
 
 - `setActivePinia(createPinia())` gives each test a fresh, empty store.
 - `vi.spyOn(api, 'post')` replaces one method of your own client, so no server is needed.
-- `mockResolvedValue` makes it answer with that value. `mockRejectedValue` makes it fail.
+- `mockResolvedValue`, from Vitest, makes it answer with that value. `mockRejectedValue` makes it fail.
 - `Promise.all` runs two calls at once, as two pages might.
 
 <ItShouldFail vue />
+
+It fails, because there is no `session` store yet.
 
 ### Write the store
 
@@ -158,7 +160,7 @@ export const useSessionStore = defineStore('session', () => {
 
 **What this code does, line by line**
 
-- `defineStore` creates a store that every component shares.
+- `defineStore`, from Pinia, creates a store that every component shares.
 - `ref<Customer | null>(null)` holds a customer, or nothing. `|` means "or".
 - `computed` is a value worked out from others, so `isSignedIn` always follows `customer`.
 - `loading ??= …` sets `loading` only if it is still null. So the second call reuses the first one's request.

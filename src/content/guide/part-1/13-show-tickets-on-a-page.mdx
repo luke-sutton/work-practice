@@ -17,6 +17,14 @@ This step builds one feature through every layer, from the test to the page. You
 | `TicketsController` | A controller | Answers the request for `/Tickets` |
 | `Index.cshtml` | A view | Turns the list into HTML |
 
+When it is finished, this is what happens when a browser asks for `/Tickets`:
+
+1. ASP.NET Core finds `TicketsController`, and runs its `Index` action.
+2. `Index` asks `TicketRepository` for the tickets.
+3. The repository opens a connection with `SqlConnectionFactory`, and calls `dbo.Ticket_Search`.
+4. Dapper turns each row into a `TicketSummary`.
+5. `Index` hands the list to `Index.cshtml`, which turns it into HTML.
+
 ### Remove the template's sample pages
 
 **What you build:** nothing. You delete what the template added.
@@ -53,7 +61,7 @@ dotnet add SupportDesk.Tests package Microsoft.AspNetCore.Mvc.Testing
 
 </Box>
 
-`Mvc.Testing` runs your web app inside the tests, without a real web server.
+`Mvc.Testing` runs your web app inside the tests, without a real web server. It is Microsoft's own package for this, so the app runs exactly as it does for a browser, only quicker.
 
 ### Write the tests
 
@@ -92,7 +100,7 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 
 - `AddTicketAsync("Printer on fire", customer, assignedToId: agent)` gives the first two values in order, and then **names** the one it wants. That skips `categoryId`, which keeps its default.
 - `fixture.Staff` is the staff app, running inside the tests. You add it to the fixture below.
-- `CreateClient()` gives you an `HttpClient`, which sends requests as a browser would.
+- `CreateClient()`, from `Mvc.Testing`, gives you an `HttpClient`, which sends requests as a browser would.
 - `GetStringAsync("/Tickets")` asks for the page, and returns its HTML as text.
 - `Assert.Contains(text, html)` fails if the text is not somewhere in the HTML.
 
@@ -167,7 +175,7 @@ using SupportDesk.Staff.Controllers;
 
 </Box>
 
-- `WebApplicationFactory<TicketsController>` starts the app that contains `TicketsController`. It needs a type from the app to find it, and you write that controller below.
+- `WebApplicationFactory<TicketsController>`, from `Mvc.Testing`, starts the app that contains `TicketsController`. It needs a type from the app to find it, and you write that controller below.
 - `private set` means that only the fixture can give it a value.
 - `= null!` tells C# "this is empty now, but it will be set before anyone uses it". `InitializeAsync` sets it.
 
@@ -439,9 +447,9 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 - `IReadOnlyList<TicketSummary>` is a list that the caller can read, and cannot change.
 - `CancellationToken ct` lets the app stop the query if the visitor closes the page. Pass it on to everything slow.
-- `QueryAsync<TicketSummary>` runs the procedure, and turns each row into a `TicketSummary` by matching the names.
+- `QueryAsync<TicketSummary>`, from Dapper, runs the procedure, and turns each row into a `TicketSummary` by matching the names.
 - `CommandDefinition` groups what Dapper needs: the procedure's name, that it *is* a procedure, and `ct`.
-- `AsList()` gives back the rows as a list.
+- `AsList()`, from Dapper, gives back the rows as a list.
 - `async` and `await` also let the app serve other people while it waits for the database.
 
 **Why type this yourself:** every database call in the project follows this pattern.
@@ -475,7 +483,7 @@ public class TicketsController(TicketRepository tickets) : Controller
 </Box>
 
 - The name must end in `Controller`. The part before it, `Tickets`, is the address.
-- `IActionResult` is whatever the action sends back: here, a page.
+- `IActionResult`, from MVC, is whatever the action sends back: here, a page.
 - `View(…)` finds `Views/Tickets/Index.cshtml`, and gives it the list.
 - ASP.NET Core supplies `ct`, and cancels it when the visitor leaves.
 
@@ -540,7 +548,7 @@ builder.Services.AddScoped<TicketRepository>();
 
 </Box>
 
-- `AddSingleton` gives the app one object to share for its whole life. The factory holds only the connection string, so one is enough.
+- `AddSingleton`, from ASP.NET Core, gives the app one object to share for its whole life. The factory holds only the connection string, so one is enough.
 - `AddScoped<TicketRepository>()` creates a new repository for each request. ASP.NET Core sees that it needs a `SqlConnectionFactory`, and passes in the shared one.
 - `AddControllersWithViews`, already in the template, turns on controllers and views.
 
@@ -666,7 +674,7 @@ public class ErrorController : Controller
 
 ### Write the views
 
-**What you build:** the HTML for the list, the frame around every page, and the error page. In MVC, these are **views**, in files that end in `.cshtml`.
+**What you build:** the HTML for the list, the frame around every page, and the error page. In MVC, these are **views**, in files that end in `.cshtml`. They are written in **Razor**: HTML, with C# after an `@`.
 
 **Why:** the controller hands over a list. A view turns it into HTML.
 

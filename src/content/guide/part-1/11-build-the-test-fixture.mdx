@@ -8,7 +8,7 @@ why: "every feature from now on starts with a test, and a test needs somewhere s
 
 ### Decide what the tests need
 
-**What you build:** nothing yet. You write a short list.
+**What you build:** nothing yet. You write a short list, and turn it into the outline of a class.
 
 **Why:** every test from now on will add some rows, do one thing, and check the result. Before writing any code, a developer decides what the tests will need. The list becomes the plan for the class.
 
@@ -18,7 +18,30 @@ The tests need:
 - **One way to reach it,** shared by every test, so that the database is built only once.
 - **Short ways to add a user, a category and a ticket.** A ticket needs a customer and a category, so a test that does not care about them should get them for free.
 
-The class that provides these is called a **test fixture**. You will call it `SupportDeskFixture`.
+The class that provides these is called a **test fixture**. You will call it `SupportDeskFixture`. Each line of the list becomes a part of it:
+
+<Box read>
+
+```csharp
+public sealed class SupportDeskFixture
+{
+    // A database of their own: built before the first test
+    public ValueTask InitializeAsync() { … }
+    public ValueTask DisposeAsync() { … }
+
+    // One way to reach it
+    public string ConnectionString { get; }
+
+    // Short ways to add a user, a category and a ticket. Each returns the new ID.
+    public Task<int> AddUserAsync(…) { … }
+    public Task<int> AddCategoryAsync() { … }
+    public Task<int> AddTicketAsync(string subject, …) { … }
+}
+```
+
+</Box>
+
+This is where the step is going. Each part below fills in one piece of it.
 
 **How would you know how to write it?** Search the xUnit documentation for "shared context". It lists three ways to share one object between tests. The widest, an **assembly fixture**, is one object for the whole test run, which is what a database needs. You do not have to remember any of this. You need to know what to look for.
 
@@ -84,7 +107,7 @@ public sealed class TestDatabaseTests(SupportDeskFixture fixture)
 - `(SupportDeskFixture fixture)` is a **primary constructor**. It says "to create this class, I need a `SupportDeskFixture`". xUnit sees that, and passes one in.
 - `sealed` means that no other class can build on this one.
 
-**2. Add a test that adds a ticket, and reads it back.** Put it inside the braces of the class:
+**2. Add a test that adds a ticket, and reads it back.** It does three things: it adds a ticket with only a subject, reads that ticket's subject straight from the database, and checks that it is the same. Put it inside the braces of the class:
 
 <Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add inside the class">
 
@@ -111,11 +134,11 @@ public sealed class TestDatabaseTests(SupportDeskFixture fixture)
 - The method's name is a sentence, with underscores. When it fails, the name says what is broken.
 - `var ticketId = await …` runs the method, waits for it to finish, and keeps the answer. `var` lets C# work out the type, here `int`.
 - `await using var connection = …` opens a connection, and closes it when the method ends.
-- `QuerySingleAsync<string>(…)` runs the SQL, and expects exactly one row with one value, a `string`.
+- `QuerySingleAsync<string>(…)`, from Dapper, runs the SQL, and expects exactly one row with one value, a `string`.
 - `@ticketId` in the SQL is a **parameter**. `new { ticketId }` supplies its value. Dapper matches them by name. Never paste a value into SQL text yourself.
-- `Assert.Equal(expected, actual)` fails the test if the two are different. The value you expect always goes first.
+- `Assert.Equal(expected, actual)`, from xUnit, fails the test if the two are different. The value you expect always goes first.
 
-The test has three parts, separated by empty lines: set up the data, do one thing, check the result. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
+Empty lines separate the three parts: set up the data, do one thing, check the result. Most tests have this shape. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
 
 **Why type the tests yourself:** a test says what "correct" means. At work, if AI writes the test *and* the code, it can misunderstand you in both.
 
@@ -131,13 +154,20 @@ dotnet test
 
 The test does not compile, because `SupportDeskFixture` does not exist yet. That counts as failing. You write the test first, see it fail (**red**), make it pass (**green**), and then tidy up (**refactor**). This is **test-driven development**.
 
-In Rider, the test file has red underlines where it uses things that do not exist yet. **They are your to-do list.** Each part below removes some.
+In Rider, the test file has red underlines where it uses things that do not exist yet: `SupportDeskFixture`, `AddTicketAsync` and `ConnectionString`. **They are your to-do list.** The parts below remove them, one at a time.
 
 ### Create the fixture class
 
 **What you build:** an empty class called `SupportDeskFixture`, which xUnit creates once for the whole test run.
 
 **Why:** the xUnit page that you searched for, "Shared Context between Tests", says what an assembly fixture needs: an `AssemblyFixture` attribute on the project, and two methods, one that runs before the first test and one after the last.
+
+This is what happens when you run `dotnet test`:
+
+1. xUnit creates one `SupportDeskFixture`.
+2. It calls `InitializeAsync`, which will build the test database.
+3. It runs every test. Each test asks for the fixture, and gets that same object.
+4. After the last test, it calls `DisposeAsync`.
 
 **1. Create a class called `SupportDeskFixture`,** with the attribute and two empty methods:
 
@@ -162,7 +192,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 - `[assembly: …]` puts an attribute on the whole project, which .NET calls an **assembly**. It tells xUnit to create one `SupportDeskFixture` for the whole test run.
 - `typeof(…)` gives the type itself, and not an object of that type.
-- `: IAsyncLifetime` means that the class promises to have the methods that `IAsyncLifetime` lists. A list of promised methods is called an **interface**. Rider underlines the class in red until both methods exist.
+- `: IAsyncLifetime`, from xUnit, means that the class promises to have the methods that `IAsyncLifetime` lists. A list of promised methods is called an **interface**. Rider underlines the class in red until both methods exist.
 - `InitializeAsync` runs before the first test. `DisposeAsync` runs after the last.
 - `ValueTask` is how an `async` method says "I may take a while". xUnit 3 asks for it here.
 - `=> ValueTask.CompletedTask` is a short way to write a method with one line. `CompletedTask` means "finished at once". There is nothing to do yet.
@@ -329,7 +359,7 @@ You see one number: the ID that SQL Server gave the new row. `scope_identity()` 
 - `Task<int>` means "this method takes a while, and then gives back an `int`", the new user's ID.
 - `string name = "Test Customer"` is a **default value**. A test can write `AddUserAsync()` when it does not care who the user is, or `AddUserAsync("Nadia")` when it does.
 - `"""` starts a **raw string**, which can cover several lines. It ends at the next `"""`.
-- `ExecuteScalarAsync<int>` runs the SQL, and returns the single value that it selects.
+- `ExecuteScalarAsync<int>`, from Dapper, runs the SQL, and returns the single value that it selects.
 - `new { email = …, name, role }` creates an object on the spot, with three values. `name` on its own is short for `name = name`.
 - `Guid.NewGuid()` makes a value that is different every time, so no two test users share an email. The column must be unique. `:N` writes it without dashes.
 

@@ -77,11 +77,13 @@ describe('useLoader', () => {
 
 <ItShouldFail vue />
 
+It fails, because there is no `useLoader` yet.
+
 ### Write the composable
 
 **What you build:** a function called `useLoader`.
 
-**1. Create it** in `src/composables`:
+**1. Create it** in `src/composables`. It holds three values, `data`, `loading` and `error`, and a function, `load`, that fills them. Each call to `load` is numbered, so that only the newest answer is kept:
 
 <Box type create="customer-app/src/composables/useLoader.ts">
 

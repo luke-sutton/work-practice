@@ -81,7 +81,7 @@ make db-reset
 
 **Why:** the check and the change must happen together, in one transaction. Otherwise somebody could save in between.
 
-**1. Create the procedure:**
+**1. Create the procedure.** In one transaction, it reads the ticket, but only at the version that the user saw. If it found nothing, it stops with an error. Otherwise it saves the change, and records each field that really changed:
 
 <Box type create="SupportDesk.Database/StoredProcedures/Ticket_Update.sql">
 

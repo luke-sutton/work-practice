@@ -49,11 +49,13 @@ describe('BaseField', () => {
 
 </Box>
 
-- `mount` draws the component without a browser.
+- `mount`, from Vue Test Utils, Vue's own library for testing components, draws the component without a browser.
 - `setValue` types into the box. `emitted('update:modelValue')` lists what the component sent to its parent.
 - `slots: { hint: … }` fills the component's `hint` slot, which you write below.
 
 <ItShouldFail vue />
+
+It fails, because there is no `BaseField.vue` yet.
 
 ### Write the component
 

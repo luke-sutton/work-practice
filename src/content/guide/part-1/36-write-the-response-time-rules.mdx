@@ -22,6 +22,19 @@ This step, and the next three, add **response times**. They share one branch, wh
 - **Working hours** are Monday to Friday, 9:00 to 17:00, in UTC for now.
 - **Premium** time never stops, not even at night or at weekends.
 
+By the end of this step, there are four classes:
+
+<Box read>
+
+```text
+ResponsePolicy                 the due time is the start, plus the hours for the priority
+├── PremiumResponsePolicy      the hours never stop
+└── StandardResponsePolicy     only working hours count
+ResponsePolicies.For(plan)     returns the right one for a plan
+```
+
+</Box>
+
 ### Round 1: Premium, because it is simpler
 
 **What you build:** a test class called `ResponsePolicyTests`, a base class called `ResponsePolicy`, and a class called `PremiumResponsePolicy`.
@@ -146,7 +159,7 @@ public sealed class PremiumResponsePolicy : ResponsePolicy
 
 <ItShouldFail />
 
-**2. Write the Standard policy:**
+**2. Write the Standard policy.** It moves the start to the next working moment. Then, while the hours left do not fit before 17:00, it uses up the rest of that day, and moves to the next working morning:
 
 <Box type create="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs">
 

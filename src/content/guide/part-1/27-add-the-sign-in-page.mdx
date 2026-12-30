@@ -190,6 +190,8 @@ public sealed partial class TestBrowser(HttpClient client, int userId, string em
 
 <ItShouldFail />
 
+They fail, because there is no sign-in page yet.
+
 ### Receive the form
 
 **What you build:** a class called `SignInForm`, and a controller called `AccountController`.
@@ -279,7 +281,7 @@ public class AccountController(AccountService accounts) : Controller
 
 - `[AllowAnonymous]` lets people who are not signed in use this controller.
 - `[HttpGet]` shows the form, and `[HttpPost]` receives it. Two methods with one name is called **overloading**.
-- `ModelState.IsValid` is false if a rule such as `[Required]` was broken.
+- `ModelState.IsValid`, from MVC, is false if a rule such as `[Required]` was broken.
 - `user is null or { Role: UserRole.Customer }` is **pattern matching**. Customers cannot use the staff app.
 - `SignInAsync` creates the cookie.
 - `Url.IsLocalUrl` refuses to send people to another website. Without it, a link to your sign-in page could end on a fake one. This is an **open redirect**.

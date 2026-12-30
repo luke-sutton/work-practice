@@ -34,7 +34,7 @@ Any visitor can read a value that starts with `VITE_`, so never put a password o
 
 **Why:** only this file calls `fetch`. Every other file asks it.
 
-**1. Create it,** in a new folder, `src/api`:
+**1. Create it,** in a new folder, `src/api`. Every call goes through one function, `request`. It sends the request with the cookie. If the answer is a failure, it throws an `ApiError` with a sentence that a person can read. Otherwise it returns the JSON:
 
 <Box type create="customer-app/src/api/client.ts" newFolder>
 
@@ -157,8 +157,8 @@ describe('api client', () => {
 
 **What this code does**
 
-- `describe` groups tests, and each `it` is one test. `expect(…).toBe(…)` is like `Assert.Equal`.
-- `vi.spyOn(globalThis, 'fetch')` replaces the browser's `fetch` during the test, so no server is needed. A stand-in like this is called a **mock**.
+- `describe`, from Vitest, groups tests, and each `it` is one test. `expect(…).toBe(…)` is like `Assert.Equal`.
+- `vi.spyOn(globalThis, 'fetch')`, from Vitest, replaces the browser's `fetch` during the test, so no server is needed. A stand-in like this is called a **mock**.
 - `beforeEach` runs before every test, and puts the real `fetch` back.
 
 <ItShouldPass vue />

@@ -108,10 +108,12 @@ Each ticket's subject is its priority, so the test can compare the order as text
 
 </Box>
 
-- `[Theory]` runs a test once for each `[InlineData]` line, with those values. Mistakes hide at the edges, such as 25 and 26.
+- `[Theory]`, from xUnit, runs a test once for each `[InlineData]` line, with those values. Mistakes hide at the edges, such as 25 and 26.
 - This test needs no database, so it is an ordinary method, and not `async`.
 
 <ItShouldFail />
+
+They do not compile. Rider underlines `PagedResult`, `TicketSort`, the new filter values `Page`, `SortBy` and `Descending`, and `Items`. The parts below add them in that order.
 
 ### Describe one page of results
 
@@ -276,7 +278,7 @@ Somebody can type `?page=0` into the address. This stops it reaching SQL.
 
 - The parameters are the same as before, with four more at the end.
 - `QueryAsync<TicketSummary, int, (…)>` reads two things from each row, and makes a third from them.
-- `splitOn: "TotalCount"` says where the second thing starts.
+- `splitOn: "TotalCount"`, from Dapper, says where the second thing starts.
 - `(TicketSummary Ticket, int TotalCount)` is a **tuple**, a quick way to keep two values together.
 - `SortBy` is an enum, so nobody can sort by a column that you did not choose.
 - An empty page has no rows to read the total from, so the total is 0.
