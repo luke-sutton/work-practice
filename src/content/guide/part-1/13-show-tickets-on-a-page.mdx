@@ -34,7 +34,7 @@ rm -r Views/Home Views/Shared/_ValidationScriptsPartial.cshtml Views/Shared/_Lay
 
 </Box>
 
-`wwwroot/lib` is Bootstrap and jQuery. The app does not build again until you have written its page and views, at the end of this step.
+`wwwroot/lib` is Bootstrap and jQuery. The app does not build again until you have replaced its views, near the end of this step.
 
 ### Let the tests start the staff app
 
@@ -440,7 +440,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 - `IReadOnlyList<TicketSummary>` is a list that the caller can read, and cannot change.
 - `CancellationToken ct` lets the app stop the query if the visitor closes the page. Pass it on to everything slow.
 - `QueryAsync<TicketSummary>` runs the procedure, and turns each row into a `TicketSummary` by matching the names.
-- `CommandDefinition` groups what Dapper needs: the procedure's name, that it *is* a procedure, and the token.
+- `CommandDefinition` groups what Dapper needs: the procedure's name, that it *is* a procedure, and `ct`.
 - `AsList()` gives back the rows as a list.
 - `async` and `await` also let the app serve other people while it waits for the database.
 
@@ -571,7 +571,7 @@ if (!app.Environment.IsDevelopment())
 
 </Box>
 
-The app on your Mac, and in the tests, uses plain `http`. Outside the block, every request would be sent to an `https` address that does not exist there.
+`UseHsts` tells browsers to use only `https` for this site from then on. The app on your Mac, and in the tests, uses plain `http`. Outside the block, every request would be sent to an `https` address that does not exist there.
 
 **7. Make the ticket list the home page.** In `MapControllerRoute`, change `Home` to `Tickets`:
 

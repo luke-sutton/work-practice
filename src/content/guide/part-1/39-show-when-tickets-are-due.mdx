@@ -146,7 +146,7 @@ make migrate
 
 **What you build:** a `TimeProvider` that the pages can ask for the time.
 
-**Why:** "overdue" depends on the time now. A clock that comes from the container can be replaced in a test.
+**Why:** "overdue" depends on the time now. A clock that the app supplies, as it supplies the repositories, can be replaced in a test.
 
 **1. Register the system clock** below `AddScoped<TicketService>()`:
 
@@ -179,7 +179,7 @@ the page depends on `TimeProvider`, the *idea* of a clock, and not on the comput
 
 </Box>
 
-`@inject` gives a view something from the container.
+`@inject` asks the app for something that it supplies, as a constructor does.
 
 **2. Add the heading:**
 

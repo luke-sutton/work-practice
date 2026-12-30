@@ -17,14 +17,14 @@ leaveOutOfGit: "`bin` and `obj` in each new project. They are already ignored."
 
 | Goes in `Core` | Stays in an app |
 |---|---|
-| The shape of a ticket, such as `TicketSummary` | Controllers, views and endpoints |
-| Repositories, which call the procedures | Cookies and sign-in |
+| The shape of a ticket, such as `TicketSummary` | Web pages, and the addresses of the API |
+| The classes that call the procedures | Cookies and sign-in |
 | Rules, such as when a ticket is due | Anything only one app needs |
 
-The `classlib` template has no web parts. If you ever want to add an ASP.NET Core package to `Core`, the code belongs in an app instead.
+The `classlib` template has no web parts. If you ever want to add a package for web pages to `Core`, the code belongs in an app instead.
 
 <Pattern name="Shared class library">
-One project holds the code that several apps need, and each app references it. The library never references the apps. **Use it when** the plan already names two or more users of the same code. When you are only guessing that something might be shared later, keep it in the app, and move it when a second user appears.
+One project holds the code that several apps need, and each app uses it. The library never uses the apps. **Use it when** the plan already names two or more users of the same code. When you are only guessing that something might be shared later, keep it in the app, and move it when a second user appears.
 </Pattern>
 
 **1. Create the project.** In the main folder, run:

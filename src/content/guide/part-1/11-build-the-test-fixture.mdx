@@ -137,7 +137,7 @@ In Rider, the test file has red underlines where it uses things that do not exis
 
 **What you build:** an empty class called `SupportDeskFixture`, which xUnit creates once for the whole test run.
 
-**Why:** the xUnit page on shared context says what it needs: an `AssemblyFixture` attribute on the project, and two methods, one that runs before the first test and one after the last.
+**Why:** the xUnit page that you searched for, "Shared Context between Tests", says what an assembly fixture needs: an `AssemblyFixture` attribute on the project, and two methods, one that runs before the first test and one after the last.
 
 **1. Create a class called `SupportDeskFixture`,** with the attribute and two empty methods:
 
@@ -202,6 +202,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 </Box>
 
 - `static readonly` is a value worked out once, when the program runs. An environment variable is only known then, so it cannot be a `const`.
+- A value that belongs to a class, such as `Server`, is called a **field**.
 - `GetEnvironmentVariable` returns null when the variable is not set, as on your Mac, so `??` uses `LocalServer`.
 
 **3. Add a property with the connection string for the test database.** Add this below the `Server` field:
@@ -396,7 +397,7 @@ Compare it with `AddUserAsync`. Only the `insert` and the values differ. The con
 
 The helpers no longer need `async` and `await`, because they return `InsertAsync`'s `Task` as it is.
 
-This is the **refactor** in red, green, refactor. Each helper now says only what is different about it, and a fix to the shared part happens in one place.
+This change is called a **refactor**: the code does the same as before, but is easier to change. Each helper now holds only its own `insert` and values. If the shared lines ever need a fix, you make it once, in `InsertAsync`.
 
 ### Add a way to create a ticket
 

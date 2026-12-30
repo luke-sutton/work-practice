@@ -64,12 +64,22 @@ place. Add a link in the layout for managers. Make `ReportTests` pass without ch
 
 </details>
 
-**1. Register the repository** below `AddScoped<CategoryRepository>()` in `Program.cs`, and add `using SupportDesk.Core.Reports;` at the top:
+**1. Register the repository** below `AddScoped<CategoryRepository>()` in `Program.cs`:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<CategoryRepository>();`">
 
 ```csharp
 builder.Services.AddScoped<ReportRepository>();
+```
+
+</Box>
+
+Add the `using` line at the top of the file:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using SupportDesk.Core.Reports;
 ```
 
 </Box>
@@ -126,7 +136,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 - `from` and `to` are optional, so the page has a default: the last 12 months.
 - People think that "to 31 March" includes that day, so the controller asks for midnight *after* it.
-- `TimeProvider clock` comes from the container, as in the ticket table.
+- `TimeProvider clock` is supplied by the app, as in the ticket table.
 
 **4. Create the view,** in a new folder, `Views/Reports`:
 

@@ -163,7 +163,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 - `AddValidation` checks the attributes on each request. `AddProblemDetails` gives every error the same JSON shape.
 - `JsonStringEnumConverter` sends `"Waiting"`, and not `2`.
 
-**4. Add the pipeline** between `var app = builder.Build();` and `app.Run();`:
+**4. Add the middleware,** the steps that each request passes through, between `var app = builder.Build();` and `app.Run();`:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add between `var app = builder.Build();` and `app.Run();`">
 
@@ -204,7 +204,7 @@ curl -i http://localhost:5200/
 
 </Box>
 
-`curl` sends a request without a browser. The API has no endpoints yet, but the answer is **401 Unauthorized**, and not 404. The fallback policy asks for a signed-in customer before it even looks for an endpoint.
+`curl` sends a request without a browser. The API has no **endpoints** yet, the methods that answer each address, but the answer is **401 Unauthorized**, and not 404. The fallback policy asks for a signed-in customer before it even looks for an endpoint.
 
 Add the API to the README:
 

@@ -43,7 +43,7 @@ alter table dbo.Tickets alter column DueAt datetime2(0) not null;
 **What this code does**
 
 - This is the safe way to add a required column to a table in use: **add it, fill it in, then require it**.
-- `go` is needed, because SQL Server checks a whole batch before it runs, and `DueAt` would not exist yet.
+- `go` is needed, because SQL Server checks a whole **batch**, everything up to the next `go`, before it runs it, and `DueAt` would not exist yet.
 
 ### Give new tickets a due time
 

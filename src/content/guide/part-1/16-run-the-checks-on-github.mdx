@@ -77,7 +77,7 @@ jobs:
 
 **What this code does, line by line**
 
-- `on` runs it for each pull request, and each push to `main`.
+- `on` runs it for each push to `main`, and for each **pull request**, a request to add a set of changes to `main`. Step 17 explains them.
 - `permissions: contents: read` lets it read the code, and nothing else.
 - `runs-on: ubuntu-latest` uses a fresh Linux machine.
 - `TEST_SQL` is the setting that your test fixture reads, so the tests use this server.

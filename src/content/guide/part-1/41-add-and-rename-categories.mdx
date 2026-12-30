@@ -288,13 +288,23 @@ public sealed class CategoryForm
 - When the name is taken, `AddModelError` puts the message beside the box, and the form is shown again.
 - `FirstOrDefault` returns the first match, or null.
 
-**3. Add the message** as the first line inside the class, and `using SupportDesk.Staff.Models;` at the top:
+**3. Add the message** as the first line inside the class:
 
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add as the first line inside the class">
 
 ```csharp
     private const string NameTaken = "There is already a category with this name.";
 
+```
+
+</Box>
+
+Add the `using` line at the top of the file:
+
+<Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using SupportDesk.Staff.Models;
 ```
 
 </Box>

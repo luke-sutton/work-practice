@@ -20,7 +20,7 @@ You are still on the branch `feat/staff-sign-in`.
 
 **Why:** the steps are well known. At work this step and the next two would be one job, and you would write `StaffSignInTests` first. But wrong security code often looks right, so you would check each file closely.
 
-Ask for a plan first, in plan mode, and approve it before any code is written.
+Ask for a plan first, in plan mode, and approve it before any code is written. To turn plan mode on, press **Shift+Tab** until Claude Code shows **plan mode**.
 
 A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/88-work-well-with-ai/#review-what-claude-wrote) describes.
 
@@ -136,7 +136,7 @@ app.UseAuthentication();
 
 `UseAuthentication` reads the cookie. It must come before `UseAuthorization`, because requests pass through these lines in order.
 
-**4. Check the token on every form.** Change `AddControllersWithViews()`:
+**4. Check the antiforgery token on every form.** The note below says what it is. Change `AddControllersWithViews()`:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="replace `builder.Services.AddControllersWithViews();`">
 

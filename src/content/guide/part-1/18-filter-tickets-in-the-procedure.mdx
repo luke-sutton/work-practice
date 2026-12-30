@@ -103,7 +103,7 @@ With `null`, you see every status. Change `null` to `'Waiting'`, and run it agai
 
 **What you build:** one more line, at the end of the query.
 
-**Why:** filters that change from call to call can make SQL Server reuse a bad plan.
+**Why:** SQL Server works out a **plan**, the way that it will find the rows, and reuses it. When the filters change from call to call, the plan that it reuses can be a bad one.
 
 **1. Add `option (recompile)`** below the `order by` line, and move the semicolon to it:
 
