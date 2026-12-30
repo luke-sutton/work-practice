@@ -5,8 +5,8 @@ import Command from './Command.astro'
 const { before, webstorm, createsVueApp } = Astro.props
 ---
 
-<details id="before-you-start">
-  <summary><strong>Before you start</strong></summary>
+<details id="starting-a-session">
+  <summary><strong>Starting a session</strong></summary>
   {before ? <p set:html={inline(before)} /> : (
     <Fragment>
       <p>Open <strong>Rider</strong>{webstorm && !createsVueApp && <Fragment> and <strong>WebStorm</strong></Fragment>}. Then start Docker and SQL Server, unless they are still running from the last step:</p>

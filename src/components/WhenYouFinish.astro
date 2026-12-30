@@ -11,8 +11,8 @@ const stop = [
 ].filter(Boolean).join('. Then ')
 ---
 
-<details id="when-you-finish">
-  <summary><strong>When you finish</strong></summary>
+<details id="ending-a-session">
+  <summary><strong>Ending a session</strong></summary>
   {noSqlServer ? <p>Nothing is running, so you can close Rider and Terminal.</p> : (
     <Fragment>
       {stop && <p set:html={inline(`${stop[0].toUpperCase()}${stop.slice(1)}.`)} />}

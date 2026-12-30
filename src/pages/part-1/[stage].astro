@@ -1,0 +1,47 @@
+---
+// The page at the start of each stage of Part 1: a summary of the stage, and its steps.
+import { getCollection, render } from 'astro:content'
+import { components } from '../../components'
+import Site from '../../layouts/Site.astro'
+import { getPages, inline, neighbours, stages, stageUrl } from '../../lib/guide'
+
+export async function getStaticPaths() {
+  const steps = (await getPages()).filter((page) => page.part === 'part-1')
+  return Promise.all((await getCollection('stages')).map(async (entry) => {
+    const stage = parseInt(entry.id.replace('stage-', ''))
+    return {
+      params: { stage: `stage-${stage}` },
+      props: { entry, stage, steps: steps.filter((step) => step.data.stage === stage), ...(await neighbours(stageUrl(stage))) },
+    }
+  }))
+}
+
+const { entry, stage, steps, back, next } = Astro.props
+const { Content } = await render(entry)
+const title = `Stage ${stage}: ${stages[stage - 1]}`
+---
+
+<Site title={title} part="part-1">
+  <article class="page">
+    <p class="crumb"><b>Part 1: Build</b> Stage {stage} of {stages.length}, steps {steps[0].number} to {steps.at(-1)!.number}</p>
+    <h2><span class="n">Stage {stage}</span>{stages[stage - 1]}</h2>
+    <Content components={components} />
+    <h3 id="the-steps-in-this-stage">The steps in this stage</h3>
+    <div class="cards stage-steps">
+      <div>
+        <ol>
+          {steps.map((step) => (
+            <li><a href={step.url} data-step={step.number}><b>{step.number}</b>{step.data.title}</a><span set:html={inline(step.data.goal)} /></li>
+          ))}
+        </ol>
+      </div>
+    </div>
+    <button type="button" class="reset" data-from={steps[0].number} data-to={steps.at(-1)!.number}>Reset progress for this stage</button>
+    <div class="foot">
+      <nav>
+        <a href={back.url}><small>Back</small>{back.title}</a>
+        {next && <a class="next" href={next.url}><small>Next</small>{next.title}</a>}
+      </nav>
+    </div>
+  </article>
+</Site>

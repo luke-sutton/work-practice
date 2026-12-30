@@ -1,7 +1,7 @@
 ---
 // The frame around every page: the header, the contents on the left, and "On this page" on the right.
 import '../styles/site.css'
-import { getPages, parts, referenceGroups, stages, type Page } from '../lib/guide'
+import { getPages, parts, referenceGroups, stages, stageUrl, type Page } from '../lib/guide'
 
 interface Props {
   title: string
@@ -12,9 +12,9 @@ interface Props {
 const { title, part, page, headings = [] } = Astro.props
 const pages = await getPages()
 const inPart = pages.filter((other) => other.part === part)
-const groups = part === 'part-1' ? stages.map((name, i) => [name, inPart.filter((p) => p.data.stage === i + 1)] as const)
-  : part === 'reference' ? referenceGroups.map((name) => [name, inPart.filter((p) => p.data.group === name)] as const)
-  : [['', inPart] as const]
+const groups = part === 'part-1' ? stages.map((name, i) => [name, inPart.filter((p) => p.data.stage === i + 1), stageUrl(i + 1)] as const)
+  : part === 'reference' ? referenceGroups.map((name) => [name, inPart.filter((p) => p.data.group === name), ''] as const)
+  : [['', inPart, ''] as const]
 const tabs = [['start', '/', 'Start'], ...Object.entries(parts).map(([id, { name }]) => [id, `/${id}/`, name])]
 ---
 
@@ -45,9 +45,10 @@ const tabs = [['start', '/', 'Start'], ...Object.entries(parts).map(([id, { name
       ) : (
         <div>
           <p class="part">{parts[part].name}</p>
-          {groups.map(([name, items]) => (
+          {groups.map(([name, items, url]) => (
             <Fragment>
-              {name && <p class="group">{name}</p>}
+              {url ? <a class="group" href={url} aria-current={Astro.url.pathname === url ? 'page' : undefined}>{name}</a>
+                : name && <p class="group">{name}</p>}
               <ol>
                 {items.map((other) => (
                   <li><a href={other.url} aria-current={other.id === page?.id ? 'page' : undefined} data-step={part === 'part-1' ? other.number : undefined}><b>{other.number}</b>{other.data.title}</a></li>

@@ -47,6 +47,7 @@ It is a static site made with [Astro](https://docs.astro.build). There is no CMS
 |---|---|
 | `src/content/guide/part-1` | One file for each step: `19-filter-tickets-in-the-procedure.mdx` is step 19 |
 | `src/content/guide/part-2`, `reference` | One file for each practice section and each lookup page |
+| `src/content/guide/stages` | The page at the start of each stage of Part 1: `stage-2.mdx` is stage 2. It sums up the stage, and the page lists its steps by itself. The stage names are in `src/lib/guide.ts`. |
 | `src/content/guide/start.mdx` | The text of the start page. The top of that page is in `src/pages/index.astro`. |
 | `src/components` | The parts that the pages use, such as `Box` and `Pattern` |
 | `src/layouts/Site.astro` | The header, the contents and the frame of every page |
@@ -66,9 +67,8 @@ Do not commit or push unless you are asked. The owner reviews and pushes in the 
 
 Pages are Markdown, with a few components. No page needs to import them.
 
-The top of each file has its settings. `src/content.config.ts` explains them all. In Part 1, the page works out "Files in this step", "Before you start" and "When you finish" by itself, from the boxes in the text and from these settings:
+The top of each file has its settings. `src/content.config.ts` explains them all. In Part 1, the page adds the folded "Starting a session" at the top and "Ending a session" at the bottom by itself, from these settings:
 
-- `intro` on the first step of each stage gives a recap and adds a folded list of the steps in that stage.
 - `webstorm`: the step uses WebStorm.
 - `claude`: the step asks Claude for something.
 - `apps`: the apps that are still running at the end: `staff`, `api` or `customer`.

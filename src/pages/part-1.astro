@@ -1,6 +1,6 @@
 ---
 import Site from '../layouts/Site.astro'
-import { getPages, stages } from '../lib/guide'
+import { getPages, stages, stageUrl } from '../lib/guide'
 
 const steps = (await getPages()).filter((page) => page.part === 'part-1')
 ---
@@ -8,15 +8,16 @@ const steps = (await getPages()).filter((page) => page.part === 'part-1')
 <Site title="Part 1: Build" part="part-1">
   <article class="page">
     <h2>Part 1: Build the project</h2>
-    <p>Work through these in order. Open the first step of a stage for a recap. Each step ends with something that works, so you can stop there and pick up at the next one.</p>
+    <p>Work through these in order. Open a stage for a summary of what it builds. Each step ends with something that works, so you can stop there and pick up at the next one.</p>
     <div class="meter"><i></i></div>
     <p class="count" data-steps={steps.length}>{steps.length} steps</p>
+    <button type="button" class="reset" data-from="1" data-to={steps.length} data-all>Reset all progress</button>
     <div class="cards">
       {stages.map((name, i) => {
         const inStage = steps.filter((step) => step.data.stage === i + 1)
         return (
           <div>
-            <strong>{name}</strong>
+            <strong><a href={stageUrl(i + 1)}>Stage {i + 1}: {name}</a></strong>
             <ol>{inStage.map((step) => <li><a href={step.url} data-step={step.number}><b>{step.number}</b>{step.data.title}</a></li>)}</ol>
           </div>
         )

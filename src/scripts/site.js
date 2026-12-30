@@ -27,6 +27,10 @@ function showProgress() {
     text.textContent = count ? `${count} of ${steps} steps done` : `${steps} steps`
     for (const bar of all('.meter i')) bar.style.width = `${(100 * count) / steps}%`
   }
+  for (const button of all('.reset')) {
+    const from = Number(button.dataset.from), to = Number(button.dataset.to)
+    button.disabled = !done.some((step) => step >= from && step <= to)
+  }
   const last = load('last-page', null)
   if (last) for (const link of all('.resume')) {
     link.href = last.url
@@ -39,6 +43,16 @@ function mark(step) {
   const upTo = Array.from({ length: step }, (_, i) => i + 1)
   done = done.includes(step) ? done.filter((other) => other !== step) : [...new Set([...done, ...upTo])]
   save('steps-done', done)
+  showProgress()
+}
+
+// Resetting clears every step from `data-from` to `data-to`. Resetting all of Part 1 also forgets the last page.
+function reset(button) {
+  const from = Number(button.dataset.from), to = Number(button.dataset.to), everything = button.hasAttribute('data-all')
+  if (!confirm(everything ? 'Mark every step in Part 1 as not started?' : `Mark steps ${from} to ${to} as not started?`)) return
+  done = done.filter((step) => step < from || step > to)
+  save('steps-done', done)
+  if (everything) { try { localStorage.removeItem('last-page') } catch { /* private window */ } }
   showProgress()
 }
 
@@ -144,6 +158,7 @@ document.addEventListener('click', (event) => {
   const { target } = event, link = target.closest('a')
   if (target.closest('.cp')) copy(target.closest('.cp'))
   if (target.closest('.done')) mark(Number(target.closest('.done').dataset.step))
+  if (target.closest('.reset')) reset(target.closest('.reset'))
   if (!target.closest('#toc, #menu') || link) closeMenu()
   // A result on the page that is already open does not load a new page, so show the page again first.
   if (link && !results.hidden && link.pathname === location.pathname) { closeSearch(); setTimeout(openFolded) }

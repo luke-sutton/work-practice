@@ -40,18 +40,17 @@ You never damage the finished project by practising. Each task starts on a new b
 
 ### How to work through a step
 
-Every step in Part 1 has the same shape, so you always know what comes next:
+Each stage starts with a page that sums up what it builds, and lists its steps. Every step in Part 1 has the same shape, so you always know what comes next:
 
-1. **Goal** and **Why now** say what you will have at the end, and why a developer would do it at this point. Read these first.
-2. **Files in this step** lists everything that you will create or change. Unfold it when you want to see how big the step is.
-3. **Before you start** says what to open, and starts SQL Server if the step needs it. Unfold it when you begin a session.
-4. **The work** is in small pieces. Each box of code says which file it belongs to, and whether to type it or copy it.
-5. **What this code does** explains it, straight after the code.
-6. **It should fail** and **It should pass** tell you when to run the tests, and what to expect.
-7. **Commit in Rider** marks a good moment to save, usually when a small piece works.
-8. From step 19, **Finish the branch** appears at the end of a feature. Keep the same branch until you see it.
-9. **Remember** is the step in two or three lines. Read it again before you begin the next one.
-10. **When you finish** says what to stop and close. Unfold it when you stop for the day.
+1. **Starting a session** says what to open, and starts SQL Server if the step needs it. Unfold it when you sit down to work, and not when you go straight on from the last step.
+2. **Goal** and **Why now** say what you will have at the end, and why a developer would do it at this point.
+3. **The work** is in small pieces. Each box of code says which file it belongs to, and whether to type it or copy it.
+4. **What this code does** explains it, straight after the code.
+5. **It should fail** and **It should pass** tell you when to run the tests, and what to expect.
+6. **Commit in Rider** marks a good moment to save, usually when a small piece works.
+7. From step 19, **Finish the branch** appears at the end of a feature. Keep the same branch until you see it.
+8. **Remember** is the step in two or three lines. Read it again before you begin the next one.
+9. **Ending a session** says what to stop and close. Unfold it when you stop for the day.
 
 When you finish a step, press **Mark step as done** at the bottom of the page. It marks all the earlier steps too. The contents and this page then show how far you have come.
 
@@ -73,11 +72,11 @@ You do not install SQL Server. It runs in Docker, and [step 4](/part-1/04-start-
 
 ### Where to pause and how to return
 
-**The end of any step is a good place to stop.** Mark it as done and follow **When you finish**. The next time you open the guide, check your branch in Rider and follow **Before you start** on the next step.
+**The end of any step is a good place to stop.** Mark it as done and follow **Ending a session**. The next time you open the guide, check your branch in Rider and follow **Starting a session** on the next step.
 
 In longer steps, **Good place to pause** tells you what should work and where to pick up. If you stop midway, save your files and note the next heading. On a feature branch you can commit unfinished work with a message such as `wip: write the filter test`. Leave the step unmarked until you finish it.
 
-If you're returning after a break, open the first step of your stage for a recap and links to each step.
+If you're returning after a longer break, open your stage's page from the contents. It sums up what the stage builds, and links to each step.
 
 **Good places to stop for a while** are after step 15, when you have a working page with tests, and after step 44, when the staff app is finished.
 
@@ -85,14 +84,14 @@ If you're returning after a break, open the first step of your stage for a recap
 
 | Stage | Steps | You build | You practise |
 |---|---|---|---|
-| 1 | [1 to 8](/part-1/01-create-the-repository/) | The database | Table design, keys, constraints, sample data |
-| 2 | [9 to 18](/part-1/09-write-the-first-stored-procedure/) | A page of tickets | Procedures, Dapper, MVC, dependency injection, plain CSS, testing |
-| 3 | [19 to 24](/part-1/19-filter-tickets-in-the-procedure/) | Search, sort and paging | Optional filters, `offset`/`fetch`, generics |
-| 4 | [25 to 29](/part-1/25-store-password-hashes/) | Staff sign-in | Password hashing, cookies, antiforgery |
-| 5 | [30 to 44](/part-1/30-store-comments/) | Working on a ticket, and reports | Transactions, inheritance, polymorphism, SOLID, CRUD, `group by` |
-| 6 | [45 to 51](/part-1/45-create-the-api-project/) | An API for customers | Minimal APIs, status codes, access control |
-| 7 | [52 to 64](/part-1/52-create-the-vue-app/) | The Vue app | CORS, props, events, Pinia, the router, composables, password reset |
-| 8 | [65 to 67](/part-1/65-make-a-slow-query-fast/) | Speed and monitoring | Indexes, execution plans, logging, health checks |
+| 1 | [1 to 8](/part-1/stage-1/) | The database | Table design, keys, constraints, sample data |
+| 2 | [9 to 18](/part-1/stage-2/) | A page of tickets | Procedures, Dapper, MVC, dependency injection, plain CSS, testing |
+| 3 | [19 to 24](/part-1/stage-3/) | Search, sort and paging | Optional filters, `offset`/`fetch`, generics |
+| 4 | [25 to 29](/part-1/stage-4/) | Staff sign-in | Password hashing, cookies, antiforgery |
+| 5 | [30 to 44](/part-1/stage-5/) | Working on a ticket, and reports | Transactions, inheritance, polymorphism, SOLID, CRUD, `group by` |
+| 6 | [45 to 51](/part-1/stage-6/) | An API for customers | Minimal APIs, status codes, access control |
+| 7 | [52 to 64](/part-1/stage-7/) | The Vue app | CORS, props, events, Pinia, the router, composables, password reset |
+| 8 | [65 to 67](/part-1/stage-8/) | Speed and monitoring | Indexes, execution plans, logging, health checks |
 
 Design patterns appear in every stage, each one at the moment the code needs it.
 

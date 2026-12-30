@@ -1,6 +1,6 @@
 // The words of every page, for the search box. The browser fetches it when somebody first searches.
-import { getEntry } from 'astro:content'
-import { getPages } from '../lib/guide'
+import { getCollection, getEntry } from 'astro:content'
+import { getPages, stages, stageUrl } from '../lib/guide'
 
 // Leaves only the words that a reader sees.
 const plain = (text: string) => text
@@ -29,7 +29,11 @@ function split(text: string) {
 export async function GET() {
   const start = (await getEntry('guide', 'start'))!
   const pages = (await getPages()).map(({ url, number, data, body = '' }) => ({
-    url, title: `${number}. ${data.title}`, sections: split([data.intro, data.goal, data.why].filter(Boolean).join('\n') + '\n' + body),
+    url, title: `${number}. ${data.title}`, sections: split([data.goal, data.why].filter(Boolean).join('\n') + '\n' + body),
   }))
-  return new Response(JSON.stringify([{ url: '/', title: 'Start', sections: split(start.body ?? '') }, ...pages]))
+  const stagePages = (await getCollection('stages')).map(({ id, body = '' }) => {
+    const stage = parseInt(id.replace('stage-', ''))
+    return { url: stageUrl(stage), title: `Stage ${stage}: ${stages[stage - 1]}`, sections: split(body) }
+  })
+  return new Response(JSON.stringify([{ url: '/', title: 'Start', sections: split(start.body ?? '') }, ...stagePages, ...pages]))
 }
