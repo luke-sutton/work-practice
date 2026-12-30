@@ -1,0 +1,274 @@
+---
+title: "Pass the filters through C#"
+stage: 3
+minutes: [30, 45]
+goal: "`TicketRepository.SearchAsync` takes a filter, and passes it to the procedure."
+why: "the procedure can filter now, but nothing in C# can ask it to."
+---
+
+You are still on the branch `feat/search-and-filter`.
+
+### Write the tests
+
+**What you build:** a test class called `TicketFilterTests`, with three tests that call the repository directly.
+
+**Why:** the tests say what "correct" means before you write the code. Calling the repository is quicker than asking for a whole page.
+
+**1. Create the test class:**
+
+<Box type create="SupportDesk.Tests/TicketFilterTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketFilterTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+}
+```
+
+</Box>
+
+It starts the same way as `TicketRepositoryTests` in step 12.
+
+**2. Test that a search looks in three places.** Add this inside the class:
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add inside the class">
+
+```csharp
+
+    [Fact]
+    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()
+    {
+        var customer = await fixture.AddUserAsync("Zebedee Quill");
+        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);
+
+        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })
+        {
+            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);
+
+            Assert.Equal(ticketId, Assert.Single(found).TicketId);
+        }
+    }
+```
+
+</Box>
+
+- `foreach` runs the same check for each piece of text: part of the subject in capitals, the reference, and part of the customer's name.
+- `$"SD-{ticketId:D6}"` writes the number with six digits, such as `SD-000042`.
+- `Assert.Single` checks that there is exactly one, and returns it.
+
+**3. Test that `%` is an ordinary character:**
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add inside the class, below the first test">
+
+```csharp
+
+    [Fact]
+    public async Task A_percent_sign_is_an_ordinary_character()
+    {
+        await fixture.AddTicketAsync("Discount of 15% missing");
+
+        Assert.Single(await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default));
+        Assert.Empty(await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default));
+    }
+```
+
+</Box>
+
+The second line proves that `%` does not mean "any characters" here. If it did, "Discount%missing" would match.
+
+**4. Test that the filters work together:**
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add inside the class, below the second test">
+
+```csharp
+
+    [Fact]
+    public async Task Filters_are_combined()
+    {
+        var category = await fixture.AddCategoryAsync();
+        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");
+        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");
+        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");
+
+        var found = await _tickets.SearchAsync(new TicketFilter
+        {
+            CategoryId = category,
+            Status = TicketStatus.Waiting,
+            Priority = TicketPriority.High,
+        }, default);
+
+        Assert.Equal("Match", Assert.Single(found).Subject);
+    }
+```
+
+</Box>
+
+- Each test creates its own category, so other tests cannot get in the way.
+- Only one of the three tickets matches all three filters.
+
+<ItShouldFail />
+
+They do not compile yet, because there is no `TicketFilter`.
+
+### Describe what was chosen
+
+**What you build:** a record called `TicketFilter`, which holds the filters.
+
+**Why:** the page, the controller and the repository all pass the same four values. One object carries them together.
+
+**1. Create a record called `TicketFilter`:**
+
+<Box type create="SupportDesk.Core/Tickets/TicketFilter.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public sealed record TicketFilter
+{
+    public string? Search { get; init; }
+    public TicketStatus? Status { get; init; }
+    public TicketPriority? Priority { get; init; }
+    public int? CategoryId { get; init; }
+}
+```
+
+</Box>
+
+**What this code does:** each filter may be null, which means "no filter". `new TicketFilter { Search = "x" }` sets only the values that it names.
+
+<Pattern name="Parameter object">
+`SearchAsync` takes one `TicketFilter`, and not four values. A fifth filter then changes no callers. **Use it when** the same values travel together.
+</Pattern>
+
+### Pass the filter to the procedure
+
+**What you build:** a new parameter on `SearchAsync`, and the values that it sends.
+
+**Why:** Dapper sends each property of an object as a parameter, with the same name.
+
+**1. Add a `filter` parameter** to `SearchAsync`:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the first line of `SearchAsync`">
+
+```csharp
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+```
+
+</Box>
+
+**2. Send the parameters.** Change the `CommandDefinition` so that it has a second argument, between the name and `commandType`:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the `QueryAsync` call">
+
+```csharp
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_Search",
+            new
+            {
+                Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
+                Status = filter.Status?.ToString(),
+                Priority = filter.Priority?.ToString(),
+                filter.CategoryId,
+            },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `new { … }` is an **anonymous object**, a class without a name. The names must match the procedure, without the `@`.
+- `string.IsNullOrWhiteSpace(…) ? null : …` sends null for an empty search box. `?` and `:` choose between two values.
+- `?.` means "only if it is not null". `ToString()` turns `TicketStatus.Waiting` into `"Waiting"`.
+- `filter.CategoryId` on its own uses the same name.
+
+<Principle name="SQL injection">
+this is when text that a user typed is run as SQL. Parameters prevent it, because a value can only ever be a value. Never join user text into a query.
+</Principle>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_Search",
+            new
+            {
+                Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
+                Status = filter.Status?.ToString(),
+                Priority = filter.Priority?.ToString(),
+                filter.CategoryId,
+            },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return tickets.AsList();
+    }
+}
+```
+
+</Box>
+
+</details>
+
+### Let the controller take a filter
+
+**What you build:** a `filter` parameter on `TicketsController.Index`.
+
+**Why:** `SearchAsync` now needs a filter. The controller can get one from the address.
+
+**1. Change the `Index` action:**
+
+<Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the `Index` line">
+
+```csharp
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct) =>
+        View(await tickets.SearchAsync(filter, ct));
+```
+
+</Box>
+
+**Model binding** fills in `filter` from the address, so `/Tickets?status=New` sets `Status`. With nothing in the address, every filter is null.
+
+**2. Pass a filter in the test from step 12 too.** It still calls `SearchAsync` without one, so it no longer compiles. Search for its own subject, so that other tests' tickets never push it out of the list:
+
+<Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="replace the line that calls `SearchAsync`">
+
+```csharp
+        var ticket = (await _tickets.SearchAsync(new TicketFilter { Search = "Kettle is leaking" }, default))
+            .Single(t => t.TicketId == id);
+```
+
+</Box>
+
+When you change what a method needs, every caller must change, and that includes the tests. Rider's red underlines show you each one.
+
+<ItShouldPass />
+
+**Try it:** start the staff app with `dotnet run`, in the `SupportDesk.Staff` folder, and open [http://localhost:5100/Tickets?status=Waiting](http://localhost:5100/Tickets?status=Waiting). Only waiting tickets are listed. Press **Control+C** to stop it.
+
+<Rider push="feat: pass filters to the ticket search" />
+
+<Rider tag="step-20" />
+
+### Remember
+
+- Group values that travel together into one object.
+- Never join user text into SQL. Pass it as a parameter.

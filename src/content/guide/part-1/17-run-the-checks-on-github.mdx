@@ -1,0 +1,107 @@
+---
+title: "Run the checks on GitHub"
+stage: 2
+minutes: [15, 25]
+goal: "GitHub runs the tests on a clean machine, for every push and pull request."
+why: "your Mac may have something that a fresh machine does not. Testing every change on a clean machine is called **continuous integration (CI)**."
+---
+
+### Write the workflow
+
+**What you build:** a **workflow**, a file that tells GitHub Actions what to run.
+
+**Why:** GitHub Actions runs it on a fresh machine every time. If it passes there, it does not depend on anything that only your Mac has.
+
+**Why GitHub Actions:** it is built into GitHub, where your code already is, so there is no server of your own to look after. Azure DevOps, which some teams use, works in the same way, with a file of steps.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** it is standard setup, and GitHub shows at once whether it works. Check the version of every action, because AI often suggests old ones.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/89-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Add a GitHub Actions workflow in `.github/workflows/ci.yaml` that runs on every pull request
+and every push to `main`, with read-only permissions. Start SQL Server 2025 as a service, and
+set `TEST_SQL` to connect to it. Then run `dotnet format --verify-no-changes`, `dotnet test`
+and `dotnet list package --vulnerable --include-transitive`. Use the latest major version of
+each action.
+```
+
+</Box>
+
+</details>
+
+**1. Create a file called `ci.yaml`** in a new folder, `.github/workflows`:
+
+<Box copy create=".github/workflows/ci.yaml" newFolder>
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Practice-Pass1
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"
+          --health-interval 10s --health-retries 10 --health-start-period 20s
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.x
+      - run: dotnet format --verify-no-changes
+      - run: dotnet test
+      - run: dotnet list package --vulnerable --include-transitive
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `on` runs it for each push to `main`, and for each **pull request**, a request to add a set of changes to `main`. Step 18 explains them.
+- `permissions: contents: read` lets it read the code, and nothing else.
+- `runs-on: ubuntu-latest` uses a fresh Linux machine.
+- `TEST_SQL` is the setting that your test fixture reads, so the tests use this server.
+- `services` starts a real SQL Server for the tests. It is the ordinary 2025 version that you use at work, and it runs only on GitHub.
+- `uses` runs an action that someone else wrote. `checkout` gets your code, and `setup-dotnet` installs .NET.
+- Each `run` is a command. The last one lists packages with known security problems.
+
+### Watch it run
+
+**What you build:** the first run on GitHub.
+
+**Why:** a workflow that has never run is not yet known to work.
+
+**1. Push it:**
+
+<Rider push="ci: run the checks on GitHub" />
+
+**2. Open the repository on GitHub, and choose the Actions tab.** The run takes a few minutes. A green tick means that it passed. If it fails, click it to read which line failed.
+
+<Rider tag="step-17" />
+
+### Remember
+
+- CI tests every change on a clean machine.
+- Check the version of every action, because they change.

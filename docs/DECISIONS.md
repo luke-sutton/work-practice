@@ -28,24 +28,24 @@ These were settled while the guide was written. Change one only if the owner ask
 
 ## Workflow
 
-- **The guide is written for a beginner, and shows how a developer gets there,** and not only the finished file. Each file is built in small pieces. Each piece starts with the question a developer would ask and where the answer comes from, and new syntax is explained line by line the first time. Steps 10 to 14 are the model. The owner asked for this in December 2026, because the finished files alone did not show how to write them.
-- **Steps are small, and each one ends with its tests passing.** The old step 10, which created the projects, the test fixture and the first page, is now steps 10 to 14. Each step has parts that start with **What you build** and **Why**, followed by numbered instructions such as "Create a class called…", each with its own box of code.
-- **Steps 1 to 17 commit to `main`. Branches and pull requests begin with step 18,** when there are tests worth protecting.
+- **The guide is written for a beginner, and shows how a developer gets there,** and not only the finished file. Each file is built in small pieces. Each piece starts with the question a developer would ask and where the answer comes from, and new syntax is explained line by line the first time. Steps 10 to 15 are the model. The owner asked for this in December 2026, because the finished files alone did not show how to write them.
+- **Steps are small, and each one ends with its tests passing.** The old step 10, which created the projects, the test fixture and the first page, is now steps 10 to 15. Each step has parts that start with **What you build** and **Why**, followed by numbered instructions such as "Create a class called…", each with its own box of code.
+- **Steps 1 to 18 commit to `main`. Branches and pull requests begin with step 19,** when there are tests worth protecting.
 - **One feature is one branch, even when it takes several steps.** The first step creates the branch and says which step it joins `main` at. Each middle step ends with a push and a `step-NN` tag, and the last one ends with `FinishTheBranch`. A developer at work would not open a pull request for half a feature.
 - **When a template or an earlier step made a file, the reader edits it,** and does not replace it: delete what is not needed, then add or change only the lines needed, with a "Compare: the finished file" fold. The owner asked for this in December 2026, because replacing a whole `Program.cs` is not what a developer does.
 - **Git is done in Rider,** apart from `git init` and creating `.gitignore`, which happen in the terminal before the folder is opened.
 - **The reader copies the code that suits AI, and does not ask Claude for it.** Claude's code is different every time, and later steps call it by its exact names and parameters. A reader's test fixture once had its parameters in another order, so the later tests would not compile. Each of these places has a folded note, "At work, this is a good job for AI", which says why and gives a message to send. When other code calls the result, that message lists the exact public members, because that is how a careful developer would ask.
-- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 88.
-- **Outside Part 1, Claude may write code against the reader's own tests.** Section 67's second attempt, the first test in section 86 and the messages in section 88 do this. Nothing later depends on that code, and it is how the reader will work at work.
+- **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 89.
+- **Outside Part 1, Claude may write code against the reader's own tests.** Section 68's second attempt, the first test in section 87 and the messages in section 89 do this. Nothing later depends on that code, and it is how the reader will work at work.
 - **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 4 it offered to create a test project that was not needed yet.
-- **`make down` stops Docker only if no other container is running.** Step 66 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
+- **`make down` stops Docker only if no other container is running.** Step 67 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
 - **The file must be called exactly `Makefile`.** On a Mac, `make` ignores `MakeFile`.
 
 ## Who writes what
 
 - **The reader types** the tests, the SQL, the repositories, the rules and anything about access. These are the parts worth thinking about.
 - **The reader copies** markup, CSS and repeated wiring, after seeing the pattern once. A folded note marks these as good work for AI.
-- **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 62.
+- **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 63.
 
 ## The site
 
@@ -54,13 +54,13 @@ These were settled while the guide was written. Change one only if the owner ask
 - **The design is the owner's choice.** It was carried over exactly from the first version. Do not restyle it.
 - **Little JavaScript, and no framework in the browser.** The pages need only search, copy buttons, the contents on a phone and steps marked as done.
 - **Marking a step as done marks all the earlier ones.** Undo clears only that step. It is remembered in the browser.
-- **Each step says what to start and stop.** Section 75 is for the practice tasks, and for coming back after a break.
+- **Each step says what to start and stop.** Section 76 is for the practice tasks, and for coming back after a break.
 
 ## Never tested on a real machine
 
 Written carefully from the documentation, but nobody has confirmed them. If the owner says that one works, remove it from this list.
 
-- Steps 26, 27, 46 and 47 as they are now. The whole of Part 1 was built on .NET 11 in December 2026, and then steps 26 and 46 were each split in two. The split moved code between steps, and has not been compiled.
+- Steps 27, 28, 47 and 48 as they are now. The whole of Part 1 was built on .NET 11 in December 2026, and then steps 27 and 47 were each split in two. The split moved code between steps, and has not been compiled.
 - The packages `System.Security.Cryptography.Pkcs` and `Microsoft.Bcl.Cryptography`, which replace versions with known problems.
 - The GitHub Actions file, and the steps on GitHub.
 - The names of some menus in Rider, WebStorm and Air, which came from the JetBrains help pages.

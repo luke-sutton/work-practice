@@ -1,0 +1,338 @@
+---
+title: "Sort and page in the procedure"
+stage: 3
+minutes: [35, 50]
+goal: "`dbo.Ticket_Search` sorts by a chosen column, and returns one page of 25, with the total."
+why: "searching, sorting and paging go together in most business apps. Like the filters, they belong in SQL."
+---
+
+This step, and the next two, build **sorting and paging**. They share one branch, which joins `main` at the end of step 24.
+
+<Rider branch="feat/sort-and-page" />
+
+### Add the parameters
+
+**What you build:** four more parameters on `dbo.Ticket_Search`: the column to sort by, the direction, the page and the page size.
+
+**Why:** each has a default, so a caller that passes nothing still gets the newest tickets first.
+
+**1. Add a comma** after `@CategoryId int = null`, and then **add the new parameters** below it:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `@CategoryId int = null,`">
+
+```sql
+    @SortBy         nvarchar(20)  = 'CreatedAt',
+    @SortDescending bit           = 1,
+    @Page           int           = 1,
+    @PageSize       int           = 25
+```
+
+</Box>
+
+The new names are longer, so line up the four old parameters with them. Spaces make no difference to SQL Server, but the list is easier to read.
+
+### Find the matches first
+
+**What you build:** a **common table expression** (CTE) called `Matches`, around the query that you already have.
+
+**Why:** sorting and paging happen after the filtering. A CTE gives the filtered rows a name, so that the next part can sort and page them.
+
+By the end of this step, the query has this shape:
+
+<Box read>
+
+```sql
+with Matches as (
+    -- the query that you already have, with its filters
+)
+select …, count(*) over () as TotalCount   -- every match, with the total
+from Matches
+order by …                                  -- the chosen sort
+offset … rows fetch next … rows only;       -- one page
+```
+
+</Box>
+
+**1. Try paging by hand.** `offset` skips rows, and `fetch next` takes some:
+
+<Box sql>
+
+```sql
+select Reference, Subject
+from dbo.Tickets
+order by TicketId
+offset 5 rows
+fetch next 5 rows only;
+```
+
+</Box>
+
+This returns rows 6 to 10. Page 2 of a size of 5 skips `(2 - 1) * 5` rows.
+
+**2. Wrap the query in a CTE.** Type `with Matches as (` on a new line above `select top (50)`. Then type `)` on a new line below the `where` clause. Indent everything between them:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="around the query">
+
+```sql
+    with Matches as
+    (
+        select top (50)
+            ...
+        where ...
+    )
+```
+
+</Box>
+
+**3. Delete three things** inside the brackets: `top (50)`, the `order by` line and the `option (recompile);` line. Paging replaces the first, and the outer query does the other two.
+
+**4. Add a column for sorting by priority** at the end of the `select` list, after `t.CreatedAt`. Add a comma after `t.CreatedAt` first:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `t.CreatedAt,`">
+
+```sql
+            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder
+```
+
+</Box>
+
+Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` turns each one into a number, in the right order.
+
+### Sort and page the matches
+
+**What you build:** an outer query that sorts the matches, counts them, and takes one page.
+
+**Why:** a column name cannot be a parameter, so each sort has its own `case`. Only the one that matches `@SortBy` has a value. The others are null, and change nothing.
+
+**1. Add the outer query** below the `)` that closes the CTE:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below the `)` that closes the CTE, above the last line, `end`">
+
+```sql
+    select
+        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo, CreatedAt,
+        count(*) over () as TotalCount
+    from Matches
+    order by
+        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,
+        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,
+        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,
+        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,
+        TicketId desc
+    offset (@Page - 1) * @PageSize rows
+    fetch next @PageSize rows only
+    option (recompile);
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `count(*) over ()` is a **window function**. It adds the total number of matches to every row, so the page can say "of 120".
+- Each `case when … then Subject end` sorts by that column only when it was chosen. `desc` is on the descending ones.
+- `TicketId desc` comes last, and settles ties. Without it, two pages could share a row.
+- `offset (@Page - 1) * @PageSize rows` skips the earlier pages. `fetch next … rows only` takes one page.
+
+You may see procedures that build the `order by` from text, which is called **dynamic SQL**. It risks SQL injection, so prefer `case`.
+
+<details>
+<summary><strong>Compare: the finished <code>Ticket_Search.sql</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```sql
+create or alter procedure dbo.Ticket_Search
+    @Search         nvarchar(100) = null,
+    @Status         nvarchar(20)  = null,
+    @Priority       nvarchar(20)  = null,
+    @CategoryId     int           = null,
+    @SortBy         nvarchar(20)  = 'CreatedAt',
+    @SortDescending bit           = 1,
+    @Page           int           = 1,
+    @PageSize       int           = 25
+as
+begin
+    set nocount on;
+
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.
+    declare @Pattern nvarchar(400) =
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';
+
+    with Matches as
+    (
+        select
+            t.TicketId,
+            t.Reference,
+            t.Subject,
+            t.Status,
+            t.Priority,
+            cat.Name        as Category,
+            c.DisplayName   as Customer,
+            a.DisplayName   as AssignedTo,
+            t.CreatedAt,
+            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder
+        from dbo.Tickets t
+        join dbo.Categories cat on cat.CategoryId = t.CategoryId
+        join dbo.Users c on c.UserId = t.CustomerId
+        left join dbo.Users a on a.UserId = t.AssignedToId
+        where (@Status is null or t.Status = @Status)
+          and (@Priority is null or t.Priority = @Priority)
+          and (@CategoryId is null or t.CategoryId = @CategoryId)
+          and (@Search is null
+               or t.Subject like @Pattern
+               or t.Reference like @Pattern
+               or c.DisplayName like @Pattern)
+    )
+    select
+        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo, CreatedAt,
+        count(*) over () as TotalCount
+    from Matches
+    order by
+        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,
+        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,
+        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,
+        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,
+        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,
+        TicketId desc
+    offset (@Page - 1) * @PageSize rows
+    fetch next @PageSize rows only
+    option (recompile);
+end
+```
+
+</Box>
+
+</details>
+
+### Try it
+
+**1. Put it in the database, and call it:**
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+<Box sql>
+
+```sql
+exec dbo.Ticket_Search @SortBy = 'Priority', @SortDescending = 1, @PageSize = 5;
+exec dbo.Ticket_Search @SortBy = 'Subject', @SortDescending = 0, @Page = 2, @PageSize = 5;
+```
+
+</Box>
+
+Look at the `TotalCount` column. It is the same on every row.
+
+### Make the list tests find their own tickets
+
+**What you build:** a search in each of the three tests in `TicketListTests`.
+
+**Why:** the page now shows 25 tickets, and not 50. The other tests add tickets too, at the same time, so a test's ticket can be pushed onto page 2. A test that passes only sometimes is worse than none.
+
+**1. Search for the ticket in the first test:**
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, change the `GetStringAsync` line">
+
+```csharp
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=Printer on fire");
+```
+
+</Box>
+
+Delete the line `Assert.Contains("Printer on fire", html);` below it. The search box now holds those words, so the check would always pass.
+
+**2. And in the second test:**
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the second test, change the `GetStringAsync` line">
+
+```csharp
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=Nobody owns");
+```
+
+</Box>
+
+**3. And in the third.** Also check that the script is on the page, as safe text:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the third test, change the `GetStringAsync` line, and add the line below it">
+
+```csharp
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=alert(1)");
+
+        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", html);
+```
+
+</Box>
+
+`&lt;` is how HTML writes `<` as text. Without the search, this test passed even if the ticket was not on the page.
+
+<Principle name="Flaky tests">
+a test that fails now and then teaches people to ignore failures. Give each test its own data.
+</Principle>
+
+<details>
+<summary><strong>Compare: the finished <code>TicketListTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class TicketListTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task The_list_shows_tickets_with_names_and_not_ids()
+    {
+        var customer = await fixture.AddUserAsync("Nadia Customer");
+        var agent = await fixture.AddUserAsync("Oscar Agent", "Agent");
+        await fixture.AddTicketAsync("Printer on fire", customer, assignedToId: agent);
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=Printer on fire");
+
+        Assert.Contains("Nadia Customer", html);
+        Assert.Contains("Oscar Agent", html);
+    }
+
+    [Fact]
+    public async Task Unassigned_tickets_are_listed_too()
+    {
+        await fixture.AddTicketAsync("Nobody owns this yet");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=Nobody owns");
+
+        Assert.Contains("Nobody owns this yet", html);
+    }
+
+    [Fact]
+    public async Task A_script_in_a_subject_is_shown_as_text()
+    {
+        await fixture.AddTicketAsync("<script>alert(1)</script>");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=alert(1)");
+
+        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", html);
+        Assert.DoesNotContain("<script>alert(1)</script>", html);
+    }
+}
+```
+
+</Box>
+
+</details>
+
+<ItShouldPass />
+
+<Rider push="feat: sort and page in the ticket search procedure" />
+
+<Rider tag="step-22" />
+
+### Remember
+
+- Always finish an `order by` with something unique, or pages can overlap.
+- Give each test its own data, and make it find only that.

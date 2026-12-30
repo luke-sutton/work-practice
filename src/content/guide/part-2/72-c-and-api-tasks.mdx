@@ -1,0 +1,570 @@
+---
+title: "C# and API tasks"
+description: "Rules, validation, tidying up and time zones"
+minutes: [170, 260]
+---
+
+**You need** Rider and SQL Server. The tests start the API by themselves, so you do not run any apps. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
+
+These are in `SupportDesk.Core` and `SupportDesk.Api`. When you add a migration, run `make migrate`.
+
+### C# 1. Add a support plan
+
+<Time minutes={[25, 40]} />
+
+> **From sales:** "We are launching an *Enterprise* plan. Urgent and high tickets are answered within one hour, and everything else within two, day and night."
+
+**What this practises:** adding to a design without editing it, and changing a constraint with a new migration.
+
+**Done when**
+
+- `ResponsePolicies.For(SupportPlan.Enterprise)` follows that rule.
+- The database accepts `Enterprise` as a plan.
+- No existing policy class has changed.
+
+The last point is the open/closed principle. If the design is good, this task is mostly *adding*.
+
+<Box type create="SupportDesk.Tests/EnterprisePlanTests.cs">
+
+```csharp
+using Dapper;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.ResponseTimes;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class EnterprisePlanTests(SupportDeskFixture fixture)
+{
+    [Theory]
+    [InlineData(TicketPriority.Urgent, 1)]
+    [InlineData(TicketPriority.High, 1)]
+    [InlineData(TicketPriority.Normal, 2)]
+    [InlineData(TicketPriority.Low, 2)]
+    public void Enterprise_is_answered_within_two_hours_at_any_time(TicketPriority priority, int hours)
+    {
+        var saturdayNight = new DateTime(2027, 1, 16, 23, 0, 0);
+
+        Assert.Equal(
+            saturdayNight.AddHours(hours), ResponsePolicies.For(SupportPlan.Enterprise).DueAt(saturdayNight, priority));
+    }
+
+    [Fact]
+    public async Task The_database_accepts_the_plan()
+    {
+        var customer = await fixture.AddUserAsync();
+        await using var connection = new SqlConnectionFactory(fixture.ConnectionString).Create();
+
+        var changed = await connection.ExecuteAsync(
+            "update dbo.Users set SupportPlan = 'Enterprise' where UserId = @customer", new { customer });
+
+        Assert.Equal(1, changed);
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+**Look first at** `PremiumResponsePolicy.cs`, and at the `check` constraint in `0005_add_response_times.sql`. That script is frozen, so you need a new one.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution create="SupportDesk.Database/Migrations/0008_add_enterprise_plan.sql">
+
+```sql
+alter table dbo.Users drop constraint CK_Users_SupportPlan;
+
+alter table dbo.Users add constraint CK_Users_SupportPlan
+    check (SupportPlan in ('Standard', 'Premium', 'Enterprise'));
+```
+
+</Box>
+
+<Box solution create="SupportDesk.Core/ResponseTimes/EnterpriseResponsePolicy.cs">
+
+```csharp
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Core.ResponseTimes;
+
+public sealed class EnterpriseResponsePolicy : ResponsePolicy
+{
+    protected override int HoursFor(TicketPriority priority) =>
+        priority is TicketPriority.Urgent or TicketPriority.High ? 1 : 2;
+
+    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);
+}
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/ResponseTimes/ResponsePolicies.cs" note="replace the `enum`">
+
+```csharp
+public enum SupportPlan { Standard, Premium, Enterprise }
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/ResponseTimes/ResponsePolicies.cs" note="add below the line for `Premium`">
+
+```csharp
+        [SupportPlan.Enterprise] = new EnterpriseResponsePolicy(),
+```
+
+</Box>
+
+This is where naming the constraint pays off. You could write `drop constraint` without looking up an invented name on every server.
+
+**How it works:** `ResponsePolicy` still does the work in `DueAt`, and the new class only supplies the numbers. The dictionary is the one place that knows which class belongs to which plan.
+
+</details>
+
+<ItShouldPass />
+
+### C# 2. Let customers resolve a ticket
+
+<Time minutes={[35, 50]} />
+
+> **From the product team:** "Customers often solve the problem themselves. Let them mark their own ticket as resolved."
+
+**What this practises:** reusing rules that exist, and giving each result its own status code.
+
+**Done when**
+
+- `POST /api/tickets/{id}/resolve` returns 204, and the ticket is resolved.
+- The change appears in the ticket's history, under the customer's name.
+- Somebody else's ticket is a 404.
+- If staff changed the ticket at the same moment, the answer is 409, which means **conflict**.
+
+<Box type create="SupportDesk.Tests/ResolveTicketTests.cs">
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class ResolveTicketTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task Customers_can_resolve_only_their_own_tickets()
+    {
+        var email = $"{Guid.NewGuid():N}@example.test";
+        var customer = await fixture.AddUserAsync("Nadia", "Customer", email, TestBrowser.Password);
+        var mine = await fixture.AddTicketAsync("Mine", customer);
+        var theirs = await fixture.AddTicketAsync("Theirs");
+        var client = fixture.Api.CreateClient();
+        await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestBrowser.Password });
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/tickets/{mine}/resolve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/tickets/{theirs}/resolve", null)).StatusCode);
+
+        var tickets = new TicketRepository(new SqlConnectionFactory(fixture.ConnectionString));
+        var resolved = (await tickets.GetAsync(mine, default))!;
+        Assert.Equal(TicketStatus.Resolved, resolved.Status);
+        Assert.Equal("Nadia", Assert.Single(resolved.History).ChangedBy);
+        Assert.Equal(TicketStatus.New, (await tickets.GetAsync(theirs, default))!.Status);
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+**Look first at** `ReplyAsync` in `CustomerTicketService.cs`, and `ChangeResult` in `TicketService.cs`. You do not need any new SQL.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add to the end of the class">
+
+```csharp
+    public async Task<ChangeResult> ResolveAsync(int ticketId, int customerId, CancellationToken ct)
+    {
+        var ticket = await tickets.GetForCustomerAsync(ticketId, customerId, ct);
+        if (ticket is null)
+        {
+            return ChangeResult.NotFound;
+        }
+
+        var change = new TicketChange(TicketStatus.Resolved, ticket.Priority, ticket.AssignedToId);
+        return await tickets.UpdateAsync(ticketId, change, ticket.DueAt, customerId, ticket.RowVersion, ct)
+            ? ChangeResult.Saved
+            : ChangeResult.ChangedBySomebodyElse;
+    }
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the line for `/{id:int}/replies`">
+
+```csharp
+        tickets.MapPost("/{id:int}/resolve", ResolveAsync);
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add to the end of the class">
+
+```csharp
+    private static async Task<Results<NoContent, NotFound, Conflict>> ResolveAsync(
+        int id, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
+        await tickets.ResolveAsync(id, user.GetUserId(), ct) switch
+        {
+            ChangeResult.Saved => TypedResults.NoContent(),
+            ChangeResult.NotFound => TypedResults.NotFound(),
+            _ => TypedResults.Conflict(),
+        };
+```
+
+</Box>
+
+**How it works:** the service reads the ticket *as this customer*, so somebody else's ticket is simply not found. It sends back the row version that it read, so a change by staff in between is noticed. `switch` then gives each result its own answer: 204, 404 or 409.
+
+**To take it further,** add a button to `TicketView.vue`.
+
+</details>
+
+<ItShouldPass />
+
+### C# 3. Add a validation rule of your own
+
+<Time minutes={[30, 45]} />
+
+> **From the security team:** "People use their own email address as their password. Please refuse a password that contains the first part of the email."
+
+**What this practises:** a rule that compares two fields, which ordinary attributes cannot do.
+
+**Done when**
+
+- `nadia@example.test` cannot use `nadia-nadia-123`, in capitals or not.
+- The answer is 400, with "Do not use your email address in your password."
+- Names of one or two letters are ignored, or nearly every password would be refused.
+
+Attributes such as `[StringLength]` look at one field. This rule compares two, so it needs something else. Look up `IValidatableObject`.
+
+<Box type create="SupportDesk.Tests/PasswordRuleTests.cs">
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+
+namespace SupportDesk.Tests;
+
+public sealed class PasswordRuleTests(SupportDeskFixture fixture)
+{
+    [Theory]
+    [InlineData("nadia.k", "my NADIA.K password", HttpStatusCode.BadRequest)]
+    [InlineData("nadia.k", "a different password", HttpStatusCode.OK)]
+    [InlineData("al", "always a long password", HttpStatusCode.OK)]
+    public async Task A_password_cannot_contain_the_name_in_the_email(string name, string password, HttpStatusCode expected)
+    {
+        var email = $"{name}@{Guid.NewGuid():N}.test";
+
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync(
+            "/api/auth/register", new { email, displayName = "Nadia", password });
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.BadRequest)
+        {
+            Assert.Contains("Do not use your email address", await response.Content.ReadAsStringAsync());
+        }
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution open="SupportDesk.Api/Accounts/AccountRequests.cs" note="replace the last line of `RegisterRequest`, which ends with `string Password);`">
+
+```csharp
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password)
+    : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        var name = Email.Split('@')[0];
+        if (name.Length > 2 && Password.Contains(name, StringComparison.OrdinalIgnoreCase))
+        {
+            yield return new ValidationResult("Do not use your email address in your password.", [nameof(Password)]);
+        }
+    }
+}
+```
+
+</Box>
+
+- The method runs only after every attribute has passed, so `Email` and `Password` are never empty here.
+- `yield return` hands back results one at a time. A method that yields nothing returns an empty list, which means "valid".
+
+The rule belongs beside the request because it is about what may be *sent*. The password reset does not know the email, so it cannot use the same rule without looking up the user first. Would you mention that to the security team? A good developer would.
+
+</details>
+
+<ItShouldPass />
+
+### C# 4. Tidy up a messy class
+
+<Time minutes={[45, 75]} />
+
+> **From your team lead:** "Somebody wrote this in a hurry. It works, but nobody dares to touch it. Please clean it up before we add a new kind of message."
+
+**What this practises:** improving code that works, without changing what it does. This is a large part of the job on any older system.
+
+<Box copy create="SupportDesk.Core/Notifications/TicketNotifier.cs" newFolder note="exactly as it is">
+
+```csharp
+namespace SupportDesk.Core.Notifications;
+
+public class TicketNotifier
+{
+    public void Notify(string kind, string to, string name, string reference)
+    {
+        string s;
+        string b;
+        if (kind == "created")
+        {
+            s = "We have your ticket " + reference;
+            b = "Hello " + name + ",\n\nThank you. We will answer soon.";
+        }
+        else if (kind == "replied")
+        {
+            s = "New reply on " + reference;
+            b = "Hello " + name + ",\n\nWe have answered your ticket.";
+        }
+        else if (kind == "resolved")
+        {
+            s = "Your ticket " + reference + " is resolved";
+            b = "Hello " + name + ",\n\nReply if you still need help.";
+        }
+        else
+        {
+            return;
+        }
+
+        b = b + "\n\nThe support team";
+        Directory.CreateDirectory("sent-emails");
+        File.WriteAllText("sent-emails/" + Guid.NewGuid() + ".txt", "To: " + to + "\nSubject: " + s + "\n\n" + b);
+    }
+}
+```
+
+</Box>
+
+**Done when**
+
+- The emails say exactly the same as before.
+- Adding a new kind means adding a class, and not editing a long `if`.
+- It can be tested without writing files.
+- A misspelt kind cannot compile.
+
+**First, list what is wrong.** Try it before reading on:
+
+- It decides the words *and* sends the email. That is two responsibilities.
+- `kind` is a string, so a spelling mistake does nothing at all, and nobody finds out.
+- It writes files directly, so it can never send a real email, and it is hard to test.
+- The greeting is repeated three times.
+
+**Steps**
+
+1. Record what each message says **now**, word for word, before you change anything. A test that does this is called a **characterisation test**. The one below holds the old words, in the shape that you want the new class to have.
+2. Give each kind of message a class of its own, with a shared base for the greeting and the ending.
+3. Pass in an `IEmailSender`.
+
+<Box type create="SupportDesk.Tests/TicketNotifierTests.cs">
+
+```csharp
+using SupportDesk.Core.Notifications;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketNotifierTests
+{
+    [Fact]
+    public async Task Each_message_says_what_it_always_said()
+    {
+        var emails = new RecordingEmailSender();
+        var notifier = new TicketNotifier(emails);
+
+        await notifier.NotifyAsync("nadia@example.test", new TicketCreated("Nadia", "SD-000042"), default);
+        await notifier.NotifyAsync("nadia@example.test", new TicketReplied("Nadia", "SD-000042"), default);
+        await notifier.NotifyAsync("nadia@example.test", new TicketResolved("Nadia", "SD-000042"), default);
+
+        var texts = emails.Sent.ToDictionary(sent => sent.Subject, sent => sent.Body);
+        Assert.Equal(
+            "Hello Nadia,\n\nThank you. We will answer soon.\n\nThe support team", texts["We have your ticket SD-000042"]);
+        Assert.Equal(
+            "Hello Nadia,\n\nWe have answered your ticket.\n\nThe support team", texts["New reply on SD-000042"]);
+        Assert.Equal(
+            "Hello Nadia,\n\nReply if you still need help.\n\nThe support team", texts["Your ticket SD-000042 is resolved"]);
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution create="SupportDesk.Core/Notifications/TicketMessage.cs">
+
+```csharp
+namespace SupportDesk.Core.Notifications;
+
+public abstract record TicketMessage(string CustomerName, string Reference)
+{
+    public abstract string Subject { get; }
+
+    protected abstract string MainText { get; }
+
+    public string Body => $"Hello {CustomerName},\n\n{MainText}\n\nThe support team";
+}
+
+public sealed record TicketCreated(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
+{
+    public override string Subject => $"We have your ticket {Reference}";
+    protected override string MainText => "Thank you. We will answer soon.";
+}
+
+public sealed record TicketReplied(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
+{
+    public override string Subject => $"New reply on {Reference}";
+    protected override string MainText => "We have answered your ticket.";
+}
+
+public sealed record TicketResolved(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
+{
+    public override string Subject => $"Your ticket {Reference} is resolved";
+    protected override string MainText => "Reply if you still need help.";
+}
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Notifications/TicketNotifier.cs" note="replace everything in the file">
+
+```csharp
+using SupportDesk.Core.Email;
+
+namespace SupportDesk.Core.Notifications;
+
+public sealed class TicketNotifier(IEmailSender email)
+{
+    public Task NotifyAsync(string to, TicketMessage message, CancellationToken ct) =>
+        email.SendAsync(new EmailMessage(to, message.Subject, message.Body), ct);
+}
+```
+
+</Box>
+
+All five SOLID principles are here:
+
+| Principle | Where |
+|---|---|
+| **S**ingle responsibility | Messages know the words, the notifier sends, and the sender delivers |
+| **O**pen/closed | A new message is a new class, and nothing else changes |
+| **L**iskov substitution | The notifier accepts any `TicketMessage`, and never asks which one |
+| **I**nterface segregation | `IEmailSender` has one method |
+| **D**ependency inversion | The notifier depends on the idea of sending, and not on files |
+
+Two design patterns are here as well. `TicketMessage` is a **template method**: the base class writes the letter, and each child supplies its own words. Passing in a different message each time is close to a **strategy**.
+
+Was it worth it? For three messages that never change, perhaps not. It was worth it here because a fourth is coming. **Clean up code when you are about to change it**, and not only because it is untidy.
+
+</details>
+
+<ItShouldPass />
+
+### C# 5. Fix times that are an hour late
+
+<Time minutes={[35, 50]} />
+
+> **Bug, from Lena, agent:** "Since the clocks changed in March, tickets raised first thing in the morning are due an hour too late. In winter it was fine."
+
+**What this practises:** time zones, and finding a bug that shows itself for only half of the year.
+
+**Done when**
+
+- Working hours are 9:00 to 17:00 **in the UK**, in summer and in winter.
+- Every existing test still passes.
+
+The database stores UTC, and `StandardResponsePolicy` compares those times with 9 and 17. In winter, UK time and UTC are the same, so nobody noticed. In summer, 9:00 in the UK is 8:00 UTC.
+
+Write the test that Lena's report describes:
+
+<Box type create="SupportDesk.Tests/SummerTimeTests.cs">
+
+```csharp
+using SupportDesk.Core.ResponseTimes;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class SummerTimeTests
+{
+    // All of these are UTC. In July, 08:00 UTC is 09:00 in the UK.
+    [Theory]
+    [InlineData("2027-07-14 07:30", "2027-07-14 12:00")] // before opening
+    [InlineData("2027-07-14 08:30", "2027-07-14 12:30")] // half an hour after opening
+    [InlineData("2027-07-14 15:00", "2027-07-15 11:00")] // carries on the next morning
+    public void Working_hours_follow_the_clocks_in_the_uk(string created, string expected) =>
+        Assert.Equal(
+            DateTime.Parse(expected),
+            new StandardResponsePolicy().DueAt(DateTime.Parse(created), TicketPriority.Urgent));
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+**Look first at** `UkTime.cs` in the staff app.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+Turn the time into UK time, do the same sums as before, and turn the answer back:
+
+<Box solution open="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs" note="replace the first lines of the class, down to `var time`">
+
+```csharp
+    private static readonly TimeZoneInfo Uk = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+    private static readonly TimeSpan Opens = TimeSpan.FromHours(9);
+    private static readonly TimeSpan Closes = TimeSpan.FromHours(17);
+
+    protected override DateTime AddHours(DateTime start, int hours)
+    {
+        var ukStart = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), Uk);
+        return TimeZoneInfo.ConvertTimeToUtc(AddWorkingHours(ukStart, hours), Uk);
+    }
+
+    private static DateTime AddWorkingHours(DateTime start, int hours)
+    {
+        var remaining = TimeSpan.FromHours(hours);
+        var time = NextWorkingMoment(start);
+```
+
+</Box>
+
+- The sums themselves did not change. They now work on the clock on the wall in the office, which is what the rule was always about.
+- The clocks change at one in the morning on a Sunday. That is never a working hour, so the times in the middle of a change cannot occur here.
+
+Two lessons for real projects. **Store UTC, and convert at the edges.** And whenever a rule mentions a time of day, ask *whose* time.
+
+</details>
+
+<ItShouldPass />

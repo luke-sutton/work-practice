@@ -16,7 +16,7 @@ export const stages = [
 ]
 export const referenceGroups = ['Every day', 'By technology', 'Problems and setup', 'Doing it well']
 
-// A page called part-1/18-search-and-filter.mdx is step 18 of Part 1.
+// A page called part-1/19-filter-tickets-in-the-procedure.mdx is step 19 of Part 1.
 export async function getPages(): Promise<Page[]> {
   const entries = await getCollection('guide', (entry) => entry.id.includes('/'))
   return entries

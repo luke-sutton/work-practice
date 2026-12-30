@@ -1,0 +1,251 @@
+---
+title: "Write the API client"
+stage: 7
+minutes: [35, 50]
+goal: "one tested file that every page uses to call the API."
+why: "every page will call the API. Setup problems are easiest to find while each side is only a few lines long."
+webstorm: true
+apps: ["customer"]
+---
+
+You are still on the branch `feat/customer-app`.
+
+### Say where the API is
+
+**What you build:** a file called `.env.development`, with the API's address.
+
+**Why:** the address is different on your Mac and on a live site. A setting keeps it out of the code.
+
+**1. Create it** in `customer-app`:
+
+<Box copy create="customer-app/.env.development">
+
+```ini
+VITE_API_URL=http://localhost:5200
+```
+
+</Box>
+
+Any visitor can read a value that starts with `VITE_`, so never put a password or a key here. This file has no secrets, so it can go in Git.
+
+### Write the client
+
+**What you build:** a file called `client.ts`, with `api.get`, `api.post` and a sentence for every kind of failure.
+
+**Why:** only this file calls `fetch`. Every other file asks it.
+
+**1. Create it,** in a new folder, `src/api`. Every call goes through one function, `request`. It sends the request with the cookie. If the answer is a failure, it throws an `ApiError` with a sentence that a person can read. Otherwise it returns the JSON:
+
+<Box type create="customer-app/src/api/client.ts" newFolder>
+
+```ts
+const baseUrl = import.meta.env.VITE_API_URL
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    credentials: 'include',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))
+  return response.status === 204 ? (undefined as T) : await response.json()
+}
+
+async function reasonFor(response: Response): Promise<string> {
+  if (response.status === 400) {
+    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))
+    const first = Object.values(problem.errors ?? {})[0]?.[0]
+    if (first) return first
+  }
+  if (response.status === 401) return 'Please sign in.'
+  if (response.status === 404) return 'We could not find that.'
+  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'
+  return 'Something went wrong. Please try again.'
+}
+
+export function messageFrom(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `import.meta.env.VITE_API_URL` reads the address from `.env.development`.
+- `class ApiError extends Error` is an error that also carries the status code.
+- `credentials: 'include'` sends the session cookie. Browsers leave it out between different addresses, unless you ask.
+- `fetch` does **not** fail when the server answers 400 or 500. You must check `response.ok` yourself.
+- `reasonFor` turns a status code into a sentence. For a 400, it uses the API's own reason.
+- `Record<string, string[]>` is an object whose keys are strings and whose values are lists of strings, like a `Dictionary<string, string[]>` in C#.
+- `<T>` is a generic, as in C#. `api.get<Customer>(…)` returns a `Customer`.
+
+<Pattern name="Facade">
+`api.get` and `api.post` hide cookies, JSON and errors behind two simple methods. **Use it when** something complicated is used in many places, always in the same way.
+</Pattern>
+
+**Why type this yourself:** every request goes through it. When something fails, you will open this file first.
+
+### Test it
+
+**What you build:** a test file called `client.spec.ts`.
+
+**Why:** every page depends on this file, so test it now.
+
+**1. Create it,** in a new folder, `src/api/__tests__`:
+
+<Box type create="customer-app/src/api/__tests__/client.spec.ts" newFolder>
+
+```ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError, messageFrom } from '../client'
+
+function answerWith(status: number, body?: unknown) {
+  const response = new Response(body === undefined ? null : JSON.stringify(body), { status })
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('api client', () => {
+  it('sends the session cookie with every request', async () => {
+    const fetch = answerWith(200, { displayName: 'Nadia' })
+
+    await api.get('/api/auth/me')
+
+    expect(fetch.mock.calls[0]?.[1]?.credentials).toBe('include')
+  })
+
+  it('returns nothing when there is nothing to return', async () => {
+    answerWith(204)
+
+    expect(await api.post('/api/auth/logout')).toBeUndefined()
+  })
+
+  it('passes on the reason when the API refuses', async () => {
+    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })
+
+    await expect(api.post('/api/auth/register', {})).rejects.toEqual(
+      new ApiError(400, 'Use at least 12 characters.'),
+    )
+  })
+
+  it('has a sentence for everything else that can go wrong', () => {
+    expect(messageFrom(new TypeError('Failed to fetch'))).toContain('cannot reach the server')
+  })
+})
+```
+
+</Box>
+
+**What this code does**
+
+- `describe`, from Vitest, groups tests, and each `it` is one test. `expect(…).toBe(…)` is like `Assert.Equal`.
+- `vi.spyOn(globalThis, 'fetch')`, from Vitest, replaces the browser's `fetch` during the test, so no server is needed. A stand-in like this is called a **mock**.
+- `beforeEach` runs before every test, and puts the real `fetch` back.
+
+<ItShouldPass vue />
+
+### Run the Vue tests with the others
+
+**What you build:** the Vue tests and checks in `make test`, `make check` and CI.
+
+**Why:** one command should check everything, in both languages.
+
+**1. Run the Vue tests in `make test`.** Add this line below `dotnet test`:
+
+<Box copy open="Makefile" note="add below `dotnet test`. Indent with a tab">
+
+```makefile
+	cd customer-app && npx vitest run
+```
+
+</Box>
+
+**2. Check the Vue code in `make check`.** Add this line below `dotnet format --verify-no-changes`:
+
+<Box copy open="Makefile" note="add below `dotnet format --verify-no-changes`. Indent with a tab">
+
+```makefile
+	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build
+```
+
+</Box>
+
+`oxlint` and `eslint` look for mistakes, `prettier` checks the formatting, and `npm run build` checks the types.
+
+**When it fails:** for formatting, run `npm run format` in `customer-app`, which corrects the layout. For a lint rule, run `npm run lint`, which corrects most of them, and read the message for the rest. Then run `make check` again.
+
+**3. Add a job to the CI workflow:**
+
+<Box copy open=".github/workflows/ci.yaml" note="add to the end">
+
+```yaml
+
+  customer-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: customer-app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npx oxlint . && npx eslint . && npx prettier --check src
+      - run: npx vitest run
+      - run: npm run build
+        env:
+          VITE_API_URL: https://api.example.com
+```
+
+</Box>
+
+It runs beside the .NET job. `npm ci` installs exactly the versions in `package-lock.json`.
+
+**4. Give Claude the rules for the new part:**
+
+<Box type open="CLAUDE.md" note="add to the end">
+
+```markdown
+
+# Customer app (`customer-app`)
+- `<script setup lang="ts">`, with typed props and emits. No `any`.
+- Data goes down through props, and events come up. Never change a prop.
+- Only `src/api` calls `fetch`.
+- Use a Pinia store only for data that several pages share.
+- Every page shows something sensible while loading, when empty, and on an error.
+- Never use `v-html`.
+```
+
+</Box>
+
+<ItShouldPass />
+
+<Rider push="feat: add the API client" />
+
+<Rider tag="step-53" />
+
+### Remember
+
+- `fetch` only fails when there is no answer. Check `response.ok`.
+- Only one file talks to the API.

@@ -1,0 +1,260 @@
+---
+title: "Read tickets from C#"
+stage: 2
+minutes: [35, 50]
+goal: "a class in `SupportDesk.Core` that calls the procedure and gives back the tickets as C# objects, with a test that checks it."
+why: "the procedure from step 9 returns the tickets as rows. The apps need them as C# objects, and both apps will read tickets, so this code goes in the shared library."
+---
+
+This step and step 14 carry the tickets from the database to a page. This step builds the half that both apps share, in `SupportDesk.Core`. You will create these, in this order:
+
+| Part | What it is | Its job |
+|---|---|---|
+| `TicketRepositoryTests` | Tests | Say what the C# must give back |
+| `TicketSummary` | A record | Holds one row of the list |
+| `SqlConnectionFactory` | A small class | Opens connections to the database |
+| `TicketRepository` | A class | Calls the procedure |
+
+Step 13 then creates the staff app, and step 14 shows the list on a page.
+
+### Write the test
+
+**What you build:** a test class called `TicketRepositoryTests`, with one test.
+
+**Why:** start with the question: **what must the C# give back?** The procedure's rows, with names and not ID numbers, and with the priority as one of a fixed list of choices. The test says that before the code exists.
+
+**1. Create the test class.** It makes a repository that connects to the test database:
+
+<Box type create="SupportDesk.Tests/TicketRepositoryTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketRepositoryTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+}
+```
+
+</Box>
+
+- `_tickets` is a repository that every test in the class can use. It connects to the test database.
+- `readonly` means that it is set once, and never changed.
+- `new(…)` is short for `new TicketRepository(…)`, because C# already knows the type.
+
+**2. Add the test.** It adds a ticket for a customer called Priya, asks the repository for the tickets, and picks out that one:
+
+<Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="add inside the class, below the `_tickets` field">
+
+```csharp
+
+    [Fact]
+    public async Task A_ticket_comes_back_with_names_and_not_ids()
+    {
+        var customer = await fixture.AddUserAsync("Priya Customer");
+        var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");
+
+        var ticket = (await _tickets.SearchAsync(default)).Single(t => t.TicketId == id);
+
+        Assert.Equal("Priya Customer", ticket.Customer);
+        Assert.Equal(TicketPriority.High, ticket.Priority);
+        Assert.Null(ticket.AssignedTo);
+    }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `AddTicketAsync("Kettle is leaking", customer, priority: "High")` gives the first two values in order, and then **names** the one it wants. The values in between keep their defaults.
+- `SearchAsync(default)` calls the method that you write below. `default` gives it an empty `CancellationToken`, which you meet there.
+- `.Single(t => t.TicketId == id)` picks out the one ticket with that ID, and fails if there is not exactly one. Other tests add tickets too, so each test looks for its own.
+- `t => t.TicketId == id` is a **lambda**: a small method without a name, passed to another method. Here, it answers "is this the ticket?" for each one.
+- `Assert.Null`, from xUnit, fails if the value is not null. Nobody owns this ticket, so `AssignedTo` must be empty.
+
+**3. Run it, and see it fail:**
+
+<ItShouldFail />
+
+It does not compile. In Rider, `SqlConnectionFactory`, `TicketRepository` and `TicketPriority` are underlined in red, because they do not exist yet. **They are your to-do list.**
+
+### Describe a ticket in C#
+
+**What you build:** two **enums** and a **record** called `TicketSummary`, which holds one row of the list.
+
+**Why:** Dapper needs a C# type to put each row into, and it matches the properties to the columns by name. So where do the names come from? From the procedure. Look at what it returns before you write any C#.
+
+**1. Run the procedure by hand,** in a query console on your `SupportDesk` database:
+
+<Box sql>
+
+```sql
+exec dbo.Ticket_Search;
+```
+
+</Box>
+
+The columns are `TicketId`, `Reference`, `Subject`, `Status`, `Priority`, `Category`, `Customer`, `AssignedTo` and `CreatedAt`. `Status` is always one of four words, and so is `Priority`. `AssignedTo` is sometimes `NULL`. Each of these facts becomes a line of C#.
+
+**2. Create a file called `TicketSummary.cs`** in a new folder, `Tickets`, with the two lists of choices:
+
+<Box type create="SupportDesk.Core/Tickets/TicketSummary.cs" newFolder>
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public enum TicketStatus { New, InProgress, Waiting, Resolved }
+
+public enum TicketPriority { Low, Normal, High, Urgent }
+```
+
+</Box>
+
+An **enum** is a fixed list of choices. A status in C# can only be one of these four, so a misspelt one does not compile. Dapper turns the text `"New"` from the database into `TicketStatus.New`.
+
+**Check:** `TicketPriority` in the test is no longer red.
+
+**3. Add a record called `TicketSummary`** below the enums, with one property for each column:
+
+<Box type open="SupportDesk.Core/Tickets/TicketSummary.cs" note="add below the enums">
+
+```csharp
+
+public sealed record TicketSummary
+{
+    public required int TicketId { get; init; }
+    public required string Reference { get; init; }
+    public required string Subject { get; init; }
+    public required TicketStatus Status { get; init; }
+    public required TicketPriority Priority { get; init; }
+    public required string Category { get; init; }
+    public required string Customer { get; init; }
+    public string? AssignedTo { get; init; }
+    public required DateTime CreatedAt { get; init; }
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- A **record** is a class for holding data.
+- `required` means that whoever creates one must give this value.
+- `{ get; init; }` means the value is set once, when the object is created, and never changes.
+- `string?` says that the value may be null. `AssignedTo` is null when nobody owns the ticket, as you saw in the query console.
+
+<Principle name="Immutability">
+an object that cannot change is safe to pass around, because nothing can alter it behind your back.
+</Principle>
+
+### Open connections in one place
+
+**What you build:** a class called `SqlConnectionFactory`, which creates a connection to the database.
+
+**Why:** many classes will need a connection, and only one should know the connection string. The test already shows how it is used: it is given a connection string, and handed to the repository.
+
+**1. Create a class called `SqlConnectionFactory`** in a new folder, `Data`:
+
+<Box type create="SupportDesk.Core/Data/SqlConnectionFactory.cs" newFolder>
+
+```csharp
+using Microsoft.Data.SqlClient;
+
+namespace SupportDesk.Core.Data;
+
+public sealed class SqlConnectionFactory(string connectionString)
+{
+    public SqlConnection Create() => new(connectionString);
+}
+```
+
+</Box>
+
+- The primary constructor takes the connection string, and keeps it.
+- `Create()` returns a new connection each time.
+
+**Check:** `SqlConnectionFactory` in the test is no longer red.
+
+<Pattern name="Factory">
+One class knows how to create something, so nobody else has to. Only this one knows the connection string. **Use it when** creating something needs knowledge that the caller should not have.
+</Pattern>
+
+### Call the procedure
+
+**What you build:** a class called `TicketRepository`, with a method called `SearchAsync` that calls `dbo.Ticket_Search`.
+
+**Why:** the rest of the app should never mention a procedure. If one changes, you change one class.
+
+**How would you know how to do this?** In step 11, `QuerySingleAsync` read one value. For many rows, Dapper's README on GitHub shows `QueryAsync<T>`, and `commandType: CommandType.StoredProcedure` for calling a procedure.
+
+**1. Create a class called `TicketRepository`.** It asks for the factory in its constructor:
+
+<Box type create="SupportDesk.Core/Tickets/TicketRepository.cs">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
+}
+```
+
+</Box>
+
+**Check:** `TicketRepository` in the test is no longer red. `SearchAsync` still is.
+
+**2. Add a method called `SearchAsync`** that calls the procedure, and returns the rows as `TicketSummary` objects. Put it inside the class:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add inside the class">
+
+```csharp
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_Search", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        return tickets.AsList();
+    }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `IReadOnlyList<TicketSummary>` is a list that the caller can read, and cannot change.
+- `CancellationToken ct` lets the app stop the query if the visitor closes the page. Pass it on to everything slow.
+- `QueryAsync<TicketSummary>`, from Dapper, runs the procedure, and turns each row into a `TicketSummary` by matching the names.
+- `CommandDefinition` groups what Dapper needs: the procedure's name, that it *is* a procedure, and `ct`.
+- `AsList()`, from Dapper, gives back the rows as a list.
+- `async` and `await` also let the app serve other people while it waits for the database.
+
+**Check:** the test has no red underlines left.
+
+**Why type this yourself:** every database call in the project follows this pattern.
+
+<Pattern name="Repository">
+All the database calls about tickets live in one class, and the rest of the app never mentions a procedure. **Use it when** you write your own SQL.
+</Pattern>
+
+### See it work
+
+<ItShouldPass />
+
+Both tests pass: the one from step 11, and the new one. If the new one fails on a name, compare the property with the column in the query console. Dapper needs them to match exactly.
+
+<Rider push="feat: read tickets from the database" />
+
+<Rider tag="step-12" />
+
+### Remember
+
+- Look at what a procedure returns before you write the C# that reads it.
+- Repositories call procedures, and the rest of the app calls repositories.

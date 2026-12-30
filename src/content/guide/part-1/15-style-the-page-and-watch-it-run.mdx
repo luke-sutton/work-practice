@@ -1,0 +1,267 @@
+---
+title: "Style the page and watch it run"
+stage: 2
+minutes: [30, 45]
+goal: "a tidy ticket list that shows times in UK time, and your first look inside the running app."
+why: "the list works, but it is hard to read. And the debugger is easiest to learn while the app is small."
+---
+
+### Style the page with plain CSS
+
+**What you build:** a new `site.css`, which the layout from step 14 already loads.
+
+**Why:** a table with no style is hard to read. Plain CSS is enough for this app, and it is easy to change.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** you can see whether a page is right by looking at it.
+
+A message like this would work. You would then look at the page, and review the changes, as [Work well with AI](/reference/89-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Write `wwwroot/css/site.css` for the staff app in plain CSS, with no framework and no inline
+styles. Keep the colours in variables at the top. Style the `page-header` and `brand`
+classes in `_Layout.cshtml`, and the table in `Tickets/Index.cshtml`. Name any new class
+after what it is for, and not after how it looks.
+```
+
+</Box>
+
+</details>
+
+**1. Replace everything in `site.css`:**
+
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" fromTemplate note="replace everything in the file">
+
+```css
+/* Change a colour here, and it changes everywhere. */
+:root {
+  --accent: #1d5fbf;
+  --border: #d5dae1;
+  --danger: #b3261e;
+  --muted: #59636e;
+  --subtle: #f4f6f9;
+  --text: #1c2128;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+tbody tr:hover {
+  background: var(--subtle);
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `:root` holds **custom properties**. `var(--accent)` reads one, so a colour is changed in one place.
+- `box-sizing: border-box` counts padding as part of an element's width, so boxes do not stick out.
+- `display: flex` puts items in a row, and `gap` is the space between them.
+- `rem` follows the reader's own font size.
+
+**2. Reload the page** at [http://localhost:5100](http://localhost:5100), with the app running. The table now has lines and spacing. If it looks the same, press **Command+Shift+R** to reload without the browser's saved copy.
+
+### Show times in UK time
+
+**What you build:** a class called `UkTime`, with a method called `Format` that the list uses for the created time.
+
+**Why:** the database stores every time in UTC, so it never depends on where the server is. People in the UK expect their own time, which is one hour ahead in summer.
+
+**1. Create a class called `UkTime`** in the `Models` folder:
+
+<Box copy create="SupportDesk.Staff/Models/UkTime.cs">
+
+```csharp
+using System.Globalization;
+
+namespace SupportDesk.Staff.Models;
+
+public static class UkTime
+{
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+
+    public static string Format(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)
+            .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `"Europe/London"` is the UK's time zone, including summer time.
+- `SpecifyKind(…, DateTimeKind.Utc)` tells .NET that the time from the database is UTC.
+- `"d MMM yyyy, HH:mm"` writes it as "15 Jul 2027, 20:30".
+
+**2. Let every view use the models.** Add a line to `_ViewImports.cshtml`:
+
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="add below the first line">
+
+```html
+@using SupportDesk.Staff.Models
+```
+
+</Box>
+
+**3. Use it in the list.** Replace the cell with the created time:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace the cell with `@ticket.CreatedAt`">
+
+```html
+                    <td>@UkTime.Format(ticket.CreatedAt)</td>
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>Index.cshtml</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```html
+@model IReadOnlyList<TicketSummary>
+@{
+    ViewData["Title"] = "Tickets";
+}
+
+<h1>Tickets</h1>
+
+@if (Model.Count == 0)
+{
+    <p>There are no tickets to show.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Reference</th>
+                <th>Subject</th>
+                <th>Customer</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Owner</th>
+                <th>Created</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ticket in Model)
+            {
+                <tr>
+                    <td>@ticket.Reference</td>
+                    <td>@ticket.Subject</td>
+                    <td>@ticket.Customer</td>
+                    <td>@ticket.Category</td>
+                    <td>@ticket.Priority</td>
+                    <td>@ticket.Status</td>
+                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>
+                    <td>@UkTime.Format(ticket.CreatedAt)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+```
+
+</Box>
+
+</details>
+
+**4. Check that the tests still pass:**
+
+<ItShouldPass />
+
+### Watch it run, one line at a time
+
+**What you build:** nothing. You use Rider's **debugger**, which pauses your app so that you can look inside it.
+
+**Why:** when something goes wrong, the debugger shows you what the code is really doing. Try it once now, while the app is small.
+
+1. If the app is running, stop it with **Control+C**.
+2. Open `TicketsController.cs`, and click in the margin beside the `Index` line. A red dot appears, which is a **breakpoint**.
+3. At the top of Rider, choose `SupportDesk.Staff`, and press the button with the bug.
+4. Open [http://localhost:5100](http://localhost:5100). The page waits, and Rider marks your line.
+5. Press **Step Into** until you are inside `SearchAsync`. You have gone from the page to the database code. If you end up somewhere strange, press **Step Out**.
+6. Press **Step Over** until the tickets have been read, and hover over the variable. There are your 50 rows, as C# objects.
+7. Press **Resume** to show the page. Click the red dot to remove it, and stop the app.
+
+### Add the app to the README
+
+**What you build:** one row in the README's table of apps.
+
+**Why:** the README is where you, or a new colleague, look first to find out how to run things.
+
+**1. Add the staff app:**
+
+<Box type open="README.md" note="add to the end">
+
+```markdown
+| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |
+```
+
+</Box>
+
+<Rider push={`feat: show the newest tickets
+
+Closes #1`} />
+
+The message has two lines, with an empty line between them. `Closes #1` closes that issue on GitHub.
+
+<Rider tag="step-15" />
+
+### Remember
+
+- Store times in UTC, and convert them only when you show them.
+- A breakpoint pauses the app, so that you can see what it is really doing.

@@ -1,0 +1,613 @@
+---
+title: "Add the sign-in endpoints"
+stage: 6
+minutes: [35, 45]
+goal: "customers can register, sign in and sign out through the API."
+why: "the cookie is ready. Customers now need addresses to register, sign in and sign out."
+apps: ["api"]
+---
+
+You are still on the branch `feat/customer-sign-in`.
+
+### Write the tests
+
+**What you build:** a test class called `CustomerAccountTests`, which follows the table from step 45.
+
+**Why:** the tests call the API over HTTP, as the Vue app will, and check the status codes.
+
+**1. Create the test class:**
+
+<Box type create="SupportDesk.Tests/CustomerAccountTests.cs">
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+
+namespace SupportDesk.Tests;
+
+public sealed class CustomerAccountTests(SupportDeskFixture fixture)
+{
+    private const string Password = "correct horse battery";
+
+    [Fact]
+    public async Task Registering_signs_the_customer_in()
+    {
+        var client = fixture.Api.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/register",
+            new { email = NewEmail(), displayName = "Nadia", password = Password });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Nadia", await client.GetStringAsync("/api/auth/me"));
+    }
+
+    [Fact]
+    public async Task The_cookie_cannot_be_read_by_scripts_or_sent_by_other_sites()
+    {
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register",
+            new { email = NewEmail(), displayName = "Nadia", password = Password });
+
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        Assert.Contains("httponly", cookie);
+        Assert.Contains("samesite=strict", cookie);
+    }
+
+    [Fact]
+    public async Task Without_a_session_the_answer_is_401()
+    {
+        var response = await fixture.Api.CreateClient().GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Signing_out_ends_the_session()
+    {
+        var client = fixture.Api.CreateClient();
+        await client.PostAsJsonAsync("/api/auth/register", new { email = NewEmail(), displayName = "Nadia", password = Password });
+
+        await client.PostAsync("/api/auth/logout", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("not an email", "Nadia", Password, "Enter a valid email address.")]
+    [InlineData("nadia@example.test", "", Password, "Enter your name.")]
+    [InlineData("nadia@example.test", "Nadia", "short", "Use at least 12 characters.")]
+    public async Task Bad_details_are_refused_with_a_reason(string email, string displayName, string password, string reason)
+    {
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, displayName, password });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(reason, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task An_email_can_only_be_used_once()
+    {
+        var details = new { email = NewEmail(), displayName = "Nadia", password = Password };
+        await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);
+
+        var second = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);
+
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task Wrong_passwords_unknown_emails_and_staff_all_look_the_same()
+    {
+        var customer = NewEmail();
+        var staff = NewEmail();
+        await fixture.AddUserAsync("Customer", "Customer", customer, Password);
+        await fixture.AddUserAsync("Staff", "Agent", staff, Password);
+
+        foreach (var (email, password) in new[] { (customer, "wrong password"), (NewEmail(), Password), (staff, Password) })
+        {
+            var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password });
+
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+    }
+
+    private static string NewEmail() => $"{Guid.NewGuid():N}@example.test";
+}
+```
+
+</Box>
+
+**What this code does**
+
+- `PostAsJsonAsync` sends an object as JSON. `new { email = …, … }` gives the names that the API expects.
+- One test reads the cookie, and checks that scripts and other websites cannot use it.
+- The `[Theory]` checks each reason for refusing a registration.
+- The last checks that every kind of failed sign-in gets the same answer.
+
+### Start the API inside the tests
+
+**What you build:** an `Api` property on the fixture, and one method that sets up both apps.
+
+**Why:** both apps need the same settings: the test database, and a high limit on sign-ins.
+
+**1. Add the property** below `Staff`:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Staff` property">
+
+```csharp
+    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;
+```
+
+</Box>
+
+The factory needs a class from the API project, to know which app to start. Any class would do. `RegisterRequest` is one that you create below.
+
+**2. Set up both apps with one method.** Replace everything from `Staff = new` to the end of `InitializeAsync`:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything from `Staff = new` to the end of `InitializeAsync`">
+
+```csharp
+        Staff = Configure(new WebApplicationFactory<TicketsController>());
+        Api = Configure(new WebApplicationFactory<RegisterRequest>());
+        Staff.StartServer();
+        Api.StartServer();
+    }
+
+    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");
+        });
+```
+
+</Box>
+
+`Configure<TApp>` is generic, so it works for either app. `where TApp : class` is a rule about which types it accepts.
+
+**3. Stop the API at the end:**
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `DisposeAsync`">
+
+```csharp
+    public async ValueTask DisposeAsync()
+    {
+        if (Staff is not null) await Staff.DisposeAsync();
+        if (Api is not null) await Api.DisposeAsync();
+    }
+```
+
+</Box>
+
+Add the `using` line at the top of the file:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using SupportDesk.Api.Accounts;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>SupportDeskFixture.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Dapper;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Api.Accounts;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Database;
+using SupportDesk.Staff.Controllers;
+
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]
+
+namespace SupportDesk.Tests;
+
+public sealed class SupportDeskFixture : IAsyncLifetime
+{
+    private const string LocalServer =
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";
+
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;
+
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";
+
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;
+
+    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        await using (var server = new SqlConnection($"{Server};Database=master"))
+        {
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");
+            await server.ExecuteAsync("create database SupportDeskTests");
+        }
+
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        Staff = Configure(new WebApplicationFactory<TicketsController>());
+        Api = Configure(new WebApplicationFactory<RegisterRequest>());
+        Staff.StartServer();
+        Api.StartServer();
+    }
+
+    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");
+        });
+
+    public Task<int> AddUserAsync(
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>
+        InsertAsync(
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",
+            new
+            {
+                email = email ?? $"{Guid.NewGuid():N}@example.test",
+                name,
+                role,
+                hash = password is null ? null : PasswordHasher.Hash(password),
+            });
+
+    public Task<int> AddCategoryAsync() =>
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });
+
+    public async Task<int> AddTicketAsync(
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>
+        await InsertAsync(
+            """
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,
+                dateadd(day, 2, @createdAt))
+            """,
+            new
+            {
+                customerId = customerId ?? await AddUserAsync(),
+                categoryId = categoryId ?? await AddCategoryAsync(),
+                assignedToId,
+                subject,
+                status,
+                priority,
+                createdAt = createdAt ?? DateTime.UtcNow,
+            });
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Staff is not null) await Staff.DisposeAsync();
+        if (Api is not null) await Api.DisposeAsync();
+    }
+
+    private async Task<int> InsertAsync(string sql, object values)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);
+    }
+}
+```
+
+</Box>
+
+</details>
+
+### Describe what may be sent
+
+**What you build:** three records: `RegisterRequest`, `LoginRequest` and `CustomerResponse`.
+
+**Why:** the API reads JSON into a request, and writes a response as JSON. Each record says exactly what may come in, or go out.
+
+**1. Create a file called `AccountRequests.cs`,** in the `Accounts` folder:
+
+<Box type create="SupportDesk.Api/Accounts/AccountRequests.cs">
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace SupportDesk.Api.Accounts;
+
+public sealed record RegisterRequest(
+    [Required, EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(254)] string Email,
+    [Required(ErrorMessage = "Enter your name."), StringLength(100)] string DisplayName,
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);
+
+public sealed record LoginRequest(
+    [Required, StringLength(254)] string Email,
+    [Required, StringLength(72)] string Password);
+
+public sealed record CustomerResponse(string DisplayName);
+```
+
+</Box>
+
+- Each request lists exactly what may be sent. The attributes are checked before your code runs.
+- 72 is the most that bcrypt reads.
+
+<ItShouldFail />
+
+Six of them fail, because the API has no sign-in addresses yet. Three already pass: the 401 without a session, signing out, and the wrong passwords. The API answers 401 to every address while nobody is signed in, so those answers are already right. They will catch it if the endpoints get them wrong.
+
+### Register a customer
+
+**What you build:** a class called `AccountEndpoints`, with the first two addresses from the table: `/register` and `/me`.
+
+**Why:** an **endpoint** is one address and the method that answers it. Keeping them in one class per feature keeps `Program.cs` short. Start with the question: **which addresses do most of the tests need?** Nearly every test registers a customer, and the first one asks `/me` who is signed in. Build those two, and let the tests tell you when they work.
+
+**1. Create the class,** with those two addresses:
+
+<Box copy create="SupportDesk.Api/Accounts/AccountEndpoints.cs">
+
+```csharp
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http.HttpResults;
+using SupportDesk.Core.Accounts;
+
+namespace SupportDesk.Api.Accounts;
+
+public static class AccountEndpoints
+{
+    public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
+    {
+        var auth = app.MapGroup("/api/auth");
+        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);
+        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));
+    }
+
+    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(
+        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
+    {
+        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);
+        if (user is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["Email"] = ["There is already an account with this email."],
+            });
+        }
+
+        await http.SignInAsync(user.ToPrincipal());
+        return TypedResults.Ok(new CustomerResponse(user.DisplayName));
+    }
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `MapGroup`, from minimal APIs, gives several endpoints the same start to their address.
+- `MapPost("/register", RegisterAsync)` sends a `POST` to that method. The method's parameters are filled in: the request from the JSON, and the service by the app, as in a constructor.
+- `Results<Ok<…>, ValidationProblem>` lists every answer that the method can give.
+- `TypedResults.Ok(…)` answers 200, with the object as JSON.
+- `.AllowAnonymous()` and `.RequireRateLimiting(…)` do for an endpoint what `[AllowAnonymous]` and `[EnableRateLimiting]` do for a controller in step 28.
+
+**2. Turn them on.** The endpoints exist, but the API does not use them until you map them. Add this below `app.UseAuthorization();`:
+
+<Box copy open="SupportDesk.Api/Program.cs" note="add below `app.UseAuthorization();`">
+
+```csharp
+
+app.MapAccountEndpoints();
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Text.Json.Serialization;
+using SupportDesk.Api.Accounts;
+using SupportDesk.Core.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.AddCustomerSignIn();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAccountEndpoints();
+
+app.Run();
+```
+
+</Box>
+
+</details>
+
+**3. Run the tests:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet test
+```
+
+</Box>
+
+**Check:** every new test passes except `Signing_out_ends_the_session`, because there is no `/logout` yet.
+
+### Sign in and out
+
+**What you build:** the `/login` and `/logout` addresses.
+
+**Why:** the last failing test signs out. Signing in is the other half, and it must give every kind of failure the same answer, so that the test for wrong passwords keeps passing.
+
+**1. Add the two addresses** below the line for `/register`:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the line for `/register`">
+
+```csharp
+        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);
+        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();
+```
+
+</Box>
+
+**2. Add the two methods** at the end of the class:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add to the end of the class, below `RegisterAsync`">
+
+```csharp
+
+    private static async Task<Results<Ok<CustomerResponse>, UnauthorizedHttpResult>> LoginAsync(
+        LoginRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
+    {
+        var user = await accounts.CheckPasswordAsync(request.Email, request.Password, ct);
+        if (user is not { Role: UserRole.Customer })
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        await http.SignInAsync(user.ToPrincipal());
+        return TypedResults.Ok(new CustomerResponse(user.DisplayName));
+    }
+
+    private static async Task LogoutAsync(HttpContext http)
+    {
+        await http.SignOutAsync();
+        http.Response.StatusCode = StatusCodes.Status204NoContent;
+    }
+```
+
+</Box>
+
+- `user is not { Role: UserRole.Customer }` is true when there is no user, or when the user is not a customer. A member of staff gets the same 401 as a wrong password.
+- `SignOutAsync` deletes the cookie. `204 No Content` means that it worked, with nothing to send back.
+
+<details>
+<summary><strong>Compare: the finished <code>AccountEndpoints.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http.HttpResults;
+using SupportDesk.Core.Accounts;
+
+namespace SupportDesk.Api.Accounts;
+
+public static class AccountEndpoints
+{
+    public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
+    {
+        var auth = app.MapGroup("/api/auth");
+        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);
+        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);
+        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();
+        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));
+    }
+
+    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(
+        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
+    {
+        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);
+        if (user is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["Email"] = ["There is already an account with this email."],
+            });
+        }
+
+        await http.SignInAsync(user.ToPrincipal());
+        return TypedResults.Ok(new CustomerResponse(user.DisplayName));
+    }
+
+    private static async Task<Results<Ok<CustomerResponse>, UnauthorizedHttpResult>> LoginAsync(
+        LoginRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
+    {
+        var user = await accounts.CheckPasswordAsync(request.Email, request.Password, ct);
+        if (user is not { Role: UserRole.Customer })
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        await http.SignInAsync(user.ToPrincipal());
+        return TypedResults.Ok(new CustomerResponse(user.DisplayName));
+    }
+
+    private static async Task LogoutAsync(HttpContext http)
+    {
+        await http.SignOutAsync();
+        http.Response.StatusCode = StatusCodes.Status204NoContent;
+    }
+}
+```
+
+</Box>
+
+</details>
+
+<ItShouldPass />
+
+If the API is still running from the last step, stop it with **Control+C**. Start it again, so that it has the new endpoints:
+
+<Box run in="SupportDesk.Api">
+
+```bash
+dotnet run
+```
+
+</Box>
+
+**Try it:** run this in a second terminal:
+
+<Box run note="in any folder">
+
+```bash
+curl -i http://localhost:5200/api/auth/me
+```
+
+</Box>
+
+The answer is **401 Unauthorized**, because nobody is signed in. Now try one that anyone may use:
+
+<Box run note="in any folder">
+
+```bash
+curl -i -X POST http://localhost:5200/api/auth/logout
+```
+
+</Box>
+
+The answer is **204 No Content**: the endpoint ran, and had nothing to send back.
+
+<FinishTheBranch step={48} branch="feat/customer-sign-in" message="feat: add the customer API with sign-in" description="Part of #6" />
+
+### Remember
+
+- Give every kind of failed sign-in the same answer.
+- Map an endpoint before you expect the API to answer it.

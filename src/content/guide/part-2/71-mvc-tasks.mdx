@@ -1,0 +1,602 @@
+---
+title: "MVC tasks"
+description: "Sorting, filters, forms and exports in the staff app"
+minutes: [170, 270]
+---
+
+**You need** Rider, SQL Server and the staff app. [Start the project](/reference/76-start-stop-and-reset/#start-the-project)
+
+These are in `SupportDesk.Staff`, with changes to `Core` and the database where they are needed. When you change a procedure, run `make migrate` before you try the page.
+
+### MVC 1. Sort by customer
+
+<Time minutes={[20, 30]} />
+
+> **From Sam, agent:** "Please let me click on the *Customer* heading to sort by it, like the other columns."
+
+**What this practises:** following an existing feature through every layer. It is the safest way to make a small change in code that you do not know well.
+
+**Done when**
+
+- The heading sorts A to Z, then Z to A when you click it again.
+- The filters stay as they were.
+
+**Look first at** everywhere that `Subject` is mentioned as a way of sorting. Search the whole project for `TicketSort.Subject` and `'Subject'`. Following an existing example through the code is the quickest way to see what a change needs.
+
+<Box type create="SupportDesk.Tests/SortByCustomerTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class SortByCustomerTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task Tickets_can_be_sorted_by_customer()
+    {
+        var tickets = new TicketRepository(new SqlConnectionFactory(fixture.ConnectionString));
+        var category = await fixture.AddCategoryAsync();
+        await fixture.AddTicketAsync("Second", await fixture.AddUserAsync("Zoe"), category);
+        await fixture.AddTicketAsync("First", await fixture.AddUserAsync("Adam"), category);
+
+        var result = await tickets.SearchAsync(
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.Customer, Descending = false }, default);
+
+        Assert.Equal(["Adam", "Zoe"], result.Items.Select(t => t.Customer));
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
+
+```sql
+        case when @SortBy = 'Customer'  and @SortDescending = 0 then Customer end,
+        case when @SortBy = 'Customer'  and @SortDescending = 1 then Customer end desc,
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/TicketFilter.cs" note="one new choice">
+
+```csharp
+public enum TicketSort { CreatedAt, Subject, Customer, Priority, DueAt }
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note='replace the "Customer" heading'>
+
+```html
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Customer)">Customer</a></th>
+```
+
+</Box>
+
+**How it works:** the heading puts `Customer` in the address, the enum accepts it, and the procedure has a `case` for it. Nothing else changed, because `RouteFor` and the paging already carry whatever sort is chosen. That is the reward for writing them once.
+
+</details>
+
+<ItShouldPass />
+
+### MVC 2. Show only unassigned tickets
+
+<Time minutes={[30, 45]} />
+
+> **From Lena, agent:** "Each morning I pick up tickets that nobody owns. Please add a tick box that shows only those."
+
+**What this practises:** carrying one new value all the way down and all the way back. Nearly every "please add a filter" request looks like this.
+
+**Done when**
+
+- A tick box called "Unassigned only" works together with the other filters.
+- It stays ticked after searching, and when you change the page or the order.
+
+**Look first at** how `CategoryId` travels: from the form, through `TicketFilter` and `TicketRepository`, into the procedure, and back out through `RouteFor`.
+
+<Box type create="SupportDesk.Tests/UnassignedFilterTests.cs">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class UnassignedFilterTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task The_tick_box_hides_tickets_with_an_owner_and_is_remembered()
+    {
+        var category = await fixture.AddCategoryAsync();
+        var agent = await fixture.AddUserAsync("Agent", "Agent");
+        await fixture.AddTicketAsync("Has an owner", categoryId: category, assignedToId: agent);
+        await fixture.AddTicketAsync("Needs an owner", categoryId: category);
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var html = await browser.ReadAsync($"/Tickets?categoryId={category}&unassignedOnly=true");
+
+        Assert.Contains("Needs an owner", html);
+        Assert.DoesNotContain("Has an owner", html);
+        Assert.Contains("checked", html);
+        Assert.Contains("UnassignedOnly=True", html);
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the line with `@CategoryId`">
+
+```sql
+    @CategoryId     int           = null,
+    @UnassignedOnly bit           = 0,
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below the condition for `@CategoryId`">
+
+```sql
+          and (@UnassignedOnly = 0 or t.AssignedToId is null)
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add below `CategoryId`">
+
+```csharp
+    public bool UnassignedOnly { get; init; }
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below `filter.CategoryId,`">
+
+```csharp
+                    filter.UnassignedOnly,
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Staff/Models/TicketListPage.cs" note="add below the line for `CategoryId`">
+
+```csharp
+        [nameof(filter.UnassignedOnly)] = filter.UnassignedOnly.ToString(),
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note='add above the `div` that holds the "Search" button'>
+
+```html
+    <div class="checkbox">
+        <input id="unassignedOnly" name="unassignedOnly" type="checkbox" value="true" checked="@Model.Filter.UnassignedOnly" />
+        <label for="unassignedOnly">Unassigned only</label>
+    </div>
+```
+
+</Box>
+
+Did you forget `RouteFor`? Most people do, because the filter seems to work until you change the page. That is why the test looks for it.
+
+</details>
+
+<ItShouldPass />
+
+### MVC 3. Let staff change their name
+
+<Time minutes={[45, 75]} />
+
+> **From Maya, manager:** "Lena is getting married and wants her new name to appear on her replies. Staff should be able to change it themselves."
+
+**What this practises:** a complete form, from the table to the page, and what to do when a cookie holds a copy of the data that you have just changed.
+
+**Done when**
+
+- A signed-in member of staff can open `/Profile`, change their name and save it.
+- The name in the header changes straight away.
+- An empty name is refused with a message.
+- Nobody can change another person's name.
+
+**Look first at** `CategoriesController.cs` for the form, and `AccountController.cs` for the cookie. The name in the header comes from the cookie, so what must happen after saving?
+
+<Box type create="SupportDesk.Tests/ProfileTests.cs">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class ProfileTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task Staff_can_change_their_own_name()
+    {
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        await browser.SubmitAsync("/Profile", "/Profile", ("DisplayName", "Lena Hoffmann"));
+
+        Assert.Contains("Lena Hoffmann</span>", await browser.ReadAsync("/Tickets"));
+    }
+
+    [Fact]
+    public async Task An_empty_name_is_refused()
+    {
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync("/Profile", "/Profile", ("DisplayName", " "));
+
+        Assert.Contains("Enter your name.", await response.Content.ReadAsStringAsync());
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution create="SupportDesk.Database/StoredProcedures/User_Rename.sql">
+
+```sql
+create or alter procedure dbo.User_Rename
+    @UserId      int,
+    @DisplayName nvarchar(100)
+as
+begin
+    set nocount on;
+
+    update dbo.Users
+    set DisplayName = @DisplayName
+    where UserId = @UserId;
+end
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Accounts/UserRepository.cs" note="add to the end of the class">
+
+```csharp
+    public async Task RenameAsync(int userId, string displayName, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.User_Rename", new { UserId = userId, DisplayName = displayName.Trim() },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+```
+
+</Box>
+
+<Box solution create="SupportDesk.Staff/Models/ProfileForm.cs">
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed class ProfileForm
+{
+    [Required(ErrorMessage = "Enter your name."), StringLength(100), Display(Name = "Name")]
+    public string DisplayName { get; set; } = "";
+}
+```
+
+</Box>
+
+<Box solution create="SupportDesk.Staff/Controllers/ProfileController.cs">
+
+```csharp
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+public class ProfileController(UserRepository users) : Controller
+{
+    [HttpGet]
+    public IActionResult Index() => View(new ProfileForm { DisplayName = User.Identity!.Name! });
+
+    [HttpPost]
+    public async Task<IActionResult> Index(ProfileForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(form);
+        }
+
+        await users.RenameAsync(User.GetUserId(), form.DisplayName, ct);
+
+        // The cookie holds the old name, so replace it.
+        var user = await users.GetAsync(User.GetUserId(), ct);
+        await HttpContext.SignInAsync(user.ToPrincipal());
+        return RedirectToAction(nameof(Index));
+    }
+}
+```
+
+</Box>
+
+<Box solution create="SupportDesk.Staff/Views/Profile/Index.cshtml" newFolder>
+
+```html
+@model ProfileForm
+@{
+    ViewData["Title"] = "Your profile";
+}
+
+<h1>Your profile</h1>
+<form asp-action="Index" class="form">
+    <div>
+        <label asp-for="DisplayName"></label>
+        <input asp-for="DisplayName" autocomplete="name" />
+        <span asp-validation-for="DisplayName" class="error"></span>
+    </div>
+    <button type="submit">Save</button>
+</form>
+```
+
+</Box>
+
+The ID comes from the cookie, and the form has no field for it. That is what stops anybody from changing somebody else.
+
+**How it works:** the header shows the name from the cookie, and the cookie was made when the person signed in. After saving, `SignInAsync` replaces it with a new one. Without that line, the database would be right and the page would go on showing the old name until the next sign-in.
+
+**To take it further,** make the name in the header a link to this page.
+
+</details>
+
+<ItShouldPass />
+
+### MVC 4. Export the list to a file
+
+<Time minutes={[45, 75]} />
+
+> **From Maya, manager:** "I need the tickets in Excel for a meeting. Export whatever I have filtered, and not only the page I am looking at."
+
+**What this practises:** producing a file, and treating what customers type as dangerous even after it leaves your app.
+
+**Done when**
+
+- An "Export" link downloads `tickets.csv`, using the current filters and order.
+- It holds every match, up to 10,000.
+- A subject that contains a comma or a quotation mark does not break the columns.
+- A subject that starts with `=` cannot run as a formula in Excel.
+
+The last one is a real attack, called **CSV injection**. A customer can type anything into a subject, and your manager opens it in Excel.
+
+<Box type create="SupportDesk.Tests/ExportTests.cs">
+
+```csharp
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Tests;
+
+public sealed class ExportTests(SupportDeskFixture fixture)
+{
+    [Theory]
+    [InlineData("Plain", "\"Plain\"")]
+    [InlineData("One, two", "\"One, two\"")]
+    [InlineData("A \"big\" problem", "\"A \"\"big\"\" problem\"")]
+    [InlineData("=1+1", "\"'=1+1\"")]
+    [InlineData("@SUM(A1)", "\"'@SUM(A1)\"")]
+    public void Values_are_made_safe(string value, string expected) => Assert.Equal(expected, Csv.Value(value));
+
+    [Fact]
+    public async Task The_file_holds_every_match_and_not_only_one_page()
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 30; i++)
+        {
+            await fixture.AddTicketAsync($"Export {i}", categoryId: category);
+        }
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.GetAsync($"/Tickets/Export?categoryId={category}&page=2");
+
+        Assert.Equal("text/csv", response.Content.Headers.ContentType!.MediaType);
+        var lines = (await response.Content.ReadAsStringAsync()).TrimEnd().Split('\n');
+        Assert.Equal(31, lines.Length); // the headings and 30 tickets
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+<Box solution create="SupportDesk.Staff/Models/Csv.cs">
+
+```csharp
+using System.Text;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Models;
+
+public static class Csv
+{
+    public static byte[] From(IEnumerable<TicketSummary> tickets)
+    {
+        var text = new StringBuilder("Reference,Subject,Customer,Category,Priority,Status,Owner,Created\n");
+        foreach (var ticket in tickets)
+        {
+            string?[] values =
+            [
+                ticket.Reference, ticket.Subject, ticket.Customer, ticket.Category, ticket.Priority.ToString(),
+                ticket.Status.ToString(), ticket.AssignedTo, UkTime.Format(ticket.CreatedAt),
+            ];
+            text.AppendJoin(',', values.Select(Value)).Append('\n');
+        }
+
+        // Excel needs these first bytes to read names such as "Zoë" correctly.
+        return [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(text.ToString())];
+    }
+
+    public static string Value(string? value)
+    {
+        value ??= "";
+
+        // Excel runs a value that starts with one of these. An apostrophe makes it plain text.
+        if (value.Length > 0 && "=+-@\t\r".Contains(value[0]))
+        {
+            value = "'" + value;
+        }
+
+        return $"\"{value.Replace("\"", "\"\"")}\"";
+    }
+}
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the first line of `SearchAsync`">
+
+```csharp
+    public async Task<PagedResult<TicketSummary>> SearchAsync(
+        TicketFilter filter, CancellationToken ct, int pageSize = TicketFilter.PageSize)
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the line `TicketFilter.PageSize,` in the parameters">
+
+```csharp
+                    PageSize = pageSize,
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the last line of `SearchAsync`">
+
+```csharp
+            [.. list.Select(row => row.Ticket)], page, pageSize, list.Count == 0 ? 0 : list[0].TotalCount);
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above `Details`">
+
+```csharp
+    public async Task<IActionResult> Export(TicketFilter filter, CancellationToken ct)
+    {
+        var found = await tickets.SearchAsync(filter with { Page = 1 }, ct, pageSize: 10_000);
+        return File(Csv.From(found.Items), "text/csv", "tickets.csv");
+    }
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="add above `</nav>`">
+
+```html
+    <a asp-action="Export" asp-all-route-data="Model.LinkToPage(1)" class="push-right">Export</a>
+```
+
+</Box>
+
+**How it works**
+
+- Every value is put in quotation marks, and any quotation mark inside it is written twice. That is how CSV tells text and punctuation apart.
+- `pageSize` has a default, so the page that already calls `SearchAsync` does not change.
+- `Page = 1` matters. Otherwise, an export from page 2 would leave out the first tickets.
+- 10,000 is a limit on purpose. An export with no limit is an easy way for one click to slow down the whole app.
+
+</details>
+
+<ItShouldPass />
+
+### MVC 5. Fix the page past the end
+
+<Time minutes={[30, 45]} />
+
+> **Bug, from Sam, agent:** "I had page 9 of a search open. Lena closed some tickets, and when I reloaded it said *There are no tickets to show*. There were plenty."
+
+**What this practises:** turning a bug report into a failing test, before you touch the code.
+
+**Done when**
+
+- Asking for a page past the end shows the last page.
+- A search with no matches still says that there are none.
+
+**A bug report is a test that has not been written yet.** First make it fail in the way that Sam describes. If you cannot, you have not understood the bug, and any fix would be a guess.
+
+<Box type create="SupportDesk.Tests/PagePastTheEndTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class PagePastTheEndTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task A_page_past_the_end_shows_the_last_page()
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)
+        {
+            await fixture.AddTicketAsync($"Row {i}", categoryId: category);
+        }
+
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);
+
+        Assert.Equal(2, result.Page);
+        Assert.Single(result.Items);
+    }
+
+    [Fact]
+    public async Task No_matches_is_still_no_matches()
+    {
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);
+
+        Assert.Equal((0, 1), (result.TotalCount, result.Page));
+    }
+}
+```
+
+</Box>
+
+<ItShouldFail />
+
+**Look first at** where `TotalCount` comes from. What is it when the page has no rows?
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+The total is a column on each row. With no rows there is no total, so the page believes that nothing matched. When a later page is empty, ask for page 1 to learn the total, then go to the last page:
+
+<Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below `var list = rows.AsList();` in `SearchAsync`">
+
+```csharp
+        if (list.Count == 0 && page > 1)
+        {
+            var first = await SearchAsync(filter with { Page = 1 }, ct);
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);
+        }
+```
+
+</Box>
+
+This costs up to two more calls, but only in a rare case. Always counting separately would slow down every search.
+
+</details>
+
+<ItShouldPass />

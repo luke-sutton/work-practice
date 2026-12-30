@@ -1,0 +1,400 @@
+---
+title: "Add the sign-in page"
+stage: 4
+minutes: [35, 45]
+goal: "staff can sign in and out of the staff app."
+why: "the cookie is ready. The staff app now needs a page that asks for the password."
+apps: ["staff"]
+---
+
+You are still on the branch `feat/staff-sign-in`.
+
+### Write the tests
+
+**What you build:** a test class called `StaffSignInTests`, with three tests.
+
+**Why:** the tests say what sign-in must do: let staff in, keep everyone else out with the same message, and refuse a form from another website.
+
+**1. Create the test class,** with the first test:
+
+<Box type create="SupportDesk.Tests/StaffSignInTests.cs">
+
+```csharp
+using System.Net;
+
+namespace SupportDesk.Tests;
+
+public sealed class StaffSignInTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task Staff_can_sign_in()
+    {
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        Assert.Contains("Test Agent", await browser.ReadAsync("/Tickets"));
+    }
+}
+```
+
+</Box>
+
+`TestBrowser` is a small browser for the tests, which can sign in. You add it below.
+
+**2. Test that every failure looks the same:**
+
+<Box type open="SupportDesk.Tests/StaffSignInTests.cs" note="add inside the class, below the first test">
+
+```csharp
+
+    [Fact]
+    public async Task Wrong_passwords_unknown_emails_and_customers_all_look_the_same()
+    {
+        var staff = $"{Guid.NewGuid():N}@supportdesk.test";
+        var customer = $"{Guid.NewGuid():N}@example.test";
+        await fixture.AddUserAsync("Staff", "Agent", staff, TestBrowser.Password);
+        await fixture.AddUserAsync("Customer", "Customer", customer, TestBrowser.Password);
+
+        foreach (var (email, password) in new[]
+        {
+            (staff, "wrong password"),
+            ("nobody@example.test", TestBrowser.Password),
+            (customer, TestBrowser.Password),
+        })
+        {
+            var browser = new TestBrowser(fixture.Staff.CreateClient(), 0, email);
+
+            var response = await browser.SubmitAsync(
+                "/Account/SignIn", "/Account/SignIn", ("Email", email), ("Password", password));
+
+            Assert.Contains("The email or password is not right.", await response.Content.ReadAsStringAsync());
+        }
+    }
+```
+
+</Box>
+
+- `$"{Guid.NewGuid():N}@supportdesk.test"` makes an email that no other test uses.
+- `foreach (var (email, password) in …)` takes each pair in turn.
+- It checks three kinds of failure, and expects one message. Different messages would tell a stranger which emails have accounts.
+
+**3. Test that a form without its token is refused:**
+
+<Box type open="SupportDesk.Tests/StaffSignInTests.cs" note="add inside the class, below the second test">
+
+```csharp
+
+    [Fact]
+    public async Task A_form_without_its_token_is_refused()
+    {
+        var response = await fixture.Staff.CreateClient().PostAsync("/Account/SignIn",
+            new FormUrlEncodedContent([KeyValuePair.Create("Email", "a@example.test")]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+```
+
+</Box>
+
+This is the attack that the antiforgery token stops. The note on cross-site request forgery, in [step 27](/part-1/27-set-up-the-sign-in-cookie/#cross-site-request-forgery-csrf), explains it.
+
+### Add a browser for the tests
+
+**What you build:** a class called `TestBrowser`, which keeps cookies and sends forms.
+
+**Why:** a form needs a secret token from its page, and a signed-in user needs a cookie. Every test that signs in needs both.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** it is plumbing, and the tests will show at once if it is wrong.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/89-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+In `SupportDesk.Tests`, write `TestBrowser`, so that `StaffSignInTests` compiles. Do not
+change the tests. It wraps an `HttpClient`. Later tests call it, so use exactly these
+public members:
+
+- `TestBrowser(HttpClient client, int userId, string email)`
+- `const string Password`, a known password for test users.
+- `int UserId` and `string Email`.
+- `Task<string> ReadAsync(string url)`, which returns a page's HTML.
+- `Task<HttpResponseMessage> SubmitAsync(string page, string action,
+  params (string Name, string Value)[] fields)`, which loads `page`, finds the antiforgery
+  token in it, and posts the fields and the token to `action`.
+- `static Task<TestBrowser> SignedInAsync(SupportDeskFixture fixture, string role = "Agent")`,
+  which adds a user with that role and `Password`, and signs in at `/Account/SignIn`.
+
+The sign-in page does not exist yet, so the tests will fail. Do not create it.
+```
+
+</Box>
+
+</details>
+
+**1. Create a class called `TestBrowser`:**
+
+<Box copy create="SupportDesk.Tests/TestBrowser.cs">
+
+```csharp
+using System.Text.RegularExpressions;
+
+namespace SupportDesk.Tests;
+
+public sealed partial class TestBrowser(HttpClient client, int userId, string email)
+{
+    public const string Password = "correct horse battery";
+
+    public int UserId { get; } = userId;
+
+    public string Email { get; } = email;
+
+    public Task<string> ReadAsync(string url) => client.GetStringAsync(url);
+
+    public async Task<HttpResponseMessage> SubmitAsync(
+        string page, string action, params (string Name, string Value)[] fields)
+    {
+        var token = TokenPattern().Match(await ReadAsync(page)).Groups[1].Value;
+        var form = fields.Append((Name: "__RequestVerificationToken", Value: token))
+            .Select(field => KeyValuePair.Create(field.Name, field.Value));
+
+        return await client.PostAsync(action, new FormUrlEncodedContent(form));
+    }
+
+    public static async Task<TestBrowser> SignedInAsync(SupportDeskFixture fixture, string role = "Agent")
+    {
+        var email = $"{Guid.NewGuid():N}@supportdesk.test";
+        var userId = await fixture.AddUserAsync($"Test {role}", role, email, Password);
+        var browser = new TestBrowser(fixture.Staff.CreateClient(), userId, email);
+
+        (await browser.SubmitAsync("/Account/SignIn", "/Account/SignIn", ("Email", email), ("Password", Password)))
+            .EnsureSuccessStatusCode();
+        return browser;
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+}
+```
+
+</Box>
+
+**What this code does**
+
+- The `HttpClient` from `CreateClient()` keeps cookies, like a browser.
+- `SubmitAsync` loads the page, finds the token in it with a **regular expression**, and posts the form with the token.
+- `SignedInAsync` adds a user with a known password, and signs in as them.
+- `[GeneratedRegex(…)]` lets .NET build the regular expression when it compiles. `partial` lets it add the code.
+
+<ItShouldFail />
+
+They fail, because there is no sign-in page yet.
+
+### Receive the form
+
+**What you build:** a class called `SignInForm`, and a controller called `AccountController`.
+
+**Why:** the form class lists what the form may contain. The controller shows the form, and checks what was sent.
+
+**1. Create a class called `SignInForm`** in the `Models` folder:
+
+<Box copy create="SupportDesk.Staff/Models/SignInForm.cs">
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed class SignInForm
+{
+    [Required, EmailAddress]
+    public string Email { get; set; } = "";
+
+    [Required, DataType(DataType.Password)]
+    public string Password { get; set; } = "";
+
+    public string? ReturnUrl { get; set; }
+}
+```
+
+</Box>
+
+- `[Required, EmailAddress]` are **attributes** that set rules. MVC checks them for you.
+- `ReturnUrl` is the page that the person wanted to see.
+
+**2. Create a class called `AccountController`:**
+
+<Box copy create="SupportDesk.Staff/Controllers/AccountController.cs">
+
+```csharp
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Models;
+
+namespace SupportDesk.Staff.Controllers;
+
+[AllowAnonymous]
+public class AccountController(AccountService accounts) : Controller
+{
+    [HttpGet]
+    public IActionResult SignIn(string? returnUrl) => View(new SignInForm { ReturnUrl = returnUrl });
+
+    [HttpPost, EnableRateLimiting(SignInExtensions.RateLimit)]
+    public async Task<IActionResult> SignIn(SignInForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(form);
+        }
+
+        var user = await accounts.CheckPasswordAsync(form.Email, form.Password, ct);
+        if (user is null or { Role: UserRole.Customer })
+        {
+            ModelState.AddModelError("", "The email or password is not right.");
+            return View(form);
+        }
+
+        await HttpContext.SignInAsync(user.ToPrincipal());
+        return Url.IsLocalUrl(form.ReturnUrl)
+            ? LocalRedirect(form.ReturnUrl)
+            : RedirectToAction("Index", "Tickets");
+    }
+
+    [HttpPost]
+    public new async Task<IActionResult> SignOut()
+    {
+        await HttpContext.SignOutAsync();
+        return RedirectToAction(nameof(SignIn));
+    }
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `[AllowAnonymous]` lets people who are not signed in use this controller.
+- `[HttpGet]` shows the form, and `[HttpPost]` receives it. Two methods with one name is called **overloading**.
+- `ModelState.IsValid`, from MVC, is false if a rule such as `[Required]` was broken.
+- `user is null or { Role: UserRole.Customer }` is **pattern matching**. Customers cannot use the staff app.
+- `SignInAsync` creates the cookie.
+- `Url.IsLocalUrl` refuses to send people to another website. Without it, a link to your sign-in page could end on a fake one. This is an **open redirect**.
+- `new` on `SignOut` hides a method of the same name that `Controller` already has.
+
+### Show the form
+
+**What you build:** the sign-in page, its styles, and a "Sign out" button in the header.
+
+**Why:** the controller can receive a form, but there is no page that shows one yet.
+
+**1. Create the view,** in a new folder, `Views/Account`:
+
+<Box copy create="SupportDesk.Staff/Views/Account/SignIn.cshtml" newFolder>
+
+```html
+@model SignInForm
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<h1>Sign in</h1>
+
+<form asp-action="SignIn" class="form">
+    <div asp-validation-summary="ModelOnly" class="error" role="alert"></div>
+    <input type="hidden" asp-for="ReturnUrl" />
+    <div>
+        <label asp-for="Email"></label>
+        <input asp-for="Email" autocomplete="email" />
+        <span asp-validation-for="Email" class="error"></span>
+    </div>
+    <div>
+        <label asp-for="Password"></label>
+        <input asp-for="Password" autocomplete="current-password" />
+        <span asp-validation-for="Password" class="error"></span>
+    </div>
+    <button type="submit">Sign in</button>
+</form>
+```
+
+</Box>
+
+- `asp-validation-summary` shows errors about the whole form, and `asp-validation-for` shows errors about one box.
+- `<input type="hidden">` sends `ReturnUrl` back without showing it.
+- `autocomplete` lets password managers fill in the form.
+
+**2. Add the styles** to the end of `site.css`:
+
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
+
+```css
+
+.form {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 28rem;
+}
+
+.form > div {
+  width: 100%;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.error ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.push-right {
+  margin-left: auto;
+}
+
+.button-quiet {
+  border-color: var(--border);
+  background: none;
+  color: var(--text);
+}
+```
+
+</Box>
+
+`margin-left: auto` pushes the name to the right-hand side.
+
+**3. Show who is signed in.** In `_Layout.cshtml`, add this below the `Support desk` link:
+
+<Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="add below the `Support desk` link, inside `<nav>`">
+
+```html
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <span class="push-right">@User.Identity.Name</span>
+                <form asp-controller="Account" asp-action="SignOut">
+                    <button type="submit" class="button-quiet">Sign out</button>
+                </form>
+            }
+```
+
+</Box>
+
+"Sign out" is a button in a form, because it changes something.
+
+<ItShouldPass />
+
+<Rider push="feat: add the staff sign-in page" />
+
+<Rider tag="step-28" />
+
+### Remember
+
+- Only return to local addresses after signing in.
+- Give every kind of failed sign-in the same message.

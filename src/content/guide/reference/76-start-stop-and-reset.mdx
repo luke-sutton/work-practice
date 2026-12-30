@@ -1,0 +1,125 @@
+---
+title: "Start, stop and reset"
+description: "What to run for a practice task, and how to stop or reset everything"
+group: "Every day"
+---
+
+Use this page when you do a practice task, or come back to the finished project. In Part 1, each step tells you what to start and stop.
+
+### Start the project
+
+**1. Start SQL Server.**
+
+<Box run in="support-desk">
+
+```bash
+make up
+```
+
+</Box>
+
+**2. Create a branch from the `step-67` tag,** as in [Start and finish a practice task](/part-2/68-how-to-practise/#start-and-finish-a-practice-task). Then put fresh data in the database:
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+**3. Start only what your task needs.**
+
+| You are practising | Open | Start |
+|---|---|---|
+| SQL warm-ups | DataGrip only. You do not need a branch. | No apps |
+| SQL tasks | Rider | No apps |
+| MVC tasks | Rider | The staff app |
+| C# and API tasks | Rider | No apps. The tests start the API by themselves. |
+| Vue tasks | WebStorm, and Rider for Git | The API and the customer app |
+| Bugs 1 and 2 | Rider | The staff app |
+| Bugs 3, 4 and 5 | Rider and WebStorm | The API and the customer app |
+| Git tasks | Rider | The staff app, for Git 1 only |
+
+Each app needs a terminal of its own:
+
+| App | Folder | Run | Then open |
+|---|---|---|---|
+| Staff app | `SupportDesk.Staff` | `dotnet run` | [http://localhost:5100](http://localhost:5100) |
+| API | `SupportDesk.Api` | `dotnet run` | Nothing. The customer app uses it. |
+| Customer app | `customer-app` | `npm run dev` | [http://localhost:5173](http://localhost:5173) |
+
+After you change C#, stop the app with **Control+C** and run it again. The customer app updates by itself.
+
+### Sample accounts
+
+The password is always `password1234`:
+
+| Who | Where | Email |
+|---|---|---|
+| Maya, manager | Staff app | `maya@supportdesk.test` |
+| Sam and Lena, agents | Staff app | `sam@supportdesk.test`, `lena@supportdesk.test` |
+| Alex, on the Premium plan | Customer app | `alex@example.test` |
+| Priya, Tom and Grace | Customer app | `priya@example.test`, `tom@example.test`, `grace@example.test` |
+
+### Stop the project
+
+1. Press **Control+C** in each terminal that is running an app.
+2. [Finish the practice task](/part-2/68-how-to-practise/#start-and-finish-a-practice-task), or commit what you have if you want to carry on later.
+3. Stop SQL Server and Docker:
+
+<Box run in="support-desk">
+
+```bash
+make down
+```
+
+</Box>
+
+Your data is kept. Docker stays open if another project is using it.
+
+### Reset the data
+
+Begin at the top, and go down only if the problem is still there:
+
+| I want to… | Run in `support-desk` | Your local data |
+|---|---|---|
+| Update the tables and procedures | `make migrate` | Kept |
+| Put the sample data back | `make db-seed` | Replaced |
+| Build the whole database again | `make db-reset` | **Deleted**, then sample data is added |
+| Create the container again | `docker compose down --volumes`, then `make up` and `make db-reset` | **Everything in the container is deleted** |
+
+`make db-reset` is the one you will use most. Run it before each task, and after you switch to a branch with different migrations. Stop the apps first, and sign in again afterwards.
+
+### Come back after a few weeks
+
+1. Look at the branch name at the top of Rider. On `main`, everything is finished. On any other branch, the newest commit on the **Log** tab says what you were doing.
+2. To begin again from `main`, check it out and choose **Git**, **Update Project**.
+3. Start SQL Server, as above. Then bring everything up to date:
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+cd customer-app
+npm install
+cd ..
+make test
+```
+
+</Box>
+
+If the tests pass, everything works, and you can choose a task.
+
+### If something will not start
+
+| What you see | What to do |
+|---|---|
+| "Cannot connect to the Docker daemon" | Docker is not running. Run `make up`. |
+| "No rule to make target" | You are in the wrong folder, or the file is not called exactly `Makefile` |
+| "container … is unhealthy" | Run `docker compose logs sqlserver`, and read the last lines |
+| "Cannot open database" | Run `make db-reset` |
+| "Address already in use" | The app is still running in another terminal. Run `lsof -i :5100`, with the port from the message. Then run `kill` with the number under `PID`. |
+| "We cannot reach the server", in the customer app | The API is not running |
+
+[Section 85](/reference/85-fix-common-problems/) has many more.

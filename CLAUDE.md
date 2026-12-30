@@ -1,6 +1,6 @@
 # Work Practice
 
-A website that teaches by building. The reader makes a support desk with SQL Server, Dapper, .NET MVC, a .NET minimal API, Vue and plain CSS (Part 1, steps 1 to 66). Then they practise on it (Part 2, sections 67 to 74) and look things up (Reference, sections 75 to 89).
+A website that teaches by building. The reader makes a support desk with SQL Server, Dapper, .NET MVC, a .NET minimal API, Vue and plain CSS (Part 1, steps 1 to 67). Then they practise on it (Part 2, sections 68 to 75) and look things up (Reference, sections 76 to 90).
 
 **The owner of this project is also its reader.** They use this technology at work, and are working through the guide while asking for changes. It should let them pick up any part of the stack calmly and with confidence.
 
@@ -26,7 +26,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **When a tool first appears, say why it is used,** in a `**Why Dapper:**` line: what it does for this project, why it is a good choice, and what the reader may meet at work instead.
 - **The first time that a method from a library appears, say which library it comes from,** such as "`QuerySingleAsync`, from Dapper, runs…". For ASP.NET Core and Vue, do this for the first method from each part, such as MVC, minimal APIs or Vue Router, and not for every one.
 - The reader is not very experienced with unit tests. Explain tests simply, and have the reader type most of them, because a test says what "correct" means.
-- When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 82 links to these notes by their titles, so do not rename one without changing the link.
+- When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 83 links to these notes by their titles, so do not rename one without changing the link.
 - Every box of code has a label, and every file has its exact name and folder.
 - Say when something should be **left out** of Git. Do not tell the reader to commit after every file.
 
@@ -35,7 +35,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **Terminal:** create projects and add packages, `git init`, create `.gitignore`, and run `make`. Use default commands with no version numbers and no flags that are not needed.
 - **Rider:** commits, pushes, branches, pull requests, tags and conflicts. Also SQL, in the **Database** window, with an **Azure SQL Database** connection.
 - **WebStorm:** the Vue app. Git still happens in Rider.
-- **DataGrip:** only for work that is purely SQL, which is the warm-ups in section 68.
+- **DataGrip:** only for work that is purely SQL, which is the warm-ups in section 69.
 - **Claude Code in Rider's Air, in the Terminal view:** for reviews and questions. In Part 1 the reader does not ask it for code. In Part 2 and the Reference, some exercises have Claude write code against the reader's own tests, because that is how they will work at work. Any section that would be a good job to hand to AI has a folded note, "At work, this is a good job for AI", which says why and gives an example of the message a developer would send. When other code calls the result, the message lists the exact public members.
 - **Start and stop:** `make up` and `make down` also start and stop Docker.
 
@@ -45,7 +45,7 @@ It is a static site made with [Astro](https://docs.astro.build). There is no CMS
 
 | Path | What it is |
 |---|---|
-| `src/content/guide/part-1` | One file for each step: `18-filter-tickets-in-the-procedure.mdx` is step 18 |
+| `src/content/guide/part-1` | One file for each step: `19-filter-tickets-in-the-procedure.mdx` is step 19 |
 | `src/content/guide/part-2`, `reference` | One file for each practice section and each lookup page |
 | `src/content/guide/start.mdx` | The text of the start page. The top of that page is in `src/pages/index.astro`. |
 | `src/components` | The parts that the pages use, such as `Box` and `Pattern` |
@@ -105,8 +105,8 @@ The first word says what the reader does:
 |---|---|
 | `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider |
 | `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests. Add `vue` for the customer app. |
-| `<Principle name="…">`, `<Pattern name="…">` | A note. Section 82 links to it by its name, so if you change a name, change that link. |
-| `<FinishTheBranch step={18} branch="…" message="…" description="…" />` | The list at the end of steps 18 to 66 |
+| `<Principle name="…">`, `<Pattern name="…">` | A note. Section 83 links to it by its name, so if you change a name, change that link. |
+| `<FinishTheBranch step={19} branch="…" message="…" description="…" />` | The list at the end of steps 19 to 67 |
 | `<Time minutes={[20, 30]} />` | How long a practice task takes, below its heading |
 | `<Checklist>`, `<Label kind="type">` | A list to tick off, and a label on its own |
 
@@ -118,7 +118,7 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#describe-the-c
 
 - **"Compare: the finished file"** shows a whole file at the end of a step. If you change a box, change this copy too, in this step and in later ones.
 - **`minutes`** at the top of a practice section is the total of its tasks, plus the reading. The "Allow" column in `start.mdx` is written by hand.
-- **The bugs in section 73** are scrambled patches made from the finished code. If you change `Ticket_Search.sql`, `ReportsController.cs`, `ResponsePolicies.cs`, `TicketsView.vue` or `TicketContracts.cs`, check that they still fit. **Never tell the reader what the bugs are.**
+- **The bugs in section 74** are scrambled patches made from the finished code. If you change `Ticket_Search.sql`, `ReportsController.cs`, `ResponsePolicies.cs`, `TicketsView.vue` or `TicketContracts.cs`, check that they still fit. **Never tell the reader what the bugs are.**
 - **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.
 
 ## When you change code in the guide

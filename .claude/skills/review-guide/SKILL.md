@@ -5,4 +5,4 @@ description: Review the Work Practice guide for outdated technology, security pr
 
 Read `docs/REVIEW.md`, `docs/DECISIONS.md` and `CLAUDE.md`. Then follow `docs/REVIEW.md` from the beginning. Stop after the report and wait for a decision, unless this is a scheduled run with nobody there.
 
-If the message names an area, such as "security" or "step 24", review only that.
+If the message names an area, such as "security" or "step 25", review only that.

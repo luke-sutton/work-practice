@@ -1,0 +1,143 @@
+---
+title: "How to practise"
+description: "The routine, how to start and clean up, and how to switch between tasks calmly"
+minutes: [15, 20]
+---
+
+> **You need the finished project from Part 1 for nearly everything here.** Each task begins from the `step-67` tag. The [SQL warm-ups](/part-2/69-sql-warm-ups/) are the exception, and only need steps 1 to 8.
+
+The main tasks read like ones you might be given at work. There are 20, spread evenly over the four areas, and each one comes with a tested solution. You do not have to finish them, or do them in order. Each says what it practises, so you can choose one that is close to your next task at work. **Half an hour on one task is a good session.**
+
+| | SQL | MVC | C# and API | Vue |
+|---|---|---|---|---|
+| **Warm-up** | [1. Busiest customers](/part-2/70-sql-tasks/#sql-1-find-the-busiest-customers) | [1. Sort by customer](/part-2/71-mvc-tasks/#mvc-1-sort-by-customer) | [1. Add a support plan](/part-2/72-c-and-api-tasks/#c-1-add-a-support-plan) | [1. Count the letters](/part-2/73-vue-tasks/#vue-1-count-the-letters) |
+| **Ordinary task** | [2. Search between dates](/part-2/70-sql-tasks/#sql-2-search-between-two-dates) | [2. Unassigned tickets](/part-2/71-mvc-tasks/#mvc-2-show-only-unassigned-tickets) | [2. Resolve my own ticket](/part-2/72-c-and-api-tasks/#c-2-let-customers-resolve-a-ticket) | [2. Filter kept in the address](/part-2/73-vue-tasks/#vue-2-keep-a-filter-in-the-address) |
+| **Several layers** | [3. Reply wakes a ticket](/part-2/70-sql-tasks/#sql-3-wake-a-ticket-when-the-customer-replies) | [3. Change my name](/part-2/71-mvc-tasks/#mvc-3-let-staff-change-their-name) | [3. A validation rule](/part-2/72-c-and-api-tasks/#c-3-add-a-validation-rule-of-your-own) | [3. Messages for the whole app](/part-2/73-vue-tasks/#vue-3-show-a-message-anywhere-in-the-app) |
+| **Improve what exists** | [4. Fix a slow report](/part-2/70-sql-tasks/#sql-4-fix-a-slow-report) | [4. Export to a file](/part-2/71-mvc-tasks/#mvc-4-export-the-list-to-a-file) | [4. Tidy a messy class](/part-2/72-c-and-api-tasks/#c-4-tidy-up-a-messy-class) | [4. Remove repetition](/part-2/73-vue-tasks/#vue-4-remove-some-repetition) |
+| **Fix a bug, or take care** | [5. Close old tickets](/part-2/70-sql-tasks/#sql-5-close-old-tickets) | [5. The page past the end](/part-2/71-mvc-tasks/#mvc-5-fix-the-page-past-the-end) | [5. An hour late in summer](/part-2/72-c-and-api-tasks/#c-5-fix-times-that-are-an-hour-late) | [5. The reply that stayed](/part-2/73-vue-tasks/#vue-5-fix-the-reply-that-stayed) |
+
+There are also shorter and different kinds of practice:
+
+| When you want to… | Go to | Time |
+|---|---|---|
+| Get your SQL going again | [Five questions from the warm-ups](/part-2/69-sql-warm-ups/) | 10 to 15 minutes |
+| Find a bug when you only know what the user said | [Five planted bugs](/part-2/74-find-out-why-something-is-broken/#plant-a-bug) | 20 to 40 minutes each |
+| Feel sure of yourself in Git | [An urgent fix](/part-2/75-use-git-when-you-are-interrupted/#git-1-drop-everything), [a conflict](/part-2/75-use-git-when-you-are-interrupted/#git-2-two-people-one-line) and [four mistakes](/part-2/75-use-git-when-you-are-interrupted/#git-3-four-small-mistakes) | 10 to 15 minutes each |
+
+### The same routine every time
+
+Following the same steps for every task is what makes a new one feel less daunting. You never have to wonder how to begin.
+
+1. **Read the ticket twice.** Say in one sentence what will be different when you are done.
+2. **Find the pattern.** Something like it is already in the code. Open that first.
+3. **Try the SQL by hand.** If the task changes what the database returns, get the query right in a query console first.
+4. **Write one failing test.** Many tasks below give you one.
+5. **Make it pass, layer by layer:** the database, then C#, then the page. Skip the layers that do not change.
+6. **Look at it in the browser**, then run `make check`.
+7. **Compare with the solution.** Yours may be different and just as good.
+
+### Start and finish a practice task
+
+Every task starts from the finished project, so none depends on another. **Start SQL Server first:**
+
+<Box run in="support-desk">
+
+```bash
+make up
+```
+
+</Box>
+
+Then create a branch for the task:
+
+1. In the **Git** window, on the **Log** tab, find the commit with the `step-67` tag.
+2. Right-click it, choose **New Branch**, and type the name of the task:
+
+<Rider branch="practice/sql-1" />
+
+3. Put fresh data in the database:
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+4. Start the apps that the task needs. The top of each section says which, and [Start the project](/reference/76-start-stop-and-reset/#start-the-project) has the commands.
+
+When you are done, keep nothing. The value is in having done it, and next time you can do it again from the start:
+
+1. Commit whatever is left, with any message, so that nothing follows you to `main`.
+2. Click the branch name at the top, choose `main`, and then **Checkout**.
+3. In the same menu, right-click the practice branch and choose **Delete**. Rider warns you that it was never merged. That is what you want for practice, and rarely what you want at work.
+4. Stop the apps with **Control+C**, and run `make db-reset`.
+5. If you are stopping for the day, run `make down`.
+
+Some solutions add a migration numbered `0008`. That is safe, because each task has a branch of its own and the reset builds the database again.
+
+### Practise with and without AI
+
+- **First time:** without AI. Use the solution when you are stuck for more than ten minutes. Looking is allowed, and is how you learn.
+- **Second time:** let Claude do it, and act as the reviewer. Compare its answer with the solution, using [section 88](/reference/88-check-your-work/).
+- **Whenever something is unclear:** ask Claude to explain, and not to fix. For example: "Explain this error and what usually causes it. Do not change any files."
+
+### Switching between tasks without worry
+
+Switching is hard because the first task is still in your head. The cure is to put it somewhere else before you let go of it. This takes two minutes.
+
+**Pausing.** Copy this into the ticket, or into a file of your own notes outside the project:
+
+<Box read note="and copy it to your notes">
+
+```text
+Task:
+Branch:
+What works now:
+What I was in the middle of:
+The very next step:
+What I am unsure about:
+```
+
+</Box>
+
+Then save your work, even if it is broken. "WIP" means work in progress, and is perfectly normal on a branch of your own:
+
+<Rider push="wip: next, make the failing filter test pass" />
+
+Now move to the other task. Click the branch name at the top of Rider, choose `main`, and then **Checkout**. Then choose **Git**, **Update Project**.
+
+**The very next step** is the line that matters most. "Finish the filter" is no help tomorrow. "Make `Filters_are_combined` pass by adding `@Priority` to the `where`" tells you exactly where to put your hands. If you can, stop with a failing test, because it will tell you by itself what comes next.
+
+**Picking up a task:**
+
+1. Click the branch name at the top of Rider, choose your branch, and then **Checkout**.
+2. In the **Git** window, on the **Log** tab, read your last few commit messages.
+3. In the branch menu, right-click `main` and choose **Compare with** your branch, to see every change that you have made so far.
+4. Refresh the database and run the tests:
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+make test
+```
+
+</Box>
+
+You now know what you did, which files changed, and what is broken. Read your note, then do the very next step. If you had a Claude session for the task, `/resume` lists it by name. Otherwise, start a new one with this message:
+
+<Box ask session="new" note="in plan mode, so it cannot edit anything">
+
+```text
+I am coming back to this branch after a break. Read the diff against `main` and the failing
+tests. In a few short lines, tell me what this branch is for, what already works, what is
+left, and the smallest sensible next step. Do not change anything.
+```
+
+</Box>
+
+**When a task feels too big,** you do not have to see the whole path. Every feature in this guide was made of the same few pieces: a table or a procedure, a method that calls it, and a page that shows it. Find the first piece, and do only that.
+
+**When the technology changes too,** say from SQL to Vue, open the smallest file that you know well in the new area, and read it for a minute. `TicketComment_Add.sql`, `CategoriesController.cs`, `TicketEndpoints.cs` and `SignInView.vue` are good ones. Each shows most of the patterns you need in under 100 lines.

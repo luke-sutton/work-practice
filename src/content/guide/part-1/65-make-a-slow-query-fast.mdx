@@ -1,0 +1,218 @@
+---
+title: "Make a slow query fast"
+stage: 8
+minutes: [30, 45]
+goal: "a customer's tickets load quickly, however many tickets there are."
+why: "with 300 rows, every query looks fast."
+---
+
+<Rider branch="perf/customer-tickets" />
+
+### Create a realistic amount of data
+
+**What you build:** a script that adds 200,000 tickets, and a `make db-load` command to run it.
+
+**Why:** a slow query only shows itself on a table with many rows.
+
+<details>
+<summary><strong>At work, this is a good job for AI</strong></summary>
+
+**Why:** sample data is tedious to write, and easy to check by counting the rows.
+
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/89-work-well-with-ai/#review-what-claude-wrote) describes.
+
+<Box read>
+
+```text
+Write `SupportDesk.Database/Local/load-many-tickets.sql`, which adds 1,000 customers and
+200,000 resolved tickets for testing speed. Use set-based SQL, with no loops. Give the
+customers emails that end in `@load.test`, and spread the created times over the past few
+years. Follow the columns in the migrations, and do not change any table.
+```
+
+</Box>
+
+</details>
+
+**1. Create the script** in `Local`:
+
+<Box copy create="SupportDesk.Database/Local/load-many-tickets.sql">
+
+```sql
+-- Adds 1,000 customers and 200,000 tickets, for testing speed. Undo it with "make db-reset".
+set nocount on;
+
+with Numbers as
+(
+    select top (1000) row_number() over (order by (select null)) as N
+    from sys.all_columns
+)
+insert into dbo.Users (Email, DisplayName, Role)
+select concat('customer', N, '@load.test'), concat('Customer ', N), 'Customer'
+from Numbers;
+
+with Customers as
+(
+    select UserId, row_number() over (order by UserId) as N
+    from dbo.Users
+    where Email like '%@load.test'
+),
+Copies as
+(
+    select top (200) row_number() over (order by (select null)) as N
+    from sys.all_columns
+)
+insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description, Status, CreatedAt, UpdatedAt, DueAt)
+select
+    c.UserId,
+    (select min(CategoryId) from dbo.Categories),
+    concat('Load test ticket ', c.N, '-', k.N),
+    'Created to test speed.',
+    'Resolved',
+    dateadd(minute, -(c.N * 7 + k.N * 1000), sysutcdatetime()),
+    sysutcdatetime(),
+    sysutcdatetime()
+from Customers c
+cross join Copies k;
+go
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `Numbers` is a list of the numbers 1 to 1,000, taken from any big system table.
+- `cross join` pairs every row on one side with every row on the other, so 1,000 customers and 200 copies make 200,000 tickets.
+- `dateadd(minute, …)` spreads the created times over the past few years.
+
+**2. Add a command for it** to the `Makefile`:
+
+<Box copy open="Makefile" note="add above `db-teardown:`">
+
+```makefile
+db-load:
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/load-many-tickets.sql
+```
+
+</Box>
+
+**3. Add `db-load` to the `.PHONY` line** that begins with `db-create` as well.
+
+**4. Run it:**
+
+<Box run in="support-desk">
+
+```bash
+make db-load
+```
+
+</Box>
+
+### Measure before you change anything
+
+**What you build:** two numbers to compare: the logical reads, and the execution plan.
+
+**Why:** without a number from before, you cannot prove that a change helped.
+
+**1. Run the procedure with statistics on,** in the query console:
+
+<Box sql>
+
+```sql
+set statistics io, time on;
+
+declare @Id int = (select UserId from dbo.Users where Email = 'customer500@load.test');
+exec dbo.Ticket_ListForCustomer @CustomerId = @Id;
+```
+
+</Box>
+
+In the **Output** tab, find the line about `Tickets` and write down its **logical reads**. Expect about 5,500. That is how many 8 KB pages SQL Server read. It is a better measure than time, because it does not depend on how busy your Mac is.
+
+**2. See why.** Copy the `select` out of the procedure, and put a real number in place of `@CustomerId`. Right-click it, and choose **Explain Plan**. This is the **execution plan**, the steps that SQL Server chose:
+
+| Word in the plan | What it means |
+|---|---|
+| **Scan** | It read the whole table or index, like reading a book to find one name |
+| **Seek** | It went straight to the right place, like using the index at the back |
+| **Key lookup** | It found the row in an index, then fetched the other columns from the table |
+
+You should see a scan. SQL Server read 200,000 tickets to find 200.
+
+### Add the index
+
+**What you build:** a migration that adds an index on `CustomerId` and `CreatedAt`.
+
+**Why:** the plan shows a scan. An index lets SQL Server go straight to one customer's tickets.
+
+**1. Create the migration:**
+
+<Box type create="SupportDesk.Database/Migrations/0007_index_tickets_by_customer.sql">
+
+```sql
+create index IX_Tickets_CustomerId on dbo.Tickets (CustomerId, CreatedAt desc);
+```
+
+</Box>
+
+**What this code does:** keeps a sorted list beside the table. All of one customer's tickets sit together, in the order that the page needs.
+
+**The order of the columns matters.** A phone book is sorted by surname first, so it does not help you to find every Priya. Put the column that you compare with `=` first.
+
+**2. Build it:**
+
+<Box run in="support-desk">
+
+```bash
+make migrate
+```
+
+</Box>
+
+**3. Run the measurement again.** **Check:** the logical reads drop to a few hundred, about a tenth of before, and the plan shows a **seek** and a **key lookup**. The lookups fetch the other columns for each of the 200 tickets. Write both numbers in your pull request.
+
+### Keep your queries able to use an index
+
+An index on `CreatedAt` helps only one of these queries, although they ask for the same thing:
+
+<Box read>
+
+```sql
+-- Slow. SQL Server must work out year() and month() for every row.
+where year(CreatedAt) = 2026 and month(CreatedAt) = 12
+
+-- Fast. SQL Server can jump to the first of December and stop at the end.
+where CreatedAt >= '2026-12-01' and CreatedAt < '2027-01-01'
+```
+
+</Box>
+
+**Leave the column alone, and change the other side.** A condition that can use an index is called **sargable**.
+
+### Know what an index cannot do
+
+- **`like '%chair%'` cannot use an ordinary index,** because the text could be anywhere. If the staff search becomes too slow, look at SQL Server's full-text search. The Azure container does not have it on an Apple chip yet.
+- **Every index makes writes slower.** Add one only for a query that you have measured.
+
+<Principle name="Measure first">
+people are bad at guessing which part of a program is slow. Measure, change one thing, and measure again.
+</Principle>
+
+<ItShouldPass />
+
+**Put your ordinary data back:**
+
+<Box run in="support-desk">
+
+```bash
+make db-reset
+```
+
+</Box>
+
+<FinishTheBranch step={65} branch="perf/customer-tickets" message="perf: index tickets by customer" description="Logical reads: before ..., after ..." />
+
+### Remember
+
+- Scan means that everything was read. Seek means that it went straight there.
+- Never wrap a column in a function inside a `where`.
