@@ -196,7 +196,7 @@ const label = computed(() => labels[props.status])
 
 **What this code does, line by line**
 
-- `Record<TicketStatus, string>` must have a label for *every* status, or the build fails.
+- With `TicketStatus` as its key, `Record` must have a label for *every* status, or the build fails.
 - `computed` runs again when `props.status` changes.
 - `:class="{ … }"` adds a class only when its condition is true.
 - `<style scoped>` applies to this component only.

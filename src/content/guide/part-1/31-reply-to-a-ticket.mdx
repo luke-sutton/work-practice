@@ -131,7 +131,6 @@ public sealed class ReplyForm
     [Required(ErrorMessage = "Please write something first.")]
     public string Body { get; set; } = "";
 
-    [Display(Name = "Private note")]
     public bool IsInternal { get; set; }
 }
 ```
@@ -139,7 +138,6 @@ public sealed class ReplyForm
 </Box>
 
 - `ErrorMessage` is the message to show when the rule is broken.
-- `[Display(Name = "Private note")]` is the label's text.
 - The author is missing on purpose. Otherwise, somebody could change it and write in another person's name.
 
 **2. Create a record called `TicketPage`:**

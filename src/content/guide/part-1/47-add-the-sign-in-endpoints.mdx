@@ -304,9 +304,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 **Why:** the API reads JSON into a request, and writes a response as JSON. Each record says exactly what may come in, or go out.
 
-**1. Create a file called `AccountRequests.cs`,** in a new folder, `Accounts`:
+**1. Create a file called `AccountRequests.cs`,** in the `Accounts` folder:
 
-<Box type create="SupportDesk.Api/Accounts/AccountRequests.cs" newFolder>
+<Box type create="SupportDesk.Api/Accounts/AccountRequests.cs">
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -332,7 +332,7 @@ public sealed record CustomerResponse(string DisplayName);
 
 <ItShouldFail />
 
-They fail, because the API has no sign-in addresses yet.
+Six of them fail, because the API has no sign-in addresses yet. Three already pass: the 401 without a session, signing out, and the wrong passwords. The API answers 401 to every address while nobody is signed in, so those answers are already right. They will catch it if the endpoints get them wrong.
 
 ### Write the endpoints
 
@@ -408,6 +408,7 @@ public static class AccountEndpoints
 - `MapPost("/register", RegisterAsync)` sends a `POST` to that method. The method's parameters are filled in: the request from the JSON, and the service by the app, as in a constructor.
 - `Results<Ok<…>, ValidationProblem>` lists every answer that the method can give.
 - `TypedResults.Ok(…)` answers 200, with the object as JSON.
+- `.AllowAnonymous()` and `.RequireRateLimiting(…)` do for an endpoint what `[AllowAnonymous]` and `[EnableRateLimiting]` do for a controller in step 27.
 
 ### Turn on the endpoints
 

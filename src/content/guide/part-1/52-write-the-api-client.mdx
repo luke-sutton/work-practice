@@ -93,6 +93,7 @@ export const api = {
 - `credentials: 'include'` sends the session cookie. Browsers leave it out between different addresses, unless you ask.
 - `fetch` does **not** fail when the server answers 400 or 500. You must check `response.ok` yourself.
 - `reasonFor` turns a status code into a sentence. For a 400, it uses the API's own reason.
+- `Record<string, string[]>` is an object whose keys are strings and whose values are lists of strings, like a `Dictionary<string, string[]>` in C#.
 - `<T>` is a generic, as in C#. `api.get<Customer>(…)` returns a `Customer`.
 
 <Pattern name="Facade">

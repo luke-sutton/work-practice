@@ -46,7 +46,7 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 
 Add the `using` line at the top of the file:
 
-<Box type open="SupportDesk.Core/Accounts/AccountService.cs" note="add at the top, with the other `using` lines">
+<Box type open="SupportDesk.Core/Accounts/AccountService.cs" note="add at the top of the file, above the `namespace` line">
 
 ```csharp
 using Microsoft.Extensions.Logging;
@@ -209,6 +209,7 @@ public sealed class LoggingEmailSenderTests
 
 - The wrapper must pass the work on, and pass failures on. There is a test for each.
 - `NullLogger` is a logger that throws everything away. The tests do not check the log.
+- `Assert.ThrowsAsync<IOException>`, from xUnit, passes only if the code throws that exception.
 
 <ItShouldFail />
 

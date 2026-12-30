@@ -438,7 +438,7 @@ public class CategoriesController(CategoryRepository categories) : Controller
 
 </Box>
 
-Both pages share the same form. A form without an address posts to its own page.
+Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link keeps the `id` from the page's own address. The form for category 5 posts to `/Categories/Edit/5`.
 
 **4. Link to them from the list.** In `Categories/Index.cshtml`, add a link below the heading:
 

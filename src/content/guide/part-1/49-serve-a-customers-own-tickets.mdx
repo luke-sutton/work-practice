@@ -418,7 +418,7 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 
 Add the `using` lines at the top of the file:
 
-<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add at the top, with the other `using` lines">
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add at the top of the file, above the `namespace` line">
 
 ```csharp
 using SupportDesk.Core.Accounts;
@@ -490,6 +490,8 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 </Principle>
 
 **Why type this yourself:** it decides who may see what.
+
+There is no new test yet. In step 50, the tests call the API as a customer, and that tests this service.
 
 <ItShouldPass />
 

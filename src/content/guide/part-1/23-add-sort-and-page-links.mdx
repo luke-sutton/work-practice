@@ -140,7 +140,7 @@ CSS for the page links to `site.css`.
 - Clicking the column that is already sorted reverses it. `!` means "not".
 - A new sort goes back to page 1.
 
-<Principle name={"DRY (\"don't repeat yourself\")"}>
+<Principle name="Don't repeat yourself (DRY)">
 the filters are listed once, in `RouteFor`. If every link had its own list, somebody would forget one.
 </Principle>
 
@@ -220,13 +220,31 @@ public sealed record TicketListPage(
 
 **Why:** `LinkToSort` and `LinkToPage` are ready. The table must use them.
 
-**1. Make three headings into links.** In `_TicketTable.cshtml`, replace the `Subject`, `Priority` and `Created` headings:
+**1. Make three headings into links.** In `_TicketTable.cshtml`, replace the `Subject` heading:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the `<th>` lines for Subject, Priority and Created">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the line `<th>Subject</th>`">
 
 ```html
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
+```
+
+</Box>
+
+Then the `Priority` heading:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the line `<th>Priority</th>`">
+
+```html
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
+```
+
+</Box>
+
+Then the `Created` heading:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the line `<th>Created</th>`">
+
+```html
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
 ```
 
