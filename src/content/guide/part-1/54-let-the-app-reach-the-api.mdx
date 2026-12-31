@@ -118,7 +118,7 @@ This is what happens:
 3. If the answer has a header called `Access-Control-Allow-Origin` with that origin, the browser hands it to the page. If not, the browser blocks it, and the **Console** shows an error.
 
 <Principle name="What CORS protects">
-it protects the *user*. Without it, any website that you visit could use your cookies to read your data from other sites. It does not protect the API, which must still check who is asking.
+**CORS** is how a browser decides whether a page from one site may read answers from another. It protects the *user*. Without it, any website that you visit could send requests to other sites with your cookies, and read your data from them. CORS does not protect the API. Tools such as `curl` ignore it, so the API must still check who is asking on every request.
 </Principle>
 
 ### 3. Allow the customer app
@@ -127,9 +127,61 @@ it protects the *user*. Without it, any website that you visit could use your co
 
 **Why:** the API must say which origin it trusts, and it should trust only the customer app.
 
-**1. Write the test.** It sends a request with each origin, and checks whether the answer allows it:
+**1. Start the test, with one row for each origin.** Create the class:
 
 <Box type create="SupportDesk.Tests/CorsTests.cs">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class CorsTests(SupportDeskFixture fixture)
+{
+    [Theory]
+    [InlineData("http://localhost:5173", true)]
+    [InlineData("https://another-site.example", false)]
+    public async Task Only_the_customer_app_may_read_answers(string origin, bool isAllowed)
+    {
+    }
+}
+```
+
+</Box>
+
+The first row is the customer app, which must be allowed. The second is any other website, which must not be. `isAllowed` says which answer each row expects.
+
+**2. Send a request from that origin.** Add this inside the test:
+
+<Box type open="SupportDesk.Tests/CorsTests.cs" note="add inside the test method">
+
+```csharp
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        request.Headers.Add("Origin", origin);
+
+        var response = await fixture.Api.CreateClient().SendAsync(request);
+```
+
+</Box>
+
+- A browser adds an `Origin` header to every request from a web page. The test adds it by hand.
+- `HttpRequestMessage` is a request that you build yourself, so that you can add headers. `SendAsync` sends it.
+
+**3. Check whether the answer allows it.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CorsTests.cs" note="add below the `var response` line">
+
+```csharp
+
+        Assert.Equal(isAllowed, response.Headers.Contains("Access-Control-Allow-Origin"));
+```
+
+</Box>
+
+The API allows an origin by adding the `Access-Control-Allow-Origin` header. Without it, the browser hides the answer from the page.
+
+<details>
+<summary><strong>Compare: the finished <code>CorsTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 namespace SupportDesk.Tests;
@@ -153,9 +205,9 @@ public sealed class CorsTests(SupportDeskFixture fixture)
 
 </Box>
 
-- The answer must allow the customer app, and no other website.
+</details>
 
-**2. Give the tests the address.** In the fixture, add this below the line with `SignInAttemptsPerMinute`:
+**4. Give the tests the address.** In the fixture, add this below the line with `SignInAttemptsPerMinute`:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the line with `SignInAttemptsPerMinute`">
 
@@ -165,13 +217,13 @@ public sealed class CorsTests(SupportDeskFixture fixture)
 
 </Box>
 
-**3. Run the tests:**
+**5. Run the tests:**
 
 <ItShouldFail />
 
 It fails, because the API does not allow any other origin yet.
 
-**4. Give the API the address,** in `appsettings.Development.json`, with a comma after it:
+**6. Give the API the address,** in `appsettings.Development.json`, with a comma after it:
 
 <Box type open="SupportDesk.Api/appsettings.Development.json" note="add below the opening `{`">
 
@@ -181,14 +233,25 @@ It fails, because the API does not allow any other origin yet.
 
 </Box>
 
-**5. Add the policy** in `Program.cs`, above `AddProblemDetails`:
+**7. Read the address** in `Program.cs`, above `AddProblemDetails`:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddProblemDetails()`">
+<Box type open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddProblemDetails();`">
 
 ```csharp
 var customerAppUrl = builder.Configuration["CustomerAppUrl"]
     ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");
 
+```
+
+</Box>
+
+As with the connection string, a missing setting stops the app with a clear message.
+
+**8. Add the policy** below it:
+
+<Box type open="SupportDesk.Api/Program.cs" note="add below the `customerAppUrl` lines">
+
+```csharp
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(customerAppUrl)
     .WithMethods("GET", "POST")
@@ -198,11 +261,12 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 
 </Box>
 
-- `WithOrigins`, from ASP.NET Core's CORS, allows one exact origin.
+- `AddCors` and `WithOrigins`, from ASP.NET Core's CORS, allow one exact origin.
+- `WithMethods` and `WithHeaders` allow only what the Vue app sends: `GET`, `POST` and JSON.
 - `AllowCredentials` lets the cookie through.
 - Never "fix" a CORS error by allowing every origin.
 
-**6. Turn it on** for each request, above `UseRateLimiter`:
+**9. Turn it on** for each request, above `UseRateLimiter`:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add above `app.UseRateLimiter()`">
 
@@ -275,7 +339,7 @@ app.Run();
 
 </details>
 
-**7. Run the tests:**
+**10. Run the tests:**
 
 <ItShouldPass />
 

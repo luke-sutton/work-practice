@@ -219,9 +219,9 @@ declare module 'vue-router' {
 
 This tells TypeScript that a route's `meta` may have `public`.
 
-**3. Add the routes.** Replace `routes: [],`:
+**3. Add the routes.** Change the line `routes: [],`:
 
-<Box type open="customer-app/src/router/index.ts" note="replace `routes: [],`">
+<Box type open="customer-app/src/router/index.ts" note="change the line `routes: [],`">
 
 ```ts
   routes: [
@@ -287,7 +287,7 @@ router.beforeEach(async (to) => {
 **Check:** WebStorm shows no red underlines in `src/router/index.ts`, apart from the two views that do not exist yet: `RegisterView.vue` and `TicketsView.vue`. The next part creates them.
 
 <Principle name="Guards are not security">
-the router runs in the visitor's own browser, so it only decides what to *show*. The API protects the data.
+the router guard runs in the visitor's own browser, and anybody can change what runs there. So the guard only decides what to *show*, such as the sign-in page instead of the tickets. The real protection is on the server. The API checks the cookie on every request, so somebody who gets past the guard still receives a 401, and no data.
 </Principle>
 
 ### 3. Add the other pages

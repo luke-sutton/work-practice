@@ -148,11 +148,11 @@ exec dbo.Ticket_Search;
 **Check:** you see 50 tickets, newest first, with names.
 
 <Principle name="Encapsulation">
-the procedure hides how the data is stored. You can change the tables, and the apps will not notice if the columns that come back stay the same.
+a piece of code hides how it works inside, and offers a simple way to use it from outside. Here, the procedure hides how the data is stored. The apps only know the procedure's name, its parameters and the columns that come back. You can change the tables, add an index or join another table, and the apps will not notice, as long as those columns stay the same.
 </Principle>
 
 <Principle name="Least privilege">
-a live app can be allowed to run procedures, and not to read the tables. Somebody who breaks in can then only do what the procedures do.
+give each user, or each program, only the permissions that it needs, and nothing more. A live app can be allowed to run the procedures, and not to read or change the tables directly. Then somebody who breaks into the app can only do what the procedures allow. They cannot read every customer's details with one `select`. This guide uses one login for everything, to keep things simple on your Mac.
 </Principle>
 
 ### Save your work

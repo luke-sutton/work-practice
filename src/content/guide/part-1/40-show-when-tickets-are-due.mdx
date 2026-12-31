@@ -75,7 +75,7 @@ using Microsoft.Data.SqlClient;
 
 </Box>
 
-**3. Add the test** to `TicketPagingTests`. It checks the earliest-first and the latest-first order:
+**3. Start the test, and describe three tickets.** Put it in `TicketPagingTests`, inside the class:
 
 <Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
 
@@ -91,6 +91,19 @@ using Microsoft.Data.SqlClient;
             (Subject: "Created last", CreatedAt: new DateTime(2027, 1, 15, 9, 0, 0), DueAt: new DateTime(2027, 1, 16, 9, 0, 0)),
             (Subject: "Created first", CreatedAt: new DateTime(2027, 1, 13, 9, 0, 0), DueAt: new DateTime(2027, 1, 20, 9, 0, 0)),
         };
+    }
+```
+
+</Box>
+
+- Each row is a **tuple with names**: a subject, a created time, and a due time. `row.Subject` and `row.DueAt` then read like properties.
+- The due times are in a different order from the created times. The ticket created last is due first. So a sort by due time cannot pass by luck.
+
+**4. Add the tickets, and give each its due time.** Add this below the list, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `rows` list">
+
+```csharp
 
         await using var connection = new SqlConnection(fixture.ConnectionString);
         foreach (var row in rows)
@@ -100,26 +113,50 @@ using Microsoft.Data.SqlClient;
                 "update dbo.Tickets set DueAt = @DueAt where TicketId = @TicketId",
                 new { row.DueAt, TicketId = ticketId });
         }
+```
+
+</Box>
+
+- The fixture sets the due time two days after creation. The `update` replaces it with the row's own due time.
+- `new { row.DueAt, TicketId = ticketId }` gives the two parameters. `row.DueAt` on its own uses the name `DueAt`.
+
+**5. Sort both ways.** Add this below the loop, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `foreach` loop in the new test">
+
+```csharp
 
         var earliestFirst = await _tickets.SearchAsync(
             new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = false }, default);
         var latestFirst = await _tickets.SearchAsync(
             new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = true }, default);
-
-        Assert.Equal(["Created last", "Created middle", "Created first"], earliestFirst.Items.Select(t => t.Subject));
-        Assert.Equal(["Created first", "Created middle", "Created last"], latestFirst.Items.Select(t => t.Subject));
-    }
 ```
 
 </Box>
 
-**4. Run the tests:**
+`TicketSort.DueAt` is the choice that you added in instruction 1.
+
+**6. Check both orders.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `var latestFirst` lines">
+
+```csharp
+
+        Assert.Equal(["Created last", "Created middle", "Created first"], earliestFirst.Items.Select(t => t.Subject));
+        Assert.Equal(["Created first", "Created middle", "Created last"], latestFirst.Items.Select(t => t.Subject));
+```
+
+</Box>
+
+The earliest due time comes first in one, and last in the other.
+
+**7. Run the tests:**
 
 <ItShouldFail />
 
 The test compiles, because `DueAt` is now a `TicketSort` choice. But the procedure does not know it yet, so it falls back to its last sort, by `TicketId`. The SQL makes both orders pass.
 
-**5. Sort by it** in `Ticket_Search`:
+**8. Sort by it** in `Ticket_Search`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
 
@@ -205,7 +242,7 @@ end
 
 </details>
 
-**6. Put it in the database:**
+**9. Put it in the database:**
 
 <Box run in="support-desk">
 
@@ -232,7 +269,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 </Box>
 
 <Principle name="Dependency inversion (the D in SOLID)">
-the page depends on `TimeProvider`, the *idea* of a clock, and not on the computer's own. A test can supply a clock that is stuck on a Monday.
+code should depend on an idea, and not on one particular thing. Here, the page depends on `TimeProvider`, the *idea* of a clock, and not on the computer's own clock. In the app, `TimeProvider.System` gives the real time. A test could supply a clock that is stuck at one moment, so that "overdue" gives the same answer every time the test runs.
 </Principle>
 
 ### 3. Show the due time
@@ -243,7 +280,7 @@ the page depends on `TimeProvider`, the *idea* of a clock, and not on the comput
 
 **1. Ask for the clock** in `_TicketTable.cshtml`:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the first line">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the first line">
 
 ```html
 @model TicketListPage
@@ -365,7 +402,7 @@ The badge says "Overdue" in words too, because some people cannot tell red from 
 
 **5. Show the due time on the ticket page:**
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace the line with the reference">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="change the line with the reference">
 
 ```html
     @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt).

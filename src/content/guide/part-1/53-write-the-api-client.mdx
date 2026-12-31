@@ -197,7 +197,7 @@ export const api = {
 </details>
 
 <Pattern name="Facade">
-`api.get` and `api.post` hide cookies, JSON and errors behind two simple methods. **Use it when** something complicated is used in many places, always in the same way.
+A simple front for something complicated. Here, `api.get` and `api.post` hide the details of `fetch`: sending the cookie, turning JSON into objects, and turning each kind of failure into a message. Every page calls these two methods, and none of them repeats those details. If the details change, only the client changes. **Use it when** something complicated is used in many places, always in the same way.
 </Pattern>
 
 **Why type this yourself:** every request goes through it. When something fails, you will open this file first.

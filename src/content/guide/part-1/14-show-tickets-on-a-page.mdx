@@ -83,9 +83,116 @@ dotnet add SupportDesk.Tests package Microsoft.AspNetCore.Mvc.Testing
 
 **Why:** before writing the page, decide what "working" means. The list must show names, and not ID numbers. It must include tickets that nobody owns yet. And a subject that contains a script must not run as one.
 
-**1. Create a class called `TicketListTests`** with the first test. It adds a customer, an agent and a ticket, asks the app for `/Tickets`, and checks that the names are on the page:
+**1. Create a class called `TicketListTests`.** Like the other test classes, it asks xUnit for the fixture:
 
 <Box type create="SupportDesk.Tests/TicketListTests.cs">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class TicketListTests(SupportDeskFixture fixture)
+{
+}
+```
+
+</Box>
+
+**2. Start the first test, and add the data.** It needs a customer, an agent, and a ticket that belongs to both. Put it inside the class:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class">
+
+```csharp
+    [Fact]
+    public async Task The_list_shows_tickets_with_names_and_not_ids()
+    {
+        var customer = await fixture.AddUserAsync("Nadia Customer");
+        var agent = await fixture.AddUserAsync("Oscar Agent", "Agent");
+        await fixture.AddTicketAsync("Printer on fire", customer, assignedToId: agent);
+    }
+```
+
+</Box>
+
+- `AddUserAsync("Oscar Agent", "Agent")` gives the second value, the role, so that this user is an agent.
+- `assignedToId: agent` names the value that it gives, and skips the ones in between.
+- The last line has no `var`, because the test does not need the ticket's ID. It looks for the subject instead.
+
+**3. Ask the app for the page.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add below the `AddTicketAsync` line">
+
+```csharp
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+```
+
+</Box>
+
+**What this code does, piece by piece**
+
+- `fixture.Staff` is the staff app, running inside the tests. You add it to the fixture in part 4.
+- `CreateClient()`, from `Mvc.Testing`, gives you an `HttpClient`, which sends requests as a browser would.
+- `GetStringAsync("/Tickets")` asks for the page, and returns its HTML as text, which `html` keeps.
+
+**4. Check that the names are on the page.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add below the `var html` line">
+
+```csharp
+
+        Assert.Contains("Printer on fire", html);
+        Assert.Contains("Nadia Customer", html);
+        Assert.Contains("Oscar Agent", html);
+```
+
+</Box>
+
+`Assert.Contains(text, html)` fails if the text is not somewhere in the HTML. If the page showed ID numbers instead of names, the second and third lines would fail.
+
+**5. Add a test for a ticket that nobody owns.** The procedure in step 9 used a `left join` for the owner, so that these tickets are not lost. This test protects it:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class, below the first test">
+
+```csharp
+
+    [Fact]
+    public async Task Unassigned_tickets_are_listed_too()
+    {
+        await fixture.AddTicketAsync("Nobody owns this yet");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+
+        Assert.Contains("Nobody owns this yet", html);
+    }
+```
+
+</Box>
+
+**6. Add a test for a subject that contains a script.** If a customer types a script as a subject, the page must show it as text, and never run it:
+
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class, below the second test">
+
+```csharp
+
+    [Fact]
+    public async Task A_script_in_a_subject_is_shown_as_text()
+    {
+        await fixture.AddTicketAsync("<script>alert(1)</script>");
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets");
+
+        Assert.DoesNotContain("<script>alert(1)</script>", html);
+    }
+```
+
+</Box>
+
+It has the same three parts as the first test, with one line each: it adds a ticket, asks for the page, and checks the HTML. `Assert.DoesNotContain` fails if the text *is* there. A safe page shows the subject as harmless text, which looks different in the HTML. The note on cross-site scripting in part 8 explains why.
+
+<details>
+<summary><strong>Compare: the finished <code>TicketListTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 namespace SupportDesk.Tests;
@@ -105,23 +212,6 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
         Assert.Contains("Nadia Customer", html);
         Assert.Contains("Oscar Agent", html);
     }
-}
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `fixture.Staff` is the staff app, running inside the tests. You add it to the fixture in part 4.
-- `CreateClient()`, from `Mvc.Testing`, gives you an `HttpClient`, which sends requests as a browser would.
-- `GetStringAsync("/Tickets")` asks for the page, and returns its HTML as text.
-- `Assert.Contains(text, html)` fails if the text is not somewhere in the HTML.
-
-**2. Add a test for a ticket that nobody owns.** The procedure in step 9 used a `left join` for the owner, so that these tickets are not lost. This test protects it:
-
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class, below the first test">
-
-```csharp
 
     [Fact]
     public async Task Unassigned_tickets_are_listed_too()
@@ -132,15 +222,6 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 
         Assert.Contains("Nobody owns this yet", html);
     }
-```
-
-</Box>
-
-**3. Add a test for a subject that contains a script.** If a customer types a script as a subject, the page must show it as text, and never run it:
-
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class, below the second test">
-
-```csharp
 
     [Fact]
     public async Task A_script_in_a_subject_is_shown_as_text()
@@ -151,11 +232,12 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 
         Assert.DoesNotContain("<script>alert(1)</script>", html);
     }
+}
 ```
 
 </Box>
 
-`Assert.DoesNotContain` fails if the text *is* there. A safe page shows the subject as harmless text, which looks different in the HTML. The note on cross-site scripting in part 8 explains why.
+</details>
 
 ### 4. Start the app inside the tests
 
@@ -194,7 +276,7 @@ using SupportDesk.Staff.Controllers;
 
 **Check:** `fixture.Staff` in `TicketListTests` is no longer red. `TicketsController` stays red until you write it.
 
-**3. Start the app at the end of `InitializeAsync`,** after the database is ready:
+**3. Describe the app.** Add this to the end of `InitializeAsync`, after the database is ready:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add to the end of `InitializeAsync`, below `DatabaseMigrator.Migrate`">
 
@@ -205,19 +287,33 @@ using SupportDesk.Staff.Controllers;
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);
         });
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `new WebApplicationFactory<TicketsController>()`, from `Mvc.Testing`, prepares the staff app. `TicketsController` only tells it which project the app is in: any class from the staff app would do.
+- `.WithWebHostBuilder(builder => { … })` changes the app's settings before it starts. The lambda, `builder => { … }`, receives the settings, and the two lines inside change them.
+- `UseEnvironment("Testing")` tells the app that it is running in a test, and not on your Mac for real.
+- `UseSetting` points the app at the test database, and not at yours.
+
+**4. Start it now.** Add this below:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Staff = …` lines">
+
+```csharp
         Staff.StartServer(); // now, because the tests will all ask for it at once
 ```
 
 </Box>
 
-- The lambda, `builder => { … }`, changes the app's settings before it starts.
-- `UseEnvironment("Testing")` tells the app that it is running in a test, and not on your Mac for real.
-- `UseSetting` points the app at the test database, and not at yours.
+- `StartServer()` starts the app straight away. Without it, the app starts when the first test asks for it, and several tests that ask at once could each try to start it.
 - `// …` is a **comment**. C# ignores it. It explains *why*, for the next person.
 
 The test starts the same staff app as `dotnet run`. It changes only the connection string: here it is `SupportDeskTests`, while the app on your Mac uses `SupportDesk`. So the test checks the real controller, repository and procedure, without touching your sample data.
 
-**4. Stop the app after the last test.** Replace `DisposeAsync`:
+**5. Stop the app after the last test.** Replace `DisposeAsync`:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `DisposeAsync`">
 
@@ -322,7 +418,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </details>
 
-**5. Run the tests, and see them fail:**
+**6. Run the tests, and see them fail:**
 
 <Box run in="support-desk">
 
@@ -366,15 +462,15 @@ public class TicketsController(TicketRepository tickets) : Controller
 **Check:** `TicketsController` in the fixture is no longer red.
 
 <Pattern name="Model-View-Controller">
-The **controller** handles the request, the **model** holds the data, and the **view** makes the HTML. **Use it when** the server makes the pages.
+The work of a page is split into three parts. The **controller** receives the request, and decides what to do. The **model** holds the data that the page shows, such as a list of `TicketSummary`. The **view** turns that model into HTML. Each part can change without the others: a new design changes only the view. **Use it when** the server makes the pages, as the staff app does.
 </Pattern>
 
 <Principle name="Inheritance">
-`: Controller` means that your class receives everything that `Controller` can do, such as `View` and `NotFound`.
+a class can be built on another class, and receive everything that it can do. `: Controller` means that `TicketsController` is a kind of `Controller`. It receives every method that `Controller` has, such as `View`, `NotFound` and `RedirectToAction`, without writing them. ASP.NET Core also knows to send requests to it, because it is a controller.
 </Principle>
 
 <Pattern name="Dependency injection">
-The controller asks for a `TicketRepository` in its constructor, and ASP.NET Core supplies one. The controller does not know how it is made. **Use it when** a class needs a database, a clock, email or anything else outside itself.
+A class says what it needs, and something else supplies it. Here, the controller asks for a `TicketRepository` in its constructor. ASP.NET Core sees that, makes one from what `Program.cs` registered, and passes it in. The controller never writes `new TicketRepository(…)`, so it does not need to know how one is made. A test could pass in a different one. **Use it when** a class needs a database, a clock, email or anything else outside itself.
 </Pattern>
 
 ### 6. Tell the app how to make each part
@@ -517,11 +613,11 @@ app.Run();
 </details>
 
 <Pattern name="Singleton">
-Everybody shares one object. Here, it is the `SqlConnectionFactory`. **Use it when** the object holds nothing that belongs to one user.
+Everybody shares one object, made once when the app starts. Here, `AddSingleton` makes one `SqlConnectionFactory` for the whole app, because it only holds the connection string, which is the same for everybody. A repository, which is `AddScoped`, is made again for each request. **Use it when** the object holds nothing that belongs to one user or one request, and is safe to use from several requests at once.
 </Pattern>
 
 <Pattern name="Chain of responsibility">
-A request passes through each `app.Use…` line in turn, and each one can handle it or pass it on. This is called **middleware**, and the order matters. **Use it when** several steps apply to every request.
+A request passes along a chain of handlers. Each one can deal with it, change it, or pass it on to the next. In ASP.NET Core, each `app.Use…` line in `Program.cs` adds one handler, which is called **middleware**. The order matters. For example, the error handler comes first, so that it can catch a failure in any step after it. **Use it when** several steps apply to every request, such as errors, files and sign-in.
 </Pattern>
 
 ### 7. Add a page for errors
@@ -702,7 +798,7 @@ else
 - The created time is in UTC for now. Step 15 shows it in UK time.
 
 <Principle name="Cross-site scripting (XSS)">
-somebody saves a script as ordinary text, and it runs in another person's browser. Razor prevents it, because `@ticket.Subject` always writes plain text. Never use `Html.Raw` with anything that a user typed.
+somebody types a script, such as `<script>…</script>`, into a form, and it is saved as ordinary text. If a page later writes that text as HTML, the script runs in another person's browser, as if your site had sent it. It could then act as that person. Razor prevents it, because `@ticket.Subject` always writes plain text: `<` becomes `&lt;`, which shows as `<` and does not run. `Html.Raw` turns that protection off, so never use it with anything that a user typed.
 </Principle>
 
 **Check:** the red underlines in the `Views` folder have gone. In Rider, **Build** now succeeds again.

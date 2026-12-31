@@ -60,9 +60,137 @@ do not cover.
 
 </details>
 
+It is much like `SignInExtensions` in the staff app, from step 27. You copy it, piece by piece, and the explanations say what is different.
+
 **1. Create the class,** in a new folder, `Accounts`:
 
 <Box copy create="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" newFolder>
+
+```csharp
+namespace SupportDesk.Api.Accounts;
+
+public static class CustomerSignInExtensions
+{
+    public const string RateLimit = "sign-in";
+}
+```
+
+</Box>
+
+**2. Start `AddCustomerSignIn`, and register the two classes.** Add this below `RateLimit`, after an empty line:
+
+<Box copy open="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" note="add below the `RateLimit` line">
+
+```csharp
+
+    public static void AddCustomerSignIn(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddScoped<UserRepository>();
+        builder.Services.AddScoped<AccountService>();
+    }
+```
+
+</Box>
+
+**3. Set up the cookie.** Add this below the two `AddScoped` lines, after an empty line:
+
+<Box copy open="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" note="add below `builder.Services.AddScoped<AccountService>();`">
+
+```csharp
+
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options =>
+            {
+                options.Cookie.Name = "supportdesk-customer";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+
+                // An API answers with a status code. Only a website redirects to a sign-in page.
+                options.Events.OnRedirectToLogin = context => Answer(context, StatusCodes.Status401Unauthorized);
+                options.Events.OnRedirectToAccessDenied = context => Answer(context, StatusCodes.Status403Forbidden);
+            });
+```
+
+</Box>
+
+**What is different from the staff app**
+
+- The cookie has its own name. Both apps run on `localhost`, so the names must differ.
+- `HttpOnly` and `SameSite = Strict` are explained in part 4, below.
+- There is no `LoginPath`. The Vue app has its own sign-in page.
+- `OnRedirectToLogin` answers 401 instead of redirecting, and `OnRedirectToAccessDenied` answers 403. `Answer` is a small method that you add in instruction 6.
+
+**4. Lock every endpoint by default.** Add this below the cookie, after an empty line:
+
+<Box copy open="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" note="add below the `AddCookie` lines, inside `AddCustomerSignIn`">
+
+```csharp
+
+        // Every endpoint needs a signed-in customer unless it says otherwise.
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireRole(nameof(UserRole.Customer)).Build());
+```
+
+</Box>
+
+- The **fallback policy** applies to every endpoint that does not say otherwise.
+- `RequireRole(nameof(UserRole.Customer))` needs the Customer role, so staff cannot use the API.
+
+**5. Limit sign-in attempts.** Add this below, after an empty line. It is the same as the staff app's:
+
+<Box copy open="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" note="add below the `SetFallbackPolicy` lines">
+
+```csharp
+
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));
+        });
+```
+
+</Box>
+
+**6. Add the method that answers with a status code.** Add this below the `AddCustomerSignIn` method, after an empty line:
+
+<Box copy open="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" note="add below the `AddCustomerSignIn` method">
+
+```csharp
+
+    private static Task Answer(RedirectContext<CookieAuthenticationOptions> context, int statusCode)
+    {
+        context.Response.StatusCode = statusCode;
+        return Task.CompletedTask;
+    }
+```
+
+</Box>
+
+- It sets the status code, and sends nothing else. The browser is not redirected.
+- `Task.CompletedTask` is a task that is already finished, because there is nothing to wait for.
+
+**7. Add the `using` lines** that Rider underlines, at the top of the file:
+
+<Box copy open="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" note="add at the top of the file">
+
+```csharp
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using SupportDesk.Core.Accounts;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>CustomerSignInExtensions.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using System.Threading.RateLimiting;
@@ -119,12 +247,10 @@ public static class CustomerSignInExtensions
 
 </Box>
 
-- `HttpOnly` and `SameSite = Strict` are explained in part 4, below.
-- `OnRedirectToLogin` answers 401 instead of redirecting.
-- The fallback policy needs the Customer role, so staff cannot use the API.
+</details>
 
 <Principle name="The rule of three">
-this rate limit is nearly the same as the staff app's. That is fine for two copies. When something appears a *third* time, look for a way to share it.
+the first time you write something, write it. The second time, repeating it is fine. The third time, look for a way to share it. Here, the API's rate limit is nearly the same as the staff app's, and that is only two copies. Sharing code too early often produces a shared piece that fits neither use well.
 </Principle>
 
 **Check:** compare the cookie name in `CustomerSignInExtensions` with the staff cookie. They must differ because both apps run on `localhost`. This lets you sign in as Sam and Alex in the same browser later.
@@ -150,7 +276,7 @@ using SupportDesk.Core.Data;
 
 </Box>
 
-**3. Add the services** between `var builder = …` and `var app = builder.Build();`:
+**3. Read the connection string.** Add this below `var builder = …`:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add below `var builder = WebApplication.CreateBuilder(args);`">
 
@@ -158,10 +284,32 @@ using SupportDesk.Core.Data;
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
     ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+```
+
+</Box>
+
+It is the same as in the staff app: the setting, or a clear message if it is missing.
+
+**4. Register the database, the clock and sign-in.** Add this below, after an empty line:
+
+<Box copy open="SupportDesk.Api/Program.cs" note="add below the `connectionString` lines">
+
+```csharp
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.AddCustomerSignIn();
+```
+
+</Box>
+
+`AddCustomerSignIn` is the method that you wrote in part 1.
+
+**5. Set up errors, checks and JSON.** Add this below, after an empty line:
+
+<Box copy open="SupportDesk.Api/Program.cs" note="add below `builder.AddCustomerSignIn();`">
+
+```csharp
 
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
@@ -172,10 +320,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 </Box>
 
-- `AddValidation` checks the attributes on each request. `AddProblemDetails` gives every error the same JSON shape.
-- `JsonStringEnumConverter` sends `"Waiting"`, and not `2`.
+- `AddProblemDetails` gives every error the same JSON shape. `AddValidation` checks the attributes on each request, such as `[Required]`.
+- `ConfigureHttpJsonOptions` changes how JSON is written. `JsonStringEnumConverter` sends `"Waiting"`, and not `2`.
 
-**4. Add the middleware,** the steps that each request passes through, between `var app = builder.Build();` and `app.Run();`:
+**6. Add the middleware,** the steps that each request passes through, between `var app = builder.Build();` and `app.Run();`:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add between `var app = builder.Build();` and `app.Run();`">
 
@@ -194,7 +342,7 @@ app.UseAuthorization();
 
 </Box>
 
-**5. Run the tests:**
+**7. Run the tests:**
 
 <ItShouldPass />
 

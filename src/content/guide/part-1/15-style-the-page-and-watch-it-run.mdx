@@ -139,9 +139,68 @@ dotnet run
 
 **Why:** the database stores every time in UTC, so it never depends on where the server is. People in the UK expect their own time, which is one hour ahead in summer.
 
-**1. Create a class called `UkTime`** in the `Models` folder. It takes a UTC time, and gives back text in UK time:
+**1. Create a class called `UkTime`** in the `Models` folder. It will take a UTC time, and give back text in UK time:
 
 <Box copy create="SupportDesk.Staff/Models/UkTime.cs">
+
+```csharp
+namespace SupportDesk.Staff.Models;
+
+public static class UkTime
+{
+}
+```
+
+</Box>
+
+It is `static`, because it holds no data of its own. Views call `UkTime.Format(…)` directly.
+
+**2. Find the UK's time zone.** Add this inside the class:
+
+<Box copy open="SupportDesk.Staff/Models/UkTime.cs" note="add inside the class">
+
+```csharp
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+```
+
+</Box>
+
+- `"Europe/London"` is the UK's time zone, including summer time.
+- `static readonly` means that it is looked up once, when the class is first used, and never changes.
+
+**3. Add the `Format` method** below `Zone`, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Models/UkTime.cs" note="add below the `Zone` line">
+
+```csharp
+
+    public static string Format(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)
+            .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));
+```
+
+</Box>
+
+**What this code does, piece by piece.** Read it from the inside out:
+
+- `DateTime.SpecifyKind(utc, DateTimeKind.Utc)` tells .NET that the time from the database is UTC. SQL Server does not say.
+- `TimeZoneInfo.ConvertTimeFromUtc(…, Zone)` turns it into UK time, an hour later in summer.
+- `.ToString("d MMM yyyy, HH:mm", …)` writes it as "15 Jul 2027, 20:30". `CultureInfo.GetCultureInfo("en-GB")` makes the month names English on any computer.
+
+**4. Add the `using` line** for `CultureInfo`, at the top of the file:
+
+<Box copy open="SupportDesk.Staff/Models/UkTime.cs" note="add at the top of the file">
+
+```csharp
+using System.Globalization;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>UkTime.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using System.Globalization;
@@ -160,13 +219,9 @@ public static class UkTime
 
 </Box>
 
-**What this code does, line by line**
+</details>
 
-- `"Europe/London"` is the UK's time zone, including summer time.
-- `SpecifyKind(…, DateTimeKind.Utc)` tells .NET that the time from the database is UTC.
-- `"d MMM yyyy, HH:mm"` writes it as "15 Jul 2027, 20:30".
-
-**2. Let every view use the models.** Add a line to `_ViewImports.cshtml`, so that views can use `UkTime` without a `using` of their own:
+**5. Let every view use the models.** Add a line to `_ViewImports.cshtml`, so that views can use `UkTime` without a `using` of their own:
 
 <Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="add below the first line">
 
@@ -176,9 +231,9 @@ public static class UkTime
 
 </Box>
 
-**3. Use it in the list.** Replace the cell with the created time:
+**6. Use it in the list.** Change the line with the created time:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace the cell with `@ticket.CreatedAt`">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the line with `@ticket.CreatedAt`">
 
 ```html
                     <td>@UkTime.Format(ticket.CreatedAt)</td>
@@ -241,7 +296,7 @@ else
 
 </details>
 
-**4. Check that the tests still pass:**
+**7. Check that the tests still pass:**
 
 <ItShouldPass />
 

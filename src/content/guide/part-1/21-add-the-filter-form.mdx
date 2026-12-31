@@ -30,7 +30,7 @@ The SQL and C# do not change. The form only puts the right values in the address
 
 **Why:** after a search, the page must show the matching ticket and keep the chosen values in the form. Otherwise the person cannot tell what they are looking at, or repeat the search.
 
-**1. Add this test** to the end of the class. It adds a ticket, asks for the page with a search and a status in the address, and checks the HTML:
+**1. Start the test, and add a ticket.** Put it at the end of the class:
 
 <Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add inside the class, below the third test">
 
@@ -40,21 +40,42 @@ The SQL and C# do not change. The form only puts the right values in the address
     public async Task The_page_keeps_the_filters_that_were_chosen()
     {
         await fixture.AddTicketAsync("Purple stapler");
-
-        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=purple&priority=Normal");
-
-        Assert.Contains("Purple stapler", html);
-        Assert.Contains("value=\"purple\"", html);
-        Assert.Contains("selected=\"selected\" value=\"Normal\"", html);
     }
 ```
 
 </Box>
 
-- `value="purple"` is how the search box shows what was typed.
+**2. Ask for the page with a search and a priority in the address.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add below the `AddTicketAsync` line in the new test">
+
+```csharp
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=purple&priority=Normal");
+```
+
+</Box>
+
+`?search=purple&priority=Normal` is what the form will put in the address. Asking for it directly tests the page without clicking anything.
+
+**3. Check the HTML.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add below the `var html` line in the new test">
+
+```csharp
+
+        Assert.Contains("Purple stapler", html);
+        Assert.Contains("value=\"purple\"", html);
+        Assert.Contains("selected=\"selected\" value=\"Normal\"", html);
+```
+
+</Box>
+
+- The first line checks that the matching ticket is listed.
+- `value="purple"` is how the search box shows what was typed. `\"` is a `"` inside C# text.
 - `selected="selected"` is how a drop-down list shows what was chosen.
 
-**2. Run the tests, and see the new one fail:**
+**4. Run the tests, and see the new one fail:**
 
 <ItShouldFail />
 
@@ -104,9 +125,129 @@ exec dbo.Category_List;
 
 </Box>
 
-**3. Create a class called `CategoryRepository`,** in a new folder, `Categories`. It follows `TicketRepository` line by line:
+**3. Create the file, with the record that it returns.** Make a new folder, `Categories`, in `SupportDesk.Core`, and create `CategoryRepository.cs` in it. Start with the namespace, and a record for one row from the procedure:
 
 <Box type create="SupportDesk.Core/Categories/CategoryRepository.cs" newFolder>
+
+```csharp
+namespace SupportDesk.Core.Categories;
+
+public sealed record Category(int CategoryId, string Name, bool IsActive);
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `namespace SupportDesk.Core.Categories;` matches the folder, as in `TicketRepository`.
+- `record Category(int CategoryId, string Name, bool IsActive);` is the short way to write a record. Each value in the brackets becomes a property that is set once, as `{ get; init; }` does in `TicketSummary`. The values must be given in that order, as in `new Category(1, "Billing", true)`.
+- `Category` has one property for each column that `dbo.Category_List` returns, with the same names. Dapper fills a record by matching those names.
+- The record is in the same file as the repository, because nothing else uses it yet.
+
+**4. Add the class.** Put it below the record. It asks for a `SqlConnectionFactory`, like `TicketRepository`, so that it can open a connection:
+
+<Box type open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add below the `Category` record">
+
+```csharp
+public sealed class CategoryRepository(SqlConnectionFactory db)
+{
+}
+```
+
+</Box>
+
+`(SqlConnectionFactory db)` is a **primary constructor**, as in step 12. When the app makes a `CategoryRepository`, it passes in the factory, and every method in the class can use `db`.
+
+**5. Add the `using` line** for `SqlConnectionFactory`, at the top of the file. Rider offers it with **Option+Enter**:
+
+<Box type open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add at the top of the file">
+
+```csharp
+using SupportDesk.Core.Data;
+```
+
+</Box>
+
+**Check:** `SqlConnectionFactory` is no longer red.
+
+**6. Start a method called `ListAsync`.** Put it inside the class. It will return every category:
+
+<Box type open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add inside the class">
+
+```csharp
+    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)
+    {
+    }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `async Task<…>` means the method waits for the database without blocking the app, and gives back its result later.
+- `IReadOnlyList<Category>` is a list that callers can read, but cannot change.
+- `CancellationToken ct` lets the app stop the query if the person closes the page.
+
+Rider underlines `ListAsync` in red, because it does not return anything yet. The next three instructions fill it in.
+
+**7. Open a connection.** Add this as the first line inside `ListAsync`:
+
+<Box type open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add inside `ListAsync`">
+
+```csharp
+        await using var connection = db.Create();
+```
+
+</Box>
+
+`db.Create()` makes a new connection to the database. `await using` closes it when the method ends, even if something fails.
+
+**8. Run the procedure.** Add this below the connection line:
+
+<Box type open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add below `await using var connection = db.Create();`">
+
+```csharp
+        var categories = await connection.QueryAsync<Category>(new CommandDefinition(
+            "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `var categories` keeps the rows that come back, so that the next line can return them.
+- `QueryAsync<Category>`, from Dapper, runs the command, and turns each row into a `Category`.
+- `new CommandDefinition(…)` describes the command: the procedure's name, that it is a stored procedure, and the token for stopping it.
+
+**9. Add the two `using` lines** that Rider underlines: one for Dapper, and one for `CommandType`:
+
+<Box type open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add at the top of the file, with the other `using` line">
+
+```csharp
+using System.Data;
+using Dapper;
+```
+
+</Box>
+
+**10. Return the rows.** Add this below the query, after an empty line:
+
+<Box type open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add below the `QueryAsync` call">
+
+```csharp
+        return categories.AsList();
+```
+
+</Box>
+
+`AsList()`, from Dapper, gives the rows as a list, which matches the method's return type.
+
+**Check:** nothing in `CategoryRepository.cs` is red now.
+
+<details>
+<summary><strong>Compare: the finished <code>CategoryRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using System.Data;
@@ -132,9 +273,9 @@ public sealed class CategoryRepository(SqlConnectionFactory db)
 
 </Box>
 
-`Category` is a record in the same file, because nothing else uses it yet.
+</details>
 
-**4. Register it** in the staff app's `Program.cs`, so that controllers can ask for one. Add it below `AddScoped<TicketRepository>`:
+**11. Register it** in the staff app's `Program.cs`, so that controllers can ask for one. Add it below `AddScoped<TicketRepository>`:
 
 <Box type open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<TicketRepository>();`">
 
@@ -144,7 +285,7 @@ builder.Services.AddScoped<CategoryRepository>();
 
 </Box>
 
-**5. Add its `using` line** at the top of `Program.cs`. Rider offers it with **Option+Enter**:
+**12. Add its `using` line** at the top of `Program.cs`. Rider offers it with **Option+Enter**:
 
 <Box type open="SupportDesk.Staff/Program.cs" note="add with the other `using` lines">
 
@@ -176,10 +317,14 @@ public sealed record TicketListPage(
 
 </Box>
 
-`SelectListItem` is one choice in a drop-down list, with the text and the value.
+**What this code does, line by line**
+
+- `TicketFilter Filter` is what the person searched for. The form uses it to show their choices again.
+- `IReadOnlyList<TicketSummary> Tickets` is the tickets that matched, for the table.
+- `IReadOnlyList<SelectListItem> Categories` is the choices for the category drop-down list. `SelectListItem`, from ASP.NET Core MVC, is one choice in a drop-down list: the text that people see, and the value that goes in the address.
 
 <Pattern name="View model">
-A view receives one object, and this page needs three things. So this class is shaped for the page, and not for the database. **Use it when** a page needs more, or less, than one thing from your data.
+A class that is shaped for one page, and not for the database. A view receives one object, and this page needs three things: the filter, the tickets and the categories. So `TicketListPage` holds all three, in the form that the page uses, such as `SelectListItem` for the drop-down list. The database classes stay as they are. **Use it when** a page needs more, or less, than one thing from your data.
 </Pattern>
 
 **2. Ask for the categories in the controller.** Add `CategoryRepository categories` to the constructor:
@@ -192,27 +337,60 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </Box>
 
-**3. Fill the view model.** Replace the `Index` action. It reads the tickets and the categories, and hands both to the view with the filter:
+**3. Give `Index` a body, and keep the tickets in a variable.** At the moment, `Index` is two lines that send the tickets straight to the view. It now needs several lines, so it needs a body in braces. Change the two lines of the `Index` action into these:
 
-<Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the `Index` action">
+<Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the two lines of the `Index` action">
 
 ```csharp
     public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)
     {
         var found = await tickets.SearchAsync(filter, ct);
-        var choices = await categories.ListAsync(ct);
-
-        return View(new TicketListPage(
-            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));
     }
 ```
 
 </Box>
 
-- `choices.Select(c => …)` is **LINQ**. It turns each category into an item for the drop-down list.
-- `[.. something]` is a **collection expression**. It copies the items into a new list.
+**What this code does, line by line**
 
-**4. Add the `using` lines** that Rider underlines in red. Use **Option+Enter** on each, or add them at the top:
+- The first line is the same as before, without the `=>` at the end. `=>` is for a method that is one expression. A method with several lines uses `{ }` instead.
+- `var found` keeps the tickets that match the filter. `var` lets C# work out the type from the right-hand side, here a list of `TicketSummary`.
+- `await` waits for the database to answer, before the next line runs.
+
+Rider underlines `Index` in red, because it does not return anything yet.
+
+**4. Fetch the categories,** into a second variable. Add this below `found`:
+
+<Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add below `var found = await tickets.SearchAsync(filter, ct);`">
+
+```csharp
+        var choices = await categories.ListAsync(ct);
+```
+
+</Box>
+
+`categories` is the `CategoryRepository` from the constructor. `ListAsync` is the method that you wrote in part 2, so `choices` holds every `Category`.
+
+**5. Hand everything to the view.** Add the `return` line below `choices`, after an empty line:
+
+<Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add below `var choices = await categories.ListAsync(ct);`">
+
+```csharp
+        return View(new TicketListPage(
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));
+```
+
+</Box>
+
+**What this code does, piece by piece**
+
+- `View(…)` shows `Index.cshtml`, and gives it the object inside the brackets as its `Model`.
+- `new TicketListPage(filter, found, …)` fills the view model. The values go in the same order as its parameters: the filter, the tickets, and the categories.
+- The categories need one more change first. `choices` holds `Category` records, but a drop-down list needs `SelectListItem`s. So the third value turns each one into the other:
+  - `choices.Select(c => …)` is **LINQ**. It runs the code after `=>` once for each category, with that category in `c`, and gives back the results.
+  - `new SelectListItem(c.Name, c.CategoryId.ToString())` makes one choice. The name is the text that people see. The ID is the value that goes in the address, as `?categoryId=3`. It must be text, so `ToString()` turns the number into text.
+  - `[.. something]` is a **collection expression**. `..` takes every item out of `something`, and `[ ]` puts them in a new list. The view model asks for a list, and `Select` does not give one by itself.
+
+**6. Add the `using` lines** that Rider underlines in red. Use **Option+Enter** on each, or add them at the top:
 
 <Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add with the other `using` lines">
 
@@ -266,6 +444,58 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 <Box type create="SupportDesk.Staff/Models/HtmlExtensions.cs">
 
 ```csharp
+namespace SupportDesk.Staff.Models;
+
+public static class HtmlExtensions
+{
+}
+```
+
+</Box>
+
+`static` means that nobody makes a `HtmlExtensions` object. The class only holds methods. An extension method, which comes next, must be in a class like this.
+
+**2. Add the method** inside the class:
+
+<Box type open="SupportDesk.Staff/Models/HtmlExtensions.cs" note="add inside the class">
+
+```csharp
+    public static IEnumerable<SelectListItem> GetEnumSelectListByName<TEnum>(this IHtmlHelper html)
+        where TEnum : struct, Enum =>
+        Enum.GetNames<TEnum>().Select(name => new SelectListItem(name, name));
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `IEnumerable<SelectListItem>` is what it returns: a sequence of choices for a drop-down list.
+- `GetEnumSelectListByName<TEnum>` names the method. `TEnum` stands for whichever enum you pass in, such as `TicketStatus`.
+- `this IHtmlHelper html` makes it an extension method. In a view, you can then write `Html.GetEnumSelectListByName<TicketStatus>()`.
+- `where TEnum : struct, Enum` means that `TEnum` must be an enum. Anything else is a red underline.
+- `Enum.GetNames<TEnum>()` returns the names, such as `"New"` and `"Waiting"`.
+- `.Select(name => new SelectListItem(name, name))` turns each name into a choice. The name is both the text and the value, so `?status=Waiting` matches.
+
+**3. Add the `using` line** that Rider underlines, at the top of the file:
+
+<Box type open="SupportDesk.Staff/Models/HtmlExtensions.cs" note="add at the top of the file">
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Rendering;
+```
+
+</Box>
+
+<Principle name="Extension methods and generics">
+an **extension method** is a static method that you call as if it belonged to another type. It needs three things: a `static` class, a `static` method, and the word `this` before the first parameter. Here, the first parameter is `this IHtmlHelper html`, so in a view you can write `Html.GetEnumSelectListByName<TicketStatus>()`, although `IHtmlHelper` is not your code. A **generic** method has a type in angle brackets, such as `<TEnum>`, which the caller fills in. The same method then works for `TicketStatus`, `TicketPriority`, and any other enum.
+</Principle>
+
+<details>
+<summary><strong>Compare: the finished <code>HtmlExtensions.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SupportDesk.Staff.Models;
@@ -280,12 +510,7 @@ public static class HtmlExtensions
 
 </Box>
 
-- `Enum.GetNames<TEnum>()` returns the names, such as `"New"` and `"Waiting"`.
-- Each name is both the text and the value, so `?status=Waiting` matches.
-
-<Principle name="Extension methods and generics">
-`this` lets you call the method as if it belonged to `Html`. `<TEnum>` makes it **generic**, so one method works for every enum.
-</Principle>
+</details>
 
 ### 5. Add the form to the page
 
@@ -318,7 +543,7 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 **1. Change the model** on the first line of `Tickets/Index.cshtml`, because the page now receives a `TicketListPage`:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace the first line">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the first line">
 
 ```html
 @model TicketListPage

@@ -47,6 +47,8 @@ Staff can sign in and out. But a visitor who never signs in can still open `/Tic
 
 The app sends a visitor to the sign-in page. `RequestUri` is where the response finally came from.
 
+`RequestMessage!` uses `!` in a new way. After a value, `!` means "I know that this is not null". C# warns you when a value might be null, and `!` tells it that you have checked. Use it only when you are sure, because if you are wrong, the code fails at that point.
+
 **2. Run the tests, and see it fail:**
 
 <ItShouldFail />
@@ -90,7 +92,7 @@ using Microsoft.AspNetCore.Authorization;
 </Box>
 
 <Principle name="Secure by default">
-a page that you forget to mark is locked, and you will notice. The other way round, somebody else might notice first.
+the safe choice should happen unless you choose otherwise. Here, every page needs sign-in, and you mark the few that do not, such as the sign-in page. If you forget to mark a page, it is locked, and you will notice at once. The other way round, if you had to remember to lock each page, a forgotten one would be open to everybody, and somebody else might notice first.
 </Principle>
 
 <details>
@@ -230,7 +232,7 @@ using Microsoft.AspNetCore.Authorization;
 `AccessDeniedPath` is where the cookie sends somebody who is signed in, but not allowed.
 
 <Principle name="Authentication and authorisation">
-**authentication** asks "who are you?". **Authorisation** asks "are you allowed to do this?".
+two different questions. **Authentication** asks "who are you?", and is answered when somebody signs in. **Authorisation** asks "are you allowed to do this?", and is answered on every request, for example by checking the role. A person can be signed in, so authenticated, and still not be allowed to manage categories. Then the app answers 403, and not 401.
 </Principle>
 
 <details>
@@ -293,9 +295,9 @@ app.Run();
 
 Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)`. Each one now signs in with `TestBrowser` first, and keeps the address that it already uses.
 
-**1. Sign in first in the first test of `TicketListTests`.** Replace the line that asks for the page:
+**1. Sign in first in the first test of `TicketListTests`.** Change the line that asks for the page:
 
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, replace the line with `GetStringAsync`">
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, change the line with `GetStringAsync`">
 
 ```csharp
         var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Printer on fire");
@@ -307,7 +309,7 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 **2. Do the same in the second test:**
 
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the second test, replace the line with `GetStringAsync`">
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the second test, change the line with `GetStringAsync`">
 
 ```csharp
         var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Nobody owns");
@@ -317,7 +319,7 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 **3. And in the third test:**
 
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the third test, replace the line with `GetStringAsync`">
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the third test, change the line with `GetStringAsync`">
 
 ```csharp
         var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=alert(1)");
@@ -327,7 +329,7 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 **4. Sign in first in the last test of `TicketFilterTests`:**
 
-<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="in `The_page_keeps_the_filters_that_were_chosen`, replace the line with `GetStringAsync`">
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="in `The_page_keeps_the_filters_that_were_chosen`, change the line with `GetStringAsync`">
 
 ```csharp
         var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=purple&priority=Normal");
@@ -335,9 +337,44 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 </Box>
 
-**5. Sign in in the page-two link test:**
+**5. Sign in in the page-two link test.** In `Following_the_next_link_keeps_all_filters`, three lines change. First, make the browser sign in. Change the line that creates `browser`:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="replace `Following_the_next_link_keeps_all_filters` with this version">
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="in `Following_the_next_link_keeps_all_filters`, change the line `var browser = fixture.Staff.CreateClient();`">
+
+```csharp
+        var browser = await TestBrowser.SignedInAsync(fixture);
+```
+
+</Box>
+
+`browser` is now a `TestBrowser`, and not an `HttpClient`, so the two places that read a page must use its `ReadAsync`.
+
+**6. Read page 1 through the signed-in browser.** Change the line that starts with `var html`:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="change the line `var html = await browser.GetStringAsync(`">
+
+```csharp
+        var html = await browser.ReadAsync(
+```
+
+</Box>
+
+The address on the line below it stays the same.
+
+**7. Read page 2 the same way.** Change the line that starts with `var pageTwo`:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="change the line `var pageTwo = await browser.GetStringAsync(pageTwoUrl);`">
+
+```csharp
+        var pageTwo = await browser.ReadAsync(pageTwoUrl);
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished test</strong></summary>
+
+<Box read note="how `Following_the_next_link_keeps_all_filters` looks at the end of this step">
 
 ```csharp
     [Fact]
@@ -372,11 +409,13 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 </Box>
 
-**6. Run the tests:**
+</details>
+
+**8. Run the tests:**
 
 <ItShouldPass />
 
-**7. Commit,** before Claude looks at it, so that you can tell its changes from yours:
+**9. Commit,** before Claude looks at it, so that you can tell its changes from yours:
 
 <Rider commit="feat: lock every page of the staff app" />
 

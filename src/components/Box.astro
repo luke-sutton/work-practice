@@ -7,11 +7,12 @@ interface Props {
   run?: boolean; sql?: boolean; ask?: boolean
   create?: string; open?: string; file?: string   // the path of the file
   newFolder?: boolean; fromTemplate?: boolean
+  sameFile?: boolean                              // the box before it opened the same file, so the name is left out
   in?: string                                     // the folder to run a command in
   session?: 'new' | 'second' | 'same'
   note?: string                                   // a few more words beside the label
 }
-const { create, open, file, newFolder, fromTemplate, in: runIn, session, note } = Astro.props
+const { create, open, file, newFolder, fromTemplate, sameFile, in: runIn, session, note } = Astro.props
 
 const labels = {
   type: 'Type it', copy: 'Copy it', claude: 'Claude writes this', solution: 'Solution', read: 'Just read',
@@ -34,7 +35,7 @@ const words = [
 ---
 
 <figure class="code">
-  {path && <p class="file"><strong>{verb} <code>{name}</code></strong> {folder ? <Fragment>in the folder <code>{folder}</code></Fragment> : <Fragment>in <code>support-desk</code>, the main folder</Fragment>}{newFolder && '. This folder is new'}{fromTemplate && '. The template created it'}</p>}
+  {path && !sameFile && <p class="file"><strong>{verb} <code>{name}</code></strong> {folder ? <Fragment>in the folder <code>{folder}</code></Fragment> : <Fragment>in <code>support-desk</code>, the main folder</Fragment>}{newFolder && '. This folder is new'}{fromTemplate && '. The template created it'}</p>}
   <figcaption>
     <span><span class={`tag ${kind === 'sql' ? 'run' : kind}`}>{labels[kind]}</span>{session && <Fragment>{' '}<span class="tag session">{session[0].toUpperCase() + session.slice(1)} session</span></Fragment>}{words && <Fragment set:html={` ${inline(words)}`} />}</span>
     {canCopy && <button class="cp" type="button">Copy</button>}

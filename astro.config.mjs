@@ -2,7 +2,7 @@ import { unified } from '@astrojs/markdown-remark'
 import mdx from '@astrojs/mdx'
 import { defineConfig } from 'astro/config'
 import checkLinks from './src/lib/check-links.mjs'
-import highlight, { keepFirstLine } from './src/lib/highlight.mjs'
+import highlight, { sameFile, tidyCode } from './src/lib/highlight.mjs'
 
 export default defineConfig({
   devToolbar: { enabled: false },
@@ -11,7 +11,7 @@ export default defineConfig({
     syntaxHighlight: false,   // src/lib/highlight.mjs does it instead
     processor: unified({
       smartypants: false,
-      remarkPlugins: [keepFirstLine],
+      remarkPlugins: [tidyCode, sameFile],
       rehypePlugins: [highlight],
     }),
   },

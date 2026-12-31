@@ -52,9 +52,133 @@ in first. Later code calls these, so use exactly these, in `SignInExtensions`:
 
 </details>
 
-**1. Create a class called `SignInExtensions`,** in a new folder, `Extensions`. You copy this one, because it is mostly ASP.NET Core's own settings:
+**1. Create a class called `SignInExtensions`,** in a new folder, `Extensions`. You copy this one, piece by piece, because it is mostly ASP.NET Core's own settings:
 
 <Box copy create="SupportDesk.Staff/Extensions/SignInExtensions.cs" newFolder>
+
+```csharp
+namespace SupportDesk.Staff.Extensions;
+
+public static class SignInExtensions
+{
+    public const string RateLimit = "sign-in";
+}
+```
+
+</Box>
+
+`RateLimit` is the name of the rate limit that you set up below. The controller will use the same name, so it is a constant, written once.
+
+**2. Start the `AddSignIn` method, and register the two classes.** Add this below `RateLimit`, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add below the `RateLimit` line">
+
+```csharp
+
+    public static void AddSignIn(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddScoped<UserRepository>();
+        builder.Services.AddScoped<AccountService>();
+    }
+```
+
+</Box>
+
+- `this WebApplicationBuilder builder` makes it an extension method, so `Program.cs` can call `builder.AddSignIn()`. This keeps the sign-in settings together, and `Program.cs` short.
+- The two `AddScoped` lines let controllers ask for a `UserRepository` and an `AccountService`, as `TicketRepository` is registered in `Program.cs`.
+
+**3. Set up the cookie.** Add this below the two `AddScoped` lines, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add below `builder.Services.AddScoped<AccountService>();`">
+
+```csharp
+
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options =>
+            {
+                options.Cookie.Name = "supportdesk-staff";
+                options.LoginPath = "/Account/SignIn";
+                options.ExpireTimeSpan = TimeSpan.FromHours(10);
+            });
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `AddAuthentication`, from ASP.NET Core, turns on sign-in. `CookieAuthenticationDefaults.AuthenticationScheme` says that people are signed in with a cookie.
+- `AddCookie` creates and reads the cookie. Scripts on the page cannot read it.
+- `Cookie.Name` names the cookie, so that you can find it in the browser's tools.
+- `LoginPath` is where a visitor who is not signed in is sent.
+- `ExpireTimeSpan` signs people out after 10 hours, about one working day.
+
+**4. Limit how often somebody can try to sign in.** Add this below the cookie, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add below the `AddCookie` lines, inside `AddSignIn`">
+
+```csharp
+
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));
+        });
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `GetValue("SignInAttemptsPerMinute", 10)` reads a setting, or uses 10 when there is none. The tests can raise it with a setting.
+- `AddRateLimiter`, from ASP.NET Core, counts requests, and turns some away.
+- `Status429TooManyRequests` is the answer when somebody tries too often.
+- `AddPolicy(RateLimit, …)` names the rule `"sign-in"`. Only actions marked with that name use it.
+- `GetFixedWindowLimiter` counts separately for each network address, `RemoteIpAddress`. Each address may try `attempts` times in each minute, so guessing passwords is too slow to be useful.
+
+**5. Add a method that describes who is signed in.** Add this below the `AddSignIn` method, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add below the `AddSignIn` method">
+
+```csharp
+
+    public static ClaimsPrincipal ToPrincipal(this User user) =>
+        new(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                new Claim(ClaimTypes.Name, user.DisplayName),
+                new Claim(ClaimTypes.Role, user.Role.ToString()),
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme));
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `ToPrincipal` decides what goes in the cookie. It is an extension method too, so the controller can write `user.ToPrincipal()`.
+- Each piece of the cookie, such as the ID or the role, is called a **claim**. `ClaimTypes` holds the usual names for them.
+- `ClaimsIdentity` holds the claims, and says that they came from a cookie sign-in. `ClaimsPrincipal`, made by `new(…)`, is the signed-in person.
+
+**6. Add the `using` lines** that Rider underlines, at the top of the file:
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add at the top of the file">
+
+```csharp
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using SupportDesk.Core.Accounts;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>SignInExtensions.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using System.Security.Claims;
@@ -104,13 +228,7 @@ public static class SignInExtensions
 
 </Box>
 
-**What this code does, line by line**
-
-- `this WebApplicationBuilder builder` makes it an extension method, so `Program.cs` can call `builder.AddSignIn()`.
-- `AddCookie`, from ASP.NET Core's cookie sign-in, creates and reads the cookie. Scripts on the page cannot read it.
-- `LoginPath` is where a visitor who is not signed in is sent.
-- The rate limit allows 10 attempts a minute for each network address, so guessing passwords is too slow to be useful. The tests can raise it with a setting.
-- `ToPrincipal` decides what goes in the cookie. Each piece, such as the ID or the role, is called a **claim**.
+</details>
 
 ### 2. Use it in Program.cs
 
@@ -157,7 +275,7 @@ app.UseAuthentication();
 
 **1. Check the antiforgery token on every form.** Change `AddControllersWithViews()`:
 
-<Box copy open="SupportDesk.Staff/Program.cs" note="replace `builder.Services.AddControllersWithViews();`">
+<Box copy open="SupportDesk.Staff/Program.cs" note="change the line `builder.Services.AddControllersWithViews();`">
 
 ```csharp
 builder.Services.AddControllersWithViews(options =>
@@ -177,7 +295,7 @@ using Microsoft.AspNetCore.Mvc;
 </Box>
 
 <Principle name="Cross-site request forgery (CSRF)">
-another website makes your browser send a form to an app that you are signed in to. The **antiforgery token**, a secret value in each form, stops it. The filter checks it on every form.
+you are signed in to the support desk, and you visit another website. That site has a hidden form that posts to the support desk. Your browser sends your cookie with it, so the support desk thinks that you sent the form. The **antiforgery token** stops this. It is a secret value that the app puts in each of its own forms, and checks when the form comes back. The other site cannot read it, so its form fails. The filter in `Program.cs` checks the token on every form.
 </Principle>
 
 ### 4. Raise the limit for the tests, and check

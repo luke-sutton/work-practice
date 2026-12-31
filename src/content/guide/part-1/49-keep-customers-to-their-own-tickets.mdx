@@ -49,9 +49,9 @@ So the database itself refuses. A customer's request always carries their own ID
 
 **Why:** staff leave it out, and see everything. The API always passes it.
 
-**1. Add the parameter.** Replace the line `@TicketId int`:
+**1. Add the parameter.** Change the line `@TicketId int`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the line `@TicketId int`">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `@TicketId int`">
 
 ```sql
     @TicketId   int,
@@ -154,7 +154,7 @@ end
 </details>
 
 <Principle name="Defence in depth">
-private notes never leave the database, so a mistake in the C# or the Vue app cannot reveal them.
+use several layers of protection, so that one mistake does not expose anything. Here, the procedure leaves private notes out of what it returns to customers. They never leave the database, so a bug in the C# or the Vue app cannot reveal them. The API still checks who is asking, but it is not the only thing that stands in the way.
 </Principle>
 
 ### 4. List a customer's tickets
@@ -261,7 +261,7 @@ end
 
 **2. Return the plan from `User_GetByEmail` too:**
 
-<Box type open="SupportDesk.Database/StoredProcedures/User_GetByEmail.sql" note="replace the line that lists the columns">
+<Box type open="SupportDesk.Database/StoredProcedures/User_GetByEmail.sql" note="change the line that lists the columns">
 
 ```sql
     select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan

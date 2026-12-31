@@ -349,7 +349,7 @@ Delete the line `Assert.Contains("Printer on fire", html);` below it. The search
 `&lt;` is how HTML writes `<` as text. Without the search, this test passed even if the ticket was not on the page.
 
 <Principle name="Flaky tests">
-a test that fails now and then teaches people to ignore failures. Give each test its own data.
+a flaky test passes sometimes and fails sometimes, without any change to the code. It usually depends on something that it does not control, such as data from another test, the time, or the order that tests run in. People soon learn to run it again until it passes, and then they ignore real failures too. To avoid it, give each test its own data, and make it look only for that data.
 </Principle>
 
 <details>

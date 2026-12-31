@@ -61,9 +61,9 @@ alter table dbo.Tickets alter column DueAt datetime2(0) not null;
 
 **Why:** `DueAt` is now required, so every `insert` into `Tickets` must give one. Without these changes, every test that adds a ticket fails.
 
-**1. Insert a due time in the fixture.** In `AddTicketAsync`, replace the two lines of SQL:
+**1. Insert a due time in the fixture.** In `AddTicketAsync`, change the two lines of SQL:
 
-<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace the two lines of SQL in `AddTicketAsync`">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="change the two lines of SQL in `AddTicketAsync`">
 
 ```csharp
             insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)
@@ -221,7 +221,7 @@ make db-reset
 
 **Why:** only a public reply from staff counts as an answer. A customer's message, or a private note, does not.
 
-**1. Create a test class called `TicketServiceTests`,** with this test:
+**1. Create a test class called `TicketServiceTests`.** Like `TicketRepositoryTests`, it makes a repository for the test database:
 
 <Box type create="SupportDesk.Tests/TicketServiceTests.cs">
 
@@ -235,6 +235,16 @@ namespace SupportDesk.Tests;
 public sealed class TicketServiceTests(SupportDeskFixture fixture)
 {
     private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+}
+```
+
+</Box>
+
+**2. Start the test, and add a customer, an agent and a ticket.** Put it inside the class, below the `_tickets` field:
+
+<Box type open="SupportDesk.Tests/TicketServiceTests.cs" note="add inside the class, below the `_tickets` field">
+
+```csharp
 
     [Fact]
     public async Task Only_a_public_reply_from_staff_counts_as_a_response()
@@ -242,28 +252,48 @@ public sealed class TicketServiceTests(SupportDeskFixture fixture)
         var customer = await fixture.AddUserAsync();
         var agent = await fixture.AddUserAsync("Agent", "Agent");
         var id = await fixture.AddTicketAsync("First response", customer);
-
-        await _tickets.AddCommentAsync(id, customer, "Any news?", isInternal: false, default);
-        await _tickets.AddCommentAsync(id, agent, "Tricky one", isInternal: true, default);
-        Assert.Null((await _tickets.GetAsync(id, default))!.FirstResponseAt);
-
-        await _tickets.AddCommentAsync(id, agent, "Hello!", isInternal: false, default);
-        Assert.NotNull((await _tickets.GetAsync(id, default))!.FirstResponseAt);
     }
-}
 ```
 
 </Box>
 
-It adds three comments, and only the last one counts as an answer.
+**3. Add two comments that do not count, and check.** Add this below, after an empty line:
 
-**2. Run the tests:**
+<Box type open="SupportDesk.Tests/TicketServiceTests.cs" note="add below the `var id` line">
+
+```csharp
+
+        await _tickets.AddCommentAsync(id, customer, "Any news?", isInternal: false, default);
+        await _tickets.AddCommentAsync(id, agent, "Tricky one", isInternal: true, default);
+        Assert.Null((await _tickets.GetAsync(id, default))!.FirstResponseAt);
+```
+
+</Box>
+
+- The first comment is from the customer. The second is a private note from the agent. Neither is an answer to the customer.
+- `FirstResponseAt` must still be null after both.
+
+**4. Add a public reply from the agent, and check again.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketServiceTests.cs" note="add below the `Assert.Null` line">
+
+```csharp
+
+        await _tickets.AddCommentAsync(id, agent, "Hello!", isInternal: false, default);
+        Assert.NotNull((await _tickets.GetAsync(id, default))!.FirstResponseAt);
+```
+
+</Box>
+
+Only this comment counts as an answer, so now `FirstResponseAt` must have a time.
+
+**5. Run the tests:**
 
 <ItShouldFail />
 
 It does not compile, because `TicketDetails` has no `FirstResponseAt` yet.
 
-**3. Read the new values.** Add these to `TicketDetails`, below `CreatedAt`:
+**6. Read the new values.** Add these to `TicketDetails`, below `CreatedAt`:
 
 <Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `CreatedAt` property">
 
@@ -275,7 +305,7 @@ It does not compile, because `TicketDetails` has no `FirstResponseAt` yet.
 
 </Box>
 
-**4. Add the `using` line** at the top of the file:
+**7. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add at the top of the file, above the `namespace` line">
 
@@ -285,9 +315,9 @@ using SupportDesk.Core.ResponseTimes;
 
 </Box>
 
-**5. Return them from `Ticket_GetById`,** with the customer's plan:
+**8. Return them from `Ticket_GetById`,** with the customer's plan:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the line `t.CreatedAt,` with these four">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `t.CreatedAt,` into these four">
 
 ```sql
         t.CreatedAt,
@@ -298,7 +328,7 @@ using SupportDesk.Core.ResponseTimes;
 
 </Box>
 
-**6. Record the first answer** in `TicketComment_Add`:
+**9. Record the first answer** in `TicketComment_Add`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/TicketComment_Add.sql" note="replace the `update` statement">
 
@@ -319,7 +349,7 @@ using SupportDesk.Core.ResponseTimes;
 - `update t … from dbo.Tickets t join …` lets an update look at a second table: here, the author's role.
 - The `case` fills in `FirstResponseAt` only once, and keeps it after that.
 
-**7. Put the procedures in the database:**
+**10. Put the procedures in the database:**
 
 <Box run in="support-desk">
 
@@ -329,7 +359,7 @@ make migrate
 
 </Box>
 
-**8. Run the tests:**
+**11. Run the tests:**
 
 <ItShouldPass />
 
@@ -341,7 +371,7 @@ make migrate
 
 **1. Return the times** from the inner `select` of `Ticket_Search`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the line `t.CreatedAt,` with these three">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line `t.CreatedAt,` into these three">
 
 ```sql
             t.CreatedAt,
@@ -353,7 +383,7 @@ make migrate
 
 **2. And from the outer `select`:**
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the line that lists the columns of the second `select`">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line that lists the columns of the second `select`">
 
 ```sql
         TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,
@@ -364,7 +394,7 @@ make migrate
 
 **3. Add the times to `TicketSummary`,** with the rule:
 
-<Box type open="SupportDesk.Core/Tickets/TicketSummary.cs" note="replace the `CreatedAt` line">
+<Box type open="SupportDesk.Core/Tickets/TicketSummary.cs" note="change the `CreatedAt` line">
 
 ```csharp
     public required DateTime CreatedAt { get; init; }
@@ -380,7 +410,7 @@ make migrate
 `now` is passed in, so that a test can choose the time.
 
 <Principle name="Encapsulation">
-what "overdue" means is written once, on the ticket.
+the rule for "overdue" is written once, on the ticket, as `IsOverdue`. Every page asks the ticket, and none of them works it out for itself. If the rule changes, for example to ignore tickets that are waiting for the customer, you change one place, and every page follows.
 </Principle>
 
 **4. Put the procedure in the database:**

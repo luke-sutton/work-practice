@@ -124,16 +124,81 @@ public sealed class TestDatabaseTests(SupportDeskFixture fixture)
 
 **What this code does, line by line**
 
-- `using Dapper;` lets this file use Dapper's methods. `using` at the top of a file means "I want to use code from this namespace".
-- `namespace SupportDesk.Tests;` is the group that this class belongs to. It matches the project's name.
+- `using Dapper;` lets this file use Dapper's methods.
+- `namespace SupportDesk.Tests;` matches the project's name, as in step 6.
 - `(SupportDeskFixture fixture)` is a **primary constructor**. It says "to create this class, I need a `SupportDeskFixture`". xUnit sees that, and passes one in.
-- `sealed` means that no other class can build on this one.
+- `sealed` means that no other class can **inherit** from this one, which means build a new class on top of it and change how it works. Most classes in this project are `sealed`. The ones that are not are made to be built on, such as `ResponsePolicy` in step 37, or follow the style of the MVC template, such as the controllers. `sealed` tells whoever reads the code that nothing else depends on how this class works inside. If you ever need to build on it, you remove `sealed` on purpose, and not by accident.
 
-**2. Add a test that adds a ticket, and reads it back.** It does three things. It adds a ticket with only a subject. It reads that ticket's subject straight from the database. And it checks that the two are the same. Put it inside the braces of the class:
+**2. Start the test, and add a ticket.** A test does three things: it sets up some data, does one thing, and checks the result. You write it in that order. Put this inside the braces of the class:
 
 <Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add inside the class">
 
 ```csharp
+    [Fact]
+    public async Task A_ticket_can_be_added_with_only_a_subject()
+    {
+        var ticketId = await fixture.AddTicketAsync("Printer on fire");
+    }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `[Fact]` is an **attribute**: a label that tells xUnit "this method is a test".
+- `async Task` means that the method waits for slow work, such as the database. A test that uses the database is always `async`.
+- The method's name is a sentence, with underscores. When it fails, the name says what is broken.
+- `fixture.AddTicketAsync("Printer on fire")` asks the fixture to add a ticket with only a subject. You write that method in part 8.
+- `var ticketId = await …` runs the method, waits for it to finish, and keeps the answer, the new ticket's ID. `var` lets C# work out the type, here `int`.
+
+**3. Read the ticket's subject straight from the database.** Add this below the `ticketId` line, after an empty line:
+
+<Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add below the `var ticketId` line">
+
+```csharp
+
+        await using var connection = new SqlConnection(fixture.ConnectionString);
+        var subject = await connection.QuerySingleAsync<string>(
+            "select Subject from dbo.Tickets where TicketId = @ticketId", new { ticketId });
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `new SqlConnection(fixture.ConnectionString)` makes a connection to the test database. `await using var connection` opens it for the rest of the method, and closes it when the method ends.
+- `QuerySingleAsync<string>(…)`, from Dapper, runs the SQL, and expects exactly one row with one value, a `string`.
+- `@ticketId` in the SQL is a **parameter**. `new { ticketId }` supplies its value. Dapper matches them by name. Never paste a value into SQL text yourself.
+- `var subject` keeps the value that came back.
+
+**4. Check the result.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add below the `QuerySingleAsync` call">
+
+```csharp
+
+        Assert.Equal("Printer on fire", subject);
+```
+
+</Box>
+
+`Assert.Equal(expected, actual)`, from xUnit, fails the test if the two are different. The value you expect always goes first.
+
+Empty lines separate the three parts: set up the data, do one thing, check the result. Most tests have this shape. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
+
+<details>
+<summary><strong>Compare: the finished <code>TestDatabaseTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using Dapper;
+using Microsoft.Data.SqlClient;
+
+namespace SupportDesk.Tests;
+
+public sealed class TestDatabaseTests(SupportDeskFixture fixture)
+{
     [Fact]
     public async Task A_ticket_can_be_added_with_only_a_subject()
     {
@@ -145,26 +210,16 @@ public sealed class TestDatabaseTests(SupportDeskFixture fixture)
 
         Assert.Equal("Printer on fire", subject);
     }
+}
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `[Fact]` is an **attribute**: a label that tells xUnit "this method is a test".
-- `async Task` means that the method waits for slow work, such as the database. A test that uses the database is always `async`.
-- The method's name is a sentence, with underscores. When it fails, the name says what is broken.
-- `var ticketId = await …` runs the method, waits for it to finish, and keeps the answer. `var` lets C# work out the type, here `int`.
-- `await using var connection = …` opens a connection, and closes it when the method ends.
-- `QuerySingleAsync<string>(…)`, from Dapper, runs the SQL, and expects exactly one row with one value, a `string`.
-- `@ticketId` in the SQL is a **parameter**. `new { ticketId }` supplies its value. Dapper matches them by name. Never paste a value into SQL text yourself.
-- `Assert.Equal(expected, actual)`, from xUnit, fails the test if the two are different. The value you expect always goes first.
-
-Empty lines separate the three parts: set up the data, do one thing, check the result. Most tests have this shape. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
+</details>
 
 **Why type the tests yourself:** a test says what "correct" means. At work, if AI writes the test *and* the code, it can misunderstand you in both.
 
-**3. Run the test, and see it fail:**
+**5. Run the test, and see it fail:**
 
 <Box run in="support-desk">
 
@@ -293,9 +348,9 @@ create database SupportDeskTests;
 
 Refresh the **Database** window. `SupportDeskTests` is there, and it is empty. Run it again: it still works, because `if exists` skips the drop when there is nothing to drop.
 
-**2. Make `InitializeAsync` run the same SQL, and then the migrations.** Step 6's `DatabaseMigrator.Migrate` adds the tables to any database that you give it. Replace the line with `InitializeAsync`:
+**2. Make `InitializeAsync` run the same SQL.** Change the line with `InitializeAsync` into a method with a body:
 
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace the line with `InitializeAsync`">
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="change the line with `InitializeAsync`">
 
 ```csharp
     public async ValueTask InitializeAsync()
@@ -305,8 +360,6 @@ Refresh the **Database** window. `SupportDeskTests` is there, and it is empty. R
             await server.ExecuteAsync("drop database if exists SupportDeskTests");
             await server.ExecuteAsync("create database SupportDeskTests");
         }
-
-        DatabaseMigrator.Migrate(ConnectionString);
     }
 ```
 
@@ -314,13 +367,26 @@ Refresh the **Database** window. `SupportDeskTests` is there, and it is empty. R
 
 **What this code does, line by line**
 
-- `async` lets the method use `await`. The method now has real work to wait for.
+- `async` lets the method use `await`. The method now has real work to wait for, so it no longer returns `ValueTask.CompletedTask`.
 - `Database=master` connects to `master`, a database that every SQL Server has. You cannot connect to `SupportDeskTests` in order to delete it, so you connect somewhere else.
-- `await using (…) { … }` closes the connection at the closing brace, before the migrations start. They open a connection of their own.
+- `await using (…) { … }` closes the connection at the closing brace. The next instruction needs it closed.
 - `ExecuteAsync` is Dapper's way to run SQL that returns no rows.
 - The two lines of SQL are the ones you have just tried.
 
-**3. Add the missing `using` lines.** Rider underlines `SqlConnection`, `ExecuteAsync` and `DatabaseMigrator` in red, because the file does not know where they are. Click each one, press **Option+Enter**, and choose the `using` that Rider suggests. Or add these at the very top of the file:
+**3. Add the tables.** Step 6's `DatabaseMigrator.Migrate` adds the tables to any database that you give it. Add this below the closing brace of the `await using` block, after an empty line:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `}` that closes the `await using` block">
+
+```csharp
+
+        DatabaseMigrator.Migrate(ConnectionString);
+```
+
+</Box>
+
+It runs the migrations against `SupportDeskTests`, after the old connection is closed. The migrations open a connection of their own.
+
+**4. Add the missing `using` lines.** Rider underlines `SqlConnection`, `ExecuteAsync` and `DatabaseMigrator` in red, because the file does not know where they are. Click each one, press **Option+Enter**, and choose the `using` that Rider suggests. Or add these at the very top of the file:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the very top of the file">
 

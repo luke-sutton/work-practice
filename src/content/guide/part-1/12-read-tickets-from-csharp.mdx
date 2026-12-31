@@ -56,11 +56,76 @@ public sealed class TicketRepositoryTests(SupportDeskFixture fixture)
 - `readonly` means that it is set once, and never changed.
 - `new(…)` is short for `new TicketRepository(…)`, because C# already knows the type.
 
-**2. Add the test.** It adds a ticket for a customer called Priya, asks the repository for the tickets, and picks out that one. Then it checks that the customer comes back as a name, and the priority as a choice from a list:
+**2. Start the test, and add a ticket for a customer called Priya.** Put it inside the class, below the `_tickets` field:
 
 <Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="add inside the class, below the `_tickets` field">
 
 ```csharp
+    [Fact]
+    public async Task A_ticket_comes_back_with_names_and_not_ids()
+    {
+        var customer = await fixture.AddUserAsync("Priya Customer");
+        var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");
+    }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `var customer` keeps the new customer's ID, so that the next line can give the ticket to her.
+- `AddTicketAsync("Kettle is leaking", customer, priority: "High")` gives the first two values in order, and then **names** the one it wants. The values in between keep their defaults.
+- `var id` keeps the new ticket's ID, so that the test can find this ticket among the others.
+
+**3. Ask the repository for the tickets, and pick out that one.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="add below the `var id` line">
+
+```csharp
+
+        var ticket = (await _tickets.SearchAsync(default)).Single(t => t.TicketId == id);
+```
+
+</Box>
+
+**What this code does, piece by piece**
+
+- `_tickets.SearchAsync(default)` calls the method that you write in part 4. `default` gives it an empty `CancellationToken`, which you meet there.
+- The brackets around `await _tickets.SearchAsync(default)` make C# wait for the list first, and then call `.Single` on it.
+- `.Single(t => t.TicketId == id)` picks out the one ticket with that ID, and fails if there is not exactly one. Other tests add tickets too, so each test looks for its own.
+- `t => t.TicketId == id` is a lambda, as in step 6. Here, it answers "is this the ticket?" for each one.
+
+**4. Check that names come back, and not IDs.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="add below the `var ticket` line">
+
+```csharp
+
+        Assert.Equal("Priya Customer", ticket.Customer);
+        Assert.Equal(TicketPriority.High, ticket.Priority);
+        Assert.Null(ticket.AssignedTo);
+```
+
+</Box>
+
+- The first line checks that the customer comes back as a name.
+- The second checks that the priority comes back as a choice from a list, `TicketPriority.High`, and not as text.
+- `Assert.Null`, from xUnit, fails if the value is not null. Nobody owns this ticket, so `AssignedTo` must be empty.
+
+<details>
+<summary><strong>Compare: the finished <code>TicketRepositoryTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketRepositoryTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
 
     [Fact]
     public async Task A_ticket_comes_back_with_names_and_not_ids()
@@ -74,19 +139,14 @@ public sealed class TicketRepositoryTests(SupportDeskFixture fixture)
         Assert.Equal(TicketPriority.High, ticket.Priority);
         Assert.Null(ticket.AssignedTo);
     }
+}
 ```
 
 </Box>
 
-**What this code does, line by line**
+</details>
 
-- `AddTicketAsync("Kettle is leaking", customer, priority: "High")` gives the first two values in order, and then **names** the one it wants. The values in between keep their defaults.
-- `SearchAsync(default)` calls the method that you write below. `default` gives it an empty `CancellationToken`, which you meet there.
-- `.Single(t => t.TicketId == id)` picks out the one ticket with that ID, and fails if there is not exactly one. Other tests add tickets too, so each test looks for its own.
-- `t => t.TicketId == id` is a **lambda**: a small method without a name, passed to another method. Here, it answers "is this the ticket?" for each one.
-- `Assert.Null`, from xUnit, fails if the value is not null. Nobody owns this ticket, so `AssignedTo` must be empty.
-
-**3. Run it, and see it fail:**
+**5. Run it, and see it fail:**
 
 <ItShouldFail />
 
@@ -152,13 +212,17 @@ public sealed record TicketSummary
 
 **What this code does, line by line**
 
-- A **record** is a class for holding data.
+- A **record** is a kind of class made for holding data. C# writes some useful code for it, which a class does not get:
+  - Two records with the same values count as equal. Two objects of a class are equal only if they are the very same object.
+  - `ToString()` lists the values, which helps when a test fails and shows you what it got.
+  - `with` makes a copy with one value changed. You use it in step 23.
+- Use a record for data that is passed around, such as a row from the database. Use a class for something that does work, such as a repository.
 - `required` means that whoever creates one must give this value.
 - `{ get; init; }` means the value is set once, when the object is created, and never changes.
 - `string?` says that the value may be null. `AssignedTo` is null when nobody owns the ticket, as you saw in the query console.
 
 <Principle name="Immutability">
-an object that cannot change is safe to pass around, because nothing can alter it behind your back.
+an object that cannot change after it is made. A `record` with only `get` properties is immutable: to change a value, you make a new copy with `with`. That makes it safe to pass around, because no other code can alter it behind your back. You never have to ask "who changed this?", because nothing can.
 </Principle>
 
 ### 3. Open connections in one place
@@ -190,7 +254,7 @@ public sealed class SqlConnectionFactory(string connectionString)
 **Check:** `SqlConnectionFactory` in the test is no longer red.
 
 <Pattern name="Factory">
-One class knows how to create something, so nobody else has to. Only this one knows the connection string. **Use it when** creating something needs knowledge that the caller should not have.
+One class knows how to create something, so nobody else has to. Here, `SqlConnectionFactory` is the only class that knows the connection string. Every repository asks it for a connection with `Create()`, and never sees the string. If the way to connect changes, only the factory changes. **Use it when** creating something needs knowledge that the caller should not have, or should not have to repeat.
 </Pattern>
 
 ### 4. Call the procedure
@@ -221,11 +285,84 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 **Check:** `TicketRepository` in the test is no longer red. `SearchAsync` still is.
 
-**2. Add a method called `SearchAsync`** that calls the procedure, and returns the rows as `TicketSummary` objects. Put it inside the class:
+**2. Start a method called `SearchAsync`.** It will call the procedure, and return the rows as `TicketSummary` objects. Put it inside the class:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add inside the class">
 
 ```csharp
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(CancellationToken ct)
+    {
+    }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `async Task<…>` means that the method waits for the database, and gives back its result later. `async` and `await` also let the app serve other people while it waits.
+- `IReadOnlyList<TicketSummary>` is what it gives back: a list that the caller can read, and cannot change.
+- `CancellationToken ct` lets the app stop the query if the visitor closes the page. Pass it on to everything slow.
+
+Rider underlines `SearchAsync` in red, because it does not return anything yet.
+
+**3. Open a connection.** Add this as the first line inside `SearchAsync`:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add inside `SearchAsync`">
+
+```csharp
+        await using var connection = db.Create();
+```
+
+</Box>
+
+- `db` is the `SqlConnectionFactory` from the constructor. `Create()` makes a new connection.
+- `await using var` closes the connection when the method ends, even if something fails. A connection that is never closed stays open on the server.
+
+**4. Run the procedure.** Add this below the connection line:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below `await using var connection = db.Create();`">
+
+```csharp
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
+            "dbo.Ticket_Search", commandType: CommandType.StoredProcedure, cancellationToken: ct));
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `QueryAsync<TicketSummary>`, from Dapper, runs the procedure, and turns each row into a `TicketSummary` by matching the column names to the property names.
+- `new CommandDefinition(…)` groups what Dapper needs: the procedure's name, that it *is* a procedure, and `ct`.
+- `commandType:` and `cancellationToken:` name the values that they give. `CommandDefinition` has many optional values, so naming them is clearer than counting.
+- `var tickets` keeps the rows that came back.
+
+**5. Return the rows.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the `QueryAsync` call">
+
+```csharp
+
+        return tickets.AsList();
+```
+
+</Box>
+
+`AsList()`, from Dapper, gives back the rows as a list, which is what the method promised to return. The red underline under `SearchAsync` goes away.
+
+<details>
+<summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)
+{
     public async Task<IReadOnlyList<TicketSummary>> SearchAsync(CancellationToken ct)
     {
         await using var connection = db.Create();
@@ -234,25 +371,19 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
         return tickets.AsList();
     }
+}
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `IReadOnlyList<TicketSummary>` is a list that the caller can read, and cannot change.
-- `CancellationToken ct` lets the app stop the query if the visitor closes the page. Pass it on to everything slow.
-- `QueryAsync<TicketSummary>`, from Dapper, runs the procedure, and turns each row into a `TicketSummary` by matching the names.
-- `CommandDefinition` groups what Dapper needs: the procedure's name, that it *is* a procedure, and `ct`.
-- `AsList()`, from Dapper, gives back the rows as a list.
-- `async` and `await` also let the app serve other people while it waits for the database.
+</details>
 
 **Check:** the test has no red underlines left.
 
 **Why type this yourself:** every database call in the project follows this pattern.
 
 <Pattern name="Repository">
-All the database calls about tickets live in one class, and the rest of the app never mentions a procedure. **Use it when** you write your own SQL.
+All the database calls about one kind of thing live in one class. Here, `TicketRepository` is the only class that calls the ticket procedures. The rest of the app asks it for tickets with ordinary C# methods, and never mentions a procedure or a parameter. A test can then check the SQL and the C# together, in one place. **Use it when** you write your own SQL, as you do with Dapper.
 </Pattern>
 
 ### 5. See it work

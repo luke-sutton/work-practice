@@ -97,7 +97,7 @@ end
 It adds the user, then returns it by calling a procedure that you already have.
 
 <Principle name="Mass assignment">
-the role is fixed as `'Customer'`. If the API accepted a role, somebody would send `"role": "Manager"`. Only accept the fields that a person is allowed to choose.
+a program copies every field that a request sends into the data that it saves, including fields that the person should not choose. Here, the role is fixed as `'Customer'` in the procedure. If the API accepted a role from the request, somebody could send `"role": "Manager"`, and give themselves a manager's account. So the request type lists only the fields that a person is allowed to choose.
 </Principle>
 
 **2. Put it in the database:**
@@ -118,7 +118,7 @@ make migrate
 
 **Why:** as with signing in, the repository calls the procedure, and the service holds the rule: hash the password first.
 
-**1. Add it to the repository,** below the `GetByEmailAsync` method:
+**1. Start `RegisterAsync` in the repository.** Add it below the `GetByEmailAsync` method:
 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add below the `GetByEmailAsync` method">
 
@@ -128,22 +128,46 @@ make migrate
     public async Task<User?> RegisterAsync(string email, string displayName, string passwordHash, CancellationToken ct)
     {
         await using var connection = db.Create();
+    }
+```
+
+</Box>
+
+It takes the hash, and not the password. The repository never sees a password.
+
+**2. Call the procedure, and return the new user.** Add this below the connection line:
+
+<Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add below the connection line in `RegisterAsync`">
+
+```csharp
         try
         {
             return await connection.QuerySingleAsync<User>(new CommandDefinition(
                 "dbo.User_Register", new { Email = email, DisplayName = displayName, PasswordHash = passwordHash },
                 commandType: CommandType.StoredProcedure, cancellationToken: ct));
         }
-        catch (SqlException exception) when (exception.Number is 2601 or 2627)
-        {
-            return null;
-        }
-    }
 ```
 
 </Box>
 
-**2. Add the `using` line** at the top of the file:
+`QuerySingleAsync<User>` reads the one row that `dbo.User_Register` returns: the new user.
+
+**3. Catch an email that is taken.** Add this below the `try` block:
+
+<Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add below the `}` that closes the `try` block in `RegisterAsync`">
+
+```csharp
+        catch (SqlException exception) when (exception.Number is 2601 or 2627)
+        {
+            return null;
+        }
+```
+
+</Box>
+
+As with category names in step 42, 2601 and 2627 mean that a unique value is taken. Here, the value is the email address.
+
+**4. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add at the top, with the other `using` lines">
 
@@ -155,7 +179,7 @@ using Microsoft.Data.SqlClient;
 
 The database decides whether the email is free, and only that one error becomes null.
 
-**3. Add it to the service,** which hashes the password first:
+**5. Add it to the service,** which hashes the password first:
 
 <Box copy open="SupportDesk.Core/Accounts/AccountService.cs" note="add to the end of the class">
 
@@ -168,7 +192,7 @@ The database decides whether the email is free, and only that one error becomes 
 
 </Box>
 
-**4. Run the tests:**
+**6. Run the tests:**
 
 <ItShouldPass />
 

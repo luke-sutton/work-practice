@@ -142,11 +142,11 @@ end
 - `set xact_abort on` means that any error undoes the whole transaction. Put it in every procedure that changes data.
 
 <Principle name="Transactions and atomicity">
-two tables change here. The transaction makes them change together, or not at all.
+a **transaction** groups several changes, so that they all happen, or none of them do. That is called **atomicity**. Here, adding a comment also changes the ticket. If SQL Server saved the comment and then failed before changing the ticket, the two tables would disagree. Inside a transaction, a failure undoes both, with `rollback`, and the data is as it was before.
 </Principle>
 
 <Pattern name="Unit of work">
-Changes that belong together are saved as one. **Use it when** half of the change would leave wrong data behind.
+Changes that belong together are saved as one. Here, the comment and the ticket's update are one unit of work, so they are saved in one transaction. Nothing else can see half of it. **Use it when** saving only half of the change would leave wrong data behind.
 </Pattern>
 
 ### 5. Add sample comments
@@ -157,7 +157,7 @@ Changes that belong together are saved as one. **Use it when** half of the chang
 
 **1. Delete the comments first.** They point to tickets, so they must go before the tickets do:
 
-<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace the line `delete from dbo.Tickets;` with these two">
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="change the line `delete from dbo.Tickets;` into these two">
 
 ```sql
 delete from dbo.TicketComments;

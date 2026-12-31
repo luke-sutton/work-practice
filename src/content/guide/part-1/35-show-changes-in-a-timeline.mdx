@@ -24,7 +24,7 @@ Each change to a ticket is now recorded in `TicketHistory`, but nobody can see i
 
 **Why:** only real changes should be recorded, and comments and changes must appear in time order.
 
-**1. Test that each change is recorded:**
+**1. Start a test that each change is recorded.** It adds an agent and a ticket:
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the first test">
 
@@ -34,24 +34,46 @@ Each change to a ticket is now recorded in `TicketHistory`, but nobody can see i
     {
         var agent = await fixture.AddUserAsync("Ines Agent", "Agent");
         var ticket = await NewTicketAsync();
-
-        var saved = await _tickets.UpdateAsync(
-            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), agent, ticket.RowVersion, default);
-
-        Assert.True(saved);
-        var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);
-        Assert.Equal(
-            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],
-            headings);
     }
 
 ```
 
 </Box>
 
-It changes the status and the owner, and leaves the priority alone. So it expects two entries, and not three.
+**2. Change the status and the owner.** Add this below, after an empty line:
 
-**2. Test the order:**
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below the `var ticket` line in the new test">
+
+```csharp
+
+        var saved = await _tickets.UpdateAsync(
+            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), agent, ticket.RowVersion, default);
+```
+
+</Box>
+
+It changes the status to `InProgress`, gives the ticket to Ines, and leaves the priority as `Normal`.
+
+**3. Check the timeline.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below the `UpdateAsync` call in the new test">
+
+```csharp
+
+        Assert.True(saved);
+        var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);
+        Assert.Equal(
+            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],
+            headings);
+```
+
+</Box>
+
+- `Assert.True(saved)` checks that the change was saved at all.
+- `Timeline` is the list of events that you add in part 3. `Select(entry => entry.Heading)` keeps only each event's heading.
+- The priority did not change, so the test expects two entries, and not three.
+
+**4. Start a test of the order.** It adds an agent, a ticket, and a private note:
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the `NewTicketAsync` method, at the end of the class">
 
@@ -63,22 +85,45 @@ It changes the status and the owner, and leaves the priority alone. So it expect
         var ticket = await NewTicketAsync();
         await _tickets.AddCommentAsync(ticket.TicketId, agent, "On it", isInternal: true, default);
         ticket = (await _tickets.GetAsync(ticket.TicketId, default))!;
-        await _tickets.UpdateAsync(
-            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), agent, ticket.RowVersion, default);
-
-        var timeline = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline;
-
-        Assert.Equal(["Kofi Agent added a private note", "Kofi Agent changed status from New to Waiting"], timeline.Select(e => e.Heading));
-        Assert.Equal("On it", timeline[0].Body);
     }
 
 ```
 
 </Box>
 
-The ticket is read again after the comment, because the comment changed its version.
+The ticket is read again after the comment, because the comment changed its version. Without the new version, the next change would be refused.
 
-**3. Run the tests, and see them fail:**
+**5. Change the status, after the note.** Add this below the line that reads the ticket again:
+
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below `ticket = (await _tickets.GetAsync(ticket.TicketId, default))!;`">
+
+```csharp
+        await _tickets.UpdateAsync(
+            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), agent, ticket.RowVersion, default);
+```
+
+</Box>
+
+**6. Read the timeline, and check its order.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below the `UpdateAsync` call in the order test">
+
+```csharp
+
+        var timeline = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline;
+
+        Assert.Equal(["Kofi Agent added a private note", "Kofi Agent changed status from New to Waiting"], timeline.Select(e => e.Heading));
+        Assert.Equal("On it", timeline[0].Body);
+```
+
+</Box>
+
+- The note came first, so its heading must be first.
+- `timeline[0]` is the first entry. Its `Body` is the note's text.
+
+
+
+**7. Run the tests, and see them fail:**
 
 <ItShouldFail />
 
@@ -181,9 +226,9 @@ public sealed record TicketHistory(string ChangedBy, string Field, string? OldVa
 
 </Box>
 
-**5. Read the third result** in `GetAsync`. Replace its last line, which starts with `return ticket with`:
+**5. Read the third result** in `GetAsync`. Change its last line, which starts with `return ticket with`:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the last line of `GetAsync`, which starts with `return ticket with`">
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the last line of `GetAsync`, which starts with `return ticket with`">
 
 ```csharp
         return ticket with
@@ -315,9 +360,82 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 **Why:** comments and changes are different things, but the page wants to show both the same way: who, when, a heading and maybe some text. That is what inheritance is for.
 
-**1. Create a file called `TimelineEntry.cs`:**
+**1. Create a file called `TimelineEntry.cs`,** with the base record. It says what every entry on the timeline has:
 
 <Box type create="SupportDesk.Core/Tickets/TimelineEntry.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;
+
+public abstract record TimelineEntry(string By, DateTime At)
+{
+    public abstract string Heading { get; }
+
+    public virtual string? Body => null;
+
+    public virtual bool IsPrivate => false;
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `TimelineEntry` is the **base** type. `abstract` means that only its children can be created.
+- `(string By, DateTime At)` are the values that every entry has: who did it, and when.
+- `abstract string Heading` says that every child must supply a heading. It has no value here.
+- `virtual string? Body => null` is a default: no text. A child may `override` it.
+- `virtual bool IsPrivate => false` is a default too: not private.
+
+**2. Add the child for a comment** below the base record, after an empty line:
+
+<Box type open="SupportDesk.Core/Tickets/TimelineEntry.cs" note="add below the `TimelineEntry` record">
+
+```csharp
+
+public sealed record CommentEntry(TicketComment Comment) : TimelineEntry(Comment.Author, Comment.CreatedAt)
+{
+    public override string Heading => Comment.IsInternal ? $"{By} added a private note" : $"{By} replied";
+
+    public override string Body => Comment.Body;
+
+    public override bool IsPrivate => Comment.IsInternal;
+}
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `CommentEntry(TicketComment Comment)` wraps one comment.
+- `: TimelineEntry(Comment.Author, Comment.CreatedAt)` makes `CommentEntry` a child, and passes the base its two values: the author, and the time.
+- `sealed` means that nothing can inherit from this type.
+- `override` replaces the base's version. The heading says "added a private note" or "replied". The body is the comment's text, and a private note is private.
+
+**3. Add the child for a change** below `CommentEntry`, after an empty line:
+
+<Box type open="SupportDesk.Core/Tickets/TimelineEntry.cs" note="add below the `CommentEntry` record">
+
+```csharp
+
+public sealed record ChangeEntry(TicketHistory Change) : TimelineEntry(Change.ChangedBy, Change.ChangedAt)
+{
+    public override string Heading =>
+        $"{By} changed {Change.Field.ToLowerInvariant()} from {Change.OldValue ?? "nothing"} to {Change.NewValue ?? "nothing"}";
+}
+```
+
+</Box>
+
+- `ChangeEntry` wraps one row of history, and passes the base who made the change, and when.
+- The heading reads like "Ines Agent changed status from New to InProgress". `ToLowerInvariant()` writes the field name in small letters.
+- `?? "nothing"` is used when there was no old value, or no new one, such as a ticket that had no owner.
+- It overrides only `Heading`, so a change has no body, and is never private.
+
+<details>
+<summary><strong>Compare: the finished <code>TimelineEntry.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 namespace SupportDesk.Core.Tickets;
@@ -349,23 +467,17 @@ public sealed record ChangeEntry(TicketHistory Change) : TimelineEntry(Change.Ch
 
 </Box>
 
-**What this code does, line by line**
-
-- `TimelineEntry` is the **base** type. `abstract` means that only its children can be created.
-- `abstract string Heading` says that every child must supply one.
-- `virtual string? Body => null` is a default that a child may `override`.
-- `: TimelineEntry(Comment.Author, Comment.CreatedAt)` makes `CommentEntry` a child, and passes the base its values.
-- `sealed` means that nothing can inherit from this type.
+</details>
 
 <Principle name="Polymorphism">
-the page asks each entry for its `Heading`, and each answers in its own way. A third kind of event needs one new record, and no change to the page.
+different types answer the same question, each in its own way. Here, the page asks every timeline entry for its `Heading`. A comment answers with who wrote it, and a change answers with what changed. The page does not check which kind it has. A third kind of event needs one new record with its own `Heading`, and no change to the page.
 </Principle>
 
 <Principle name="When to use inheritance">
-use it when one thing truly *is* a kind of another. A comment *is* a timeline entry. If you only want to share code, pass one object to another, which is called **composition**.
+use it when one thing truly *is* a kind of another. A comment *is* a timeline entry, and so is a change, so both inherit from `TimelineEntry`. If you only want to reuse some code, inheritance ties the two classes together for good. Instead, give one class an object of the other, and call it. That is called **composition**, and it is usually the better choice.
 </Principle>
 
-**2. Join the two lists.** Add `Timeline` below `History`, in `TicketDetails`:
+**4. Join the two lists.** Add `Timeline` below `History`, in `TicketDetails`:
 
 <Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `History` line">
 
@@ -381,7 +493,13 @@ use it when one thing truly *is* a kind of another. A comment *is* a timeline en
 
 </Box>
 
-It turns both lists into entries, and sorts them by time. `Concat<TimelineEntry>` treats both kinds as the base type, so they can go in one list.
+**What this code does, piece by piece**
+
+- `=>` makes `Timeline` a property that is worked out each time it is read, from `Comments` and `History`.
+- `Comments.Select(comment => new CommentEntry(comment))` turns each comment into an entry.
+- `.Concat<TimelineEntry>(…)` adds the history, turned into entries the same way. `<TimelineEntry>` treats both kinds as the base type, so they can go in one list.
+- `.OrderBy(entry => entry.At)` sorts them all by time.
+- `[.. ]` copies the result into a list.
 
 <details>
 <summary><strong>Compare: the finished <code>TicketDetails.cs</code></strong></summary>
@@ -428,7 +546,7 @@ public sealed record TicketDetails
 
 </details>
 
-**3. Run the tests:**
+**5. Run the tests:**
 
 <ItShouldPass />
 

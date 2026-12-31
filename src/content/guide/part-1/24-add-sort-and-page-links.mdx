@@ -37,9 +37,9 @@ using System.Text.RegularExpressions;
 
 </Box>
 
-**2. Add the test** to the end of the class. It adds 26 tickets, asks for page 1 with a search, a category and a sort, finds the **Next** link in the HTML, and follows it:
+**2. Start the test, and add 26 tickets.** That is one more than fits on a page, so there is a page 2. Put it at the end of the class:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the last test">
 
 ```csharp
 
@@ -51,11 +51,39 @@ using System.Text.RegularExpressions;
         {
             await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);
         }
+    }
+```
+
+</Box>
+
+`{i:D2}` writes the number with two digits, such as `Printer 03`, so that the subjects sort in the same order as text and as numbers.
+
+**3. Ask for page 1, and find the Next link.** Add this below the loop, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `for` loop in the new test">
+
+```csharp
 
         var browser = fixture.Staff.CreateClient();
         var html = await browser.GetStringAsync(
             $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");
         var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `var browser` keeps one client, so that the test can use it twice: once for page 1, and once to follow the link.
+- The address sets every filter and the sort, as somebody would by using the form and clicking a heading.
+- `Regex.Match`, from .NET, looks for a pattern in the HTML. This pattern finds an `<a>` element whose text is **Next**, and whose `href` contains `Page=2`.
+- The part in round brackets, `([^\"]*Page=2[^\"]*)`, is a **group**. It captures the address inside `href`, so that the test can read it.
+
+**4. Check that the link carries every choice.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `var next` line">
+
+```csharp
 
         Assert.True(next.Success, html);
         var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);
@@ -66,18 +94,33 @@ using System.Text.RegularExpressions;
         Assert.Contains("SortBy=Subject", pageTwoUrl);
         Assert.Contains("Descending=True", pageTwoUrl);
         Assert.Contains("Page=2", pageTwoUrl);
-
-        var pageTwo = await browser.GetStringAsync(pageTwoUrl);
-        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);
-        Assert.Contains("Printer 00", pageTwo);
-    }
 ```
 
 </Box>
 
-The test checks that the link carries every filter and sort choice. Because the sort is descending, page 2 holds the remaining lowest subject, `Printer 00`.
+**What this code does, line by line**
 
-**3. Run the tests, and see the new one fail:**
+- `Assert.True(next.Success, html)` fails if no **Next** link was found. The second value, `html`, is shown when it fails, so that you can see what the page held.
+- `next.Groups[1].Value` is the address that the group captured.
+- `WebUtility.HtmlDecode` turns `&amp;` in the HTML back into `&`, so that the address is the one a browser would follow.
+- Each `Assert.Contains` checks one choice. If any filter were forgotten, its line would fail, and name it.
+
+**5. Follow the link.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the last `Assert.Contains` line about `pageTwoUrl`">
+
+```csharp
+
+        var pageTwo = await browser.GetStringAsync(pageTwoUrl);
+        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);
+        Assert.Contains("Printer 00", pageTwo);
+```
+
+</Box>
+
+The test checks that page 2 really is page 2 of the same search. Because the sort is descending, page 2 holds the remaining lowest subject, `Printer 00`.
+
+**6. Run the tests, and see the new one fail:**
 
 <ItShouldFail />
 
@@ -112,9 +155,9 @@ CSS for the page links to `site.css`.
 
 </details>
 
-**1. Open the record's body.** `TicketListPage` ends with `;`. Replace the `;` with braces, so that you can add methods inside:
+**1. Open the record's body.** `TicketListPage` ends with `;`. Change the `;` into braces, so that you can add methods inside:
 
-<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="replace the `;` at the end of the record">
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="change the `;` at the end of the record">
 
 ```csharp
 {
@@ -178,7 +221,7 @@ CSS for the page links to `site.css`.
 - A new sort goes back to page 1.
 
 <Principle name="Don't repeat yourself (DRY)">
-the filters are listed once, in `RouteFor`. If every link had its own list, somebody would forget one.
+each piece of knowledge should be written in one place. Here, the list of filters that a link must carry is written once, in `RouteFor`. `LinkToPage` and `LinkToSort` both use it. If each link had its own copy of the list, adding a filter would mean changing every copy, and somebody would forget one. Repeating code is fine when it only looks the same. DRY is about knowledge that must change together.
 </Principle>
 
 <details>
@@ -261,7 +304,7 @@ public sealed record TicketListPage(
 
 **1. Make three headings into links.** In `_TicketTable.cshtml`, replace the `Subject` heading:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the line `<th>Subject</th>`">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the line `<th>Subject</th>`">
 
 ```html
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
@@ -271,7 +314,7 @@ public sealed record TicketListPage(
 
 Then the `Priority` heading:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the line `<th>Priority</th>`">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the line `<th>Priority</th>`">
 
 ```html
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
@@ -281,7 +324,7 @@ Then the `Priority` heading:
 
 Then the `Created` heading:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the line `<th>Created</th>`">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the line `<th>Created</th>`">
 
 ```html
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>

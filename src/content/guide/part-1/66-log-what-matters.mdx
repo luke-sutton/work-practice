@@ -31,9 +31,9 @@ They share one branch, which joins `main` at the end of step 67.
 
 **Why:** a **log** is a diary that the app writes. Failed sign-ins are worth recording, because a sudden rush of them may be an attack.
 
-**1. Give `AccountService` a logger.** Replace the class line:
+**1. Give `AccountService` a logger.** Change the class line:
 
-<Box type open="SupportDesk.Core/Accounts/AccountService.cs" note="replace the class line">
+<Box type open="SupportDesk.Core/Accounts/AccountService.cs" note="change the class line">
 
 ```csharp
 public sealed class AccountService(UserRepository users, ILogger<AccountService> logger)
@@ -43,9 +43,9 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 
 `ILogger<AccountService>` comes from dependency injection, as `users` does. The app registers it for you. `ILogger` is part of .NET itself, so `Core` needs no new package.
 
-**2. Log a failed sign-in.** In `CheckPasswordAsync`, replace the `return` line:
+**2. Log a failed sign-in.** In `CheckPasswordAsync`, change the `return` line:
 
-<Box type open="SupportDesk.Core/Accounts/AccountService.cs" note="replace the `return` line in `CheckPasswordAsync`">
+<Box type open="SupportDesk.Core/Accounts/AccountService.cs" note="change the `return` line in `CheckPasswordAsync`">
 
 ```csharp
         if (PasswordHasher.Verify(password, user?.PasswordHash))
@@ -73,7 +73,7 @@ using Microsoft.Extensions.Logging;
 
 **4. Give `CustomerTicketService` a logger** in the same way:
 
-<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="replace the class line">
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the class line">
 
 ```csharp
 public sealed class CustomerTicketService(
@@ -82,9 +82,9 @@ public sealed class CustomerTicketService(
 
 </Box>
 
-**5. Log each new ticket.** Replace the `return` in `CreateAsync`:
+**5. Log each new ticket.** Change the `return` line in `CreateAsync`:
 
-<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="replace the `return` in `CreateAsync`">
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the `return` line in `CreateAsync`">
 
 ```csharp
         var id = await tickets.CreateAsync(
@@ -183,9 +183,90 @@ The tests still pass, because the apps already give every class a logger.
 
 **Why:** you also want to know when an email fails. Put the logging in a class that wraps *any* sender, so that a real one gets it too.
 
-**1. Write the tests:**
+The wrapper has two jobs: pass the email on, and pass any failure on. There is a test for each.
+
+**1. Create the test class, with an email to send:**
 
 <Box type create="SupportDesk.Tests/LoggingEmailSenderTests.cs">
+
+```csharp
+using Microsoft.Extensions.Logging.Abstractions;
+using SupportDesk.Core.Email;
+
+namespace SupportDesk.Tests;
+
+public sealed class LoggingEmailSenderTests
+{
+    private static readonly EmailMessage Message = new("nadia@example.test", "Hello", "Text");
+}
+```
+
+</Box>
+
+This test class does not need the database, so it takes no fixture.
+
+**2. Does the email reach the real sender?** Wrap the `RecordingEmailSender` from step 63, send, and look inside it. Add this below the `Message` field, after an empty line:
+
+<Box type open="SupportDesk.Tests/LoggingEmailSenderTests.cs" note="add below the `Message` field">
+
+```csharp
+
+    [Fact]
+    public async Task The_email_is_passed_on()
+    {
+        var inner = new RecordingEmailSender();
+
+        await new LoggingEmailSender(inner, NullLogger<LoggingEmailSender>.Instance).SendAsync(Message, default);
+
+        Assert.Equal(Message, Assert.Single(inner.Sent));
+    }
+```
+
+</Box>
+
+- `inner` is the sender inside the wrapper.
+- `NullLogger` is a logger that throws everything away. The tests do not check the log.
+- `Assert.Single(inner.Sent)` expects exactly one email, and it must be `Message`.
+
+**3. Add a sender that always fails.** Add this at the end of the class, after an empty line:
+
+<Box type open="SupportDesk.Tests/LoggingEmailSenderTests.cs" note="add below the `The_email_is_passed_on` test">
+
+```csharp
+
+    private sealed class BrokenEmailSender : IEmailSender
+    {
+        public Task SendAsync(EmailMessage message, CancellationToken ct) => throw new IOException("No connection");
+    }
+```
+
+</Box>
+
+It is a class inside the test class, because only these tests use it. It throws the error that a lost connection would.
+
+**4. Is a failure passed on?** Add this test above `BrokenEmailSender`, after an empty line:
+
+<Box type open="SupportDesk.Tests/LoggingEmailSenderTests.cs" note="add above the `BrokenEmailSender` class">
+
+```csharp
+
+    [Fact]
+    public async Task A_failure_is_not_hidden()
+    {
+        var sender = new LoggingEmailSender(new BrokenEmailSender(), NullLogger<LoggingEmailSender>.Instance);
+
+        await Assert.ThrowsAsync<IOException>(() => sender.SendAsync(Message, default));
+    }
+```
+
+</Box>
+
+`Assert.ThrowsAsync<IOException>`, from xUnit, passes only if the code throws that exception. If the wrapper swallowed the error, the reset page would say that the email was sent.
+
+<details>
+<summary><strong>Compare: the finished <code>LoggingEmailSenderTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using Microsoft.Extensions.Logging.Abstractions;
@@ -224,19 +305,71 @@ public sealed class LoggingEmailSenderTests
 
 </Box>
 
-- The wrapper must pass the work on, and pass failures on. There is a test for each.
-- `NullLogger` is a logger that throws everything away. The tests do not check the log.
-- `Assert.ThrowsAsync<IOException>`, from xUnit, passes only if the code throws that exception.
+</details>
 
-**2. Run the tests:**
+**5. Run the tests:**
 
 <ItShouldFail />
 
 It fails, because there is no `LoggingEmailSender` yet.
 
-**3. Write the class:**
+**6. Create the class, and pass the email on.** It wraps another `IEmailSender`, and is one itself:
 
 <Box type create="SupportDesk.Core/Email/LoggingEmailSender.cs">
+
+```csharp
+namespace SupportDesk.Core.Email;
+
+public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailSender> logger) : IEmailSender
+{
+    public async Task SendAsync(EmailMessage message, CancellationToken ct)
+    {
+        try
+        {
+            await inner.SendAsync(message, ct);
+            logger.LogInformation("Email sent: {Subject}", message.Subject);
+        }
+    }
+}
+```
+
+</Box>
+
+- `inner` is the real sender. `SendAsync` passes the email to it.
+- `LogInformation` writes a line only after the email was sent. `{Subject}` is filled in with `message.Subject`.
+- The `try` is red until the `catch` is added.
+
+**7. Log a failure, and pass it on.** Add this below the `try` block:
+
+<Box type open="SupportDesk.Core/Email/LoggingEmailSender.cs" note="add below the `}` that closes the `try` block">
+
+```csharp
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Email failed: {Subject}", message.Subject);
+            throw;
+        }
+```
+
+</Box>
+
+- `LogError` writes the error, with the details of the exception.
+- `throw;` passes the same error on. Do not write `throw exception;`, because that loses the place where it began.
+
+**8. Add the `using` line** that Rider underlines, at the top of the file:
+
+<Box type open="SupportDesk.Core/Email/LoggingEmailSender.cs" note="add at the top of the file">
+
+```csharp
+using Microsoft.Extensions.Logging;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>LoggingEmailSender.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using Microsoft.Extensions.Logging;
@@ -263,15 +396,15 @@ public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailS
 
 </Box>
 
-**What this code does:** `throw;` passes the same error on. Do not write `throw exception;`, because that loses the place where it began.
+</details>
 
 <Pattern name="Decorator">
-A decorator has the same interface as the thing it wraps, and adds something before or after. The password reset does not know that this sender also writes a log. **Use it when** you want to add logging, caching or retries without touching a class that works.
+A decorator has the same interface as the thing it wraps, and adds something before or after it. Here, `LoggingEmailSender` is an `IEmailSender`. It writes a log line, and then passes the email on to the real sender inside it. The password reset still only knows `IEmailSender`, so it does not know that a log was written. **Use it when** you want to add logging, caching or retries without touching a class that works.
 </Pattern>
 
-**4. Use it in the API.** Replace the lines that add `IEmailSender`:
+**9. Use it in the API.** Change the lines that add `IEmailSender`:
 
-<Box type open="SupportDesk.Api/Program.cs" note="replace the lines that add `IEmailSender`">
+<Box type open="SupportDesk.Api/Program.cs" note="change the lines that add `IEmailSender`">
 
 ```csharp
 builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
@@ -283,7 +416,7 @@ builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
 
 `services => …` builds the sender when it is first needed, so it can ask for a logger.
 
-**5. Run the tests:**
+**10. Run the tests:**
 
 <ItShouldPass />
 

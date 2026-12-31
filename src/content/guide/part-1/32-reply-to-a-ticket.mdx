@@ -26,7 +26,7 @@ Staff can open a ticket and read its conversation. In this step they can join it
 
 **Why:** a reply must appear with its author, and an empty one must be refused with a message.
 
-**1. Test that a reply appears:**
+**1. Start a test that a reply appears.** It adds a ticket, and signs in:
 
 <Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class, below the second test">
 
@@ -37,20 +37,40 @@ Staff can open a ticket and read its conversation. In this step they can join it
     {
         var id = await fixture.AddTicketAsync("Needs a reply");
         var browser = await TestBrowser.SignedInAsync(fixture);
-
-        await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", "Have you tried a new bulb?"));
-
-        var html = await browser.ReadAsync($"/Tickets/Details/{id}");
-        Assert.Contains("Have you tried a new bulb?", html);
-        Assert.Contains("Test Agent", html);
     }
 ```
 
 </Box>
 
-`SubmitAsync` loads the ticket page for its token, and posts the reply to `/Tickets/Reply/{id}`.
+**2. Send a reply.** Add this below, after an empty line:
 
-**2. Test that an empty reply is refused:**
+<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add below the `var browser` line in the new test">
+
+```csharp
+
+        await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", "Have you tried a new bulb?"));
+```
+
+</Box>
+
+`SubmitAsync` loads the ticket page for its token, and posts the reply to `/Tickets/Reply/{id}`, with one field, `Body`.
+
+**3. Open the page again, and check the reply.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add below the `SubmitAsync` line in the new test">
+
+```csharp
+
+        var html = await browser.ReadAsync($"/Tickets/Details/{id}");
+        Assert.Contains("Have you tried a new bulb?", html);
+        Assert.Contains("Test Agent", html);
+```
+
+</Box>
+
+The reply must be on the page, with the name of the person who wrote it. `SignedInAsync` called them "Test Agent".
+
+**4. Test that an empty reply is refused.** It sends a reply that is only a space, and checks the page that comes back:
 
 <Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class, below the third test">
 
@@ -72,7 +92,7 @@ Staff can open a ticket and read its conversation. In this step they can join it
 
 A space on its own counts as empty.
 
-**3. Run the tests, and see the new ones fail:**
+**5. Run the tests, and see the new ones fail:**
 
 <ItShouldFail />
 
@@ -84,7 +104,7 @@ They fail, because there is no `Reply` action yet.
 
 **Why:** the controller never calls a procedure itself. The repository does, as it does for `SearchAsync`.
 
-**1. Add it** to the end of the class. It calls `dbo.TicketComment_Add`, from step 30:
+**1. Start the method, and open a connection.** Add this to the end of the class:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
@@ -93,14 +113,28 @@ They fail, because there is no `Reply` action yet.
     public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
     {
         await using var connection = db.Create();
-        await connection.ExecuteAsync(new CommandDefinition(
-            "dbo.TicketComment_Add",
-            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 ```
 
 </Box>
+
+`Task` on its own means that the method returns nothing, but can still be awaited.
+
+**2. Call the procedure.** It is `dbo.TicketComment_Add`, from step 30. Add this below the connection line:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the connection line in `AddCommentAsync`">
+
+```csharp
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.TicketComment_Add",
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+```
+
+</Box>
+
+- `ExecuteAsync`, from Dapper, runs SQL that returns no rows.
+- Each name in `new { … }` matches one of the procedure's parameters. `body.Trim()` removes spaces at the start and the end.
 
 ### 3. Receive the reply
 
@@ -167,13 +201,24 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 </Box>
 
-**3. Show the page in one place.** The page is shown in two cases: when it is opened, and when a reply is refused. In `TicketsController`, replace `Details` with these two methods:
+**3. Show the page in one place.** The page is shown in two cases: when it is opened, and when a reply is refused. So one private method will show it, and `Details` will call it. First, change the whole `Details` action into this:
 
-<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the `Details` action">
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the `Details` action">
 
 ```csharp
     public async Task<IActionResult> Details(int id, CancellationToken ct) =>
         await ShowAsync(id, new ReplyForm(), ct);
+```
+
+</Box>
+
+`Details` now hands the work to `ShowAsync`, with an empty reply form. Rider underlines `ShowAsync`, because it does not exist yet.
+
+**4. Add `ShowAsync`** below `Details`, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add below the `Details` action">
+
+```csharp
 
     private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)
     {
@@ -184,9 +229,12 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 </Box>
 
-`ShowAsync` is `private`, so it is not an action that a browser can ask for.
+- `ShowAsync` is `private`, so it is not an action that a browser can ask for.
+- The first line is the one that `Details` used to have.
+- `View(nameof(Details), …)` names the view, `Details.cshtml`. Without a name, MVC would look for a view named after the action, which is `Reply` when a reply is refused.
+- `new TicketPage(ticket, reply)` puts the ticket and the form together, for the page.
 
-**4. Read who is signed in.** The reply needs its author's ID, which is in the cookie. Add a method to the end of `SignInExtensions`:
+**5. Read who is signed in.** The reply needs its author's ID, which is in the cookie. Add a method to the end of `SignInExtensions`:
 
 <Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add to the end of the class">
 
@@ -200,7 +248,7 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 `FindFirstValue` reads one claim. `ToPrincipal` put the ID there when the person signed in.
 
-**5. Add the `Reply` action** above the `ShowAsync` method:
+**6. Start the `Reply` action, and refuse an invalid reply.** Add this above the `ShowAsync` method:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above the `ShowAsync` method">
 
@@ -212,19 +260,31 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
         {
             return await ShowAsync(id, form, ct);
         }
-
-        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
-        return RedirectToAction(nameof(Details), new { id });
     }
 
 ```
 
 </Box>
 
-- An invalid reply shows the page again, through `ShowAsync`, with what the person typed.
-- `User.GetUserId()` reads the author from the cookie.
+- `[HttpPost]` means that it receives the form. `id` comes from the address, and `form` from the fields.
+- An invalid reply shows the page again, through `ShowAsync`, with what the person typed and the message.
 
-**6. Add the `using` line** at the top of the file:
+**7. Save the reply, and go back to the page.** Add this below the `if` block, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add below the `}` that closes the `if` block in `Reply`">
+
+```csharp
+
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
+        return RedirectToAction(nameof(Details), new { id });
+```
+
+</Box>
+
+- `User.GetUserId()` reads the author from the cookie.
+- `RedirectToAction(nameof(Details), new { id })` sends the browser back to the ticket's page. This is **post, redirect, get**, explained below.
+
+**8. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add at the top, with the other `using` lines">
 
@@ -235,7 +295,7 @@ using SupportDesk.Staff.Extensions;
 </Box>
 
 <Principle name="Post, redirect, get">
-after a form succeeds, the action redirects. Otherwise, reloading the page would send the reply again.
+after a form is sent with POST and succeeds, the action redirects to an ordinary page, which the browser fetches with GET. Without the redirect, the browser's last request would be the POST. Reloading the page would then send the reply again, and the ticket would have two copies of it. With the redirect, reloading fetches the page again, and changes nothing.
 </Principle>
 
 ### 4. Add the form to the page
@@ -246,7 +306,7 @@ after a form succeeds, the action redirects. Otherwise, reloading the page would
 
 **1. Change the model** on the first line of `Details.cshtml`, because the page now receives a `TicketPage`:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace the first line">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="change the first line">
 
 ```html
 @model TicketPage

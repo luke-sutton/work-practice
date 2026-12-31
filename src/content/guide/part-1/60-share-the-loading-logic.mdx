@@ -319,7 +319,7 @@ onMounted(load)
 - `onMounted(load)` passes the function itself, to run when the page appears.
 
 <Principle name="Refactoring">
-changing how code is written, without changing what it does. The tests still pass, which proves it. Give it a commit of its own.
+changing how code is written, without changing what it does. Here, the loading logic moves into one shared function, and every page still behaves the same. The tests prove it, because they still pass without any change. Give a refactoring a commit of its own, so that a reviewer can see that nothing else changed.
 </Principle>
 
 **2. Run the Vue tests.** They pass as before, which shows that the page still works:

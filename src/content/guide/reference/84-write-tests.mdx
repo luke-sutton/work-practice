@@ -96,7 +96,7 @@ Each line becomes one test. Three to six is usual for a feature.
 **Do not test** what somebody else already tests, such as whether Dapper reads a row or `v-if` hides a line. Leave out code that decides nothing, such as a class that only holds values.
 
 <Principle name="Not sure whether something needs a test?">
-Ask: "If this broke, would anybody be harmed, or would I be embarrassed?" Money, dates, who may see what, and anything that has already broken once always deserve one.
+Ask: "If this broke, would anybody be harmed, or would I be embarrassed?" Money, dates, who may see what, and anything that has already broken once always deserve one. Code that only passes values on, such as a controller that calls one method, usually does not. Its test would only repeat the code.
 </Principle>
 
 ### Your first test
@@ -148,19 +148,41 @@ public sealed class ReopenRuleTests
     public void A_ticket_can_be_reopened_on_the_day_it_was_resolved()
     {
         var resolved = new DateTime(2027, 1, 1, 12, 0, 0);
-
-        var allowed = ReopenRule.CanReopen(resolved, now: resolved.AddHours(2));
-
-        Assert.True(allowed);
     }
 }
 ```
 
 </Box>
 
-**What this code does:** `[Fact]` tells xUnit that this method is a test. `Assert.True` fails the test if the value is false. The file name ends in `Tests`, and matches the class that it tests.
+`[Fact]` tells xUnit that this method is a test. The file name ends in `Tests`, and matches the class that it tests. `resolved` is the moment that the ticket was resolved.
 
-**4. See it fail:**
+**4. Ask the rule.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/ReopenRuleTests.cs" note="add at the end of `A_ticket_can_be_reopened_on_the_day_it_was_resolved`, after an empty line">
+
+```csharp
+
+        var allowed = ReopenRule.CanReopen(resolved, now: resolved.AddHours(2));
+```
+
+</Box>
+
+`now: resolved.AddHours(2)` is two hours later, on the same day. Naming the argument `now:` makes the line easy to read.
+
+**5. Check the answer.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/ReopenRuleTests.cs" note="add at the end of `A_ticket_can_be_reopened_on_the_day_it_was_resolved`, after an empty line">
+
+```csharp
+
+        Assert.True(allowed);
+```
+
+</Box>
+
+`Assert.True` fails the test if the value is false.
+
+**6. See it fail:**
 
 <Box run in="support-desk">
 
@@ -172,11 +194,66 @@ dotnet test --project SupportDesk.Tests --filter-class "*ReopenRuleTests"
 
 It should fail with `NotImplementedException`. That is good news: the test runs, and it can notice when something is wrong. In Rider, you can also click the green arrow beside the test.
 
-**5. Add the other cases.** They differ only in their values, so one test can run several times:
+**7. Add the edge of the 14 days.** These cases differ only in their values, so one test can run several times. Add it below the first test:
 
 <Box type open="SupportDesk.Tests/ReopenRuleTests.cs" note="add below the first test">
 
 ```csharp
+
+    [Theory]
+    [InlineData("2027-01-15 12:00:00", true)]  // exactly 14 days
+    [InlineData("2027-01-15 12:00:01", false)] // one second too late
+    public void Reopening_ends_after_fourteen_days(string now, bool expected)
+    {
+        var resolved = new DateTime(2027, 1, 1, 12, 0, 0);
+
+        Assert.Equal(expected, ReopenRule.CanReopen(resolved, DateTime.Parse(now)));
+    }
+```
+
+</Box>
+
+**What this code does:** `[Theory]` runs the same test once for each `[InlineData]` line, and passes in the values. `Assert.Equal` takes the value you **expect** first, and the real one second. The other way round, the message would tell you the opposite of what happened.
+
+**8. Add a ticket that was never resolved.** Add this below the `Reopening_ends_after_fourteen_days` test:
+
+<Box type open="SupportDesk.Tests/ReopenRuleTests.cs" note="add below the `Reopening_ends_after_fourteen_days` test">
+
+```csharp
+
+    [Fact]
+    public void A_ticket_that_was_never_resolved_cannot_be_reopened()
+    {
+        Assert.False(ReopenRule.CanReopen(resolvedAt: null, now: new DateTime(2027, 1, 1)));
+    }
+```
+
+</Box>
+
+`resolvedAt: null` is a ticket that is still open. There is nothing to reopen, so the answer must be false.
+
+<details>
+<summary><strong>Compare: the finished <code>ReopenRuleTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at this point">
+
+```csharp
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class ReopenRuleTests
+{
+    [Fact]
+    public void A_ticket_can_be_reopened_on_the_day_it_was_resolved()
+    {
+        var resolved = new DateTime(2027, 1, 1, 12, 0, 0);
+
+        var allowed = ReopenRule.CanReopen(resolved, now: resolved.AddHours(2));
+
+        Assert.True(allowed);
+    }
+
     [Theory]
     [InlineData("2027-01-15 12:00:00", true)]  // exactly 14 days
     [InlineData("2027-01-15 12:00:01", false)] // one second too late
@@ -192,19 +269,20 @@ It should fail with `NotImplementedException`. That is good news: the test runs,
     {
         Assert.False(ReopenRule.CanReopen(resolvedAt: null, now: new DateTime(2027, 1, 1)));
     }
+}
 ```
 
 </Box>
 
-**What this code does:** `[Theory]` runs the same test once for each `[InlineData]` line, and passes in the values. `Assert.Equal` takes the value you **expect** first, and the real one second. The other way round, the message would tell you the opposite of what happened.
+</details>
 
 I worked out the dates by hand. Writing `resolved.AddDays(14)` here would only repeat what the code is going to do.
 
-**6. Commit the tests.** You can then see at once if anything changes them:
+**9. Commit the tests.** You can then see at once if anything changes them:
 
 <Rider commit="test: describe when a ticket can be reopened" />
 
-**7. Ask Claude for the code:**
+**10. Ask Claude for the code:**
 
 <Box ask session="new">
 
@@ -218,7 +296,7 @@ all the tests pass. Do not edit the tests. Change only `ReopenRule.cs`. Run
 
 All four should pass. Two of them come from the same `[Theory]`.
 
-**8. Check what changed.** Click **Review Code** at the top of the session, and choose **Local changes**. Only `ReopenRule.cs` should be listed. If `ReopenRuleTests.cs` is there too, Claude edited your tests. Right-click it in the **Commit** window, choose **Rollback**, and ask again.
+**11. Check what changed.** Click **Review Code** at the top of the session, and choose **Local changes**. Only `ReopenRule.cs` should be listed. If `ReopenRuleTests.cs` is there too, Claude edited your tests. Right-click it in the **Commit** window, choose **Rollback**, and ask again.
 
 The code is probably close to this:
 
@@ -232,9 +310,9 @@ public static bool CanReopen(DateTime? resolvedAt, DateTime now) => now <= resol
 
 If `resolvedAt` is null, the comparison is false. That is short, but not obvious, and it is a good thing to ask about if you did not know it.
 
-**9. Break it on purpose.** Change `14` to `13`, and run the tests. Then put it back, change `<=` to `<`, and run them again. Each time, exactly one test should fail. You have just shown that they protect the rule.
+**12. Break it on purpose.** Change `14` to `13`, and run the tests. Then put it back, change `<=` to `<`, and run them again. Each time, exactly one test should fail. You have just shown that they protect the rule.
 
-**10. Throw it away.** In the **Commit** window, select everything and choose **Rollback**. Then check out `main`, and delete `practice/first-test`.
+**13. Throw it away.** In the **Commit** window, select everything and choose **Rollback**. Then check out `main`, and delete `practice/first-test`.
 
 That is the whole routine: **list, test, red, commit, code, green, break it.** Everything below is the same thing with different plumbing.
 
@@ -259,6 +337,8 @@ Tests that use several real parts together are called **integration tests**. Thi
 
 `IsOverdue` in `TicketSummary.cs` has three conditions, and no test of its own. A ticket needs many values, and only one or two matter here, so put the rest in a small helper:
 
+**Create the class, with the due time that every test uses:**
+
 <Box type create="SupportDesk.Tests/OverdueTests.cs">
 
 ```csharp
@@ -269,6 +349,16 @@ namespace SupportDesk.Tests;
 public sealed class OverdueTests
 {
     private static readonly DateTime Due = new(2027, 1, 13, 12, 0, 0);
+}
+```
+
+</Box>
+
+**Test the first condition: the due time has passed.** Add this test below `Due`:
+
+<Box type open="SupportDesk.Tests/OverdueTests.cs" note="add below the `Due` field">
+
+```csharp
 
     [Fact]
     public void A_ticket_is_overdue_only_after_its_due_time()
@@ -276,6 +366,18 @@ public sealed class OverdueTests
         Assert.False(Ticket().IsOverdue(now: Due));
         Assert.True(Ticket().IsOverdue(now: Due.AddSeconds(1)));
     }
+```
+
+</Box>
+
+- `Ticket()` is the helper that you add last, so it is red for now.
+- The first check is exactly at the due time, which is not yet late. The second is one second after it.
+
+**An answered ticket is never overdue.** Add this test below the first:
+
+<Box type open="SupportDesk.Tests/OverdueTests.cs" note="add below the `A_ticket_is_overdue_only_after_its_due_time` test">
+
+```csharp
 
     [Fact]
     public void An_answered_ticket_is_never_overdue()
@@ -284,6 +386,17 @@ public sealed class OverdueTests
 
         Assert.False(ticket.IsOverdue(now: Due.AddDays(1)));
     }
+```
+
+</Box>
+
+`Ticket() with { FirstResponseAt = … }` makes a copy of the ordinary ticket, with an answer an hour before it was due. Only that one value differs.
+
+**A resolved ticket is never overdue.** Add this test below the second:
+
+<Box type open="SupportDesk.Tests/OverdueTests.cs" note="add below the `An_answered_ticket_is_never_overdue` test">
+
+```csharp
 
     [Fact]
     public void A_resolved_ticket_is_never_overdue()
@@ -292,6 +405,17 @@ public sealed class OverdueTests
 
         Assert.False(ticket.IsOverdue(now: Due.AddDays(1)));
     }
+```
+
+</Box>
+
+The same idea, with a different status.
+
+**Add the helper that makes an ordinary ticket.** Add it at the end of the class:
+
+<Box type open="SupportDesk.Tests/OverdueTests.cs" note="add below the `A_resolved_ticket_is_never_overdue` test">
+
+```csharp
 
     private static TicketSummary Ticket() => new()
     {
@@ -305,7 +429,6 @@ public sealed class OverdueTests
         CreatedAt = Due.AddDays(-1),
         DueAt = Due,
     };
-}
 ```
 
 </Box>
@@ -337,23 +460,44 @@ A stand-in is often called a **mock** or a **fake**. Use as few as you can, beca
     public async Task An_underscore_is_an_ordinary_character()
     {
         await fixture.AddTicketAsync("Error in user_name field");
+    }
+```
+
+</Box>
+
+`fixture` is the shared `SupportDeskFixture`. `AddTicketAsync` adds one ticket, with a customer and a category for it.
+
+**Search for the exact text, and for the same text with `_` in place of a letter.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add at the end of `An_underscore_is_an_ordinary_character`, after an empty line">
+
+```csharp
 
         var exact = await _tickets.SearchAsync(new TicketFilter { Search = "user_name" }, default);
         var wildcard = await _tickets.SearchAsync(new TicketFilter { Search = "user_nam_" }, default);
+```
+
+</Box>
+
+In SQL, `_` normally means "any one letter", so `user_nam_` would find this ticket. It must not, because people who type an underscore mean an underscore.
+
+**Check both results.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add at the end of `An_underscore_is_an_ordinary_character`, after an empty line">
+
+```csharp
 
         Assert.Single(exact.Items);
         Assert.Empty(wildcard.Items);
-    }
 ```
 
 </Box>
 
 **What this code does**
 
-- `fixture` is the shared `SupportDeskFixture`. It creates a separate database, `SupportDeskTests`, so your sample data is never touched.
-- `AddTicketAsync` adds one ticket, and a customer and a category for it. Give it only the values that matter to the test.
+- `fixture` creates a separate database, `SupportDeskTests`, so your sample data is never touched.
+- Give `AddTicketAsync` only the values that matter to the test.
 - `Assert.Single` fails unless there is exactly one. `Assert.Empty` fails if there are any.
-- In SQL, `_` normally means "any one letter", so `user_nam_` would find this ticket. It must not, because people who type an underscore mean an underscore.
 - `default` stands for the cancellation token, which a test does not need.
 
 **All these tests share one database,** and run at the same time. So never write a test that expects the table to be empty, or that counts everything in it. Give your test something of its own to look for, such as unusual words, or a new category from `fixture.AddCategoryAsync()`.
@@ -374,12 +518,32 @@ A stand-in is often called a **mock** or a **fake**. Use as few as you can, beca
     {
         var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
         var name = new string('x', 101);
+    }
+```
+
+</Box>
+
+The name has 101 letters, one more than the limit.
+
+**Send the form.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add at the end of `A_name_that_is_too_long_is_refused`, after an empty line">
+
+```csharp
 
         var response = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+```
+
+</Box>
+
+**Check the message, and that nothing was saved.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add at the end of `A_name_that_is_too_long_is_refused`, after an empty line">
+
+```csharp
 
         Assert.Contains("maximum length of 100", await response.Content.ReadAsStringAsync());
         Assert.DoesNotContain($"<td>{name}", await manager.ReadAsync("/Categories"));
-    }
 ```
 
 </Box>
@@ -412,13 +576,31 @@ Look for words that a person would read, and not for exact HTML. Otherwise, a ne
     public async Task Strangers_cannot_read_or_raise_tickets()
     {
         var stranger = fixture.Api.CreateClient();
+    }
+```
+
+</Box>
+
+**Try to read and to raise a ticket.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add at the end of `Strangers_cannot_read_or_raise_tickets`, after an empty line">
+
+```csharp
 
         var read = await stranger.GetAsync("/api/tickets");
         var raise = await stranger.PostAsJsonAsync("/api/tickets", new { subject = "Hello" });
+```
+
+</Box>
+
+**Check that both are refused.** Add this at the end of the test, after an empty line:
+
+<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add at the end of `Strangers_cannot_read_or_raise_tickets`, after an empty line">
+
+```csharp
 
         Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, raise.StatusCode);
-    }
 ```
 
 </Box>

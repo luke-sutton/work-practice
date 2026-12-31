@@ -63,7 +63,7 @@ The rule needs no database and no web page, so its tests are fast and simple.
 
 **Why:** Premium time never stops, so it is the simpler of the two. Start with the simple case, and get it passing.
 
-**1. Write the test first:**
+**1. Create the test class,** with the time that the tests start from:
 
 <Box type create="SupportDesk.Tests/ResponsePolicyTests.cs">
 
@@ -76,6 +76,19 @@ namespace SupportDesk.Tests;
 public sealed class ResponsePolicyTests
 {
     private static readonly DateTime Friday4pm = new(2027, 1, 15, 16, 0, 0);
+}
+```
+
+</Box>
+
+- This class has no constructor, because the rule needs no database, so the tests do not need the fixture.
+- `new(2027, 1, 15, 16, 0, 0)` is 15 January 2027, at 16:00. It is a Friday. If Premium time stopped for the weekend, the tests below would fail.
+
+**2. Add the test.** It runs once for each priority:
+
+<Box type open="SupportDesk.Tests/ResponsePolicyTests.cs" note="add inside the class, below `Friday4pm`">
+
+```csharp
 
     [Theory]
     [InlineData(TicketPriority.Urgent, 1)]
@@ -84,20 +97,23 @@ public sealed class ResponsePolicyTests
     [InlineData(TicketPriority.Low, 20)]
     public void Premium_time_never_stops(TicketPriority priority, int hours) =>
         Assert.Equal(Friday4pm.AddHours(hours), new PremiumResponsePolicy().DueAt(Friday4pm, priority));
-}
 ```
 
 </Box>
 
-**What this code does:** starts at 4 pm on a Friday. If Premium time stopped for the weekend, these would fail.
+**What this code does, line by line**
 
-**2. Run the tests:**
+- Each `[InlineData]` line is one case: a priority, and how many hours Premium allows for it.
+- `Friday4pm.AddHours(hours)` is the answer the test expects: the hours added straight on, through the night and the weekend.
+- `new PremiumResponsePolicy().DueAt(Friday4pm, priority)` is what the policy says.
+
+**3. Run the tests:**
 
 <ItShouldFail />
 
 It does not compile. In Rider, `SupportDesk.Core.ResponseTimes` and `PremiumResponsePolicy` are red: your to-do list.
 
-**3. Write the base class.** Both plans turn a priority into hours, and add them to a time. What they share goes in a base class, in a new folder, `ResponseTimes`:
+**4. Start the base class.** Both plans turn a priority into hours, and add them to a time. What they share goes in a base class, in a new folder, `ResponseTimes`:
 
 <Box type create="SupportDesk.Core/ResponseTimes/ResponsePolicy.cs" newFolder>
 
@@ -108,7 +124,30 @@ namespace SupportDesk.Core.ResponseTimes;
 
 public abstract class ResponsePolicy
 {
+}
+```
+
+</Box>
+
+`abstract` means that you cannot create a `ResponsePolicy` itself, only a child of it, such as Premium.
+
+**5. Write the steps that every plan follows.** Add this inside the class:
+
+<Box type open="SupportDesk.Core/ResponseTimes/ResponsePolicy.cs" note="add inside the class">
+
+```csharp
     public DateTime DueAt(DateTime createdAt, TicketPriority priority) => AddHours(createdAt, HoursFor(priority));
+```
+
+</Box>
+
+`DueAt` is the method that everybody calls. It finds the hours for this priority, and adds them to the created time. Rider underlines `AddHours` and `HoursFor`, which come next.
+
+**6. Give each priority its hours.** Add this below `DueAt`, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/ResponsePolicy.cs" note="add below the `DueAt` line">
+
+```csharp
 
     protected virtual int HoursFor(TicketPriority priority) => priority switch
     {
@@ -117,16 +156,30 @@ public abstract class ResponsePolicy
         TicketPriority.Normal => 16,
         _ => 40,
     };
-
-    protected abstract DateTime AddHours(DateTime start, int hours);
-}
 ```
 
 </Box>
 
+- `protected` means that only this class and its children can use the member.
+- `virtual` means that a child may replace it. These are the standard hours, and Premium will change them.
+- `priority switch { … }` is a **switch expression**. It gives the value after `=>` for the case that matches. `_` means "anything else", here `Low`.
+
+**7. Leave adding the hours to each plan.** Add this below `HoursFor`, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/ResponsePolicy.cs" note="add below the `HoursFor` method">
+
+```csharp
+
+    protected abstract DateTime AddHours(DateTime start, int hours);
+```
+
+</Box>
+
+An `abstract` method has no body. Every child must supply one, because each plan counts time in its own way.
+
 **Check:** the `using SupportDesk.Core.ResponseTimes;` line in the test is no longer red. `PremiumResponsePolicy` still is.
 
-**4. Write the Premium policy:**
+**8. Start the Premium policy,** in the same folder:
 
 <Box type create="SupportDesk.Core/ResponseTimes/PremiumResponsePolicy.cs">
 
@@ -137,26 +190,46 @@ namespace SupportDesk.Core.ResponseTimes;
 
 public sealed class PremiumResponsePolicy : ResponsePolicy
 {
-    protected override int HoursFor(TicketPriority priority) =>
-        priority == TicketPriority.Urgent ? 1 : base.HoursFor(priority) / 2;
-
-    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);
 }
 ```
 
 </Box>
 
-**What this code does**
+`: ResponsePolicy` makes it a child of the base class. Rider underlines it in red, because it does not supply `AddHours` yet.
 
-- `protected` means that only this class and its children can use the member.
+**9. Give Premium shorter times.** Add this inside the class:
+
+<Box type open="SupportDesk.Core/ResponseTimes/PremiumResponsePolicy.cs" note="add inside the class">
+
+```csharp
+    protected override int HoursFor(TicketPriority priority) =>
+        priority == TicketPriority.Urgent ? 1 : base.HoursFor(priority) / 2;
+```
+
+</Box>
+
+- `override` replaces the base's `HoursFor`.
+- An urgent ticket gets 1 hour. Every other priority gets half the standard hours.
 - `base.HoursFor(priority)` calls the parent's version, so the standard numbers are written once.
-- `priority switch { … }` is a **switch expression**. `_` means "anything else".
+
+**10. Add the hours straight on.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/PremiumResponsePolicy.cs" note="add below the `HoursFor` method">
+
+```csharp
+
+    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);
+```
+
+</Box>
+
+Premium time never stops, so `start.AddHours(hours)` is all that it needs.
 
 <Pattern name="Template method">
-`DueAt` has the steps, and the children fill in the parts that differ. **Use it when** several versions follow the same steps.
+A parent class writes the steps of a job once, and leaves some of the steps for each child class to fill in. Here, `ResponsePolicy.DueAt` has the steps: find how many hours this priority gets, and add them to the created time. Each child only fills in what differs. `PremiumResponsePolicy` gives fewer hours, and adds them around the clock. `StandardResponsePolicy` counts only working hours. **Use it when** several versions follow the same steps, and differ only in a few details.
 </Pattern>
 
-**5. Run the tests:**
+**11. Run the tests:**
 
 <ItShouldPass />
 
@@ -195,9 +268,127 @@ public sealed class PremiumResponsePolicy : ResponsePolicy
 
 <ItShouldFail />
 
-**3. Write the Standard policy.** It moves the start to the next working moment. Then, while the hours left do not fit before 17:00, it uses up the rest of that day, and moves to the next working morning:
+**3. Start the Standard policy,** with the opening hours:
 
 <Box type create="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs">
+
+```csharp
+namespace SupportDesk.Core.ResponseTimes;
+
+public sealed class StandardResponsePolicy : ResponsePolicy
+{
+    private static readonly TimeSpan Opens = TimeSpan.FromHours(9);
+    private static readonly TimeSpan Closes = TimeSpan.FromHours(17);
+}
+```
+
+</Box>
+
+A `TimeSpan` is a length of time. Here, `Opens` is 9 hours after midnight, and `Closes` is 17 hours after.
+
+**4. Start a helper that finds the next moment when the desk is open.** Add this below `Closes`, after an empty line. It starts by moving a time after closing to the next day:
+
+<Box type open="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs" note="add below the `Closes` line">
+
+```csharp
+
+    private static DateTime NextWorkingMoment(DateTime time)
+    {
+        if (time.TimeOfDay >= Closes)
+        {
+            time = time.Date.AddDays(1);
+        }
+    }
+```
+
+</Box>
+
+- `time.TimeOfDay` is the time on the clock, without the date.
+- `time.Date.AddDays(1)` is midnight at the start of the next day.
+
+**5. Skip the weekend.** Add this below the `if` block, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs" note="add below the `}` that closes the `if` block in `NextWorkingMoment`">
+
+```csharp
+
+        while (time.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            time = time.Date.AddDays(1);
+        }
+```
+
+</Box>
+
+`while` repeats the line inside for as long as the condition is true. A Saturday moves to Sunday, and then to Monday.
+
+**6. Move an early time to opening.** Add this below the `while` loop, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs" note="add below the `}` that closes the `while` loop in `NextWorkingMoment`">
+
+```csharp
+
+        return time.TimeOfDay < Opens ? time.Date + Opens : time;
+```
+
+</Box>
+
+Before 9:00, the desk is not open yet, so the answer is 9:00 that day. Otherwise, the time is already a working moment.
+
+**7. Start counting the working hours.** Add the `AddHours` method above `NextWorkingMoment`, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs" note="add above the `NextWorkingMoment` method">
+
+```csharp
+
+    protected override DateTime AddHours(DateTime start, int hours)
+    {
+        var remaining = TimeSpan.FromHours(hours);
+        var time = NextWorkingMoment(start);
+    }
+```
+
+</Box>
+
+- `remaining` is the time still to count.
+- `time` starts at the first moment when the desk is open.
+
+**8. Use up each day in turn.** Add this below the `var time` line, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs" note="add below the `var time` line">
+
+```csharp
+
+        while (time + remaining > time.Date + Closes)
+        {
+            remaining -= time.Date + Closes - time;
+            time = NextWorkingMoment(time.Date.AddDays(1));
+        }
+```
+
+</Box>
+
+- `time + remaining > time.Date + Closes` is true when the remaining time does not fit before 17:00 today.
+- `time.Date + Closes - time` is how much of today is left. `-=` takes it away from `remaining`.
+- Then `time` moves to the next working morning, and the loop checks again.
+
+**9. Return the due time.** Add this below the `while` loop, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs" note="add below the `}` that closes the `while` loop in `AddHours`">
+
+```csharp
+
+        return time + remaining;
+```
+
+</Box>
+
+After the loop, the remaining time fits in the day, so the due time is `time + remaining`.
+
+<details>
+<summary><strong>Compare: the finished <code>StandardResponsePolicy.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 namespace SupportDesk.Core.ResponseTimes;
@@ -240,23 +431,20 @@ public sealed class StandardResponsePolicy : ResponsePolicy
 
 </Box>
 
-**What this code does**
-
-- `NextWorkingMoment` moves a time forward until the desk is open.
-- The loop uses up each day in turn, until the remaining time fits.
+</details>
 
 **Why type this yourself:** the value is in the thinking. You cannot check a rule that you have not thought through.
 
-**4. Run the tests:**
+**10. Run the tests:**
 
 <ItShouldPass />
 
 If a case fails, its comment says which edge to look at. Follow that case through the loop on paper.
 
-**5. Refactor.** Read it again while the tests pass. If you can improve a name, do it now.
+**11. Refactor.** Read it again while the tests pass. If you can improve a name, do it now.
 
 <Principle name="Liskov substitution (the L in SOLID)">
-any `ResponsePolicy` can take the place of another, and the code that uses it still works.
+any child class must be usable wherever its parent is expected, without surprising the code that uses it. Here, any `ResponsePolicy` can take the place of another. The code that works out a due time asks for a `ResponsePolicy`, and works the same whether it is given Premium or Standard. A child that threw an error, or returned a time in the past, would break that promise.
 </Principle>
 
 ### 5. Choose the right policy
@@ -265,7 +453,7 @@ any `ResponsePolicy` can take the place of another, and the code that uses it st
 
 **Why:** the code that uses a policy should never have to ask which plan it is.
 
-**1. Create a class called `ResponsePolicies`:**
+**1. Create a file called `ResponsePolicies.cs`,** with the list of plans:
 
 <Box type create="SupportDesk.Core/ResponseTimes/ResponsePolicies.cs">
 
@@ -273,6 +461,15 @@ any `ResponsePolicy` can take the place of another, and the code that uses it st
 namespace SupportDesk.Core.ResponseTimes;
 
 public enum SupportPlan { Standard, Premium }
+```
+
+</Box>
+
+**2. Add a class that holds one policy for each plan.** Add this below the enum, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/ResponsePolicies.cs" note="add below the `SupportPlan` line">
+
+```csharp
 
 public static class ResponsePolicies
 {
@@ -281,22 +478,37 @@ public static class ResponsePolicies
         [SupportPlan.Standard] = new StandardResponsePolicy(),
         [SupportPlan.Premium] = new PremiumResponsePolicy(),
     };
-
-    public static ResponsePolicy For(SupportPlan plan) => Policies[plan];
 }
 ```
 
 </Box>
 
+- A `Dictionary<SupportPlan, ResponsePolicy>` holds pairs: a plan, and its policy.
+- `[SupportPlan.Standard] = …` adds one pair. A new plan needs one more line here.
+- Each policy holds no data, so one of each is made, and shared.
+
+**3. Add a way to look one up.** Add this below `Policies`, after an empty line:
+
+<Box type open="SupportDesk.Core/ResponseTimes/ResponsePolicies.cs" note="add below the `Policies` dictionary">
+
+```csharp
+
+    public static ResponsePolicy For(SupportPlan plan) => Policies[plan];
+```
+
+</Box>
+
+`Policies[plan]` finds the policy for that plan. The caller only ever sees a `ResponsePolicy`, and never asks which kind it is.
+
 <Pattern name="Strategy">
-There are several ways to do one job, and the right one is chosen while the program runs. The rest of the code never asks which. **Use it when** the same `if` or `switch` about a type appears in several places.
+There are several ways to do one job, each in its own class, and the right one is chosen while the program runs. Here, each support plan has its own `ResponsePolicy`. The code picks the policy once, from the customer's plan, and then only calls `DueAt`. It never asks again which plan it has. **Use it when** the same `if` or `switch` about a type appears in several places.
 </Pattern>
 
 <Principle name="Open/closed (the O in SOLID)">
-code should be open to additions, and closed to edits. A new plan needs one new class and one new line here, and nothing that works has to change.
+code should be open to additions, and closed to edits. You add a feature by writing new code, and not by changing code that already works and is tested. Here, a new plan needs one new `ResponsePolicy` class, and one new line where the policies are listed. The existing policies, and their tests, do not change.
 </Principle>
 
-**2. Run the tests,** to check that it builds:
+**4. Run the tests,** to check that it builds:
 
 <ItShouldPass />
 

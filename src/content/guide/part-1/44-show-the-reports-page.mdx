@@ -114,9 +114,89 @@ public sealed record ReportPage(
 
 `DateOnly` is a date with no time, which is what a date box sends.
 
-**4. Create a controller called `ReportsController`:**
+**4. Create a controller called `ReportsController`.** Only managers may use it:
 
 <Box copy create="SupportDesk.Staff/Controllers/ReportsController.cs">
+
+```csharp
+namespace SupportDesk.Staff.Controllers;
+
+[Authorize(Roles = nameof(UserRole.Manager))]
+public class ReportsController(ReportRepository reports, TimeProvider clock) : Controller
+{
+}
+```
+
+</Box>
+
+`TimeProvider clock` is supplied by the app, as in the ticket table. It gives today's date.
+
+**5. Start `Index`, and choose the dates.** Add this inside the class:
+
+<Box copy open="SupportDesk.Staff/Controllers/ReportsController.cs" note="add inside the class">
+
+```csharp
+    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        var last = to ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var first = from ?? last.AddYears(-1);
+    }
+```
+
+</Box>
+
+- `from` and `to` come from the date boxes in the address. They are optional, so the page has a default: the last 12 months.
+- `last` is the date in `to`, or today.
+- `first` is the date in `from`, or a year before `last`.
+
+**6. Turn the dates into times.** Add this below, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Controllers/ReportsController.cs" note="add below the `var first` line">
+
+```csharp
+
+        // The procedures leave out the end moment, so ask for midnight after the last day.
+        var start = first.ToDateTime(TimeOnly.MinValue);
+        var end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);
+```
+
+</Box>
+
+- `ToDateTime(TimeOnly.MinValue)` is midnight at the start of that day.
+- People think that "to 31 March" includes that day, so `end` is midnight *after* it.
+
+**7. Run both reports, and show the page.** Add this below, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Controllers/ReportsController.cs" note="add below the `var end` line">
+
+```csharp
+
+        return View(new ReportPage(
+            first, last, await reports.ByCategoryAsync(start, end, ct), await reports.ByMonthAsync(start, end, ct)));
+```
+
+</Box>
+
+`ReportPage` gets the two dates, to show in the form, and the rows of both reports.
+
+**8. Add the `using` lines** that Rider underlines, at the top of the file:
+
+<Box copy open="SupportDesk.Staff/Controllers/ReportsController.cs" note="add at the top of the file">
+
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Reports;
+using SupportDesk.Staff.Models;
+```
+
+</Box>
+
+<details>
+<summary><strong>Compare: the finished <code>ReportsController.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this step">
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
@@ -147,11 +227,9 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 </Box>
 
-- `from` and `to` are optional, so the page has a default: the last 12 months.
-- People think that "to 31 March" includes that day, so the controller asks for midnight *after* it.
-- `TimeProvider clock` is supplied by the app, as in the ticket table.
+</details>
 
-**5. Create the view,** in a new folder, `Views/Reports`:
+**9. Create the view,** in a new folder, `Views/Reports`:
 
 <Box copy create="SupportDesk.Staff/Views/Reports/Index.cshtml" newFolder>
 
@@ -229,7 +307,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 - `type="date"` shows a date picker. Its value must be written as `yyyy-MM-dd`.
 - `"0.0"` shows one decimal place. `"+0;-0;0"` shows a plus sign for an increase.
 
-**6. Add a link** for managers, in `_Layout.cshtml`:
+**10. Add a link** for managers, in `_Layout.cshtml`:
 
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note='add below the "Categories" link'>
 
@@ -239,7 +317,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 </Box>
 
-**7. Run the tests:**
+**11. Run the tests:**
 
 <ItShouldPass />
 

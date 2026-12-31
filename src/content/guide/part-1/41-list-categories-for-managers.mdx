@@ -41,6 +41,16 @@ namespace SupportDesk.Tests;
 
 public sealed class CategoryPageTests(SupportDeskFixture fixture)
 {
+}
+```
+
+</Box>
+
+**2. Add a test that agents cannot open the page.** Put it inside the class:
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add inside the class">
+
+```csharp
     [Fact]
     public async Task Agents_cannot_open_the_page()
     {
@@ -49,14 +59,15 @@ public sealed class CategoryPageTests(SupportDeskFixture fixture)
         Assert.Contains("You do not have access", await agent.ReadAsync("/Categories"));
         Assert.DoesNotContain("href=\"/Categories\"", await agent.ReadAsync("/Tickets"));
     }
-}
 ```
 
 </Box>
 
-`SignedInAsync(fixture, "Agent")` signs in as a user with that role.
+- `SignedInAsync(fixture, "Agent")` signs in as a user with that role.
+- The first check asks for the page itself, and expects the "no access" page instead.
+- The second check reads the ticket list, and expects no link to the categories. Hiding the link is tidy, but the first check is the one that protects the page.
 
-**2. Run the tests:**
+**3. Run the tests:**
 
 <ItShouldFail />
 
@@ -94,7 +105,7 @@ public class CategoriesController(CategoryRepository categories) : Controller
 - `CategoryRepository.ListAsync` already exists, from the filter form.
 
 <Principle name="Hiding is not protecting">
-the layout hides the link from agents. The attribute on the controller is what stops them, because anybody can type an address.
+hiding a link only changes what people see. It does not stop them. Here, the layout hides the **Categories** link from agents, but anybody can type `/Categories` into the address bar. What stops them is the `[Authorize]` attribute on the controller, which the server checks on every request. Always protect on the server, and hide on the page only to keep it tidy.
 </Principle>
 
 **2. Create the view,** in a new folder, `Views/Categories`:
@@ -130,9 +141,9 @@ the layout hides the link from agents. The attribute on the controller is what s
 
 </Box>
 
-**3. Let views use `Category`.** In `_ViewImports.cshtml`, replace the first line:
+**3. Let views use `Category`.** In `_ViewImports.cshtml`, change the first line:
 
-<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="replace the first line">
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="change the first line">
 
 ```html
 @using SupportDesk.Core.Categories

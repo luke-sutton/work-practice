@@ -86,7 +86,7 @@ make migrate
 
 **Why:** managers must be able to add and rename, and a taken or empty name must be refused with a message. That is one test for each promise.
 
-**1. Test that a manager can add and rename:**
+**1. Start a test that a manager can add a category.** It signs in as a manager, and makes a name that no other test uses:
 
 <Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add inside the class, below the first test">
 
@@ -97,19 +97,41 @@ make migrate
     {
         var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
         var name = $"New {Guid.NewGuid():N}";
-
-        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
-        Assert.Contains(name, await manager.ReadAsync("/Categories"));
-
-        var id = await fixture.AddCategoryAsync();
-        await manager.SubmitAsync($"/Categories/Edit/{id}", $"/Categories/Edit/{id}", ("Name", $"Renamed {name}"), ("IsActive", "true"));
-        Assert.Contains($"Renamed {name}", await manager.ReadAsync("/Categories"));
     }
 ```
 
 </Box>
 
-**2. Test a name that is taken:**
+**2. Add the category, and check the list.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add below the `var name` line">
+
+```csharp
+
+        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+        Assert.Contains(name, await manager.ReadAsync("/Categories"));
+```
+
+</Box>
+
+It sends the form on `/Categories/Create`, and then expects the new name on the list.
+
+**3. Rename another category, and check the list.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add below the `Assert.Contains(name, …)` line">
+
+```csharp
+
+        var id = await fixture.AddCategoryAsync();
+        await manager.SubmitAsync($"/Categories/Edit/{id}", $"/Categories/Edit/{id}", ("Name", $"Renamed {name}"), ("IsActive", "true"));
+        Assert.Contains($"Renamed {name}", await manager.ReadAsync("/Categories"));
+```
+
+</Box>
+
+The fixture adds a category, and the test renames it through the edit form, `/Categories/Edit/{id}`.
+
+**4. Start a test of a name that is taken.** It adds a category with a new name:
 
 <Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add inside the class, below the second test">
 
@@ -121,16 +143,27 @@ make migrate
         var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
         var name = $"Twice {Guid.NewGuid():N}";
         await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
-
-        var second = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
-
-        Assert.Contains("There is already a category with this name.", await second.Content.ReadAsStringAsync());
     }
 ```
 
 </Box>
 
-**3. Test that a name is required:**
+**5. Add the same name again, and check the message.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add below the first `SubmitAsync` line in the new test">
+
+```csharp
+
+        var second = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+
+        Assert.Contains("There is already a category with this name.", await second.Content.ReadAsStringAsync());
+```
+
+</Box>
+
+The second attempt must show a friendly message, and not an error page.
+
+**6. Test that a name is required.** It sends the form with an empty name:
 
 <Box type open="SupportDesk.Tests/CategoryPageTests.cs" note="add inside the class, below the third test">
 
@@ -149,7 +182,7 @@ make migrate
 
 </Box>
 
-**4. Run the tests:**
+**7. Run the tests:**
 
 <ItShouldFail />
 
@@ -184,7 +217,7 @@ changing it.
 
 </details>
 
-**1. Add them** to the end of the class:
+**1. Add the two methods that callers use.** Add them to the end of the class:
 
 <Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add to the end of the class">
 
@@ -197,29 +230,61 @@ changing it.
     /// <summary>Returns false if the name is already taken.</summary>
     public Task<bool> UpdateAsync(Category category, CancellationToken ct) =>
         SaveAsync("dbo.Category_Update", new { category.CategoryId, Name = category.Name.Trim(), category.IsActive }, ct);
+```
+
+</Box>
+
+- Each method passes a procedure's name and its parameters to `SaveAsync`, which you write next. They do the same work, so it is written once.
+- `Task<bool>` returns `true` when it saved, and `false` when the name is taken.
+
+**2. Start the shared method.** Add this below `UpdateAsync`, after an empty line:
+
+<Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add below the `UpdateAsync` method">
+
+```csharp
 
     private async Task<bool> SaveAsync(string procedure, object parameters, CancellationToken ct)
     {
         await using var connection = db.Create();
+    }
+```
+
+</Box>
+
+`object parameters` accepts any anonymous object, so both methods can share `SaveAsync`.
+
+**3. Try to save.** Add this below the connection line:
+
+<Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add below the connection line in `SaveAsync`">
+
+```csharp
         try
         {
             await connection.ExecuteAsync(new CommandDefinition(
                 procedure, parameters, commandType: CommandType.StoredProcedure, cancellationToken: ct));
             return true;
         }
+```
+
+</Box>
+
+**4. Catch a name that is taken.** Add this below the `try` block:
+
+<Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add below the `}` that closes the `try` block">
+
+```csharp
         catch (SqlException exception) when (exception.Number is 2601 or 2627)
         {
             return false;
         }
-    }
 ```
 
 </Box>
 
 - 2601 and 2627 are SQL Server's numbers for "this value must be unique".
-- `object parameters` accepts any anonymous object, so both methods can share `SaveAsync`.
+- As in `UpdateAsync` for tickets, the `when` catches only these errors.
 
-**2. Add the `using` line** at the top of the file:
+**5. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add at the top, with the other `using` lines">
 
@@ -258,7 +323,7 @@ public sealed class CategoryForm
 
 `StringLength(100)` matches the size of the column, so a longer name gets a helpful message.
 
-**2. Add the actions** to the end of `CategoriesController`:
+**2. Show the form for a new category.** Add this to the end of `CategoriesController`:
 
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add to the end of the class">
 
@@ -266,6 +331,17 @@ public sealed class CategoryForm
 
     [HttpGet]
     public IActionResult Create() => View(new CategoryForm());
+```
+
+</Box>
+
+It shows an empty form. `IsActive` starts as `true`.
+
+**3. Receive the new category.** Add this below the first `Create`, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add below the first `Create` method">
+
+```csharp
 
     [HttpPost]
     public async Task<IActionResult> Create(CategoryForm form, CancellationToken ct)
@@ -277,6 +353,21 @@ public sealed class CategoryForm
 
         return ModelState.IsValid ? RedirectToAction(nameof(Index)) : View(form);
     }
+```
+
+</Box>
+
+**What this code does, line by line**
+
+- `ModelState.IsValid && …` tries to save only when the form is valid. `&&` stops at the first part if it is false.
+- When the name is taken, `AddModelError` puts the message beside the name box. That also makes `ModelState.IsValid` false.
+- The last line goes back to the list if all is well, or shows the form again with its messages.
+
+**4. Show the edit form.** Add this below the second `Create`, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add below the second `Create` method">
+
+```csharp
 
     [HttpGet]
     public async Task<IActionResult> Edit(int id, CancellationToken ct)
@@ -286,6 +377,18 @@ public sealed class CategoryForm
             ? NotFound()
             : View(new CategoryForm { Name = category.Name, IsActive = category.IsActive });
     }
+```
+
+</Box>
+
+- `FirstOrDefault` returns the first match, or null. There are few categories, so reading the list is fine.
+- The form starts with the category's present name, and whether it is active.
+
+**5. Receive the change.** Add this below the first `Edit`, after an empty line:
+
+<Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add below the first `Edit` method">
+
+```csharp
 
     [HttpPost]
     public async Task<IActionResult> Edit(int id, CategoryForm form, CancellationToken ct)
@@ -301,10 +404,9 @@ public sealed class CategoryForm
 
 </Box>
 
-- When the name is taken, `AddModelError` puts the message beside the box, and the form is shown again.
-- `FirstOrDefault` returns the first match, or null.
+It works like `Create`. `new Category(id, …)` combines the ID from the address with the values from the form.
 
-**3. Add the message** as the first line inside the class:
+**6. Add the message** as the first line inside the class:
 
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add as the first line inside the class">
 
@@ -315,7 +417,7 @@ public sealed class CategoryForm
 
 </Box>
 
-**4. Add the `using` line** at the top of the file:
+**7. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add at the top, with the other `using` lines">
 

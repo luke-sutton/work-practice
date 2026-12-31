@@ -439,7 +439,7 @@ export const useSessionStore = defineStore('session', () => {
 </details>
 
 <Pattern name="Observer">
-Pages *watch* the store, and Vue tells them when something changes. The store does not know who is watching. **Use it when** several places must react to one change.
+Several parts of a program *watch* one object, and are told when it changes. Here, pages and the header watch the session store. When somebody signs in, the store changes, and Vue updates every page that uses it. The store does not know who is watching, so a new page can watch it without changing the store. **Use it when** several places must react to one change.
 </Pattern>
 
 **Why type this yourself:** every store and most components follow this pattern.

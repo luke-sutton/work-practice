@@ -69,7 +69,7 @@ SupportDesk.Api (later) ──┘
 </Box>
 
 <Principle name="Separation of concerns">
-`Core` knows about tickets and the database, and nothing about web pages. `Staff` knows about pages, and nothing about SQL.
+each part of a program deals with one kind of job, and knows as little as possible about the others. `Core` knows about tickets and the database, and nothing about web pages. `Staff` knows about pages and requests, and nothing about SQL. So you can change how a page looks without touching the SQL, and change the SQL without touching a page.
 </Principle>
 
 ### 2. Give it a fixed address

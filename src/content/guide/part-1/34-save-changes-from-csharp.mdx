@@ -46,7 +46,7 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)
 
 `NewTicketAsync` adds a ticket and reads it back, with its version. Every test in the class needs one.
 
-**2. Add the test** above the helper. Both saves use the same version, as Sam and Lena would:
+**2. Start the test, and set up two changes.** Put it above the helper:
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the `NewTicketAsync` method, at the end of the class">
 
@@ -58,18 +58,45 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)
         var ticket = await NewTicketAsync();
         var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);
         var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);
-
-        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));
-        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));
-
-        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);
     }
 
 ```
 
 </Box>
 
-**3. Run the tests, and see it fail:**
+- `ticket` is the ticket as both people read it, with its version.
+- `TicketChange` holds what a person chose: a status, a priority, and an owner. `null` means "nobody". You create it in part 2.
+- `resolved` is what Sam saves, and `urgent` is what Lena saves.
+
+**3. Save both changes, with the same version.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below the `var urgent` line">
+
+```csharp
+
+        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));
+        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));
+```
+
+</Box>
+
+- Both saves pass `ticket.RowVersion`, the version that both people saw, as Sam and Lena would.
+- `UpdateAsync` will return `true` when it saves, and `false` when somebody changed the ticket first. So the first must be `true`, and the second `false`.
+
+**4. Check that the first change was kept.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below the second `UpdateAsync` line">
+
+```csharp
+
+        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);
+```
+
+</Box>
+
+It reads the ticket again. `!` tells C# that the ticket is not null here, because the test has just added it.
+
+**5. Run the tests, and see it fail:**
 
 <ItShouldFail />
 
@@ -106,7 +133,7 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
 
 **3. Return the version** from `Ticket_GetById`, so that the page can send it back with a change. Add it after `t.CreatedAt`, with a comma:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the line `t.CreatedAt` with these two">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `t.CreatedAt` into these two">
 
 ```sql
         t.CreatedAt,
@@ -135,7 +162,7 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
 
 </Box>
 
-**2. Add `UpdateAsync`** to the end of the class:
+**2. Start `UpdateAsync`.** Add this to the end of the class:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
@@ -146,6 +173,20 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
         int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)
     {
         await using var connection = db.Create();
+    }
+```
+
+</Box>
+
+- `Task<bool>` means that it gives back `true` or `false`.
+- `changedById` is who made the change, for the history.
+- `byte[] rowVersion` is the version that the person saw. A row version is a few bytes, and not a number.
+
+**3. Try to save the change.** Add this below the connection line:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the connection line in `UpdateAsync`">
+
+```csharp
         try
         {
             await connection.ExecuteAsync(new CommandDefinition(
@@ -162,22 +203,32 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
                 commandType: CommandType.StoredProcedure, cancellationToken: ct));
             return true;
         }
-        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
-        {
-            return false;
-        }
-    }
 ```
 
 </Box>
 
-**What this code does, line by line**
+- `try { … }` runs the code inside it. If something in it fails, C# looks for a `catch` below it, which you add next.
+- The parameters match `dbo.Ticket_Update`, from step 33. `ToString()` sends the status and the priority as text.
+- `return true` runs only if the procedure did not throw, so the change was saved.
 
-- `try { … }` runs the code, and `catch` runs only if it fails.
-- `catch … when` catches **only** this one error. Never write a `catch` that hides errors you did not expect.
+**4. Catch a clash.** Add this below the closing brace of `try`:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the `}` that closes the `try` block">
+
+```csharp
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
+        {
+            return false;
+        }
+```
+
+</Box>
+
+- `catch (SqlException exception)` runs if SQL Server reported an error.
+- `when (…)` catches **only** this one error, number 50001, which `dbo.Ticket_Update` throws when the version is old. Any other error still stops the app, and you see it. Never write a `catch` that hides errors you did not expect.
 - The rest of the app sees `true` or `false`, and not an error number.
 
-**3. Add the `using` line** at the top of the file:
+**5. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add at the top, with the other `using` lines">
 
@@ -189,7 +240,7 @@ using Microsoft.Data.SqlClient;
 
 **Why type this yourself:** losing somebody's work without telling them is serious, and hard to notice.
 
-**4. Put the procedure change in the database:**
+**6. Put the procedure change in the database:**
 
 <Box run in="support-desk">
 
@@ -199,7 +250,7 @@ make migrate
 
 </Box>
 
-**5. Run the tests:**
+**7. Run the tests:**
 
 <ItShouldPass />
 

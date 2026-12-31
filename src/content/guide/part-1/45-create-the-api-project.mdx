@@ -118,7 +118,7 @@ dotnet run
 | `GET /api/auth/me` | 200 with the customer's name | 401 |
 
 <Principle name="HTTP status codes">
-200 is OK. 204 is OK, with nothing to say. 400 means the request was wrong, 401 "I don't know who you are", 403 "I know you, and no", 404 not found, and 500 that the server broke.
+every answer from a web server starts with a number that says what happened. 200 means OK, and 204 means OK with nothing to send back. 400 means the request was wrong, such as a missing field. 401 means "I don't know who you are", so sign in. 403 means "I know who you are, and you may not do this". 404 means not found, and 500 means that the server itself failed. Clients, such as the Vue app, decide what to show from this number.
 </Principle>
 
 **1. Run the tests,** to check that the new project did not break the build:

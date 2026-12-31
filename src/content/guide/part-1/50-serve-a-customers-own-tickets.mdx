@@ -144,9 +144,9 @@ public sealed class UserRepository(SqlConnectionFactory db)
 
 **Why:** two methods are safer than one with an optional customer, because nobody can forget to pass it.
 
-**1. Split `GetAsync` in two.** Replace its first line with these. The rest of the method stays, and now belongs to `ReadAsync`:
+**1. Split `GetAsync` in two.** Change its first line into these. The rest of the method stays, and now belongs to `ReadAsync`:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the first line of `GetAsync` with these. The rest of the method stays, and now belongs to `ReadAsync`">
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the first line of `GetAsync` into these. The rest of the method stays, and now belongs to `ReadAsync`">
 
 ```csharp
     public Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct) => ReadAsync(ticketId, null, ct);
@@ -164,7 +164,7 @@ Staff and customers get a method each, and both use the private `ReadAsync`.
 
 **2. Pass the customer to the procedure:**
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the line that calls `Ticket_GetById`">
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the line that calls `Ticket_GetById`">
 
 ```csharp
             "dbo.Ticket_GetById", new { TicketId = ticketId, CustomerId = customerId },
@@ -412,7 +412,7 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 
 </Box>
 
-**2. Who chooses the due time?** Read the customer’s plan and use the clock once. Pass the same creation time to the policy and the repository.
+**2. Who chooses the due time?** The service does, from the customer's plan, and it reads the clock once. Start `CreateAsync` with the customer and the time:
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="inside `CustomerTicketService`, above its final `}`">
 
@@ -423,15 +423,32 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
         var customer = await users.GetAsync(ticket.CustomerId, ct);
         var now = clock.GetUtcNow().UtcDateTime;
         var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)); // the column stores whole seconds
-
-        return await tickets.CreateAsync(
-            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);
     }
 ```
 
 </Box>
 
-**3. When may the service save a reply?** Look up the ticket for that customer first. If there is no match, return before adding a comment.
+**What this code does, line by line**
+
+- `var customer` reads the customer, for their support plan.
+- `clock.GetUtcNow().UtcDateTime` is the time now, from the app's `TimeProvider`.
+- A **tick** is a tiny part of a second. `%` gives what is left over after dividing, so `now.Ticks % TimeSpan.TicksPerSecond` is the part of a second after the whole seconds, and `AddTicks(-…)` takes it away. The column stores whole seconds, so the time in C# now matches the time that is saved.
+
+**3. Save the ticket with its due time.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add below the `var createdAt` line">
+
+```csharp
+
+        return await tickets.CreateAsync(
+            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);
+```
+
+</Box>
+
+The same `createdAt` goes to the policy and to the repository, so the due time is counted from the time that is stored.
+
+**4. When may the service save a reply?** Only when the ticket belongs to this customer. Start `ReplyAsync` by looking it up for them:
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="inside `CustomerTicketService`, above its final `}`">
 
@@ -443,15 +460,28 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
         {
             return false;
         }
-
-        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);
-        return true;
     }
 ```
 
 </Box>
 
-**4. Add the `using` lines** at the top of the file:
+`GetForCustomerAsync` returns null for somebody else's ticket, so the method returns before adding a comment.
+
+**5. Add the reply.** Add this below the `if` block, after an empty line:
+
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add below the `}` that closes the `if` block in `ReplyAsync`">
+
+```csharp
+
+        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);
+        return true;
+```
+
+</Box>
+
+A customer's comment is never private, so `isInternal` is always `false`.
+
+**6. Add the `using` lines** at the top of the file:
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add at the top of the file, above the `namespace` line">
 
@@ -521,12 +551,12 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 - `ReplyAsync` checks that the ticket belongs to the customer. `false` becomes a 404 in the API.
 
 <Principle name="Single responsibility (the S in SOLID)">
-`TicketService` changes when *staff* work differently, and this one when *customers* do. The API never gets the staff version, so it cannot call `ChangeAsync` by mistake.
+each class should have one reason to change. `TicketService` changes when *staff* work differently, and `CustomerTicketService` changes when *customers* do. Keeping them apart also limits what each app can do. The API is never given the staff service, so it cannot call `ChangeAsync` by mistake.
 </Principle>
 
 **Why type this yourself:** it decides who may see what.
 
-**5. Run the tests:**
+**7. Run the tests:**
 
 <ItShouldPass />
 

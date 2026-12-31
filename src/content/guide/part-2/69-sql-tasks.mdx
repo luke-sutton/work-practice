@@ -89,7 +89,7 @@ It groups by `UserId` as well as the name. Two customers may both be called Alex
 <details>
 <summary><strong>Show the solution</strong></summary>
 
-<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the line with `@CategoryId`">
+<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line with `@CategoryId`">
 
 ```sql
     @CategoryId     int           = null,
@@ -130,9 +130,80 @@ A `date` compared with a date and time counts as midnight, at the *start* of the
 
 **Look first at** `TicketComment_Add.sql`, and at how `Ticket_Update.sql` records history.
 
-Begin with the test:
+Begin with the test. Build it in four pieces.
+
+**Create the class, with a repository for the test database:**
 
 <Box type create="SupportDesk.Tests/WaitingTicketTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class WaitingTicketTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+}
+```
+
+</Box>
+
+**Which cases matter?** One where the rule applies, and one for each way it must not. Add the test, with a row for each case, below the `_tickets` field:
+
+<Box type open="SupportDesk.Tests/WaitingTicketTests.cs" note="add below the `_tickets` field">
+
+```csharp
+
+    [Theory]
+    [InlineData("Customer", "Waiting", TicketStatus.InProgress, 1)]
+    [InlineData("Customer", "Resolved", TicketStatus.Resolved, 0)]
+    [InlineData("Agent", "Waiting", TicketStatus.Waiting, 0)]
+    public async Task Only_a_customers_reply_wakes_a_waiting_ticket(
+        string role, string before, TicketStatus after, int changes)
+    {
+    }
+```
+
+</Box>
+
+Each row gives the author's role, the status before the reply, the status expected after it, and how many history lines to expect. Only the first row should change anything.
+
+**Add the author and the ticket, and reply.** Add this inside the test:
+
+<Box type open="SupportDesk.Tests/WaitingTicketTests.cs" note="add inside the test method">
+
+```csharp
+        var author = await fixture.AddUserAsync("Author", role);
+        var id = await fixture.AddTicketAsync("Waiting for news", status: before);
+
+        await _tickets.AddCommentAsync(id, author, "Here is the answer", isInternal: false, default);
+```
+
+</Box>
+
+The test replies through the repository, as both apps do. So the rule is tested where it will live: in the procedure.
+
+**Check the status and the history.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/WaitingTicketTests.cs" note="add below the `AddCommentAsync` line">
+
+```csharp
+
+        var ticket = (await _tickets.GetAsync(id, default))!;
+        Assert.Equal(after, ticket.Status);
+        Assert.Equal(changes, ticket.History.Count);
+```
+
+</Box>
+
+`ticket.History.Count` is the number of changes in the timeline. A status change without a history line would fail here.
+
+<details>
+<summary><strong>Compare: the finished <code>WaitingTicketTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this task">
 
 ```csharp
 using SupportDesk.Core.Data;
@@ -164,6 +235,8 @@ public sealed class WaitingTicketTests(SupportDeskFixture fixture)
 ```
 
 </Box>
+
+</details>
 
 <ItShouldFail />
 
@@ -295,9 +368,92 @@ create index IX_Tickets_CreatedAt on dbo.Tickets (CreatedAt) include (Subject, C
 
 This changes many rows at once, so take care. Before you write the `update`, run a `select` with the same `where`, and check that you agree with every row. At work, this habit will save you one day.
 
-Begin with the test:
+Begin with the test. Build it in four pieces.
+
+**Create the class and the test:**
 
 <Box type create="SupportDesk.Tests/CloseStaleTicketsTests.cs">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class CloseStaleTicketsTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task Only_old_waiting_tickets_are_closed()
+    {
+        var db = new SqlConnectionFactory(fixture.ConnectionString);
+        var tickets = new TicketRepository(db);
+    }
+}
+```
+
+</Box>
+
+The test calls the procedure itself, so it needs the connection factory as well as the repository.
+
+**Which tickets prove the `where`?** One that should close, and one for each part of the rule that keeps a ticket open. Add the manager and three tickets below the `tickets` line:
+
+<Box type open="SupportDesk.Tests/CloseStaleTicketsTests.cs" note="add below the `var tickets` line">
+
+```csharp
+        var manager = await fixture.AddUserAsync("Maya", "Manager");
+        var old = await fixture.AddTicketAsync("Old and waiting", status: "Waiting");
+        var recent = await fixture.AddTicketAsync("Recent and waiting", status: "Waiting");
+        var busy = await fixture.AddTicketAsync("Old and in progress", status: "InProgress");
+
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(
+            "update dbo.Tickets set UpdatedAt = dateadd(day, -31, sysutcdatetime()) where TicketId in (@old, @busy)",
+            new { old, busy });
+```
+
+</Box>
+
+- `old` is waiting and old, so it should close. `recent` is too new, and `busy` has the wrong status.
+- The fixture makes tickets with today's time, so the `update` moves two of them 31 days into the past. `where TicketId in (@old, @busy)` touches only these two.
+
+**Run the procedure.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CloseStaleTicketsTests.cs" note="add below the `ExecuteAsync` call">
+
+```csharp
+
+        var closed = await connection.ExecuteScalarAsync<int>(
+            "dbo.Ticket_CloseStale", new { Days = 30, ClosedById = manager }, commandType: CommandType.StoredProcedure);
+```
+
+</Box>
+
+`closed` is the number that the procedure returns: how many tickets it closed.
+
+**Check every ticket.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CloseStaleTicketsTests.cs" note="add below the `var closed` lines">
+
+```csharp
+
+        Assert.Equal(1, closed);
+        Assert.Equal(TicketStatus.Resolved, (await tickets.GetAsync(old, default))!.Status);
+        Assert.Equal("Maya", Assert.Single((await tickets.GetAsync(old, default))!.History).ChangedBy);
+        Assert.Equal(TicketStatus.Waiting, (await tickets.GetAsync(recent, default))!.Status);
+        Assert.Equal(TicketStatus.InProgress, (await tickets.GetAsync(busy, default))!.Status);
+```
+
+</Box>
+
+- The old ticket is resolved, with one history line that names Maya.
+- The other two are unchanged. Checking them is what proves that the `where` is right.
+
+<details>
+<summary><strong>Compare: the finished <code>CloseStaleTicketsTests.cs</code></strong></summary>
+
+<Box read note="how the whole file looks at the end of this task">
 
 ```csharp
 using System.Data;
@@ -337,6 +493,8 @@ public sealed class CloseStaleTicketsTests(SupportDeskFixture fixture)
 ```
 
 </Box>
+
+</details>
 
 <ItShouldFail />
 
@@ -378,7 +536,7 @@ end
 </Box>
 
 <Principle name="Think in sets">
-a C# developer's first idea is often a loop over the tickets. SQL Server is built to change a whole set at once, which is faster and shorter. If you find yourself writing `while` or `cursor`, look for one statement that does the same.
+SQL Server is built to work on a whole set of rows at once. A C# developer's first idea is often a loop: read each ticket, decide, and update it. In SQL, one `update` with a `where` does the same to every matching row in one go, which is faster and shorter. If you find yourself writing `while` or `cursor`, look for one statement that does the same.
 </Principle>
 
 </details>

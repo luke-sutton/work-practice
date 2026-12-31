@@ -45,7 +45,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**2. How do you know registration signed someone in?** Use the same client for both requests. It keeps the cookie, so `/me` should recognise Nadia without another sign-in.
+**2. How do you know registration signed someone in?** Use the same client for both requests. It keeps the cookie, so `/me` should recognise Nadia without another sign-in. Start the test with the client:
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -54,22 +54,45 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
     public async Task Registering_signs_the_customer_in()
     {
         var client = fixture.Api.CreateClient();
-
-        var response = await client.PostAsJsonAsync("/api/auth/register",
-            new { email = NewEmail(), displayName = "Nadia", password = Password });
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("Nadia", await client.GetStringAsync("/api/auth/me"));
     }
 ```
 
 </Box>
 
-`PostAsJsonAsync` sends an object as JSON. `new { email = …, … }` gives the names that the API expects.
+`fixture.Api` is the API, running inside the tests, as `fixture.Staff` is the staff app. You add it in part 2.
+
+**3. Register.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add below the `var client` line">
+
+```csharp
+
+        var response = await client.PostAsJsonAsync("/api/auth/register",
+            new { email = NewEmail(), displayName = "Nadia", password = Password });
+```
+
+</Box>
+
+- `PostAsJsonAsync` sends an object as JSON, as the Vue app will.
+- `new { email = …, … }` gives the names that the API expects. `NewEmail()` is a helper that you add at the end of the class. It makes an address that no other test uses.
+
+**4. Check that it worked, and that Nadia is signed in.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add below the `PostAsJsonAsync` call">
+
+```csharp
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Nadia", await client.GetStringAsync("/api/auth/me"));
+```
+
+</Box>
+
+`/api/auth/me` answers with the name of whoever is signed in. The same client asks, with the cookie from registering.
 
 **Check:** `fixture.Api` and `NewEmail` are still missing. You add the address helper below, and the API to the fixture in part 2.
 
-**3. Check the cookie itself.** Look at the `Set-Cookie` header on the registration response. Both cookie settings from step 47 should be there.
+**5. Check the cookie itself.** Look at the `Set-Cookie` header on the registration response. Both cookie settings from step 47 should be there.
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -88,7 +111,10 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**4. What should a new browser see?** A fresh client has no cookie. Use the answer you saw with `curl` in step 47.
+- `response.Headers.GetValues("Set-Cookie")` reads the header that creates the cookie. `Assert.Single` expects exactly one.
+- The two checks look for the settings, written in small letters as the header writes them.
+
+**6. What should a new browser see?** A fresh client has no cookie. Use the answer you saw with `curl` in step 47.
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -104,7 +130,9 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**5. Does signing out really end the session?** Register, sign out and ask for the name again. Reuse the client so the final request tests the effect of signing out.
+`HttpStatusCode.Unauthorized` is 401. A new client has no cookie, so the API must not know who it is.
+
+**7. Does signing out really end the session?** Register, sign out and ask for the name again. Reuse the client so the final request tests the effect of signing out.
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -123,7 +151,10 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**6. Which details can a customer correct?** Use one row per validation rule. Keep the other fields valid so you know which field caused the error.
+- The client registers, which signs it in, and then signs out. `PostAsync(…, null)` sends a POST with nothing in it.
+- The last line asks `/me` with the same client. If the cookie were still valid, the answer would be 200.
+
+**8. Which details can a customer correct?** Use one row per validation rule. Keep the other fields valid so you know which field caused the error.
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -143,7 +174,11 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**7. Can two people register the same address?** Send the same details twice, using a fresh client the second time.
+- Each `[InlineData]` row is one mistake: a bad email, an empty name, and a short password. The last value is the message that the customer should see.
+- `new { email, displayName, password }` sends the row's values as JSON.
+- The answer must be 400, and must contain the message, so that the Vue app can show it.
+
+**9. Can two people register the same address?** Send the same details twice, using a fresh client the second time.
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -162,7 +197,9 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**8. What should a failed sign-in reveal?** Try three different reasons for refusing access. The customer should see the same status for each.
+`details` is kept in a variable, so that both requests send exactly the same details. The second must be refused with 400.
+
+**10. What should a failed sign-in reveal?** Try three different reasons for refusing access. The customer should see the same status for each. Start the test with a customer and a member of staff:
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -174,6 +211,16 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
         var staff = NewEmail();
         await fixture.AddUserAsync("Customer", "Customer", customer, Password);
         await fixture.AddUserAsync("Staff", "Agent", staff, Password);
+    }
+```
+
+</Box>
+
+**11. Try each way to fail.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add below the second `AddUserAsync` line">
+
+```csharp
 
         foreach (var (email, password) in new[] { (customer, "wrong password"), (NewEmail(), Password), (staff, Password) })
         {
@@ -181,12 +228,15 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
-    }
 ```
 
 </Box>
 
-**9. Give each test a unique address.** Put the helper at the bottom of the class. Only the duplicate registration test reuses its address, on purpose.
+- The three pairs are a wrong password, an email with no account, and a member of staff, who may not use the API.
+- `new { email, password }` uses the variables' names as the JSON names.
+- Each must get 401, so a stranger cannot tell which reason it was.
+
+**12. Give each test a unique address.** Put the helper at the bottom of the class. Only the duplicate registration test reuses its address, on purpose.
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -320,16 +370,41 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 The factory needs a class from the API project, to know which app to start. Any class would do. `RegisterRequest` is one that you create in part 3.
 
-**2. Set up both apps with one method.** Replace everything from `Staff = new` to the end of `InitializeAsync`:
+**2. Set up both apps with one method.** Both apps need the same three settings, so one method will apply them. First, in `InitializeAsync`, change the lines that make `Staff`, from `Staff = new` to `});`, into this one line:
 
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything from `Staff = new` to the end of `InitializeAsync`">
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="in `InitializeAsync`, change the lines from `Staff = new` to `});`">
 
 ```csharp
         Staff = Configure(new WebApplicationFactory<TicketsController>());
+```
+
+</Box>
+
+`Configure` is the method that you add in instruction 4. It takes a factory, and gives it back with the settings.
+
+**3. Make the API the same way, and start it.** Add a line below `Staff = Configure(…)`, and another below `Staff.StartServer();`:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below `Staff = Configure(new WebApplicationFactory<TicketsController>());`">
+
+```csharp
         Api = Configure(new WebApplicationFactory<RegisterRequest>());
-        Staff.StartServer();
+```
+
+</Box>
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Staff.StartServer();` line">
+
+```csharp
         Api.StartServer();
-    }
+```
+
+</Box>
+
+**4. Add the `Configure` method** below `InitializeAsync`, after an empty line:
+
+<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `InitializeAsync` method">
+
+```csharp
 
     private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>
         factory.WithWebHostBuilder(builder =>
@@ -342,9 +417,11 @@ The factory needs a class from the API project, to know which app to start. Any 
 
 </Box>
 
-`Configure<TApp>` is generic, so it works for either app. `where TApp : class` is a rule about which types it accepts.
+- `Configure<TApp>` is generic, so it works for either app. `TApp` is the class that names the app, such as `TicketsController`.
+- `where TApp : class` is a rule about which types it accepts. `WebApplicationFactory` needs a class.
+- The first two settings are the ones that `Staff` had before. `SignInAttemptsPerMinute` raises the rate limit, because the tests sign in far more than 10 times a minute.
 
-**3. Stop the API at the end:**
+**5. Stop the API at the end:**
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `DisposeAsync`">
 
@@ -358,7 +435,7 @@ The factory needs a class from the API project, to know which app to start. Any 
 
 </Box>
 
-**4. Add the `using` line** at the top of the file:
+**6. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
 
@@ -521,16 +598,11 @@ Six of them fail, because the API has no sign-in addresses yet. Three already pa
 
 **Why:** an **endpoint** is one address and the method that answers it. Keeping them in one class per feature keeps `Program.cs` short. Start with the question: **which addresses do most of the tests need?** Nearly every test registers a customer, and the first one asks `/me` who is signed in. Build those two, and let the tests tell you when they work.
 
-**1. Create the class,** with those two addresses:
+**1. Create the class,** with a method that lists its addresses:
 
 <Box copy create="SupportDesk.Api/Accounts/AccountEndpoints.cs">
 
 ```csharp
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http.HttpResults;
-using SupportDesk.Core.Accounts;
-
 namespace SupportDesk.Api.Accounts;
 
 public static class AccountEndpoints
@@ -541,22 +613,6 @@ public static class AccountEndpoints
         auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);
         auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));
     }
-
-    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(
-        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
-    {
-        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);
-        if (user is null)
-        {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["Email"] = ["There is already an account with this email."],
-            });
-        }
-
-        await http.SignInAsync(user.ToPrincipal());
-        return TypedResults.Ok(new CustomerResponse(user.DisplayName));
-    }
 }
 ```
 
@@ -564,13 +620,78 @@ public static class AccountEndpoints
 
 **What this code does, line by line**
 
-- `MapGroup`, from minimal APIs, gives several endpoints the same start to their address.
-- `MapPost("/register", RegisterAsync)` sends a `POST` to that method. The method's parameters are filled in: the request from the JSON, and the service by the app, as in a constructor.
-- `Results<Ok<…>, ValidationProblem>` lists every answer that the method can give.
-- `TypedResults.Ok(…)` answers 200, with the object as JSON.
+- `this IEndpointRouteBuilder app` makes it an extension method, so `Program.cs` can call `app.MapAccountEndpoints()`.
+- `MapGroup`, from minimal APIs, gives several endpoints the same start to their address, here `/api/auth`.
+- `MapPost("/register", RegisterAsync)` sends a `POST` to that method, which you write next.
 - `.AllowAnonymous()` and `.RequireRateLimiting(…)` do for an endpoint what `[AllowAnonymous]` and `[EnableRateLimiting]` do for a controller in step 28.
+- `MapGet("/me", …)` answers with a lambda. `ClaimsPrincipal user` is the signed-in customer, from the cookie. `user.Identity!.Name!` is their name, from the claim that `ToPrincipal` made.
+- `TypedResults.Ok(…)` answers 200, with the object as JSON.
 
-**2. Turn them on.** The endpoints exist, but the API does not use them until you map them. Add this below `app.UseAuthorization();`:
+**2. Start `RegisterAsync`, and ask the service to register.** Add this below `MapAccountEndpoints`, after an empty line:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the `MapAccountEndpoints` method">
+
+```csharp
+
+    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(
+        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
+    {
+        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);
+    }
+```
+
+</Box>
+
+- `Results<Ok<…>, ValidationProblem>` lists every answer that the method can give: 200 with the customer, or 400 with a problem.
+- The method's parameters are filled in for you: the request from the JSON, the service by the app, as in a constructor, and `HttpContext`, the request itself.
+- `var user` is the new user, or null if the email is taken.
+
+**3. Answer when the email is taken.** Add this below the `user` line:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the `var user` line in `RegisterAsync`">
+
+```csharp
+        if (user is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["Email"] = ["There is already an account with this email."],
+            });
+        }
+```
+
+</Box>
+
+`ValidationProblem` answers 400, in the same shape as a broken rule such as a short password. The dictionary names the field, `Email`, and its messages, so the Vue app can show the message beside the right box.
+
+**4. Sign the new customer in, and answer.** Add this below the `if` block, after an empty line:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the `}` that closes the `if` block in `RegisterAsync`">
+
+```csharp
+
+        await http.SignInAsync(user.ToPrincipal());
+        return TypedResults.Ok(new CustomerResponse(user.DisplayName));
+```
+
+</Box>
+
+`SignInAsync` creates the cookie, as in the staff app. The answer holds only the name, as `CustomerResponse`.
+
+**5. Add the `using` lines** that Rider underlines, at the top of the file:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add at the top of the file">
+
+```csharp
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http.HttpResults;
+using SupportDesk.Core.Accounts;
+```
+
+</Box>
+
+**6. Turn them on.** The endpoints exist, but the API does not use them until you map them. Add this below `app.UseAuthorization();`:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add below `app.UseAuthorization();`">
 
@@ -627,7 +748,7 @@ app.Run();
 
 </details>
 
-**3. Run the tests:**
+**7. Run the tests:**
 
 <Box run in="support-desk">
 
@@ -656,7 +777,7 @@ dotnet test
 
 </Box>
 
-**2. Add the two methods** at the end of the class:
+**2. Add `LoginAsync`** at the end of the class:
 
 <Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add to the end of the class, below `RegisterAsync`">
 
@@ -674,6 +795,18 @@ dotnet test
         await http.SignInAsync(user.ToPrincipal());
         return TypedResults.Ok(new CustomerResponse(user.DisplayName));
     }
+```
+
+</Box>
+
+- It follows `RegisterAsync`: ask the service, refuse if needed, then sign in and answer.
+- `user is not { Role: UserRole.Customer }` is true when there is no user, or when the user is not a customer. A member of staff gets the same 401 as a wrong password.
+
+**3. Add `LogoutAsync`** below it, after an empty line:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add to the end of the class, below `LoginAsync`">
+
+```csharp
 
     private static async Task LogoutAsync(HttpContext http)
     {
@@ -684,8 +817,7 @@ dotnet test
 
 </Box>
 
-- `user is not { Role: UserRole.Customer }` is true when there is no user, or when the user is not a customer. A member of staff gets the same 401 as a wrong password.
-- `SignOutAsync` deletes the cookie. `204 No Content` means that it worked, with nothing to send back.
+`SignOutAsync` deletes the cookie. `204 No Content` means that it worked, with nothing to send back.
 
 <details>
 <summary><strong>Compare: the finished <code>AccountEndpoints.cs</code></strong></summary>
@@ -752,7 +884,7 @@ public static class AccountEndpoints
 
 </details>
 
-**3. Run the tests:**
+**4. Run the tests:**
 
 <ItShouldPass />
 

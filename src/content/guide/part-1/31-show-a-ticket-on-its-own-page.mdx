@@ -25,36 +25,63 @@ The database can return a ticket with its comments, through `dbo.Ticket_GetById`
 
 **Why:** the page must show the ticket, and say "not found" for a ticket that does not exist.
 
-**1. Create the test class,** with the first test. It adds a ticket with a description, opens its page, and checks that the description is there:
+**1. Create the test class:**
 
 <Box type create="SupportDesk.Tests/TicketPageTests.cs">
 
 ```csharp
-using System.Net;
-
 namespace SupportDesk.Tests;
 
 public sealed class TicketPageTests(SupportDeskFixture fixture)
 {
+}
+```
+
+</Box>
+
+**2. Start the first test: the page shows the description.** It adds a ticket, and signs in. Put it inside the class:
+
+<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class">
+
+```csharp
     [Fact]
     public async Task A_ticket_page_shows_the_description()
     {
         var id = await fixture.AddTicketAsync("Broken lamp");
         var browser = await TestBrowser.SignedInAsync(fixture);
+    }
+```
+
+</Box>
+
+The fixture gives every ticket the description "Test description", so the test knows what to look for.
+
+**3. Open the ticket's page.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add below the `var browser` line">
+
+```csharp
 
         var html = await browser.ReadAsync($"/Tickets/Details/{id}");
-
-        Assert.Contains("Broken lamp", html);
-        Assert.Contains("Test description", html);
-    }
-}
 ```
 
 </Box>
 
 `/Tickets/Details/{id}` follows the route in `Program.cs`: the controller, the action, and then the ID.
 
-**2. Test a ticket that does not exist:**
+**4. Check that the subject and the description are there.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add below the `var html` line">
+
+```csharp
+
+        Assert.Contains("Broken lamp", html);
+        Assert.Contains("Test description", html);
+```
+
+</Box>
+
+**5. Test a ticket that does not exist.** It signs in, asks for a ticket number that nobody has, and checks the answer:
 
 <Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class, below the first test">
 
@@ -73,9 +100,20 @@ public sealed class TicketPageTests(SupportDeskFixture fixture)
 
 </Box>
 
-This needs the whole response, and not only the HTML, so that it can check the status code.
+- `browser.GetAsync` needs the whole response, and not only the HTML, so that it can check the status code. You add it to `TestBrowser` next.
+- `HttpStatusCode.NotFound` is 404.
 
-**3. Add `GetAsync` to `TestBrowser`,** below `ReadAsync`, so that the test can read the status code:
+**6. Add the `using` line** for `HttpStatusCode`, at the top of the file:
+
+<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add at the top of the file">
+
+```csharp
+using System.Net;
+```
+
+</Box>
+
+**7. Add `GetAsync` to `TestBrowser`,** below `ReadAsync`, so that the test can read the status code:
 
 <Box type open="SupportDesk.Tests/TestBrowser.cs" note="add below `ReadAsync`">
 
@@ -85,7 +123,7 @@ This needs the whole response, and not only the HTML, so that it can check the s
 
 </Box>
 
-**4. Run the tests:**
+**8. Run the tests:**
 
 <ItShouldFail />
 
@@ -135,7 +173,7 @@ public sealed record TicketDetails
 
 **How it works:** the procedure returns two results. Dapper reads them one after the other.
 
-**1. Add `GetAsync`** to the end of the class:
+**1. Start `GetAsync`, and call the procedure.** Add this to the end of the class:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
@@ -146,14 +184,6 @@ public sealed record TicketDetails
         await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
             "dbo.Ticket_GetById", new { TicketId = ticketId },
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
-
-        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();
-        if (ticket is null)
-        {
-            return null;
-        }
-
-        return ticket with { Comments = (await results.ReadAsync<TicketComment>()).AsList() };
     }
 ```
 
@@ -161,10 +191,41 @@ public sealed record TicketDetails
 
 **What this code does, line by line**
 
-- `QueryMultipleAsync`, from Dapper, reads several results from one call, in the order that the procedure returns them.
-- `ReadSingleOrDefaultAsync` means "exactly one, or null".
-- If there is no ticket, it returns null, and does not read the comments.
-- `ticket with { Comments = … }` makes a copy of the ticket, with its comments.
+- `Task<TicketDetails?>` means that it gives back the ticket, or null if there is no ticket with that ID.
+- `QueryMultipleAsync`, from Dapper, runs the procedure, and gets ready to read several results from it, in the order that the procedure returns them.
+- `await using var results` closes the results when the method ends, as the connection is closed.
+
+**2. Read the ticket.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the `QueryMultipleAsync` call in `GetAsync`">
+
+```csharp
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();
+        if (ticket is null)
+        {
+            return null;
+        }
+```
+
+</Box>
+
+- `ReadSingleOrDefaultAsync<TicketDetails>()` reads the first result. It means "exactly one row, or null".
+- If there is no ticket, the method returns null, and does not read the comments.
+
+**3. Read the comments, and return the ticket with them.** Add this below, after an empty line:
+
+<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the `if (ticket is null)` block">
+
+```csharp
+
+        return ticket with { Comments = (await results.ReadAsync<TicketComment>()).AsList() };
+```
+
+</Box>
+
+- `results.ReadAsync<TicketComment>()` reads the second result: one `TicketComment` for each row.
+- `ticket with { Comments = … }` makes a copy of the ticket, with its comments. The record is immutable, so this is how you change one value.
 
 ### 4. Show the page
 
@@ -286,9 +347,9 @@ public sealed record TicketDetails
 
 `white-space: pre-line` shows the line breaks that people type.
 
-**4. Link each reference to its page.** In `_TicketTable.cshtml`, replace the cell with the reference:
+**4. Link each reference to its page.** In `_TicketTable.cshtml`, change the line with the reference:
 
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace the cell with the reference">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the line with the reference">
 
 ```html
                 <td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>

@@ -35,7 +35,7 @@ In this step you create two empty projects: a library for the code that both app
 The `classlib` template has no web parts. If you ever want to add a package for web pages to `Core`, the code belongs in an app instead.
 
 <Pattern name="Shared class library">
-One project holds the code that several apps need, and each app uses it. The library never uses the apps. **Use it when** the plan already names two or more users of the same code. When you are only guessing that something might be shared later, keep it in the app, and move it when a second user appears.
+One project holds the code that several apps need, and each app uses it. Here, `SupportDesk.Core` holds the tickets, the database calls and the rules, and both the staff app and the API use it. The library never uses the apps, so it can never depend on a web page. **Use it when** the plan already names two or more users of the same code. When you are only guessing that something might be shared later, keep it in the app, and move it when a second user appears.
 </Pattern>
 
 **1. Create the project.** In the main folder, run:

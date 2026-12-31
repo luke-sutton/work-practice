@@ -53,13 +53,24 @@ public sealed class HealthTests(SupportDeskFixture fixture)
 
 It fails, because neither app has a `/health` address yet.
 
-**3. Add the check.** Replace the line that adds `SqlConnectionFactory`:
+**3. Keep the factory in a variable.** The check will need it too. Change the line that adds `SqlConnectionFactory` into these two:
 
-<Box type open="SupportDesk.Api/Program.cs" note="replace the line that adds `SqlConnectionFactory`">
+<Box type open="SupportDesk.Api/Program.cs" note="change the line that adds `SqlConnectionFactory`">
 
 ```csharp
 var db = new SqlConnectionFactory(connectionString);
 builder.Services.AddSingleton(db);
+```
+
+</Box>
+
+The app gets the same factory as before. Now the next lines can use it as well.
+
+**4. Add the check** below `builder.Services.AddSingleton(db);`:
+
+<Box type open="SupportDesk.Api/Program.cs" note="add below `builder.Services.AddSingleton(db);`">
+
+```csharp
 builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
 {
     await using var connection = db.Create();
@@ -70,7 +81,13 @@ builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
 
 </Box>
 
-**4. Give it an address,** above `app.MapAccountEndpoints()`:
+**What this code does, line by line**
+
+- `AddHealthChecks`, from ASP.NET Core's health checks, sets them up. `AddAsyncCheck("database", …)` adds one called `database`.
+- The check opens a connection with `OpenAsync`. If the database cannot be reached, this throws, and the answer is "Unhealthy".
+- `HealthCheckResult.Healthy()` is the answer when the connection opens.
+
+**5. Give it an address,** above `app.MapAccountEndpoints()`:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add above `app.MapAccountEndpoints()`">
 
@@ -80,7 +97,9 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 </Box>
 
-**5. Add the `using` line** at the top of the file:
+`MapHealthChecks` answers at `/health` with "Healthy" or "Unhealthy". `AllowAnonymous` lets a monitoring tool in without signing in.
+
+**6. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -201,9 +220,9 @@ and the project files. Do not invent any.
 
 </details>
 
-**1. Add the check.** Replace the line that adds `SqlConnectionFactory`:
+**1. Add the check.** Change the line that adds `SqlConnectionFactory`:
 
-<Box copy open="SupportDesk.Staff/Program.cs" note="replace the line that adds `SqlConnectionFactory`">
+<Box copy open="SupportDesk.Staff/Program.cs" note="change the line that adds `SqlConnectionFactory`">
 
 ```csharp
 var db = new SqlConnectionFactory(connectionString);

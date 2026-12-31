@@ -212,7 +212,7 @@ where CreatedAt >= '2026-12-01' and CreatedAt < '2027-01-01'
 - **Every index makes writes slower.** Add one only for a query that you have measured.
 
 <Principle name="Measure first">
-people are bad at guessing which part of a program is slow. Measure, change one thing, and measure again.
+people are bad at guessing which part of a program is slow. So measure before you change anything, for example with `set statistics io on`, or the query plan. Then change one thing, and measure again. If the numbers did not improve, undo the change. That way you only add indexes, and other fixes, that really help.
 </Principle>
 
 ### 7. Put your data back, and finish the branch

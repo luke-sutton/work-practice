@@ -31,6 +31,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **Change a file the way a developer would.** When a template or an earlier step made the file, say what to delete, and then add or change only the lines needed, each with its own box. Show the whole file afterwards in **Compare: the finished file**. Replace a whole file only when almost nothing of it is kept.
 - **Every `using` or `import` line gets its own instruction and box,** such as "Add the `using` line at the top of the file:". Never put one in a sentence after a box, where it is easy to miss.
 - **The reader is a beginner, so show how a developer gets there.** Build each file in small pieces, in the order that a developer would write them. Start each piece with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a piece with a **Check:** the reader can see, such as a red underline going away. Detail that helps a beginner understand how the code is written is not padding.
+- **Build C# in small pieces.** Create the file with its namespace and an empty class. Then add each method, statement or block in its own box, with a note such as "add below the `var found` line", and explain it below its box. Build tests the same way: the setup, the action, then the checks. End with a folded **Compare: the finished `X.cs`**. A plain record, or a method of one line, can stay as one box.
 - After a box of code, explain each new piece of syntax or idea the first time that it appears in the guide, as `**What this code does, line by line**`, or `**What this code does:**` when there is only one thing. Do not explain the same thing twice: in later steps, explain only what is new.
 - **When a tool first appears, say why it is used,** in a `**Why Dapper:**` line: what it does for this project, why it is a good choice, and what the reader may meet at work instead.
 - **The first time that a method from a library appears, say which library it comes from,** such as "`QuerySingleAsync`, from Dapper, runs…". For ASP.NET Core and Vue, do this for the first method from each part, such as MVC, minimal APIs or Vue Router, and not for every one.
@@ -104,7 +105,8 @@ The first word says what the reader does:
 | `sql` | Run in query console | |
 | `ask` | Ask Claude | `session="new"`, `"second"` or `"same"` |
 
-- Use `create` the first time that a file appears in the guide, and `open` after that. Paths start from the main folder, `support-desk`.
+- Use `create` the first time that a file appears in the guide, and `open` after that.
+- The site hides the file line of a box when the box before it, under the same heading, opens the same file. It also removes empty lines at the start of a code block, and the indent that all its lines share. Paths start from the main folder, `support-desk`.
 - Add `newFolder` if the folder is new, or `fromTemplate` if `dotnet new` or `npm create vue` made the file.
 - `note` says where the code goes, such as "add below the constructor" or "replace everything in the file". It must point to exactly one place in the file as it is at that step. Write "above the `ShowAsync` method", and not "above `ShowAsync`", which could also mean a line that calls it. Quote the whole line if you need to.
 
