@@ -163,6 +163,8 @@ Never change a migration that has already run. Add a new one, numbered after the
 2. Right-click the query and choose **Explain Plan**. A **scan** reads the whole table. A **seek** goes straight to the rows.
 3. Add an index on the columns in the `where`, and measure again.
 
+`option (recompile)` is another performance choice, not a filter or a guarantee of speed: it makes SQL Server compile a fresh plan for a query each time it runs. See [step 19](/part-1/19-filter-tickets-in-the-procedure/#make-a-fresh-plan-each-time) for the trade-off.
+
 [Step 65](/part-1/65-make-a-slow-query-fast/#measure-before-you-change-anything) does this from start to finish.
 
 ### Common mistakes

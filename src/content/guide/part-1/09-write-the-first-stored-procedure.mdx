@@ -95,7 +95,7 @@ end
 - Never use `select *` here, because a new column would then change what every app receives.
 - `t.TicketId desc` settles ties, so the order is always the same.
 
-**2. Put it in the database.** **Saving the file does not change the database.** Run this after every change to a table or procedure file:
+**2. Put it in the database.** **Saving the file does not change the database.** Run this after adding a new migration or saving a procedure-file change. DbUp runs a successful migration only once, so add a new migration for a later table change rather than editing one that has already run. Procedure scripts run every time. [Step 6 explains what the command does](/part-1/06-create-the-program-that-builds-the-tables/#run-it-with-one-command).
 
 <Box run in="support-desk">
 

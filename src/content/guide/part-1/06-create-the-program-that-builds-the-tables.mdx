@@ -226,7 +226,11 @@ make migrate
 
 </Box>
 
-It should say that no new scripts need to be executed. That is right, because you have not written any yet. It proves that everything is connected.
+It should say that no new scripts need to be executed. That is right, because you have not written any yet. It proves that the program connected to the database and checked its SQL files.
+
+When you run `make migrate`, the `Makefile` starts `SupportDesk.Database` with `dotnet run --project SupportDesk.Database`. The program reads the connection string and asks DbUp to check the SQL files packed into it. DbUp records successful `Migrations` scripts, so it skips them on later runs; it runs every `StoredProcedures` script each time, where `create or alter` updates a procedure that already exists.
+
+`make migrate` does not seed or reset the database. It runs the SQL scripts in the program, and a new script can still deliberately change data, so read what a migration does before running it.
 
 <Rider commit="feat: add a program for database changes" />
 

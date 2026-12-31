@@ -88,6 +88,8 @@ make migrate
 
 </Box>
 
+Saving the `.sql` file changes only the file on your computer. `make migrate` runs the database program from [step 6](/part-1/06-create-the-program-that-builds-the-tables/#run-it-with-one-command): it connects to the configured database, checks for new migrations, then runs the stored-procedure scripts. Those procedure scripts run every time, so `create or alter` updates the database's copy of `dbo.Ticket_Search`. The command does not seed or reset your local data.
+
 <Box sql>
 
 ```sql
@@ -208,7 +210,7 @@ With the step 8 sample data, the first finds tickets with “charged” in the s
 
 **What you build:** one query option at the end of the procedure.
 
-**Why:** SQL Server chooses a **plan**, the way it will find the rows. Reusing one plan for very different filter values can sometimes be inefficient; making a fresh plan for every call can help, but also costs time and CPU.
+**Why:** SQL Server chooses a **plan**—its strategy for finding and sorting the rows. This procedure can be called with no filters, or with filters that match only a few tickets. A plan that works well for one call may be less efficient for another.
 
 **1. Add `option (recompile)`** below the `order by` line, and move the semicolon to it:
 
@@ -222,7 +224,7 @@ With the step 8 sample data, the first finds tickets with “charged” in the s
 </Box>
 
 <Principle name="Parameter sniffing">
-`option (recompile)` asks SQL Server to make a new plan for each call. That may help when different filter values need very different plans, but compiling repeatedly has a cost. It is not needed for the filters to be correct; keep it in this exercise so step 22 can build on the same query, and measure before choosing it in a real workload.
+Parameter sniffing is SQL Server using the current parameter values when it compiles a plan, then often reusing that plan for later calls. `option (recompile)` tells it to make a fresh plan for this `select` each time, using the current filter values. This may help when calls need different plans, but compiling each time costs CPU and time. It does not change which rows match, and the filters work without it. We keep it in the later paging example to show where the hint goes; this small sample does not prove it makes the query faster, so measure with representative data before choosing it in real work.
 </Principle>
 
 <details>

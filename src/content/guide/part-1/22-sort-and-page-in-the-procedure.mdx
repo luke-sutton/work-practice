@@ -162,6 +162,8 @@ Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` t
 
 </Box>
 
+`option (recompile)` is the query-plan hint introduced in step 19, now attached to this final paged `select`. It can affect how SQL Server runs the query, but it is not required for the filters, sort or page to return the right rows; see [why step 19 includes it](/part-1/19-filter-tickets-in-the-procedure/#make-a-fresh-plan-each-time).
+
 **What this code does, line by line**
 
 - `count(*) over ()` is a **window function**. It adds the total number of matches to every row, so the page can say "of 120".
