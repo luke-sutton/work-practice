@@ -120,6 +120,7 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#describe-the-c
 - Leave duration estimates out of the site. In longer steps, mark a good place to pause and say where to resume.
 - **"Compare: the finished file"** shows a whole file at the end of a step. If you change a box, change this copy too, in this step and in later ones.
 - **The Practice plan's table** in section 68 has a `<Task>` for every task, and each one ends with a `<TaskDone>` with the same `id`. Add both when you add one.
+- **A new setup file,** such as a config file, needs a row in the project files table in section 74.
 - **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.
 
 ## When you change code in the guide

@@ -1,64 +1,157 @@
 ---
 title: "Where things live"
-description: "Which folder everything goes in, and what the database files do"
+description: "Which folder everything goes in, what each setup file is for, and what the database files do"
 group: "Every day"
 ---
 
 Use this page when you know what you want to add, and not where it goes.
 
-### Where to put things
+### Project map
+
+```text
+SupportDesk.Database/   migrations, stored procedures, and local database scripts
+SupportDesk.Core/       shared C# models, repositories, and services
+SupportDesk.Staff/      the staff MVC app: controllers, models, views, and CSS
+SupportDesk.Api/        HTTP endpoints and API request/response contracts
+customer-app/           the customer Vue app: views, components, API client, and types
+SupportDesk.Tests/      .NET tests; Vue tests live beside the files they test
+```
+
+The staff app renders HTML on the server. The customer app runs in the browser and talks to the API over HTTP. Both use `SupportDesk.Core` to reach the database; the Vue app does not connect to SQL Server directly.
+
+### Follow a request through the project
+
+#### A staff request: list categories
+
+```text
+Browser requests GET /Categories
+  -> SupportDesk.Staff/Controllers/CategoriesController.cs: Index
+  -> SupportDesk.Core/Categories/CategoryRepository.cs: ListAsync
+  -> dbo.Category_List reads dbo.Categories
+
+Rows return through ListAsync and Index
+  -> SupportDesk.Staff/Views/Categories/Index.cshtml renders the HTML
+  -> Browser
+```
+
+#### A customer request: list tickets
+
+```text
+customer-app/src/views/TicketsView.vue
+  -> customer-app/src/api/client.ts sends GET /api/tickets
+  -> SupportDesk.Api/Tickets/TicketEndpoints.cs
+  -> CustomerTicketService and TicketRepository read the tickets
+  -> SQL procedures and dbo.Tickets
+
+Ticket data returns as JSON described by
+SupportDesk.Api/Tickets/TicketContracts.cs and customer-app/src/api/types.ts
+  -> TicketsView.vue updates the list shown by TicketList.vue
+  -> Browser
+```
+
+The arrows show the direction of a request and its response. Follow the first path when changing a staff page; follow the second when changing what a customer sees or sends.
+
+### Where to put a change
 
 | What you are adding | Where | A good example to copy |
 |---|---|---|
 | A change to a table | A new numbered file in `SupportDesk.Database/Migrations` | `0005_add_response_times.sql` |
-| A query or a change to data | `SupportDesk.Database/StoredProcedures`, one file each | `Ticket_ListForCustomer.sql` |
+| A query or a change to data | One file in `SupportDesk.Database/StoredProcedures` | `Ticket_ListForCustomer.sql` |
 | Sample data | `SupportDesk.Database/Local/seed-data.sql` | |
-| A method that calls a procedure | A repository, in `SupportDesk.Core` | `CategoryRepository.cs` |
-| A rule | A service or a class of its own, in `SupportDesk.Core` | `TicketService.cs` |
-| A staff page | `Controllers`, `Models` and `Views` in `SupportDesk.Staff` | `CategoriesController.cs` |
-| How a staff page looks | `wwwroot/css/site.css` | |
-| An API address | An endpoints file in `SupportDesk.Api` | `TicketEndpoints.cs` |
-| A customer page | `src/views`, and a route in `src/router` | `NewTicketView.vue` |
-| A part of a page | `src/components` | `StatusBadge.vue` |
-| Data that many pages share | `src/stores` | `categories.ts` |
-| Logic that several components reuse | `src/composables` | `useLoader.ts` |
+| A method that calls a procedure | A repository in `SupportDesk.Core` | `CategoryRepository.cs` |
+| A rule | A service or a class of its own in `SupportDesk.Core` | `TicketService.cs` |
+| A staff page | `SupportDesk.Staff/Controllers`, `Models`, and `Views` | `CategoriesController.cs` |
+| How a staff page looks | `SupportDesk.Staff/wwwroot/css/site.css` | |
+| An API address | `SupportDesk.Api/Tickets/TicketEndpoints.cs` | `TicketEndpoints.cs` |
+| API request and response types | `SupportDesk.Api/Tickets/TicketContracts.cs` | `TicketContracts.cs` |
+| A customer page and its route | `customer-app/src/views` and `customer-app/src/router` | `NewTicketView.vue` |
+| A part of a customer page | `customer-app/src/components` | `StatusBadge.vue` |
+| Data that many customer pages share | `customer-app/src/stores` | `categories.ts` |
+| Logic that several components reuse | `customer-app/src/composables` | `useLoader.ts` |
+| The customer app's API calls and data types | `customer-app/src/api/client.ts` and `types.ts` | `client.ts` |
 | A .NET test | `SupportDesk.Tests` | `CategoryPageTests.cs` |
-| A Vue test | `__tests__`, beside the file it tests | `TicketList.spec.ts` |
+| A Vue test | `customer-app/src/components/__tests__`, beside the component | `TicketList.spec.ts` |
 
-Not sure whether a class belongs in `SupportDesk.Core` or in an app? Ask whether the API could use it unchanged. If it could, it goes in `Core`.
+Whether a class belongs in `SupportDesk.Core` is a design decision, not a rule you can settle with one question. If the API could use it unchanged, that is a useful clue that it may be shared; also consider what the class does and which app-specific dependencies it needs.
 
-### One feature, layer by layer
+### Choose a workflow that fits
 
-When you are not sure what comes next, follow this list. Skip the lines that do not apply.
+Not every change needs every layer. Start from the requested behavior, find the closest existing example, and change only the pieces that need to change. A database change may involve a migration and procedure; a page-only change may need neither.
 
-1. Create a branch.
-2. Change the tables, and update the sample data.
-3. Write the procedure, run `make migrate`, and try it in a Rider query console.
-4. Write a failing test.
-5. Add the repository method.
-6. Put any rule in a service.
-7. Add the controller action or the endpoint.
-8. Build the page.
-9. Look at it in the browser, run `make check`, and open a pull request.
+For ordinary feature work, a useful path is:
 
-Commit after each piece that works, and not only at the end.
+1. Create a branch and describe what should be different when the work is done.
+2. Write or update a test for the behavior.
+3. Change the relevant database, C# or Vue layers, skipping the ones that do not apply.
+4. Run the focused tests; if the page changed, check it in the browser.
+5. Run `make check` and open a pull request when the work is ready to review.
 
-### Follow a page to its table
+Commit working pieces as you go. For a practice task, use the separate routine in [the practice plan](/part-2/68-practice-plan/#the-same-routine-every-time): start from the `step-67` tag and finish on a branch that is deleted, not merged into `main`. [Start and finish a practice task](/part-2/68-practice-plan/#start-and-finish-a-practice-task) explains that branch routine.
 
-The names match all the way down, so one name leads you to the next. This is the list of categories:
+### Database changes and local data
 
-<Box read>
+`make migrate` uses DbUp to apply numbered files in `SupportDesk.Database/Migrations` once per database. Use those files to create or change tables. Scripts in `SupportDesk.Database/StoredProcedures` are run on each `make migrate`, so procedure definitions are brought up to date each time.
 
-```text
-/Categories                 the address
-CategoriesController.Index  the controller
-CategoryRepository          the C# that calls the procedure
-dbo.Category_List           the procedure
-dbo.Categories              the table
-Views/Categories/Index      the page that shows it
-```
+The app's repositories use Dapper to call procedures and read or save rows while the app is running. Neither Dapper nor the local seed file creates the tables.
 
-</Box>
+| What you want to do | Command | What happens |
+|---|---|---|
+| Apply database changes | `make migrate` | Applies new migrations and runs the stored-procedure scripts; keeps existing data unless a script changes it. |
+| Put the sample data back | `make db-seed` | Replaces the local data with the sample data. |
+| Rebuild the local database | `make db-reset` | Deletes the database, creates it again, applies migrations and procedures, then seeds it. |
+| Delete the local database | `make db-teardown` | Deletes the database and its data. |
+
+**Take care with local data:** `make db-seed` replaces it, and `make db-reset` deletes the database before rebuilding it. Use these commands only when you are ready to lose the current local data. See [reset the data](/reference/73-start-stop-and-reset/#reset-the-data) for the options and their effects.
+
+Other teams may use a different tool to apply table changes:
+
+| What you see | What it is |
+|---|---|
+| Numbered `.sql` files and a small C# project | DbUp |
+| Files with names like `V1__create_orders.sql` | **Flyway**, the same idea without the C# project |
+| A `.sqlproj` file, with one `.sql` file for each table | A **SQL database project**, or SSDT; you describe the desired tables and the tool works out the changes |
+
+### The project files
+
+These are the files that set the project up, rather than the code itself. Each one links to the step that makes it, which says why. **At work** says how likely you are to meet the file in another team's project.
+
+**The whole repository**
+
+| File | What it is for | Edit it when | At work |
+|---|---|---|---|
+| [`.gitignore`](/part-1/01-create-the-repository/) | The files that Git leaves out, such as `bin`, `obj` and `node_modules` | A tool makes files that should not be committed | Every repository |
+| [`docs/SPEC.md`](/part-1/02-write-the-plan/#write-the-specification) | What the app does, and what it does not do | The plan changes | Often kept in Jira, Confluence or GitHub issues instead |
+| [`CLAUDE.md`](/part-1/02-write-the-plan/#write-the-rules-for-claude) | The rules that Claude Code reads at the start of every session | Claude keeps making the same mistake, or a rule changes | Common where a team uses Claude Code |
+| [`compose.yaml`](/part-1/04-start-sql-server/#describe-the-container) | How Docker runs SQL Server: the image, the password, the port and where the data is kept | You need another service, or a newer version of SQL Server | Very common for local databases |
+| [`Makefile`](/part-1/04-start-sql-server/#give-the-commands-short-names) | Short names for long commands, such as `make up` and `make check` | You find yourself typing the same long command | Less common in .NET. Teams often use scripts or the README instead. |
+| [`.github/workflows/ci.yaml`](/part-1/17-run-the-checks-on-github/) | What GitHub runs on every pull request and push to `main` | You add a new kind of check, or a new project | Every team has one, but may use Azure DevOps or another service |
+| [`.claude/settings.json`](/part-1/18-give-claude-firmer-rules/#say-what-claude-may-run) | What Claude Code may run without asking, and what always needs your approval | You want Claude to run a new command, or to ask first | Common where a team uses Claude Code |
+| [`.claude/hooks/protect-merged-migrations.sh`](/part-1/18-give-claude-firmer-rules/#protect-migrations-that-have-already-run) | Stops Claude from editing a migration that is already on `main` | Rarely | Uncommon |
+
+**.NET**
+
+| File | What it is for | Edit it when | At work |
+|---|---|---|---|
+| [`SupportDesk.slnx`](/part-1/06-create-the-program-that-builds-the-tables/) | The list of projects that Rider and `dotnet` work with together | You add a project, with `dotnet sln add` | Every solution. Older ones use `.sln`. |
+| [`*.csproj`](/part-1/10-create-the-projects/) | One project: its .NET version, its packages and the projects that it uses | You add a package or a project reference, usually with a `dotnet` command | Every project |
+| [`global.json`](/part-1/10-create-the-projects/) | Settings for the .NET SDK. Here, which test runner `dotnet test` uses. | You change test runner, or want to fix the SDK version | Common |
+| [`Properties/launchSettings.json`](/part-1/13-create-the-staff-app/#give-it-a-fixed-address) | How `dotnet run` and Rider start an app on your Mac: its address, and whether to open a browser | You change an app's port | Every web project |
+| [`appsettings.json`](/part-1/14-show-tickets-on-a-page/#connect-the-app-to-your-database) | An app's settings, such as logging | A setting applies everywhere | Every web project |
+| [`appsettings.Development.json`](/part-1/14-show-tickets-on-a-page/#connect-the-app-to-your-database) | Settings for your Mac only, such as the local connection string. They replace those in `appsettings.json`. | A setting is only for your Mac | Every web project. Real passwords go in `dotnet user-secrets`. |
+| [`Directory.Build.props`](/part-1/16-check-everything-with-one-command/#make-warnings-stop-the-build) | Settings for every project below it. Here, warnings stop the build. | A setting should apply to every project | Common in solutions with several projects |
+| [`.editorconfig`](/part-1/16-check-everything-with-one-command/#write-the-formatting-rules) | Code layout rules, which Rider and `dotnet format` read | The team agrees a new layout rule, or turns off a warning | Very common |
+
+**The Vue app, in `customer-app`**
+
+| File | What it is for | Edit it when | At work |
+|---|---|---|---|
+| [`package.json`](/part-1/52-create-the-vue-app/) | The packages, and scripts such as `npm run dev`. It does the job of a `.csproj`. | You add a package, usually with `npm install` | Every JavaScript project |
+| [`package-lock.json`](/part-1/52-create-the-vue-app/) | The exact version of every package, so everyone installs the same thing | Never by hand. `npm` keeps it up to date. Commit it. | Every JavaScript project |
+| [`.env.development`](/part-1/53-write-the-api-client/#say-where-the-api-is) | Settings for your Mac, such as the API's address | An address or setting is only for your Mac | Very common |
+| [`vite.config.ts`, `vitest.config.ts`](/part-1/52-create-the-vue-app/) | How Vite serves and builds the app, and how Vitest runs the tests | Rarely | Standard for Vue |
+| [`tsconfig*.json`](/part-1/52-create-the-vue-app/) | How TypeScript checks the app, the tests and the build tools | Rarely | Every TypeScript project |
+| [`eslint.config.ts`, `.oxlintrc.json`](/part-1/52-create-the-vue-app/) | The rules of the two linters, which find likely mistakes | The team turns a rule on or off | ESLint is everywhere. Oxlint is newer. |
+| [`.prettierrc.json`](/part-1/52-create-the-vue-app/) | Prettier's layout rules, such as single quotes and no semicolons | The team agrees a new layout rule | Very common |
 
 ### The database files
 
