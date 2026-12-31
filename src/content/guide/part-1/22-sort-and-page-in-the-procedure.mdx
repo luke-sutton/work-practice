@@ -171,6 +171,22 @@ Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` t
 - `TicketId desc` comes last, and settles ties. Without it, two pages could share a row.
 - `offset (@Page - 1) * @PageSize rows` skips the earlier pages. `fetch next … rows only` takes one page.
 
+### Trace a tiny sorted result
+
+Suppose the filters have already left these five rows in `Matches`. This is a made-up small example; the rows are a set, so their display order here is not guaranteed. The real procedure uses the same priority order, then `TicketId desc` to break ties:
+
+| `TicketId` | `Priority` | `PriorityOrder` |
+|---:|---|---:|
+| 4 | Low | 1 |
+| 8 | High | 3 |
+| 6 | Normal | 2 |
+| 12 | Urgent | 4 |
+| 9 | High | 3 |
+
+With `@SortBy = 'Priority'` and `@SortDescending = 1`, SQL Server orders them as ticket IDs 12, 9, 8, 6, 4. Ticket 9 comes before 8 because both are High and the tie-breaker is `TicketId desc`. `count(*) over ()` adds `TotalCount = 5` to every one of those rows before paging. If `@PageSize = 2`, page 1 gets tickets 12 and 9; page 2 skips those two and gets tickets 8 and 6. The total is still 5 on page 2: sorting and paging change which rows you see, not how many matched.
+
+If you ask for page 4 at that page size, there are no rows to return, so there is no `TotalCount` value to read from them. [Step 23](/part-1/23-return-one-page-of-results/#read-the-page-and-the-total) handles this: if a later page is empty, the repository asks for page 1 to learn the count, then returns the last page. If even page 1 is empty, there really were no matches. Those extra reads happen only for an empty later page; data can change between them, so they are not a single point-in-time snapshot.
+
 You may see procedures that build the `order by` from text, which is called **dynamic SQL**. It risks SQL injection, so prefer `case`.
 
 <details>

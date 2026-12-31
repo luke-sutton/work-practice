@@ -127,6 +127,20 @@ create table dbo.Tickets
 - `nvarchar(max)` has no fixed limit, for long descriptions.
 - `Status` and `Priority` have defaults, and checks that refuse anything else.
 
+For example, imagine these rows (the IDs are illustrative):
+
+| `Users.UserId` | `DisplayName` | `Role` |
+|---:|---|---|
+| 17 | Maya Chen | Customer |
+| 23 | Ravi Patel | Agent |
+
+| `Tickets.TicketId` | `CustomerId` | `AssignedToId` |
+|---:|---:|---:|
+| 101 | 17 | 23 |
+| 102 | 17 | `NULL` |
+
+Ticket 101 belongs to Maya and is assigned to Ravi: both IDs point to rows in `Users`. Ticket 102 belongs to Maya but is not assigned yet. If you tried to save `CustomerId = 99` when there were no user 99, the foreign key would reject the ticket instead of leaving it linked to somebody who does not exist. Your identity IDs will be different; it is the matching values that matter.
+
 <Principle name="Referential integrity">
 a **foreign key** means that a ticket cannot point to a customer who does not exist.
 </Principle>

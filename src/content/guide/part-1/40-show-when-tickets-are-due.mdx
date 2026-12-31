@@ -47,6 +47,65 @@ public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
 
 </Box>
 
+**Check the expected order before adding the SQL sort.** The fixture normally sets a due time two days after creation. For this test, we will adjust the due times so they do not have the same order as creation:
+
+| Subject | Created | Due |
+|---|---|---|
+| Created first | 13 January, 09:00 | 20 January, 09:00 |
+| Created middle | 14 January, 09:00 | 17 January, 09:00 |
+| Created last | 15 January, 09:00 | 16 January, 09:00 |
+
+**Add this test** to `TicketPagingTests`. It checks both the earliest-first and latest-first order; the SQL sort is not in place yet, so the first run should fail.
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add with the other using directives">
+
+```csharp
+using Dapper;
+using Microsoft.Data.SqlClient;
+```
+
+</Box>
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
+
+```csharp
+
+    [Fact]
+    public async Task Due_time_sorts_in_both_directions()
+    {
+        var category = await fixture.AddCategoryAsync();
+        var rows = new[]
+        {
+            (Subject: "Created middle", CreatedAt: new DateTime(2027, 1, 14, 9, 0, 0), DueAt: new DateTime(2027, 1, 17, 9, 0, 0)),
+            (Subject: "Created last", CreatedAt: new DateTime(2027, 1, 15, 9, 0, 0), DueAt: new DateTime(2027, 1, 16, 9, 0, 0)),
+            (Subject: "Created first", CreatedAt: new DateTime(2027, 1, 13, 9, 0, 0), DueAt: new DateTime(2027, 1, 20, 9, 0, 0)),
+        };
+
+        await using var connection = new SqlConnection(fixture.ConnectionString);
+        foreach (var row in rows)
+        {
+            var ticketId = await fixture.AddTicketAsync(row.Subject, categoryId: category, createdAt: row.CreatedAt);
+            await connection.ExecuteAsync(
+                "update dbo.Tickets set DueAt = @DueAt where TicketId = @TicketId",
+                new { row.DueAt, TicketId = ticketId });
+        }
+
+        var earliestFirst = await _tickets.SearchAsync(
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = false }, default);
+        var latestFirst = await _tickets.SearchAsync(
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = true }, default);
+
+        Assert.Equal(["Created last", "Created middle", "Created first"], earliestFirst.Items.Select(t => t.Subject));
+        Assert.Equal(["Created first", "Created middle", "Created last"], latestFirst.Items.Select(t => t.Subject));
+    }
+```
+
+</Box>
+
+<ItShouldFail />
+
+The test changes each stored deadline after creating the tickets so the dates are known and cannot accidentally match the insertion order. It can compile now that `DueAt` is a `TicketSort` choice, but the procedure still falls through to its existing tie-breaker. SQL is what makes both expected orders pass.
+
 **2. Sort by it** in `Ticket_Search`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
@@ -314,7 +373,7 @@ dotnet run
 
 <SampleAccounts staff />
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Sort by "Due". Old tickets without an owner should be marked as overdue.
+**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Click **Due** once: the earliest deadline (including overdue tickets) should come first. Click it again: the latest deadline should come first. The test above shows the expected order for three known deadlines. Old tickets without an owner should be marked as overdue.
 
 <FinishTheBranch step={40} branch="feat/response-times" message="feat: add response times" description="Closes #4" />
 

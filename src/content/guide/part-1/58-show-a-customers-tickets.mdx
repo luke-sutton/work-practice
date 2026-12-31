@@ -53,6 +53,25 @@ export interface NewTicket {
 
 `'New' | 'InProgress'` is a **union type**, which works like an enum.
 
+### Follow one ticket across the API boundary
+
+The TypeScript type is not created by the browser. In step 51, the API's `TicketListItem.From` maps a C# `TicketSummary` into the fields the customer is allowed to receive. ASP.NET serializes those properties as camel-case JSON, including the status as a string and the UTC time with `Z`:
+
+```json
+{
+  "id": 7,
+  "reference": "SD-000007",
+  "subject": "Broken chair",
+  "status": "InProgress",
+  "category": "Technical",
+  "createdAt": "2027-07-15T19:30:00Z"
+}
+```
+
+The customer app calls `api.get<TicketListItem[]>('/api/tickets')`; `TicketsView.vue` stores the result, then passes it to `TicketList.vue` to render. The property names and values in `types.ts` describe that expected JSON shape.
+
+The generic `TicketListItem[]` helps TypeScript check how your code uses the response, but `api.get` does not validate data at runtime—it returns `response.json()` and trusts the type you supplied. If the API accidentally omits `subject` or sends an unknown `status`, TypeScript will not catch that network mismatch; a runtime schema validator would be needed for that.
+
 ### Write the tests for the list
 
 **What you build:** a test file for a component called `TicketList`.

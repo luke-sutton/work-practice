@@ -4,15 +4,48 @@ description: "What is left to do before other people use it"
 group: "Doing it well"
 ---
 
-The project is finished for use on your own Mac. Close these gaps before other people use it:
+The project is finished for use on your own Mac. Before other people use it, rehearse a release in a staging environment that is as close to production as practical. Treat each gate below as a check, not just a task to mark done.
 
-- **Sign out other sessions when a password changes.** Keep a `SessionVersion` number on the user, copy it into the cookie, and increase it with each new password. A cookie with an old number is refused.
-- **Confirm email addresses**, so that registration does not reveal who has an account.
-- **Send real email**, with a second `IEmailSender`, from a queue. Then the time that a request takes does not reveal who has an account. Keep the key of the email service out of Git.
-- **Use HTTPS everywhere**, with cookies that are only ever sent over it.
-- **Give the apps a database user of their own** that may only run procedures. This is a great benefit of using them. The app then cannot read a table directly, even if it is attacked.
-- **Remove `TrustServerCertificate`**, and use a proper certificate.
-- **Share the data protection keys.** ASP.NET Core encrypts cookies with keys that it creates. If several servers run the app, or its disk is wiped at each release, everybody is signed out unless the keys are kept in a shared place.
-- **Read the visitor's real address.** Behind most hosting services, all your visitors seem to come from one address and would share one limit on sign-in attempts. The setting is called *forwarded headers*.
-- **Make backups**, and practise restoring one.
-- **Run migrations as a step of their own** when you release, before the new app starts.
+### 1. Prepare secure connections
+
+- Configure **HTTPS everywhere** and cookies that are only sent over HTTPS.
+- Remove `TrustServerCertificate` and connect to SQL Server using a properly trusted certificate.
+- Keep the email-service key and other production secrets outside Git.
+
+**Pass when:** the staging site uses HTTPS, its certificate is valid, and the sign-in cookie is not sent over HTTP.
+
+### 2. Check account and email behavior
+
+- **Confirm email addresses**, so registration does not reveal who has an account.
+- **Send real email** using a production `IEmailSender` implementation and a queue. Queueing helps avoid response times that reveal whether an account exists.
+- Keep a `SessionVersion` on the user and in the cookie; increase it when a password changes and refuse cookies with an old version.
+
+**Pass when:** you can test confirmation and reset messages without exposing the email-service key, and a password change makes an already-issued session unusable.
+
+### 3. Restrict application database access
+
+Give the running apps their own database identity, allowed to execute the stored procedures they need but not to read or change tables directly. Use a separate, more privileged identity for migrations; do not give that identity to the running app.
+
+**Pass when:** using the app's actual database identity, a direct table query is denied while an allowed procedure call succeeds. This verifies the permission boundary instead of relying on the code to avoid direct table access.
+
+### 4. Prove you can recover and release the database
+
+- Make a backup and **restore it into an isolated database**. Check that the restored data is usable; a successful backup command alone does not prove a restore will work.
+- Run migrations as a separate release step against staging, **before** starting the new app. Check the migration result and then exercise the app against the changed database.
+
+**Pass when:** you have a verified restore and a rehearsal showing that the release migration completes before the new app starts.
+
+**Stop the release** if the restore cannot be verified or a migration fails. Do not start the new app against a partly upgraded database. Rolling the app back may not roll back a database migration, so only do so when the previous app version is compatible with the new schema; otherwise follow a rehearsed forward-fix or restore procedure.
+
+### 5. Check hosting-specific behavior
+
+- If several servers run the app, or releases replace its disk, **share ASP.NET Core data-protection keys** in a protected, persistent location. Otherwise cookies may stop working when a request reaches another server or after a release.
+- If the app is behind a hosting proxy, configure **forwarded headers** only for trusted proxies. Otherwise all visitors may appear to have the proxy's address and share one sign-in-attempt limit.
+
+**Pass when:** a sign-in works across the servers you run, and a staging request uses the expected visitor address for rate limiting.
+
+### 6. Make a go/no-go check
+
+After deploying to staging, check HTTPS, sign-in, a customer API request, staff pages, email delivery, database procedure access and the app's health check. Write down who can stop the release and how to return to a known-good state.
+
+**Do not send real users to the release** if a health check fails, a critical journey is broken, or you cannot explain how to recover. Fix the issue and repeat the rehearsal before going live.

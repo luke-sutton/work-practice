@@ -60,14 +60,16 @@ The last part matters, because an AI agent often adds things that you did not as
 
 **3. Choose where the shared code lives.** A developer compares a few ways:
 
-| Choice | What goes wrong |
-|---|---|
-| Each app has its own copy of the code | The copies drift apart. Change the due-time rule in one, and customers see a different time from staff. |
-| One app holds the staff pages and the API | It works for a small app, but two kinds of sign-in and two kinds of page get tangled together. A change for customers can break staff pages. |
-| The staff app calls the API, as the customer app does | The staff app gets slower and harder to write, for no gain. It runs on the server, beside the database. |
-| **A class library that both apps use** | Nothing, for this project. There is one copy of each rule, and each app stays small. |
+| Choice | Benefit | Cost or trade-off |
+|---|---|---|
+| Each app has its own copy of the code | Each app can evolve and deploy without depending on the other's shared library. | Rules and database code are duplicated; the copies can drift, such as giving customers and staff different due times. |
+| One app hosts the staff pages and the API | One host can mean fewer deployable pieces for a small system. | MVC pages and a customer-facing API share a host and release; keep their routes, authentication and authorization boundaries clear. |
+| The staff app calls the API, as the customer app does | Both apps use one API boundary, and database access stays behind it. | The staff app adds an HTTP hop, API authentication and another contract to maintain; it may be worthwhile when that boundary is important. |
+| **A class library that both apps use** | There is one copy of the .NET rules and database calls, with no network hop between the staff app and those rules. | Both apps are coupled to the same .NET implementation and library version, so they need coordinated builds and releases. |
 
 A **class library** is a project of code for other projects to use. It cannot run on its own. Here it is called `SupportDesk.Core`.
+
+For this project, the staff app and API are both .NET apps that need the same rules and stored-procedure calls, so `SupportDesk.Core` is a practical choice. It is not the only valid architecture: a team might choose the API boundary for independent deployment or use separate code when the apps need to evolve differently.
 
 **4. Write the decision down.** Add this to the end of the file:
 
@@ -133,5 +135,5 @@ The purple boxes mark good places to commit.
 ### Remember
 
 - Write down what you will **not** build, too.
-- Decide where shared code lives before you write it. Code that two apps need goes in a library that both use.
+- Decide where shared code lives before you write it. Sharing avoids drift, but it also couples the apps; choose based on how they need to be built and deployed.
 - Commit small pieces, and always before Claude changes something.

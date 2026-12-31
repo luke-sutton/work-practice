@@ -318,12 +318,39 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 </Box>
 
-**5. Sign in first in the last test of `TicketPagingTests`:**
+**5. Sign in in the page-two link test:**
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="in the last test, replace the line with `GetStringAsync`">
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="replace `Following_the_next_link_keeps_all_filters` with this version">
 
 ```csharp
-        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync($"/Tickets?categoryId={category}&sortBy=Subject");
+    [Fact]
+    public async Task Following_the_next_link_keeps_all_filters()
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)
+        {
+            await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);
+        }
+
+        var browser = await TestBrowser.SignedInAsync(fixture);
+        var html = await browser.ReadAsync(
+            $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");
+        var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");
+
+        Assert.True(next.Success, html);
+        var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);
+        Assert.Contains("Search=Printer", pageTwoUrl);
+        Assert.Contains("Status=New", pageTwoUrl);
+        Assert.Contains("Priority=Normal", pageTwoUrl);
+        Assert.Contains($"CategoryId={category}", pageTwoUrl);
+        Assert.Contains("SortBy=Subject", pageTwoUrl);
+        Assert.Contains("Descending=True", pageTwoUrl);
+        Assert.Contains("Page=2", pageTwoUrl);
+
+        var pageTwo = await browser.ReadAsync(pageTwoUrl);
+        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);
+        Assert.Contains("Printer 00", pageTwo);
+    }
 ```
 
 </Box>

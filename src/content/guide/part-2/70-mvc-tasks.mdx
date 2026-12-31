@@ -210,6 +210,9 @@ Did you forget `RouteFor`? Most people do, because the filter seems to work unti
 <Box type create="SupportDesk.Tests/ProfileTests.cs">
 
 ```csharp
+using Dapper;
+using Microsoft.Data.SqlClient;
+
 namespace SupportDesk.Tests;
 
 public sealed class ProfileTests(SupportDeskFixture fixture)
@@ -233,10 +236,36 @@ public sealed class ProfileTests(SupportDeskFixture fixture)
 
         Assert.Contains("Enter your name.", await response.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public async Task Staff_cannot_change_another_persons_name()
+    {
+        var owner = await TestBrowser.SignedInAsync(fixture);
+        var attacker = await TestBrowser.SignedInAsync(fixture);
+        const string query = "select DisplayName from dbo.Users where UserId = @UserId";
+        string originalOwnerName;
+
+        await using (var connection = new SqlConnection(fixture.ConnectionString))
+        {
+            originalOwnerName = await connection.QuerySingleAsync<string>(query, new { owner.UserId });
+        }
+
+        await attacker.SubmitAsync("/Profile", "/Profile",
+            ("DisplayName", "Attacker name"), ("UserId", owner.UserId.ToString()));
+
+        await using var verify = new SqlConnection(fixture.ConnectionString);
+        var ownerName = await verify.QuerySingleAsync<string>(query, new { owner.UserId });
+        var attackerName = await verify.QuerySingleAsync<string>(query, new { attacker.UserId });
+
+        Assert.Equal(originalOwnerName, ownerName);
+        Assert.Equal("Attacker name", attackerName);
+    }
 }
 ```
 
 </Box>
+
+The last test signs in as two different people and deliberately adds the owner's `UserId` to the attacker's form post. The test reads both saved names from the database: only the signed-in attacker should change. A browser form is not a security boundary—someone can send a hand-crafted request with extra fields.
 
 <ItShouldFail />
 
@@ -347,7 +376,7 @@ public class ProfileController(UserRepository users) : Controller
 
 </Box>
 
-The ID comes from the cookie, and the form has no field for it. That is what stops anybody from changing somebody else.
+The controller takes the ID from the signed-in user's cookie with `User.GetUserId()`; it does not trust an ID supplied by the request. `ProfileForm` has no `UserId` property, and the two-user test proves that even a hand-crafted extra field cannot select somebody else's row.
 
 **How it works:** the header shows the name from the cookie, and the cookie was made when the person signed in. After saving, `SignInAsync` replaces it with a new one. Without that line, the database would be right and the page would go on showing the old name until the next sign-in.
 

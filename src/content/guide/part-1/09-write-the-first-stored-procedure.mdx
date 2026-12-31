@@ -50,6 +50,25 @@ order by t.CreatedAt desc;
 - `join` keeps only the rows that have a match.
 - `left join` keeps a ticket even when it has no owner. With a plain `join`, those tickets would silently disappear.
 
+Here are two illustrative `Users` rows and two tickets. Their customer exists in `Users`, but only the first ticket has an assigned agent:
+
+| `UserId` | `DisplayName` | `Role` |
+|---:|---|---|
+| 17 | Maya Chen | Customer |
+| 23 | Ravi Patel | Agent |
+
+| `Reference` | `Subject` | `CustomerId` | `AssignedToId` |
+|---|---|---:|---:|
+| SD-000101 | Login help | 17 | 23 |
+| SD-000102 | Invoice question | 17 | `NULL` |
+
+| `Reference` | `Subject` | `Customer` | `AssignedTo` |
+|---|---|---|---|
+| SD-000101 | Login help | Maya Chen | Ravi Patel |
+| SD-000102 | Invoice question | Maya Chen | `NULL` |
+
+With the `left join`, both rows appear. If you change only the join for `a` to a plain `join`, SD-000102 has no matching user for `AssignedToId`, so that whole ticket row disappears. The customer uses a plain `join` because every ticket must have a customer; the agent is optional. These example rows are for understanding the join—the query-console check below uses the project's sample data.
+
 **3. See the most common mistake in SQL.** Change `left join` to `join`, and run it again. Both queries return ten rows. Note the references of the two rows with `NULL` in `AssignedTo` in the first result. The second query replaces those tickets with older ones. Change it back.
 
 ### Turn it into a procedure

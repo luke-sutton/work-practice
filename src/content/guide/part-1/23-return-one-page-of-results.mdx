@@ -9,7 +9,7 @@ You are still on the branch `feat/sort-and-page`.
 
 ### Write the tests
 
-**What you build:** a test class called `TicketPagingTests`, with three tests.
+**What you build:** a test class called `TicketPagingTests`, with five tests and a theory.
 
 **Why:** paging goes wrong at the edges: the last page, a page that is exactly full, and rows with the same time.
 
@@ -109,6 +109,46 @@ Each ticket's subject is its priority, so the test can compare the order as text
 
 - `[Theory]`, from xUnit, runs a test once for each `[InlineData]` line, with those values. Mistakes hide at the edges, such as 25 and 26.
 - This test needs no database, so it is an ordinary method, and not `async`.
+
+**5. Check what happens when the requested page is empty:**
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the page-count test">
+
+```csharp
+
+    [Fact]
+    public async Task A_page_past_the_end_shows_the_last_page()
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)
+        {
+            await fixture.AddTicketAsync($"Row {i}", categoryId: category);
+        }
+
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);
+
+        Assert.Equal(26, result.TotalCount);
+        Assert.Equal(2, result.PageCount);
+        Assert.Equal(2, result.Page);
+        Assert.Single(result.Items);
+    }
+
+    [Fact]
+    public async Task No_matches_on_a_later_page_still_returns_no_matches()
+    {
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);
+
+        Assert.Equal(0, result.TotalCount);
+        Assert.Equal(1, result.Page);
+        Assert.Empty(result.Items);
+    }
+```
+
+</Box>
+
+The first test has 26 matching tickets and a page size of 25, so page 9 should resolve to page 2 with one ticket. The second has no matching tickets at all; it should stay empty rather than pretending there is a last page of results.
+
+This fallback makes extra reads only for an empty later page. If tickets change between checking page 1 and fetching the last page, the result can change too; this example does not try to provide one point-in-time snapshot.
 
 <ItShouldFail />
 
@@ -267,6 +307,12 @@ Somebody can type `?page=0` into the address. This stops it reaching SQL.
             splitOn: "TotalCount");
 
         var list = rows.AsList();
+        if (list.Count == 0 && page > 1)
+        {
+            var first = await SearchAsync(filter with { Page = 1 }, ct);
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);
+        }
+
         return new PagedResult<TicketSummary>(
             [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
 ```
@@ -280,7 +326,7 @@ Somebody can type `?page=0` into the address. This stops it reaching SQL.
 - `splitOn: "TotalCount"`, from Dapper, says where the second thing starts.
 - `(TicketSummary Ticket, int TotalCount)` is a **tuple**, a quick way to keep two values together.
 - `SortBy` is an enum, so nobody can sort by a column that you did not choose.
-- An empty page has no rows to read the total from, so the total is 0.
+- The procedure puts the total on each returned row. An empty later page has no row to carry that total, so the next check asks for page 1 and uses its count to return the last page; a genuinely empty search stays on page 1.
 
 <details>
 <summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
@@ -320,6 +366,12 @@ public sealed class TicketRepository(SqlConnectionFactory db)
             splitOn: "TotalCount");
 
         var list = rows.AsList();
+        if (list.Count == 0 && page > 1)
+        {
+            var first = await SearchAsync(filter with { Page = 1 }, ct);
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);
+        }
+
         return new PagedResult<TicketSummary>(
             [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
     }

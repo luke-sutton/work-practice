@@ -45,6 +45,14 @@ group by c.Name;
 
 `left join` keeps the empty category. `count(t.TicketId)` counts only real tickets, while `count(*)` would say 1.
 
+For example, if `Feature request` has no tickets, the join still produces a placeholder row:
+
+| Category | `t.TicketId` from the join |
+|---|---:|
+| Feature request | `NULL` |
+
+That row is why `count(*)` returns 1 for the empty category: it counts the placeholder too. `count(t.TicketId)` returns 0 because the ticket ID is null. For a category with two real tickets, both counts return 2.
+
 ### Write the report by category
 
 **What you build:** a procedure called `dbo.Report_TicketsByCategory`.
@@ -131,6 +139,16 @@ end
 - `datefromparts(year, month, 1)` turns every date into the first of its month, so they group together.
 - `sum(…) over (order by …)` is a **window function**. It adds up this row and all the earlier ones.
 - `lag` looks at the row before.
+
+Here is what those columns mean when the period contains tickets in January, February and April, but none in March:
+
+| Month | `Created` | `RunningTotal` | `ChangeFromLastMonth` |
+|---|---:|---:|---:|
+| January | 2 | 2 | `NULL` |
+| February | 3 | 5 | 1 |
+| April | 1 | 6 | -2 |
+
+The query groups only months that have tickets, so March has no row. `lag` compares April with the previous **returned row**, February: 1 minus 3 is -2. It does not treat the missing March as zero. If the report needs every calendar month and a true month-to-month comparison, first create a row for each month, filling missing months with zero, then calculate the running total and `lag`.
 
 **2. Put them in the database, and try them:**
 

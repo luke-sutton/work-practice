@@ -240,6 +240,12 @@ public sealed class TicketRepository(SqlConnectionFactory db)
             splitOn: "TotalCount");
 
         var list = rows.AsList();
+        if (list.Count == 0 && page > 1)
+        {
+            var first = await SearchAsync(filter with { Page = 1 }, ct);
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);
+        }
+
         return new PagedResult<TicketSummary>(
             [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
     }

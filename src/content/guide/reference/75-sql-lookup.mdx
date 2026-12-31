@@ -159,9 +159,10 @@ Never change a migration that has already run. Add a new one, numbered after the
 
 ### Find out why a query is slow
 
-1. Run `set statistics io on;` above the query. The **Messages** tab shows the **logical reads**: how many pages SQL Server read. Fewer is faster.
-2. Right-click the query and choose **Explain Plan**. A **scan** reads the whole table. A **seek** goes straight to the rows.
-3. Add an index on the columns in the `where`, and measure again.
+1. Run `set statistics io on;` above the query. The **Messages** tab shows the **logical reads**: how many pages SQL Server read.
+2. Compare logical reads and elapsed time with representative data and the same inputs. Fewer logical reads can mean less page-reading work, but it does not guarantee a faster response: compilation, other work and the test conditions matter too.
+3. Right-click the query and choose **Explain Plan**. A **scan** reads many or all rows; a **seek** uses an index to find rows. Neither is automatically bad or good: scanning a small table or a large share of its rows can be efficient, while a seek followed by many lookups can still do a lot of work.
+4. If measurements show a problem, consider an index that supports the query's filters, joins or sort, then measure again with the same workload. Indexes use storage and make inserts, updates and deletes do extra work, so don't add one for every filter without checking the trade-off.
 
 `option (recompile)` is another performance choice, not a filter or a guarantee of speed: it makes SQL Server compile a fresh plan for a query each time it runs. See [step 19](/part-1/19-filter-tickets-in-the-procedure/#make-a-fresh-plan-each-time) for the trade-off.
 

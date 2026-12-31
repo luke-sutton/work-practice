@@ -250,6 +250,15 @@ import type { TicketListItem, TicketStatus } from '@/api/types'
 
 <ItShouldPass vue />
 
+### Check it in a browser
+
+The component tests use an in-memory router; they prove that the view reads and writes query state, but not that browser navigation and reload behave as a customer expects. With the API and customer app running and signed in:
+
+1. Choose **Waiting**. The address should become `/?status=Waiting`, and only Waiting tickets should be listed.
+2. Open one of those tickets. Press the browser's **Back** button. You should return to `/?status=Waiting`, with **Waiting** still selected and the list still filtered.
+3. Reload that filtered list. The address and selected filter should remain, and the same status filter should apply after the tickets load again.
+4. Copy `/?status=Waiting` into another tab on the same app while signed in. It should open the same filtered list; the address carries the filter, while your sign-in cookie identifies you.
+
 <TaskDone id="vue-2" />
 
 ### Vue 3. Show a message anywhere in the app

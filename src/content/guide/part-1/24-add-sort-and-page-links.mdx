@@ -10,36 +10,49 @@ You are still on the branch `feat/sort-and-page`.
 
 ### Write the test
 
-**What you build:** a fourth test in `TicketPagingTests`, which asks for the page.
+**What you build:** a test in `TicketPagingTests` that follows the actual page-two link.
 
 **Why:** a common bug is moving to page 2 and losing the filters. This test catches it.
 
 **1. Add the test** to the end of the class:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the third test">
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
 
 ```csharp
 
     [Fact]
-    public async Task Moving_to_another_page_keeps_the_filters()
+    public async Task Following_the_next_link_keeps_all_filters()
     {
         var category = await fixture.AddCategoryAsync();
         for (var i = 0; i < 26; i++)
         {
-            await fixture.AddTicketAsync($"Row {i}", categoryId: category);
+            await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);
         }
 
-        var html = await fixture.Staff.CreateClient().GetStringAsync($"/Tickets?categoryId={category}&sortBy=Subject");
+        var browser = fixture.Staff.CreateClient();
+        var html = await browser.GetStringAsync(
+            $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");
+        var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");
 
-        Assert.Contains($"CategoryId={category}", html);
-        Assert.Contains("Page=2", html);
-        Assert.Contains("SortBy=Subject", html);
+        Assert.True(next.Success, html);
+        var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);
+        Assert.Contains("Search=Printer", pageTwoUrl);
+        Assert.Contains("Status=New", pageTwoUrl);
+        Assert.Contains("Priority=Normal", pageTwoUrl);
+        Assert.Contains($"CategoryId={category}", pageTwoUrl);
+        Assert.Contains("SortBy=Subject", pageTwoUrl);
+        Assert.Contains("Descending=True", pageTwoUrl);
+        Assert.Contains("Page=2", pageTwoUrl);
+
+        var pageTwo = await browser.GetStringAsync(pageTwoUrl);
+        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);
+        Assert.Contains("Printer 00", pageTwo);
     }
 ```
 
 </Box>
 
-The link to page 2 must still hold the category and the sort.
+Add `using System.Net;` and `using System.Text.RegularExpressions;` at the top of the test file. The test extracts the **Next** link from the rendered page, checks that this same link carries every filter and sort choice, and follows it. Because the sort is descending, page 2 contains the remaining lowest subject, `Printer 00`.
 
 <ItShouldFail />
 
