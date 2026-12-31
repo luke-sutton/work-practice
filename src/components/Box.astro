@@ -26,6 +26,7 @@ const name = path?.split('/').at(-1), folder = path?.split('/').slice(0, -1).joi
 const verb = kind === 'claude' ? (create ? 'Claude creates' : 'Claude changes') : create ? 'Create' : open ? 'Open' : ''
 
 const code = await Astro.slots.render('default')
+const hasNotes = code.includes('data-note=')
 const canCopy = kind !== 'delete' && !(kind === 'read' && code.includes('language-text'))
 const words = [
   runIn && `in \`${runIn}\`${note ? `, ${note}` : ''}`,
@@ -37,7 +38,7 @@ const words = [
 <figure class="code">
   {path && !sameFile && <p class="file"><strong>{verb} <code>{name}</code></strong> {folder ? <Fragment>in the folder <code>{folder}</code></Fragment> : <Fragment>in <code>support-desk</code>, the main folder</Fragment>}{newFolder && '. This folder is new'}{fromTemplate && '. The template created it'}</p>}
   <figcaption>
-    <span><span class={`tag ${kind === 'sql' ? 'run' : kind}`}>{labels[kind]}</span>{session && <Fragment>{' '}<span class="tag session">{session[0].toUpperCase() + session.slice(1)} session</span></Fragment>}{words && <Fragment set:html={` ${inline(words)}`} />}</span>
+    <span><span class={`tag ${kind === 'sql' ? 'run' : kind}`}>{labels[kind]}</span>{session && <Fragment>{' '}<span class="tag session">{session[0].toUpperCase() + session.slice(1)} session</span></Fragment>}{words && <Fragment set:html={` ${inline(words)}`} />}{hasNotes && <Fragment>{words ? ' · ' : ' '}<span class="hint">Hover over a line, or tap it, to see what it does</span></Fragment>}</span>
     {canCopy && <button class="cp" type="button">Copy</button>}
   </figcaption>
   <Fragment set:html={code} />

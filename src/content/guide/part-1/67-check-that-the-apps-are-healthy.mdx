@@ -1,8 +1,7 @@
 ---
 title: "Check that the apps are healthy"
 stage: 8
-goal: "Each app can say whether it is healthy. You add a `/health` address to the staff app and the API, in each `Program.cs`, which says whether the app can reach the database."
-why: "a monitoring tool needs one address to call, to find out whether the app works."
+goal: "Add a health check to the MVC staff app and the minimal API, so that each can say whether it can reach SQL Server."
 apps: ["api", "customer"]
 ---
 
@@ -27,19 +26,19 @@ The apps write logs. But nobody reads logs all day. A monitoring tool needs one 
 
 **1. Write the test:**
 
-<Box type create="SupportDesk.Tests/HealthTests.cs">
+<Box copy create="SupportDesk.Tests/HealthTests.cs">
 
 ```csharp
-namespace SupportDesk.Tests;
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
 
-public sealed class HealthTests(SupportDeskFixture fixture)
-{
-    [Fact]
-    public async Task Both_apps_say_that_they_are_healthy_without_signing_in()
+public sealed class HealthTests(SupportDeskFixture fixture)  //? The tests for the health checks.
+{  //? Opens a block. The matching } closes it.
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task Both_apps_say_that_they_are_healthy_without_signing_in()  //? A monitoring tool has no account, so /health must work without one.
     {
-        Assert.Equal("Healthy", await fixture.Staff.CreateClient().GetStringAsync("/health"));
-        Assert.Equal("Healthy", await fixture.Api.CreateClient().GetStringAsync("/health"));
-    }
+        Assert.Equal("Healthy", await fixture.Staff.CreateClient().GetStringAsync("/health"));  //? The staff app answers Healthy, with no sign-in.
+        Assert.Equal("Healthy", await fixture.Api.CreateClient().GetStringAsync("/health"));  //? The API answers Healthy.
+    }  //? Closes the block opened by the matching {.
 }
 ```
 
@@ -55,11 +54,11 @@ It fails, because neither app has a `/health` address yet.
 
 **3. Keep the factory in a variable.** The check will need it too. Change the line that adds `SqlConnectionFactory` into these two:
 
-<Box type open="SupportDesk.Api/Program.cs" note="change the line that adds `SqlConnectionFactory`">
+<Box copy open="SupportDesk.Api/Program.cs" note="change the line that adds `SqlConnectionFactory`">
 
 ```csharp
-var db = new SqlConnectionFactory(connectionString);
-builder.Services.AddSingleton(db);
+var db = new SqlConnectionFactory(connectionString);  //? Keeps the factory in a variable, so the check can use it.
+builder.Services.AddSingleton(db);  //? Gives the same factory to the rest of the app.
 ```
 
 </Box>
@@ -68,31 +67,27 @@ The app gets the same factory as before. Now the next lines can use it as well.
 
 **4. Add the check** below `builder.Services.AddSingleton(db);`:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add below `builder.Services.AddSingleton(db);`">
+<Box copy open="SupportDesk.Api/Program.cs" note="add below `builder.Services.AddSingleton(db);`">
 
 ```csharp
-builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
+builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>  //? Sets up health checks, and adds one called database:
 {
-    await using var connection = db.Create();
-    await connection.OpenAsync(ct);
-    return HealthCheckResult.Healthy();
-});
+    await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
+    await connection.OpenAsync(ct);  //? Opens it. If the database is down, this throws, and the answer is Unhealthy.
+    return HealthCheckResult.Healthy();  //? The connection opened, so the answer is Healthy.
+});  //? Closes the block, and the brackets opened above it.
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `AddHealthChecks`, from ASP.NET Core's health checks, sets them up. `AddAsyncCheck("database", …)` adds one called `database`.
-- The check opens a connection with `OpenAsync`. If the database cannot be reached, this throws, and the answer is "Unhealthy".
-- `HealthCheckResult.Healthy()` is the answer when the connection opens.
+`AddHealthChecks`, from ASP.NET Core's health checks, sets them up, and `AddAsyncCheck` adds one called `database`.
 
 **5. Give it an address,** above `app.MapAccountEndpoints()`:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add above `app.MapAccountEndpoints()`">
+<Box copy open="SupportDesk.Api/Program.cs" note="add above `app.MapAccountEndpoints()`">
 
 ```csharp
-app.MapHealthChecks("/health").AllowAnonymous();
+app.MapHealthChecks("/health").AllowAnonymous();  //? Answers Healthy or Unhealthy at /health, without signing in.
 ```
 
 </Box>
@@ -101,34 +96,34 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 **6. Add the `using` line** at the top of the file:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
+<Box copy open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;  //? Lets the file use HealthCheckResult.
 ```
 
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>SupportDesk.Api/Program.cs</code></strong></summary>
+<summary><strong>Show the full <code>SupportDesk.Api/Program.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
 
 ```csharp
-using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using SupportDesk.Api.Accounts;
-using SupportDesk.Api.Tickets;
-using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Categories;
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Email;
-using SupportDesk.Core.Tickets;
+using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
+using SupportDesk.Api.Tickets;  //? Lets Program.cs use MapTicketEndpoints.
+using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Email;  //? Lets the file use the email types.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
 
 var db = new SqlConnectionFactory(connectionString);
 builder.Services.AddSingleton(db);
@@ -138,58 +133,58 @@ builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
     await connection.OpenAsync(ct);
     return HealthCheckResult.Healthy();
 });
-builder.Services.AddSingleton(TimeProvider.System);
-builder.AddCustomerSignIn();
-builder.Services.AddScoped<TicketRepository>();
-builder.Services.AddScoped<CategoryRepository>();
-builder.Services.AddScoped<CustomerTicketService>();
+builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
+builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
+builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.Services.AddScoped<CustomerTicketService>();  //? Lets endpoints ask for the customer service.
 
-var customerAppUrl = builder.Configuration["CustomerAppUrl"]
-    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");
+var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address…
+    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");  //? …or stop with a clear message if it is missing.
 
-builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));
-builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
-    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")),
-    services.GetRequiredService<ILogger<LoggingEmailSender>>()));
-builder.Services.AddScoped<PasswordResetService>();
+builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));  //? The customer app's address, for the links.
+builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(  //? The email sender is now the logging wrapper…
+    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")),  //? …around the file sender…
+    services.GetRequiredService<ILogger<LoggingEmailSender>>()));  //? …with a logger from the app.
+builder.Services.AddScoped<PasswordResetService>();  //? Lets endpoints ask for the reset service.
 
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
-    .WithOrigins(customerAppUrl)
-    .WithMethods("GET", "POST")
-    .WithHeaders("Content-Type")
-    .AllowCredentials()));
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy  //? AddCors, from ASP.NET Core, sets the CORS policy:
+    .WithOrigins(customerAppUrl)  //? Trusts this one exact origin…
+    .WithMethods("GET", "POST")  //? …for only GET and POST…
+    .WithHeaders("Content-Type")  //? …with only the JSON header…
+    .AllowCredentials()));  //? …and lets the cookie through.
 
-builder.Services.AddProblemDetails();
-builder.Services.AddValidation();
-builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
+builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
 
-var app = builder.Build();
+var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
 
-app.UseExceptionHandler();
-if (!app.Environment.IsDevelopment())
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
+if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
 {
-    app.UseHsts();
-    app.UseHttpsRedirection();
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
+    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
 }
 
-app.UseCors();
-app.UseRateLimiter();
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and sign-in.
+app.UseRateLimiter();  //? Turns on the rate limit for each request.
+app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
 
 app.MapHealthChecks("/health").AllowAnonymous();
-app.MapAccountEndpoints();
-app.MapTicketEndpoints();
+app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the API does not answer them.
+app.MapTicketEndpoints();  //? Turns the ticket addresses on.
 
-app.Run();
+app.Run();  //? Starts the app, and waits for requests.
 ```
 
 </Box>
 
 </details>
 
-**What this code does:** opens a real connection. If the database cannot be reached, `/health` answers **Unhealthy** with status 503.
+The check opens a real connection. If the database cannot be reached, `/health` answers **Unhealthy** with status 503.
 
 **Check:** the test still fails, because the staff app has no check yet.
 
@@ -258,18 +253,18 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>SupportDesk.Staff/Program.cs</code></strong></summary>
+<summary><strong>Show the full <code>SupportDesk.Staff/Program.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Staff/Program.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using SupportDesk.Core.Categories;
 using SupportDesk.Core.Data;
-using SupportDesk.Core.Reports;
+using SupportDesk.Core.Reports;  //? Lets the file use the report classes.
 using SupportDesk.Core.Tickets;
-using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Extensions;  //? No longer needed here: the methods moved to Core.
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -285,34 +280,34 @@ builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
     return HealthCheckResult.Healthy();
 });
 builder.Services.AddScoped<TicketRepository>();
-builder.Services.AddScoped<TicketService>();
+builder.Services.AddScoped<TicketService>();  //? Lets controllers ask for a TicketService.
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CategoryRepository>();
-builder.Services.AddScoped<ReportRepository>();
-builder.AddSignIn();
-builder.Services.AddControllersWithViews(options =>
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddScoped<ReportRepository>();  //? Lets controllers ask for a ReportRepository.
+builder.AddSignIn();  //? Sets up sign-in, with the method in SignInExtensions.
+builder.Services.AddControllersWithViews(options =>  //? Adds controllers and views, with an option…
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));  //? …that checks the antiforgery token on every form that is sent.
 
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error");
+    app.UseExceptionHandler("/Error");  //? Sends errors to your own error page.
     app.UseHsts();
     app.UseHttpsRedirection();
 }
 
-app.UseRouting();
+app.UseRouting();  //? Works out which controller and action each address belongs to.
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();
-app.MapStaticAssets().AllowAnonymous();
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Tickets}/{action=Index}/{id?}")
-    .WithStaticAssets();
+app.MapStaticAssets().AllowAnonymous();  //? Serves the CSS and other files, to anyone, so the sign-in page has its styles.
+app.MapControllerRoute(  //? Turns an address into a controller and an action.
+    name: "default",  //? The route's name.
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? / on its own goes to TicketsController.Index. {id?} is an optional value at the end.
+    .WithStaticAssets();  //? Lets views find the static files by their versioned names.
 
 app.Run();
 ```
@@ -326,6 +321,55 @@ app.Run();
 <Box copy open="README.md" note="add to the end, below the table of apps">
 
 ```markdown
+
+## Install  //? A heading.
+.NET 11, Node, Docker, Git, Rider and WebStorm.  //? What a new developer must install first.
+
+## The first time  //? A heading.
+1. `make up` starts Docker and SQL Server  //? The first command to run.
+2. `make db-reset` deletes any existing local SupportDesk data, creates the database, brings it up to date and adds sample data  //? Builds the local database from nothing.
+3. In `customer-app`, run `npm install`  //? Downloads the Vue app's packages.
+
+## Tests  //? A heading.
+- `make test` runs the .NET tests and the customer app's tests  //? The command to run every test.
+- `make check` also checks the formatting and the lint rules  //? The same checks as GitHub runs.
+
+## Sample accounts  //? A heading.
+Every password is `password1234`.  //? Only for the local sample data.
+
+| Who | Email |  //? A table: its headings.
+|---|---|  //? The line under a table's headings.
+| Manager | `maya@supportdesk.test` |  //? A manager.
+| Agent | `sam@supportdesk.test` |  //? An agent.
+| Customer | `alex@example.test` |  //? A customer.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>README.md</code></strong></summary>
+
+<Box copy open="README.md" note="replace everything in the file">
+
+```markdown
+# Support desk  //? The title.
+
+`docs/SPEC.md` says what it does.  //? Points readers to the plan.
+
+## Start  //? A heading.
+1. `make up` starts Docker and SQL Server, and waits until they are ready  //? A numbered list. Markdown numbers it for you.
+2. `make migrate` brings the database up to date  //? The second thing to run.
+
+## Database  //? A heading.
+- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list.
+- `make db-teardown` deletes it  //? Another item.
+
+## Apps  //? A heading. The table below gets a line for each app as you build it.
+| App | Folder | Command | Address |  //? A table's heading row. | separates the columns.
+|---|---|---|---|  //? The line that marks the row above as headings.
+| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row for the staff app: its folder, how to start it, and its address.
+| API | `SupportDesk.Api` | `dotnet run` | http://localhost:5200 |  //? A row for the API.
+| Customer app | `customer-app` | `npm install` once, then `npm run dev` | http://localhost:5173 |  //? A row for the customer app.
 
 ## Install
 .NET 11, Node, Docker, Git, Rider and WebStorm.
@@ -351,6 +395,8 @@ Every password is `password1234`.
 
 </Box>
 
+</details>
+
 **Check the README.** Compare its commands with the targets in your `Makefile`. If you already have the sample database, skip the first-time setup because it deletes your local data. You start the apps in part 3, **Break it on purpose**.
 
 **5. Run the tests:**
@@ -368,7 +414,7 @@ Every password is `password1234`.
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>
@@ -376,7 +422,7 @@ dotnet run
 <Box run in="customer-app">
 
 ```bash
-npm run dev
+npm run dev  //? Starts the app with Vite, and reloads it each time you save.
 ```
 
 </Box>
@@ -388,7 +434,7 @@ npm run dev
 <Box run in="support-desk">
 
 ```bash
-curl -i http://localhost:5200/health
+curl -i http://localhost:5200/health  //? Asks the API whether it is healthy. -i shows the status code too.
 ```
 
 </Box>
@@ -400,7 +446,7 @@ curl -i http://localhost:5200/health
 <Box run in="support-desk">
 
 ```bash
-docker compose stop
+docker compose stop  //? Stops SQL Server, but keeps its data.
 curl -i http://localhost:5200/health
 ```
 
@@ -413,7 +459,7 @@ curl -i http://localhost:5200/health
 <Box run in="support-desk">
 
 ```bash
-make up
+make up  //? Starts it again.
 curl -i http://localhost:5200/health
 ```
 

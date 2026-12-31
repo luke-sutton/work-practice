@@ -1,4 +1,4 @@
-// What the pages do in the browser: the contents on a phone, copy buttons, steps marked as done, and search.
+// What the pages do in the browser: the contents on a phone, copy buttons, notes on lines of code, steps marked as done, and search.
 const $ = (selector, root = document) => root.querySelector(selector)
 const all = (selector, root = document) => [...root.querySelectorAll(selector)]
 
@@ -128,6 +128,40 @@ async function copy(button) {
   setTimeout(() => { button.textContent = 'Copy' }, 1600)
 }
 
+// ---------- notes on lines of code: hover over a line, or tap it, to see what it does
+
+const note = document.createElement('div')
+note.className = 'line-note'
+note.setAttribute('role', 'tooltip')
+note.hidden = true
+document.body.append(note)
+let pinned = null
+
+function showNote(line) {
+  for (const other of all('.ln.on')) other.classList.remove('on')
+  line.classList.add('on')
+  note.textContent = line.dataset.note
+  note.hidden = false
+  const box = line.closest('pre').getBoundingClientRect(), row = line.getBoundingClientRect()
+  note.style.left = `${box.left + 8}px`
+  note.style.maxWidth = `${Math.min(box.width - 16, 560)}px`
+  const below = row.bottom + 6, height = note.offsetHeight
+  note.style.top = `${below + height > innerHeight ? row.top - height - 6 : below}px`
+}
+
+function hideNote() {
+  pinned = null
+  note.hidden = true
+  for (const line of all('.ln.on')) line.classList.remove('on')
+}
+
+document.addEventListener('mouseover', (event) => {
+  const line = event.target.closest?.('.ln')
+  if (line) showNote(line)
+  else if (!pinned) hideNote()
+})
+document.addEventListener('scroll', () => { if (!note.hidden) hideNote() }, { passive: true, capture: true })
+
 // ---------- search
 
 const find = $('#find'), results = $('#results')
@@ -181,11 +215,13 @@ function closeMenu() {
 
 find.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 200) })
 menu.addEventListener('click', () => menu.setAttribute('aria-expanded', toc.classList.toggle('open')))
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeMenu(); if (!results.hidden) closeSearch() } })
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeMenu(); hideNote(); if (!results.hidden) closeSearch() } })
 document.addEventListener('scroll', markHeading, { passive: true })
 document.addEventListener('click', (event) => {
   const { target } = event, link = target.closest('a')
   if (target.closest('.cp')) copy(target.closest('.cp'))
+  const line = target.closest('.ln')
+  if (line && line !== pinned) { showNote(line); pinned = line } else hideNote()
   if (target.closest('.done')) mark(Number(target.closest('.done').dataset.step))
   if (target.closest('[data-task]')) toggleTask(target.closest('[data-task]').dataset.task)
   if (target.closest('.reset-tasks')) resetTasks()

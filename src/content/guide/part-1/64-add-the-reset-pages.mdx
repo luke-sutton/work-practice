@@ -1,8 +1,7 @@
 ---
 title: "Add the reset pages"
 stage: 7
-goal: "A customer who has forgotten their password can choose a new one. You create two pages in the Vue app: `ForgotPasswordView`, which asks for their email, and `ResetPasswordView`, which opens from the link in the email."
-why: "the API can reset a password. Customers need pages to ask for a link and to use it."
+goal: "Update the Vue customer app so that a customer who has forgotten their password can choose a new one."
 webstorm: true
 claude: true
 apps: ["api", "customer"]
@@ -18,7 +17,7 @@ The API can email a reset link and use it once. In this step the customer app ge
 
 ```text
 ForgotPasswordView     sends the email address
-    ↓
+    ↓  //? Which calls…
 POST /api/auth/forgot-password
     ↓
 Local email file       contains the link
@@ -45,157 +44,69 @@ Sign-in page           accepts the new password
 
 **Why:** someone may open a valid link, an expired link or an address with no token. Each case needs a different response from the page.
 
-**1. How can a test open a link without a real router?** Give the route a changeable `hash`. The helper fills in the password only when the page shows a form.
+**1. Create the test file:**
 
-<Box type create="customer-app/src/views/__tests__/ResetPasswordView.spec.ts">
+<Box copy create="customer-app/src/views/__tests__/ResetPasswordView.spec.ts">
 
 ```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import { api, ApiError } from '@/api/client'
-import ResetPasswordView from '../ResetPasswordView.vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'  //? The parts of Vitest that the tests use.
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'  //? From Vue Test Utils.
+import { api, ApiError } from '@/api/client'  //? The client from step 53.
+import ResetPasswordView from '../ResetPasswordView.vue'  //? The page under test.
 
-const route = { hash: '' }
-vi.mock('vue-router', () => ({ useRoute: () => route }))
+const route = { hash: '' }  //? A pretend route, whose hash each test can change.
+vi.mock('vue-router', () => ({ useRoute: () => route }))  //? Replaces the router, so each test chooses the address.
 
-async function submitWith(hash: string) {
-  route.hash = hash
-  const page = mount(ResetPasswordView, { global: { stubs: { RouterLink: RouterLinkStub } } })
-  if (page.find('form').exists()) {
-    await page.get('input').setValue('a much better password')
-    await page.get('form').trigger('submit')
-    await flushPromises()
-  }
-  return page
+async function submitWith(hash: string) {  //? Opens the page with this address after #, and sends the form if there is one.
+  route.hash = hash  //? Sets the address.
+  const page = mount(ResetPasswordView, { global: { stubs: { RouterLink: RouterLinkStub } } })  //? Draws the page.
+  if (page.find('form').exists()) {  //? If the page shows a form…
+    await page.get('input').setValue('a much better password')  //? Types a new password.
+    await page.get('form').trigger('submit')  //? Sends the form.
+    await flushPromises()  //? flushPromises waits for the pretend answers.
+  }  //? Closes the block opened by the matching {.
+  return page  //? Returns the page, to check.
 }
 
-beforeEach(() => {
-  vi.restoreAllMocks()
-})
+beforeEach(() => {  //? Before every test…
+  vi.restoreAllMocks()  //? …put the real fetch back.
+})  //? Ends the list.
 
-describe('ResetPasswordView', () => {
-})
-```
+describe('ResetPasswordView', () => {  //? The tests for the reset page.
+  it('sends the token from the address with the new password', async () => {  //? A good link.
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)  //? api.post succeeds, with nothing back.
 
-</Box>
+    const page = await submitWith('#ABC123')  //? Opens a link with a token.
 
-`vi.mock('vue-router', …)` replaces the router, so each test can choose the address.
-
-**2. Which part of the link goes to the API?** Use a sample fragment and check that the request leaves out the leading `#`. Check the success message too.
-
-<Box type open="customer-app/src/views/__tests__/ResetPasswordView.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('sends the token from the address with the new password', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
-
-    const page = await submitWith('#ABC123')
-
-    expect(post).toHaveBeenCalledWith('/api/auth/reset-password', {
-      token: 'ABC123',
-      password: 'a much better password',
+    expect(post).toHaveBeenCalledWith('/api/auth/reset-password', {  //? It sent…
+      token: 'ABC123',  //? …the token without the #…
+      password: 'a much better password',  //? …and the new password.
     })
-    expect(page.text()).toContain('Your password has been changed.')
+    expect(page.text()).toContain('Your password has been changed.')  //? The success message.
   })
-```
 
-</Box>
-
-**3. What should someone with an expired link see?** Make the request fail and look for the API’s message in the alert.
-
-<Box type open="customer-app/src/views/__tests__/ResetPasswordView.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('shows why an expired link failed', async () => {
-    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(400, 'This link has expired.'))
+  it('shows why an expired link failed', async () => {  //? An expired link.
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(400, 'This link has expired.'))  //? The API refuses the link.
 
     const page = await submitWith('#ABC123')
 
-    expect(page.get('[role=alert]').text()).toBe('This link has expired.')
-  })
-```
-
-</Box>
-
-**4. What if the address has no token?** Check for a way to request another link and make sure the password form is absent.
-
-<Box type open="customer-app/src/views/__tests__/ResetPasswordView.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('offers a new link when there is no token', async () => {
-    const page = await submitWith('')
-
-    expect(page.find('form').exists()).toBe(false)
-    expect(page.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'forgot-password' })
-  })
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>ResetPasswordView.spec.ts</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import { api, ApiError } from '@/api/client'
-import ResetPasswordView from '../ResetPasswordView.vue'
-
-const route = { hash: '' }
-vi.mock('vue-router', () => ({ useRoute: () => route }))
-
-async function submitWith(hash: string) {
-  route.hash = hash
-  const page = mount(ResetPasswordView, { global: { stubs: { RouterLink: RouterLinkStub } } })
-  if (page.find('form').exists()) {
-    await page.get('input').setValue('a much better password')
-    await page.get('form').trigger('submit')
-    await flushPromises()
-  }
-  return page
-}
-
-beforeEach(() => {
-  vi.restoreAllMocks()
-})
-
-describe('ResetPasswordView', () => {
-  it('sends the token from the address with the new password', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
-
-    const page = await submitWith('#ABC123')
-
-    expect(post).toHaveBeenCalledWith('/api/auth/reset-password', {
-      token: 'ABC123',
-      password: 'a much better password',
-    })
-    expect(page.text()).toContain('Your password has been changed.')
+    expect(page.get('[role=alert]').text()).toBe('This link has expired.')  //? The API's message is shown.
   })
 
-  it('shows why an expired link failed', async () => {
-    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(400, 'This link has expired.'))
+  it('offers a new link when there is no token', async () => {  //? An address with no token.
+    const page = await submitWith('')  //? Opens the page with no token.
 
-    const page = await submitWith('#ABC123')
-
-    expect(page.get('[role=alert]').text()).toBe('This link has expired.')
-  })
-
-  it('offers a new link when there is no token', async () => {
-    const page = await submitWith('')
-
-    expect(page.find('form').exists()).toBe(false)
-    expect(page.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'forgot-password' })
+    expect(page.find('form').exists()).toBe(false)  //? There is no form…
+    expect(page.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'forgot-password' })  //? …and a link to ask for a new one.
   })
 })
 ```
 
 </Box>
 
-</details>
+`vi.mock('vue-router', …)` replaces the router, so each test can choose the address. `submitWith` opens the page with that address, and fills in the password only when the page shows a form. The first test checks that the request leaves out the leading `#`.
 
-**5. Run the Vue tests:**
+**2. Run the Vue tests:**
 
 <ItShouldFail vue />
 
@@ -240,39 +151,39 @@ Make `ResetPasswordView.spec.ts` pass without changing it.
 <Box copy create="customer-app/src/views/ForgotPasswordView.vue">
 
 ```vue
-<script setup lang="ts">
-import { ref } from 'vue'
-import { api, messageFrom } from '@/api/client'
-import BaseField from '@/components/BaseField.vue'
+<script setup lang="ts">  //? The component's TypeScript.
+import { ref } from 'vue'  //? ref, from Vue.
+import { api, messageFrom } from '@/api/client'  //? From the client.
+import BaseField from '@/components/BaseField.vue'  //? The field from step 56.
 
-const email = ref('')
-const error = ref('')
-const busy = ref(false)
-const sent = ref(false)
+const email = ref('')  //? What is typed in the email box.
+const error = ref('')  //? The error to show, if any.
+const busy = ref(false)  //? True while the form is being sent.
+const sent = ref(false)  //? True once the form has been sent.
 
-async function submit() {
-  busy.value = true
-  error.value = ''
-  try {
-    await api.post('/api/auth/forgot-password', { email: email.value })
-    sent.value = true
-  } catch (problem) {
-    error.value = messageFrom(problem)
-  } finally {
-    busy.value = false
+async function submit() {  //? Runs when the form is sent.
+  busy.value = true  //? Disables the button…
+  error.value = ''  //? …and clears the last error.
+  try {  //? Tries…
+    await api.post('/api/auth/forgot-password', { email: email.value })  //? Asks the API to send a link.
+    sent.value = true  //? Shows the message.
+  } catch (problem) {  //? If it fails…
+    error.value = messageFrom(problem)  //? Shows the reason, such as a taken email.
+  } finally {  //? Whether it worked or not:
+    busy.value = false  //? The button comes back.
   }
 }
-</script>
+</script>  //? Ends the script.
 
-<template>
-  <h1>Forgotten your password?</h1>
-  <p v-if="sent" role="status">If that address has an account, we have sent it a link.</p>
-  <form v-else @submit.prevent="submit">
-    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <button type="submit" :disabled="busy">Send me a link</button>
-  </form>
-</template>
+<template>  //? The component's HTML.
+  <h1>Forgotten your password?</h1>  //? The heading.
+  <p v-if="sent" role="status">If that address has an account, we have sent it a link.</p>  //? The same message for everybody, so nobody learns which emails have accounts.
+  <form v-else @submit.prevent="submit">  //? Otherwise, the form.
+    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />  //? The email field. v-model keeps email and the box in step.
+    <p v-if="error" class="error" role="alert">{{ error }}</p>  //? The error, if there is one. role="alert" makes a screen reader say it.
+    <button type="submit" :disabled="busy">Send me a link</button>  //? Sends the form. Disabled while busy.
+  </form>  //? Closes the form.
+</template>  //? Ends the HTML.
 ```
 
 </Box>
@@ -286,23 +197,23 @@ It shows the same message to everybody after the form is sent.
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'  //? useRoute, from Vue Router.
 import { api, messageFrom } from '@/api/client'
 import BaseField from '@/components/BaseField.vue'
 
-const token = useRoute().hash.slice(1)
+const token = useRoute().hash.slice(1)  //? The part of the address after #. slice(1) removes the #.
 
-const password = ref('')
+const password = ref('')  //? What is typed in the password box.
 const error = ref('')
 const busy = ref(false)
-const done = ref(false)
+const done = ref(false)  //? True once the password has changed.
 
 async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await api.post('/api/auth/reset-password', { token, password: password.value })
-    done.value = true
+    await api.post('/api/auth/reset-password', { token, password: password.value })  //? Sends the token and the new password.
+    done.value = true  //? Shows the success message.
   } catch (problem) {
     error.value = messageFrom(problem)
   } finally {
@@ -312,20 +223,20 @@ async function submit() {
 </script>
 
 <template>
-  <h1>Choose a new password</h1>
-  <p v-if="done" role="status">
-    Your password has been changed. <RouterLink :to="{ name: 'sign-in' }">Sign in</RouterLink>
-  </p>
-  <p v-else-if="!token">
-    This link is not complete.
-    <RouterLink :to="{ name: 'forgot-password' }">Ask for a new one</RouterLink>
+  <h1>Choose a new password</h1>  //? The heading.
+  <p v-if="done" role="status">  //? When it has worked. role="status" lets a screen reader announce it.
+    Your password has been changed. <RouterLink :to="{ name: 'sign-in' }">Sign in</RouterLink>  //? Success, with a link to sign in.
+  </p>  //? Ends the paragraph.
+  <p v-else-if="!token">  //? If the address has no token:
+    This link is not complete.  //? The message.
+    <RouterLink :to="{ name: 'forgot-password' }">Ask for a new one</RouterLink>  //? A link to ask again.
   </p>
   <form v-else @submit.prevent="submit">
-    <BaseField v-model="password" label="New password" type="password" autocomplete="new-password">
-      <template #hint>At least 12 characters</template>
-    </BaseField>
+    <BaseField v-model="password" label="New password" type="password" autocomplete="new-password">  //? The new password. The browser may suggest a strong one.
+      <template #hint>At least 12 characters</template>  //? Fills the field's hint slot.
+    </BaseField>  //? Ends the password field.
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <button type="submit" :disabled="busy">Change password</button>
+    <button type="submit" :disabled="busy">Change password</button>  //? Sends the form. Disabled while busy.
   </form>
 </template>
 ```
@@ -339,6 +250,65 @@ async function submit() {
 <Box copy open="customer-app/src/router/index.ts" note="add above the last route">
 
 ```ts
+    {  //? Opens a block. The matching } closes it.
+      path: '/forgot-password',  //? The page that asks for a link.
+      name: 'forgot-password',  //? Its name.
+      component: () => import('@/views/ForgotPasswordView.vue'),  //? The view, downloaded when opened.
+      meta: { public: true },  //? Needs no sign-in.
+    },  //? Closes the anonymous object.
+    {
+      path: '/reset-password',  //? The page that the email links to.
+      name: 'reset-password',  //? Its name.
+      component: () => import('@/views/ResetPasswordView.vue'),  //? The view, downloaded when opened.
+      meta: { public: true },
+    },
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>router/index.ts</code></strong></summary>
+
+<Box copy open="customer-app/src/router/index.ts" note="replace everything in the file">
+
+```ts
+import { createRouter, createWebHistory } from 'vue-router'  //? From Vue Router.
+import { whenSignedOut } from '@/api/client'  //? From the client.
+import { useSessionStore } from '@/stores/session'  //? The session store from step 55.
+
+declare module 'vue-router' {  //? Tells TypeScript…
+  interface RouteMeta {  //? …that a route's meta…
+    public?: boolean  //? …may have public. ? means optional.
+  }
+}
+
+const router = createRouter({  //? Creates the router:
+  history: createWebHistory(import.meta.env.BASE_URL),  //? Uses ordinary addresses, such as /sign-in.
+  routes: [  //? The pages:
+    { path: '/', name: 'tickets', component: () => import('@/views/TicketsView.vue') },  //? The tickets page, at /. It is private.
+    {
+      path: '/tickets/new',  //? Before the ticket route, so new is not read as an ID.
+      name: 'new-ticket',  //? Its name, which links use.
+      component: () => import('@/views/NewTicketView.vue'),  //? The view, downloaded when opened.
+    },
+    {
+      path: '/tickets/:id(\\d+)',  //? :id is a route parameter. (\\d+) accepts digits only.
+      name: 'ticket',  //? …the ticket page…
+      component: () => import('@/views/TicketView.vue'),  //? The view, downloaded when opened.
+      props: (route) => ({ id: Number(route.params.id) }),  //? Passes the ID to the view, as a number.
+    },
+    {
+      path: '/sign-in',  //? The address.
+      name: 'sign-in',  //? Its name, which links use.
+      component: () => import('@/views/SignInView.vue'),  //? The view. It is downloaded only when somebody opens it.
+      meta: { public: true },
+    },
+    {
+      path: '/register',  //? The address.
+      name: 'register',  //? Its name, which links use.
+      component: () => import('@/views/RegisterView.vue'),  //? The view. It is downloaded only when somebody opens it.
+      meta: { public: true },
+    },
     {
       path: '/forgot-password',
       name: 'forgot-password',
@@ -351,21 +321,120 @@ async function submit() {
       component: () => import('@/views/ResetPasswordView.vue'),
       meta: { public: true },
     },
+    { path: '/:pathMatch(.*)*', redirect: '/' },  //? Any other address goes home.
+  ],  //? Ends the list of claims.
+})
+
+// This only decides what to show. The API is what protects the data.  //? A comment.
+router.beforeEach(async (to) => {  //? Runs before every change of page. Returning an address goes there instead.
+  const session = useSessionStore()  //? The store.
+
+  try {
+    await session.load()  //? Finds out who is signed in. After a reload, this asks the API.
+  } catch {  //? The API could not be reached, or failed…
+    if (to.name === 'sign-in' && to.query.session === 'unavailable') return  //? …already on that page: stay.
+    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }  //? Otherwise go to sign-in, and say that the check failed.
+  }
+
+  if (!to.meta.public && !session.isSignedIn) {  //? A private page, and nobody signed in…
+    return { name: 'sign-in', query: { next: to.fullPath } }  //? …so go to sign-in, and come back here afterwards.
+  }
+  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }  //? Signed in, on a public page such as sign-in: go to the tickets.
+  if (to.name === 'sign-in' && to.query.session === 'unavailable') {  //? The API answers again: drop session=unavailable.
+    return { name: 'sign-in', query: { next: to.query.next } }  //? Keeps ?next= only.
+  }
+})
+
+whenSignedOut(() => {  //? When the API says that the session ended:
+  useSessionStore().clear()  //? Forgets the customer…
+  void router.push({ name: 'sign-in', query: { next: router.currentRoute.value.fullPath } })  //? …and shows the sign-in page, to come back here. void: nothing waits for it.
+})
+
+export default router  //? Lets main.ts use the router.
 ```
 
 </Box>
+
+</details>
 
 **4. Link to it** from the sign-in page:
 
 <Box copy open="customer-app/src/views/SignInView.vue" note="add below the line with `Create an account`">
 
 ```html
-  <p>
-    <RouterLink :to="{ name: 'forgot-password' }">Forgotten your password?</RouterLink>
+  <p>  //? A paragraph.
+    <RouterLink :to="{ name: 'forgot-password' }">Forgotten your password?</RouterLink>  //? A link to the page that asks for a reset link.
   </p>
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>SignInView.vue</code></strong></summary>
+
+<Box copy open="customer-app/src/views/SignInView.vue" note="replace everything in the file">
+
+```vue
+<script setup lang="ts">
+import { computed, ref } from 'vue'  //? The parts of Vue that the store uses.
+import { useRoute, useRouter } from 'vue-router'  //? From Vue Router.
+import { ApiError, messageFrom } from '@/api/client'  //? From the client.
+import BaseField from '@/components/BaseField.vue'
+import { useSessionStore } from '@/stores/session'
+
+const session = useSessionStore()
+const router = useRouter()  //? useRouter, from Vue Router, moves to another page.
+const route = useRoute()  //? useRoute reads the current address, such as ?next=.
+
+const sessionUnavailable = computed(() => route.query.session === 'unavailable')  //? True when the guard could not check the session.
+const email = ref('')
+const password = ref('')
+const error = ref('')
+const busy = ref(false)
+
+async function submit() {
+  busy.value = true
+  error.value = ''
+  try {
+    await session.signIn(email.value, password.value)  //? Signs in, through the store.
+    await router.push(typeof route.query.next === 'string' ? route.query.next : '/')  //? Goes to the page in ?next=, or to the tickets.
+  } catch (problem) {
+    error.value =  //? Shows…
+      problem instanceof ApiError && problem.status === 401  //? If the API answered 401…
+        ? 'The email or password is not right.'  //? A 401 here means the email or password is wrong…
+        : messageFrom(problem)  //? …otherwise the client's own sentence.
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <h1>Sign in</h1>  //? The heading.
+  <p v-if="sessionUnavailable" class="error" role="alert">  //? Shown when the guard could not check the session.
+    Could not check whether you are signed in. Check your connection and try again.  //? The message.
+  </p>
+  <form @submit.prevent="submit">  //? Runs submit, and stops the browser reloading the page.
+    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
+    <BaseField  //? The password field, from step 56:
+      v-model="password"  //? Kept up to date with password.
+      label="Password"  //? Its label.
+      type="password"  //? Hides what is typed.
+      autocomplete="current-password"  //? Lets the browser fill in a saved password.
+    />  //? Closes the tag opened above.
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <button type="submit" :disabled="busy">Sign in</button>  //? Sends the form. Disabled while busy, so it is not sent twice.
+  </form>
+  <p>New here? <RouterLink :to="{ name: 'register' }">Create an account</RouterLink></p>  //? RouterLink changes page without reloading.
+  <p>
+    <RouterLink :to="{ name: 'forgot-password' }">Forgotten your password?</RouterLink>
+  </p>
+</template>
+```
+
+</Box>
+
+</details>
 
 **5. Run the Vue tests:**
 
@@ -380,7 +449,7 @@ async function submit() {
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>
@@ -388,7 +457,7 @@ dotnet run
 <Box run in="customer-app">
 
 ```bash
-npm run dev
+npm run dev  //? Starts the app with Vite, and reloads it each time you save.
 ```
 
 </Box>

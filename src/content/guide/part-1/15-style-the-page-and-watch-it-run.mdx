@@ -1,8 +1,7 @@
 ---
 title: "Style the page and watch it run"
 stage: 2
-goal: "A tidy ticket list, with times shown in UK time. You add styles to `site.css`, and create `UkTime`, a small class that turns a stored time into UK time. You also use the debugger to look inside the running app."
-why: "the list works, but it is hard to read. And the debugger is easiest to learn while the app is small."
+goal: "Style the MVC staff app's ticket list with CSS, show times in UK time, and use Rider's debugger to look inside the running app."
 ---
 
 ### Where you are
@@ -47,84 +46,77 @@ after what it is for, and not after how it looks.
 <Box copy open="SupportDesk.Staff/wwwroot/css/site.css" fromTemplate note="replace everything in the file">
 
 ```css
-/* Change a colour here, and it changes everywhere. */
-:root {
-  --accent: #1d5fbf;
-  --border: #d5dae1;
-  --danger: #b3261e;
-  --muted: #59636e;
-  --subtle: #f4f6f9;
-  --text: #1c2128;
+/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores.
+:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
+  --accent: #1d5fbf;  //? The blue for links and buttons.
+  --border: #d5dae1;  //? The grey for borders.
+  --danger: #b3261e;  //? The red for errors.
+  --muted: #59636e;  //? The grey for quieter text.
+  --subtle: #f4f6f9;  //? The pale grey for a row under the pointer.
+  --text: #1c2128;  //? The colour of the text.
+}  //? Closes the block opened by the matching {.
+
+* {  //? Rules for every element.
+  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
 }
 
-* {
-  box-sizing: border-box;
+body {  //? Rules for the page's body.
+  margin: 0;  //? Removes the browser's own space around the page.
+  color: var(--text);  //? Uses the text colour from :root.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
+  line-height: 1.5;  //? Spaces the lines of text a little apart.
 }
 
-body {
-  margin: 0;
+main {  //? Rules for the main part of the page.
+  max-width: 80rem;  //? Stops it growing too wide on a big screen.
+  margin: 0 auto;  //? Centres it.
+  padding: 1.5rem;  //? Space inside its edges.
+}
+
+a {  //? Rules for links.
+  color: var(--accent);  //? Links are blue.
+}
+
+.page-header {  //? Rules for the bar at the top.
+  display: flex;  //? Puts the children side by side, in a row.
+  align-items: center;  //? Lines them up through their middles.
+  gap: 1.25rem;  //? Space between the items.
+  padding: 0.75rem 1.5rem;  //? Space inside: top and bottom, then left and right.
+  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+}
+
+.brand {  //? Rules for the app's name in the top bar.
   color: var(--text);
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  font-weight: 600;  //? Semi-bold.
+  text-decoration: none;  //? No underline.
 }
 
-main {
-  max-width: 80rem;
-  margin: 0 auto;
-  padding: 1.5rem;
+table {  //? Rules for tables.
+  width: 100%;  //? As wide as the space it is in.
+  border-collapse: collapse;  //? Cells share one border, instead of a double one.
 }
 
-a {
-  color: var(--accent);
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 0.75rem 1.5rem;
+th,  //? Rules for heading cells…
+td {  //? …and ordinary cells.
+  padding: 0.6rem 0.75rem;  //? Space inside each cell.
   border-bottom: 1px solid var(--border);
+  text-align: left;  //? Text starts at the left.
+  vertical-align: top;  //? Text starts at the top of the cell.
 }
 
-.brand {
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-  vertical-align: top;
-}
-
-tbody tr:hover {
-  background: var(--subtle);
+tbody tr:hover {  //? A row in the body, while the pointer is over it.
+  background: var(--subtle);  //? Gets a pale grey background.
 }
 ```
 
 </Box>
-
-**What this code does**
-
-- `:root` holds **custom properties**. `var(--accent)` reads one, so a colour is changed in one place.
-- `box-sizing: border-box` counts padding as part of an element's width, so boxes do not stick out.
-- `display: flex` puts items in a row, and `gap` is the space between them.
-- `rem` follows the reader's own font size.
 
 **2. Start the staff app again.** Step 14 ended with the app stopped.
 
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the app. Control+C stops it.
 ```
 
 </Box>
@@ -139,15 +131,22 @@ dotnet run
 
 **Why:** the database stores every time in UTC, so it never depends on where the server is. People in the UK expect their own time, which is one hour ahead in summer.
 
-**1. Create a class called `UkTime`** in the `Models` folder. It will take a UTC time, and give back text in UK time:
+**1. Create a class called `UkTime`** in the `Models` folder. It takes a UTC time, and gives back text in UK time:
 
 <Box copy create="SupportDesk.Staff/Models/UkTime.cs">
 
 ```csharp
-namespace SupportDesk.Staff.Models;
+using System.Globalization;  //? Lets the file use CultureInfo.
 
-public static class UkTime
-{
+namespace SupportDesk.Staff.Models;  //? Puts the class with the staff app's models.
+
+public static class UkTime  //? static: it holds no data, so views call UkTime.Format directly.
+{  //? Opens a block. The matching } closes it.
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");  //? The UK's time zone, including summer time. Looked up once, when the class is first used.
+
+    public static string Format(DateTime utc) =>  //? Takes a time in UTC, and gives back text. Read the next two lines from the inside out.
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)  //? SpecifyKind tells .NET the time is UTC, because SQL Server does not say. ConvertTimeFromUtc turns it into UK time.
+            .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));  //? Writes it as "15 Jul 2027, 20:30". en-GB makes the month names English on any computer.
 }
 ```
 
@@ -155,140 +154,89 @@ public static class UkTime
 
 It is `static`, because it holds no data of its own. Views call `UkTime.Format(…)` directly.
 
-**2. Find the UK's time zone.** Add this inside the class:
-
-<Box copy open="SupportDesk.Staff/Models/UkTime.cs" note="add inside the class">
-
-```csharp
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
-```
-
-</Box>
-
-- `"Europe/London"` is the UK's time zone, including summer time.
-- `static readonly` means that it is looked up once, when the class is first used, and never changes.
-
-**3. Add the `Format` method** below `Zone`, after an empty line:
-
-<Box copy open="SupportDesk.Staff/Models/UkTime.cs" note="add below the `Zone` line">
-
-```csharp
-
-    public static string Format(DateTime utc) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)
-            .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));
-```
-
-</Box>
-
-**What this code does, piece by piece.** Read it from the inside out:
-
-- `DateTime.SpecifyKind(utc, DateTimeKind.Utc)` tells .NET that the time from the database is UTC. SQL Server does not say.
-- `TimeZoneInfo.ConvertTimeFromUtc(…, Zone)` turns it into UK time, an hour later in summer.
-- `.ToString("d MMM yyyy, HH:mm", …)` writes it as "15 Jul 2027, 20:30". `CultureInfo.GetCultureInfo("en-GB")` makes the month names English on any computer.
-
-**4. Add the `using` line** for `CultureInfo`, at the top of the file:
-
-<Box copy open="SupportDesk.Staff/Models/UkTime.cs" note="add at the top of the file">
-
-```csharp
-using System.Globalization;
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>UkTime.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using System.Globalization;
-
-namespace SupportDesk.Staff.Models;
-
-public static class UkTime
-{
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
-
-    public static string Format(DateTime utc) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)
-            .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));
-}
-```
-
-</Box>
-
-</details>
-
-**5. Let every view use the models.** Add a line to `_ViewImports.cshtml`, so that views can use `UkTime` without a `using` of their own:
+**2. Let every view use the models.** Add a line to `_ViewImports.cshtml`, so that views can use `UkTime` without a `using` of their own:
 
 <Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="add below the first line">
 
 ```html
-@using SupportDesk.Staff.Models
-```
-
-</Box>
-
-**6. Use it in the list.** Change the line with the created time:
-
-<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the line with `@ticket.CreatedAt`">
-
-```html
-                    <td>@UkTime.Format(ticket.CreatedAt)</td>
+@using SupportDesk.Staff.Models  //? Lets every view use the staff app's models, such as UkTime.
 ```
 
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>Index.cshtml</code></strong></summary>
+<summary><strong>Show the full <code>_ViewImports.cshtml</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="replace everything in the file">
 
 ```html
-@model IReadOnlyList<TicketSummary>
-@{
-    ViewData["Title"] = "Tickets";
+@using SupportDesk.Core.Tickets  //? Lets every view use the ticket classes.
+@using SupportDesk.Staff.Models
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers  //? Turns on tag helpers, such as asp-controller, which write links for you.
+```
+
+</Box>
+
+</details>
+
+**3. Use it in the list.** Change the line with the created time:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the line with `@ticket.CreatedAt`">
+
+```html
+                    <td>@UkTime.Format(ticket.CreatedAt)</td>  //? When the ticket was created, in UK time.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Index.cshtml</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace everything in the file">
+
+```html
+@model IReadOnlyList<TicketSummary>  //? Says what the view receives.
+@{  //? Opens a block of C# in the view.
+    ViewData["Title"] = "Tickets";  //? Sets the page's title, which the layout puts in the browser tab.
 }
 
-<h1>Tickets</h1>
+<h1>Tickets</h1>  //? The heading at the top of the page.
 
-@if (Model.Count == 0)
+@if (Model.Count == 0)  //? If there are no tickets…
 {
-    <p>There are no tickets to show.</p>
+    <p>There are no tickets to show.</p>  //? …say so…
 }
-else
+else  //? …otherwise show the table.
 {
-    <table>
-        <thead>
-            <tr>
-                <th>Reference</th>
-                <th>Subject</th>
-                <th>Customer</th>
-                <th>Category</th>
-                <th>Priority</th>
-                <th>Status</th>
-                <th>Owner</th>
-                <th>Created</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var ticket in Model)
+    <table>  //? Starts the table of tickets.
+        <thead>  //? The heading row of the table.
+            <tr>  //? Starts a row.
+                <th>Reference</th>  //? A column heading.
+                <th>Subject</th>  //? A column heading.
+                <th>Customer</th>  //? A column heading.
+                <th>Category</th>  //? A column heading.
+                <th>Priority</th>  //? A column heading.
+                <th>Status</th>  //? A column heading.
+                <th>Owner</th>  //? A column heading.
+                <th>Created</th>  //? A column heading.
+            </tr>  //? Ends the row.
+        </thead>  //? Ends the heading row.
+        <tbody>  //? The body of the table, with one row for each ticket.
+            @foreach (var ticket in Model)  //? Runs the block once for each ticket.
             {
                 <tr>
-                    <td>@ticket.Reference</td>
-                    <td>@ticket.Subject</td>
-                    <td>@ticket.Customer</td>
-                    <td>@ticket.Category</td>
-                    <td>@ticket.Priority</td>
-                    <td>@ticket.Status</td>
-                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>
+                    <td>@ticket.Reference</td>  //? A cell with the ticket's reference. @ writes a C# value into the page, as safe text.
+                    <td>@ticket.Subject</td>  //? The subject.
+                    <td>@ticket.Customer</td>  //? The customer's name.
+                    <td>@ticket.Category</td>  //? The category.
+                    <td>@ticket.Priority</td>  //? The priority.
+                    <td>@ticket.Status</td>  //? The status.
+                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? The owner's name, or "Unassigned" when it is null. ?? gives the right-hand value when the left is null.
                     <td>@UkTime.Format(ticket.CreatedAt)</td>
                 </tr>
             }
-        </tbody>
-    </table>
+        </tbody>  //? Ends the body of the table.
+    </table>  //? Ends the table.
 }
 ```
 
@@ -296,7 +244,7 @@ else
 
 </details>
 
-**7. Check that the tests still pass:**
+**4. Check that the tests still pass:**
 
 <ItShouldPass />
 
@@ -306,7 +254,7 @@ else
 
 **What you need:** nothing new. You use Rider's **debugger**, which pauses the app so that you can see what the code is really doing.
 
-**Why now:** the app is still small, so it is easy to follow. Later, the debugger is the quickest way to find out why something is wrong.
+**Why:** the app is still small, so it is easy to follow. Later, the debugger is the quickest way to find out why something is wrong.
 
 1. If the app is running, stop it with **Control+C**.
 2. Open `TicketsController.cs`, and click in the margin beside the `Index` line. A red dot appears, which is a **breakpoint**: a line where the app will pause.
@@ -326,13 +274,41 @@ else
 
 **1. Add the staff app:**
 
-<Box type open="README.md" note="add to the end">
+<Box copy open="README.md" note="add to the end">
 
 ```markdown
+| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row for the staff app: its folder, how to start it, and its address.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>README.md</code></strong></summary>
+
+<Box copy open="README.md" note="replace everything in the file">
+
+```markdown
+# Support desk  //? The title.
+
+`docs/SPEC.md` says what it does.  //? Points readers to the plan.
+
+## Start  //? A heading.
+1. `make up` starts Docker and SQL Server, and waits until they are ready  //? A numbered list. Markdown numbers it for you.
+2. `make migrate` brings the database up to date  //? The second thing to run.
+
+## Database  //? A heading.
+- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list.
+- `make db-teardown` deletes it  //? Another item.
+
+## Apps  //? A heading. The table below gets a line for each app as you build it.
+| App | Folder | Command | Address |  //? A table's heading row. | separates the columns.
+|---|---|---|---|  //? The line that marks the row above as headings.
 | Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |
 ```
 
 </Box>
+
+</details>
 
 **Check:** the README's table has a row for the staff app, with its address and how to start it.
 

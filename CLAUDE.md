@@ -17,8 +17,8 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 ## How it is written
 
 - Plain, simple British English, in short sentences. Say "you". No jokes, no hype, and no "simply" or "just".
-- Say why before how. `**Why now:**` takes one or two sentences.
-- **The `goal` of a step is short, plain and clear.** The page shows it in a coloured box. Its first sentence says what the reader will have, in everyday words. Then say what they create or change, and what each piece is for, naming each class, method, page, procedure or file once with a few words on what it is. For example: "The C# code can ask the database for filtered tickets. You create `TicketFilter`, a class in `SupportDesk.Core` that holds what the user is searching for. You change `TicketRepository.SearchAsync`, the method that fetches tickets, so that it takes a `TicketFilter`…" If a later edit renames something that a goal names, update the goal too.
+- Say why before how, in the `**Why:**` of each numbered section. Steps have no "Why now".
+- **The `goal` of a step is one short, plain sentence.** The page shows it in a coloured box. It says what the reader will do, in everyday words, by naming the part of the app and what it will do afterwards, such as "Update the SQL Server stored procedure so that it sorts the tickets…", "Update the MVC staff app so that staff can…" or "Add a Pinia store to the Vue customer app…". Name the exact part of the stack: the MVC staff app, the minimal API, the Vue customer app, the shared C# class library, the SQL Server database or a stored procedure, the xUnit tests. It names no files, classes or methods.
 - **Keep steps small.** Each step builds one thing, and ends with its tests passing.
 - **Every Part 1 step has the same shape,** so that the reader always knows what they are doing and why before they do it:
   1. `### Where you are`: what the last steps built, what is still missing, and what this step adds. The first step of a branch also lists the steps that share it, and says where it joins `main`. Add a diagram if it helps.
@@ -28,15 +28,15 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
   5. `### Remember`: one or two lines.
 
   Headings are numbered, so their links include the number, such as `#3-send-the-filter-to-the-procedure`. If you rename a heading, fix the links to it.
-- **Change a file the way a developer would.** When a template or an earlier step made the file, say what to delete, and then add or change only the lines needed, each with its own box. Show the whole file afterwards in **Compare: the finished file**. Replace a whole file only when almost nothing of it is kept.
+- **A new file is one box with the whole file, ready to copy.** It is not built up in pieces.
+- **A change to an existing file shows only the lines that are added or changed,** each change in its own box, with a note that says where it goes. Below the change, a folded `<details>` called **Show the full `X`** holds the whole file as it is after the change, in a `copy` box with the note "replace everything in the file". When several changes to one file come together in one section, one fold after the last of them is enough. Replace a whole file only when almost nothing of it is kept.
 - **Every change to code goes in a box,** including deletions, a new comma, and a value changed in a query that the reader runs again. Never describe a change only in a sentence. To delete lines, show them in a `delete` box. When a deletion sits next to lines that change, a `type` box that replaces the whole block also works.
 - **Every `using` or `import` line gets its own instruction and box,** such as "Add the `using` line at the top of the file:". Never put one in a sentence after a box, where it is easy to miss.
-- **The reader is a beginner, so show how a developer gets there.** Build each file in small pieces, in the order that a developer would write them. Start each piece with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a piece with a **Check:** the reader can see, such as a red underline going away. Detail that helps a beginner understand how the code is written is not padding.
-- **Build C# in small pieces.** Create the file with its namespace and an empty class. Then add each method, statement or block in its own box, with a note such as "add below the `var found` line", and explain it below its box. Build tests the same way: the setup, the action, then the checks. End with a folded **Compare: the finished `X.cs`**. A plain record, or a method of one line, can stay as one box.
+- **The reader is a beginner.** Start each section with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a section with a **Check:** the reader can see.
 - After a box of code, explain each new piece of syntax or idea the first time that it appears in the guide, as `**What this code does, line by line**`, or `**What this code does:**` when there is only one thing. Do not explain the same thing twice: in later steps, explain only what is new.
 - **When a tool first appears, say why it is used,** in a `**Why Dapper:**` line: what it does for this project, why it is a good choice, and what the reader may meet at work instead.
 - **The first time that a method from a library appears, say which library it comes from,** such as "`QuerySingleAsync`, from Dapper, runs…". For ASP.NET Core and Vue, do this for the first method from each part, such as MVC, minimal APIs or Vue Router, and not for every one.
-- The reader is not very experienced with unit tests. Explain tests simply, and have the reader type most of them, because a test says what "correct" means.
+- The reader is not very experienced with unit tests. Explain tests simply, because a test says what "correct" means.
 - When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 80 links to these notes by their titles, so do not rename one without changing the link.
 - Every box of code has a label, and every file has its exact name and folder.
 - Say when something should be **left out** of Git. Do not tell the reader to commit after every file.
@@ -108,6 +108,7 @@ The first word says what the reader does:
 | `ask` | Ask Claude | `session="new"`, `"second"` or `"same"` |
 
 - Use `create` the first time that a file appears in the guide, and `open` after that.
+- **A note on a line:** end the line with two spaces and `//? what this line does`, in any language. The build takes the note out of the code, so Copy still copies clean code, and shows it when the reader hovers over or taps the line. A line with the same text later on the page, such as in a folded full file, gets the same note, so write each note once. Step 22 has a note on every line.
 - The site hides the file line of a box when the box before it, under the same heading, opens the same file. It also removes empty lines at the start of a code block, and the indent that all its lines share. Paths start from the main folder, `support-desk`.
 - Add `newFolder` if the folder is new, or `fromTemplate` if `dotnet new` or `npm create vue` made the file.
 - `note` says where the code goes, such as "add below the constructor" or "replace everything in the file". It must point to exactly one place in the file as it is at that step. Write "above the `ShowAsync` method", and not "above `ShowAsync`", which could also mean a line that calls it. Quote the whole line if you need to.
@@ -131,7 +132,7 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#1-describe-the
 ### Things to keep in step
 
 - Leave duration estimates and "good place to pause" markers out of the site.
-- **"Compare: the finished file"** shows a whole file at the end of a step. If you change a box, change this copy too, in this step and in later ones.
+- **"Show the full `X`"** shows a whole file after a change. If you change a box, change this copy too, in this step and in later ones.
 - **The Practice plan's table** in section 68 has a `<Task>` for every task, and each one ends with a `<TaskDone>` with the same `id`. Add both when you add one.
 - **A new setup file,** such as a config file, needs a row in the project files table in section 74.
 - **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.

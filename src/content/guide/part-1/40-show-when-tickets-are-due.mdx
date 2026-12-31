@@ -1,8 +1,7 @@
 ---
 title: "Show when tickets are due"
 stage: 5
-goal: "Staff can see when tickets are due, and late ones stand out. You add a \"Due\" column to the ticket list that can be sorted. You register a `TimeProvider` in `Program.cs`: a clock that the pages ask for the time."
-why: "the times are stored and kept up to date. Staff need to see them."
+goal: "Update the MVC staff app's ticket list so that staff can see when tickets are due, and late ones stand out."
 apps: ["staff"]
 ---
 
@@ -51,10 +50,38 @@ the ticket page. Make `Due_time_sorts_in_both_directions` and all the other test
 <Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add one new choice">
 
 ```csharp
-public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
+public enum TicketSort { CreatedAt, Subject, Priority, DueAt }  //? The columns the list can sort by, now with the due time.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>TicketFilter.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="replace everything in the file">
+
+```csharp
+namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+
+public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
+
+public sealed record TicketFilter  //? What the person chose: the search, the filters, and now the sort and the page.
+{  //? Opens a block. The matching } closes it.
+    public const int PageSize = 25;  //? A const belongs to the type, not to one object, so you write TicketFilter.PageSize.
+
+    public string? Search { get; init; }  //? The words to search for, or null.
+    public TicketStatus? Status { get; init; }  //? The status to show, or null for any.
+    public TicketPriority? Priority { get; init; }  //? The priority to show, or null for any.
+    public int? CategoryId { get; init; }  //? The category to show, or null for any.
+    public TicketSort SortBy { get; init; } = TicketSort.CreatedAt;  //? The column to sort by. The default is when the ticket was created.
+    public bool Descending { get; init; } = true;  //? true sorts from the biggest or newest down. The default is newest first.
+    public int Page { get; init; } = 1;  //? Which page to show. The default is the first.
+}  //? Closes the block opened by the matching {.
+```
+
+</Box>
+
+</details>
 
 **What order should the test expect?** The fixture normally sets a due time two days after creation. Then the due order would match the created order, and the test could pass by luck. So the test changes the due times, so that they come in a different order:
 
@@ -66,20 +93,170 @@ public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
 
 **2. Add the `using` lines** at the top of `TicketPagingTests.cs`. The test changes the due times with SQL:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add with the other using directives">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="add with the other using directives">
 
 ```csharp
-using Dapper;
-using Microsoft.Data.SqlClient;
+using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
+using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
 ```
 
 </Box>
 
-**3. Start the test, and describe three tickets.** Put it in `TicketPagingTests`, inside the class:
+**3. Add the test** at the end of the class:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, at the end">
 
 ```csharp
+
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task Due_time_sorts_in_both_directions()  //? The due-time sort works both ways.
+    {
+        var category = await fixture.AddCategoryAsync();  //? A new category, so other tests' tickets never get mixed in.
+        var rows = new[]  //? Three tickets, each a tuple with names: a subject, a created time and a due time.
+        {
+            (Subject: "Created middle", CreatedAt: new DateTime(2027, 1, 14, 9, 0, 0), DueAt: new DateTime(2027, 1, 17, 9, 0, 0)),  //? Created second, due second.
+            (Subject: "Created last", CreatedAt: new DateTime(2027, 1, 15, 9, 0, 0), DueAt: new DateTime(2027, 1, 16, 9, 0, 0)),  //? Created last, but due first, so the sort cannot pass by luck.
+            (Subject: "Created first", CreatedAt: new DateTime(2027, 1, 13, 9, 0, 0), DueAt: new DateTime(2027, 1, 20, 9, 0, 0)),  //? Created first, due last.
+        };  //? Closes the braces opened above.
+
+        await using var connection = new SqlConnection(fixture.ConnectionString);  //? A connection to the test database, closed at the end.
+        foreach (var row in rows)  //? For each ticket…
+        {
+            var ticketId = await fixture.AddTicketAsync(row.Subject, categoryId: category, createdAt: row.CreatedAt);  //? …add it…
+            await connection.ExecuteAsync(  //? …and run SQL straight from the test, because nothing in the app changes a plan:
+                "update dbo.Tickets set DueAt = @DueAt where TicketId = @TicketId",  //? …and replace the fixture's due time with the row's own.
+                new { row.DueAt, TicketId = ticketId });  //? row.DueAt on its own uses the name DueAt.
+        }
+
+        var earliestFirst = await _tickets.SearchAsync(  //? Sorts by due time, earliest first…
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = false }, default);  //? …in this test's category.
+        var latestFirst = await _tickets.SearchAsync(  //? And latest first.
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = true }, default);  //? …in this test's category.
+
+        Assert.Equal(["Created last", "Created middle", "Created first"], earliestFirst.Items.Select(t => t.Subject));  //? Earliest due first.
+        Assert.Equal(["Created first", "Created middle", "Created last"], latestFirst.Items.Select(t => t.Subject));  //? Latest due first.
+    }
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>TicketPagingTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="replace everything in the file">
+
+```csharp
+using System.Net;  //? Lets the file use HttpStatusCode.
+using System.Text.RegularExpressions;  //? Lets the file use Regex.
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+
+public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? The class for the paging tests. xUnit passes in the shared fixture, which holds the test database.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
+
+    [Fact]
+    public async Task Pages_do_not_overlap_and_the_total_is_right()  //? The first test. Its name says what it checks.
+    {
+        var category = await fixture.AddCategoryAsync();
+        var sameMoment = DateTime.UtcNow;  //? Keeps one time, so that every ticket gets exactly the same one.
+        for (var i = 0; i < 30; i++)  //? Runs the block 30 times. i starts at 0, goes up by one each time (i++), and the loop stops before 30.
+        {
+            await fixture.AddTicketAsync($"Ticket {i}", categoryId: category, createdAt: sameMoment);  //? Adds a ticket called "Ticket 0", "Ticket 1" and so on, all at the same moment, to prove that the order never changes between pages.
+        }
+
+        var first = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 1 }, default);  //? Reads page 1 of this test's category. Page is new on TicketFilter, in part 3.
+        var second = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 2 }, default);  //? Reads page 2.
+
+        Assert.Equal(30, first.TotalCount);  //? TotalCount is how many tickets matched, on every page.
+        Assert.Equal(2, first.PageCount);  //? 30 tickets at 25 to a page make two pages.
+        Assert.Equal(25, first.Items.Count);  //? Items is the tickets on this page. The first page is full.
+        Assert.Equal(5, second.Items.Count);  //? The second page has the last five.
+        Assert.Equal(30, first.Items.Concat(second.Items).Select(t => t.TicketId).Distinct().Count());  //? Joins both pages (Concat), keeps the IDs (Select), removes repeats (Distinct) and counts them. A ticket on both pages would make it fewer than 30.
+    }
+
+    [Fact]
+    public async Task Priority_sorts_by_importance_and_not_by_letter()  //? The second test: priority sorts from Low to Urgent.
+    {
+        var category = await fixture.AddCategoryAsync();
+        foreach (var priority in new[] { "High", "Low", "Urgent", "Normal" })  //? Runs the block once for each priority, in a muddled order.
+        {
+            await fixture.AddTicketAsync(priority, categoryId: category, priority: priority);  //? Adds a ticket whose subject is its priority, so the order can be compared as text.
+        }
+
+        var result = await _tickets.SearchAsync(  //? Searches, with the filter on the next line.
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.Priority, Descending = false }, default);  //? This category, sorted by priority, least important first. SortBy, TicketSort and Descending are new in part 3.
+
+        Assert.Equal(["Low", "Normal", "High", "Urgent"], result.Items.Select(t => t.Subject));  //? The expected order, compared with the subjects of the tickets on the page.
+    }
+
+    [Theory]  //? A test that runs once for each [InlineData] line below.
+    [InlineData(0, 1)]  //? 0 tickets still make one page, so the page never says "page 1 of 0".
+    [InlineData(1, 1)]  //? 1 ticket makes one page.
+    [InlineData(25, 1)]  //? Exactly one full page.
+    [InlineData(26, 2)]  //? One more ticket needs a second page. Mistakes hide at edges like this.
+    public void Page_count_rounds_up(int total, int pages) =>  //? Takes the two values from each [InlineData] line. It needs no database, so it is not async.
+        Assert.Equal(pages, new PagedResult<string>([], 1, 25, total).PageCount);  //? Makes an empty page with that total, and checks the number of pages.
+
+    [Fact]
+    public async Task A_page_past_the_end_shows_the_last_page()  //? The fourth test: asking for a page that does not exist gives the last page.
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)  //? Runs the block 26 times, which makes two pages.
+        {
+            await fixture.AddTicketAsync($"Row {i}", categoryId: category);  //? Adds a ticket called "Row 0", "Row 1" and so on.
+        }
+
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);  //? Asks for page 9, which does not exist.
+
+        Assert.Equal(26, result.TotalCount);  //? All 26 tickets matched.
+        Assert.Equal(2, result.PageCount);  //? They make two pages.
+        Assert.Equal(2, result.Page);  //? Page 2, the last page, came back instead of page 9.
+        Assert.Single(result.Items);  //? It holds the one ticket that did not fit on page 1.
+    }
+
+    [Fact]
+    public async Task No_matches_on_a_later_page_still_returns_no_matches()  //? The fifth test: a search with no matches stays on page 1.
+    {
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);  //? No category has the ID -1, so nothing matches.
+
+        Assert.Equal(0, result.TotalCount);  //? Nothing matched.
+        Assert.Equal(1, result.Page);  //? There is no last page to go to, so the result is page 1.
+        Assert.Empty(result.Items);  //? And it is empty.
+    }
+
+    [Fact]
+    public async Task Following_the_next_link_keeps_all_filters()  //? The new test: following the Next link keeps every filter and the sort.
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)
+        {
+            await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);  //? Adds "Printer 00" to "Printer 25". {i:D2} writes two digits, so the subjects sort the same as text and as numbers.
+        }
+
+        var browser = await TestBrowser.SignedInAsync(fixture);  //? A browser that is signed in as staff.
+        var html = await browser.ReadAsync(  //? Reads page 1 through the signed-in browser.
+            $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");  //? Every filter and a sort, as somebody would choose them with the form and a heading.
+        var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");  //? Regex.Match, from .NET, finds an <a> whose text is Next and whose href contains Page=2. The round brackets capture the address.
+
+        Assert.True(next.Success, html);  //? Fails if no Next link was found, and shows the page's HTML so you can see why.
+        var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);  //? Reads the captured address, and turns &amp; back into &, as a browser would.
+        Assert.Contains("Search=Printer", pageTwoUrl);  //? The link keeps the search…
+        Assert.Contains("Status=New", pageTwoUrl);  //? …the status…
+        Assert.Contains("Priority=Normal", pageTwoUrl);  //? …the priority…
+        Assert.Contains($"CategoryId={category}", pageTwoUrl);  //? …the category…
+        Assert.Contains("SortBy=Subject", pageTwoUrl);  //? …the sort column…
+        Assert.Contains("Descending=True", pageTwoUrl);  //? …and the direction. If one were forgotten, its line would fail and name it.
+        Assert.Contains("Page=2", pageTwoUrl);  //? And it goes to page 2.
+
+        var pageTwo = await browser.ReadAsync(pageTwoUrl);  //? Follows the Next link, with the same browser.
+        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);  //? Page 2 of the same search.
+        Assert.Contains("Printer 00", pageTwo);  //? The sort is Z to A, so page 2 holds the lowest subject.
+    }
 
     [Fact]
     public async Task Due_time_sorts_in_both_directions()
@@ -91,19 +268,6 @@ using Microsoft.Data.SqlClient;
             (Subject: "Created last", CreatedAt: new DateTime(2027, 1, 15, 9, 0, 0), DueAt: new DateTime(2027, 1, 16, 9, 0, 0)),
             (Subject: "Created first", CreatedAt: new DateTime(2027, 1, 13, 9, 0, 0), DueAt: new DateTime(2027, 1, 20, 9, 0, 0)),
         };
-    }
-```
-
-</Box>
-
-- Each row is a **tuple with names**: a subject, a created time, and a due time. `row.Subject` and `row.DueAt` then read like properties.
-- The due times are in a different order from the created times. The ticket created last is due first. So a sort by due time cannot pass by luck.
-
-**4. Add the tickets, and give each its due time.** Add this below the list, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `rows` list">
-
-```csharp
 
         await using var connection = new SqlConnection(fixture.ConnectionString);
         foreach (var row in rows)
@@ -113,141 +277,122 @@ using Microsoft.Data.SqlClient;
                 "update dbo.Tickets set DueAt = @DueAt where TicketId = @TicketId",
                 new { row.DueAt, TicketId = ticketId });
         }
-```
-
-</Box>
-
-- The fixture sets the due time two days after creation. The `update` replaces it with the row's own due time.
-- `new { row.DueAt, TicketId = ticketId }` gives the two parameters. `row.DueAt` on its own uses the name `DueAt`.
-
-**5. Sort both ways.** Add this below the loop, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `foreach` loop in the new test">
-
-```csharp
 
         var earliestFirst = await _tickets.SearchAsync(
             new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = false }, default);
         var latestFirst = await _tickets.SearchAsync(
             new TicketFilter { CategoryId = category, SortBy = TicketSort.DueAt, Descending = true }, default);
-```
-
-</Box>
-
-`TicketSort.DueAt` is the choice that you added in instruction 1.
-
-**6. Check both orders.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `var latestFirst` lines">
-
-```csharp
 
         Assert.Equal(["Created last", "Created middle", "Created first"], earliestFirst.Items.Select(t => t.Subject));
         Assert.Equal(["Created first", "Created middle", "Created last"], latestFirst.Items.Select(t => t.Subject));
-```
-
-</Box>
-
-The earliest due time comes first in one, and last in the other.
-
-**7. Run the tests:**
-
-<ItShouldFail />
-
-The test compiles, because `DueAt` is now a `TicketSort` choice. But the procedure does not know it yet, so it falls back to its last sort, by `TicketId`. The SQL makes both orders pass.
-
-**8. Sort by it** in `Ticket_Search`:
-
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
-
-```sql
-        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,
-        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>Ticket_Search.sql</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```sql
-create or alter procedure dbo.Ticket_Search
-    @Search         nvarchar(100) = null,
-    @Status         nvarchar(20)  = null,
-    @Priority       nvarchar(20)  = null,
-    @CategoryId     int           = null,
-    @SortBy         nvarchar(20)  = 'CreatedAt',
-    @SortDescending bit           = 1,
-    @Page           int           = 1,
-    @PageSize       int           = 25
-as
-begin
-    set nocount on;
-
-    -- Treat %, _ and [ as ordinary characters, because people type them in searches.
-    declare @Pattern nvarchar(400) =
-        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';
-
-    with Matches as
-    (
-        select
-            t.TicketId,
-            t.Reference,
-            t.Subject,
-            t.Status,
-            t.Priority,
-            cat.Name        as Category,
-            c.DisplayName   as Customer,
-            a.DisplayName   as AssignedTo,
-            t.CreatedAt,
-            t.DueAt,
-            t.FirstResponseAt,
-            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder
-        from dbo.Tickets t
-        join dbo.Categories cat on cat.CategoryId = t.CategoryId
-        join dbo.Users c on c.UserId = t.CustomerId
-        left join dbo.Users a on a.UserId = t.AssignedToId
-        where (@Status is null or t.Status = @Status)
-          and (@Priority is null or t.Priority = @Priority)
-          and (@CategoryId is null or t.CategoryId = @CategoryId)
-          and (@Search is null
-               or t.Subject like @Pattern
-               or t.Reference like @Pattern
-               or c.DisplayName like @Pattern)
-    )
-    select
-        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,
-        CreatedAt, DueAt, FirstResponseAt,
-        count(*) over () as TotalCount
-    from Matches
-    order by
-        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,
-        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,
-        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,
-        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,
-        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,
-        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,
-        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,
-        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,
-        TicketId desc
-    offset (@Page - 1) * @PageSize rows
-    fetch next @PageSize rows only
-    option (recompile);
-end
+    }
+}
 ```
 
 </Box>
 
 </details>
 
-**9. Put it in the database:**
+Each row is a **tuple with names**: a subject, a created time, and a due time. `row.Subject` and `row.DueAt` then read like properties. The fixture sets the due time two days after creation, so the `update` replaces it with the row's own due time.
+
+**4. Run the tests:**
+
+<ItShouldFail />
+
+The test compiles, because `DueAt` is now a `TicketSort` choice. But the procedure does not know it yet, so it falls back to its last sort, by `TicketId`. The SQL makes both orders pass.
+
+**5. Sort by it** in `Ticket_Search`:
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
+
+```sql
+        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,  //? By due time, earliest first, when chosen.
+        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,  //? By due time, latest first, when chosen.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Ticket_Search  //? Creates the procedure, or replaces it if it is already in the database.
+    @Search         nvarchar(100) = null,  //? Words to search for, up to 100 characters. null means no search.
+    @Status         nvarchar(20)  = null,  //? Show only tickets with this status. null means any status.
+    @Priority       nvarchar(20)  = null,  //? Show only tickets with this priority. null means any priority.
+    @CategoryId     int           = null,  //? Show only tickets in this category. null means any category. The comma is new, because more parameters follow.
+    @SortBy         nvarchar(20)  = 'CreatedAt',  //? The column to sort by: Subject, Priority or CreatedAt. If the caller leaves it out, the tickets are sorted by when they were created.
+    @SortDescending bit           = 1,  //? bit holds 0 or 1. 1 sorts from the biggest or newest down, 0 from the smallest or oldest up.
+    @Page           int           = 1,  //? Which page to return, counting from 1.
+    @PageSize       int           = 25  //? How many tickets one page holds. There is no comma, because this is the last parameter.
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
+
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.  //? A comment, which SQL Server ignores. It says why the next line exists.
+    declare @Pattern nvarchar(400) =  //? Makes a variable that holds the search text, ready for like.
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';  //? Puts [ ] around the characters that like treats as special, and adds % at each end, so the words can appear anywhere.
+
+    with Matches as  //? Starts a common table expression (CTE): a query with a name, Matches, that the next query can read from.
+    (  //? Opens a bracket. The matching ) closes it.
+        select  //? Starts the list of columns to return.
+            t.TicketId,  //? The ticket's number, which the links on the page use.
+            t.Reference,  //? The reference that people see, such as SD-0042.
+            t.Subject,  //? The ticket's subject line.
+            t.Status,  //? The ticket's status, such as New or Waiting.
+            t.Priority,  //? Low, Normal, High or Urgent.
+            cat.Name        as Category,  //? The category's name, from the Categories table, returned as a column called Category.
+            c.DisplayName   as Customer,  //? The name of the customer who raised the ticket.
+            a.DisplayName   as AssignedTo,  //? The name of the member of staff who owns the ticket, or null if nobody does.
+            t.CreatedAt,  //? When it was raised, now with a comma.
+            t.DueAt,  //? When it is due.
+            t.FirstResponseAt,  //? When it was first answered.
+            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder  //? Turns each priority into a number, so they sort in the right order. Urgent, the only other value, becomes 4.
+        from dbo.Tickets t  //? update … from lets the update look at a second table…
+        join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category. join keeps only tickets that have one, which is all of them.
+        join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer, from the Users table, called c.
+        left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the member of staff who owns the ticket. left join keeps tickets that nobody owns yet.
+        where (@Status is null or t.Status = @Status)  //? If a status was given, keep only tickets with that status. If not, keep them all.
+          and (@Priority is null or t.Priority = @Priority)  //? The same, for priority.
+          and (@CategoryId is null or t.CategoryId = @CategoryId)  //? The same, for category.
+          and (@Search is null  //? If there is no search, keep every ticket. Otherwise one of the next three lines must match.
+               or t.Subject like @Pattern  //? The words appear in the subject…
+               or t.Reference like @Pattern  //? …or in the reference…
+               or c.DisplayName like @Pattern)  //? …or in the customer's name. The bracket closes the search condition.
+    )  //? Closes the bracket opened by the matching (.
+    select
+        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,  //? The columns from Matches…
+        CreatedAt, DueAt, FirstResponseAt,  //? …with the two new times.
+        count(*) over () as TotalCount  //? A window function: it counts every matching row, and adds the total to each row, before paging.
+    from Matches  //? Reads the matching tickets from the CTE.
+    order by  //? Sorts the rows by the lines below.
+        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,  //? When sorting by subject, A to Z, this gives the subject. Otherwise it gives null, which changes nothing.
+        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,  //? When sorting by subject, Z to A. desc reverses the order.
+        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,  //? When sorting by priority, lowest first, using the number from PriorityOrder.
+        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,  //? When sorting by priority, most urgent first.
+        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,  //? When sorting by date, oldest first.
+        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,  //? When sorting by date, newest first. This is the default.
+        case when @SortBy = 'DueAt'     and @SortDescending = 0 then DueAt end,
+        case when @SortBy = 'DueAt'     and @SortDescending = 1 then DueAt end desc,
+        TicketId desc  //? Settles ties, such as two tickets with the same priority, so that each row has one fixed place and pages never overlap.
+    offset (@Page - 1) * @PageSize rows  //? Skips the earlier pages. Page 3 of 25 skips 50 rows.
+    fetch next @PageSize rows only  //? Then returns one page of rows.
+    option (recompile);  //? Makes SQL Server plan the query again for each call, so that it suits the filters that were used.
+end  //? Ends the block that begin or case started.
+```
+
+</Box>
+
+</details>
+
+**6. Put it in the database:**
 
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
 ```
 
 </Box>
@@ -265,10 +410,65 @@ make migrate
 <Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<TicketService>();`">
 
 ```csharp
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>Program.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="replace everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
+using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+using SupportDesk.Staff.Extensions;  //? Lets the file use AddSignIn.
+
+var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
+builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
+builder.Services.AddScoped<TicketService>();  //? Lets controllers ask for a TicketService.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.AddSignIn();  //? Sets up sign-in, with the method in SignInExtensions.
+builder.Services.AddControllersWithViews(options =>  //? Adds controllers and views, with an option…
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));  //? …that checks the antiforgery token on every form that is sent.
+
+var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+
+if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+{
+    app.UseExceptionHandler("/Error");  //? Sends errors to your own error page.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
+    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+}
+
+app.UseRouting();  //? Works out which controller and action each address belongs to.
+
+app.UseRateLimiter();  //? Turns on the rate limit for each request.
+app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks who may open each page, after the cookie is read.
+
+app.MapStaticAssets().AllowAnonymous();  //? Serves the CSS and other files, to anyone, so the sign-in page has its styles.
+
+app.MapControllerRoute(  //? Turns an address into a controller and an action.
+    name: "default",  //? The route's name.
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? / on its own goes to TicketsController.Index. {id?} is an optional value at the end.
+    .WithStaticAssets();  //? Lets views find the static files by their versioned names.
+
+app.Run();  //? Starts the app, and waits for requests.
+```
+
+</Box>
+
+</details>
 
 <Principle name="Dependency inversion (the D in SOLID)">
 code should depend on an idea, and not on one particular thing. Here, the page depends on `TimeProvider`, the *idea* of a clock, and not on the computer's own clock. In the app, `TimeProvider.System` gives the real time. A test could supply a clock that is stuck at one moment, so that "overdue" gives the same answer every time the test runs.
@@ -287,8 +487,8 @@ code should depend on an idea, and not on one particular thing. Here, the page d
 <Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the first line">
 
 ```html
-@model TicketListPage
-@inject TimeProvider Clock
+@model TicketListPage  //? The table shows the TicketListPage.
+@inject TimeProvider Clock  //? Asks the app for its clock, as a constructor does.
 ```
 
 </Box>
@@ -300,7 +500,7 @@ code should depend on an idea, and not on one particular thing. Here, the page d
 <Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note='add below the "Created" heading'>
 
 ```html
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>  //? A heading that sorts by due time.
 ```
 
 </Box>
@@ -310,52 +510,52 @@ code should depend on an idea, and not on one particular thing. Here, the page d
 <Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="add below the cell with the created time">
 
 ```html
-                <td>
-                    @UkTime.Format(ticket.DueAt)
-                    @if (ticket.IsOverdue(Clock.GetUtcNow().UtcDateTime))
+                <td>  //? A cell, over several lines.
+                    @UkTime.Format(ticket.DueAt)  //? The due time, in UK time.
+                    @if (ticket.IsOverdue(Clock.GetUtcNow().UtcDateTime))  //? Asks the ticket whether it is overdue now.
                     {
-                        <span class="badge">Overdue</span>
+                        <span class="badge">Overdue</span>  //? A red badge, with the word, so it does not rely on colour.
                     }
-                </td>
+                </td>  //? Ends the cell.
 ```
 
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>_TicketTable.cshtml</code></strong></summary>
+<summary><strong>Show the full <code>_TicketTable.cshtml</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="replace everything in the file">
 
 ```html
 @model TicketListPage
 @inject TimeProvider Clock
 
-<table>
-    <thead>
-        <tr>
-            <th>Reference</th>
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
-            <th>Customer</th>
-            <th>Category</th>
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
-            <th>Status</th>
-            <th>Owner</th>
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
+<table>  //? Starts the table of tickets.
+    <thead>  //? The heading row of the table.
+        <tr>  //? Starts a row.
+            <th>Reference</th>  //? A column heading.
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>  //? The Subject heading is a link. asp-all-route-data turns the dictionary into the link's address.
+            <th>Customer</th>  //? A column heading.
+            <th>Category</th>  //? A column heading.
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>  //? The Priority heading sorts by priority.
+            <th>Status</th>  //? A column heading.
+            <th>Owner</th>  //? A column heading.
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>  //? The Created heading sorts by date.
             <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.DueAt)">Due</a></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var ticket in Model.Tickets.Items)
+        </tr>  //? Ends the row.
+    </thead>  //? Ends the heading row.
+    <tbody>  //? The body of the table, with one row for each ticket.
+        @foreach (var ticket in Model.Tickets.Items)  //? Runs the block once for each ticket on this page.
         {
             <tr>
-                <td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>
-                <td>@ticket.Subject</td>
-                <td>@ticket.Customer</td>
-                <td>@ticket.Category</td>
-                <td>@ticket.Priority</td>
-                <td>@ticket.Status</td>
-                <td>@(ticket.AssignedTo ?? "Unassigned")</td>
-                <td>@UkTime.Format(ticket.CreatedAt)</td>
+                <td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>  //? The reference, as a link to the ticket's page. asp-route-id adds the ID to the address.
+                <td>@ticket.Subject</td>  //? The subject.
+                <td>@ticket.Customer</td>  //? The customer's name.
+                <td>@ticket.Category</td>  //? The category.
+                <td>@ticket.Priority</td>  //? The priority.
+                <td>@ticket.Status</td>  //? The status.
+                <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? The owner's name, or "Unassigned" when it is null. ?? gives the right-hand value when the left is null.
+                <td>@UkTime.Format(ticket.CreatedAt)</td>  //? When the ticket was created, in UK time.
                 <td>
                     @UkTime.Format(ticket.DueAt)
                     @if (ticket.IsOverdue(Clock.GetUtcNow().UtcDateTime))
@@ -365,20 +565,20 @@ code should depend on an idea, and not on one particular thing. Here, the page d
                 </td>
             </tr>
         }
-    </tbody>
-</table>
+    </tbody>  //? Ends the body of the table.
+</table>  //? Ends the table.
 
-<nav class="pages" aria-label="Pages">
-    @if (Model.Tickets.Page > 1)
+<nav class="pages" aria-label="Pages">  //? <nav> marks a set of links for moving around. aria-label names it for screen readers.
+    @if (Model.Tickets.Page > 1)  //? Only after page 1…
     {
-        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>  //? …show a link to the page before.
     }
-    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>
-    @if (Model.Tickets.Page < Model.Tickets.PageCount)
+    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>  //? Says where you are, such as "Page 1 of 4 (87 tickets)".
+    @if (Model.Tickets.Page < Model.Tickets.PageCount)  //? Only before the last page…
     {
-        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>  //? …show a link to the next page.
     }
-</nav>
+</nav>  //? Closes the page links.
 ```
 
 </Box>
@@ -391,6 +591,248 @@ code should depend on an idea, and not on one particular thing. Here, the page d
 
 ```css
 
+.badge {  //? A badge…
+  padding: 0.1rem 0.6rem;  //? A little space inside.
+  border-radius: 999px;  //? Fully rounded ends.
+  background: var(--danger);  //? A red background.
+  color: white;  //? White text.
+  font-size: 0.85rem;  //? Slightly smaller text.
+}
+```
+
+</Box>
+
+The badge says "Overdue" in words too, because some people cannot tell red from green.
+
+<details>
+<summary><strong>Show the full <code>site.css</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="replace everything in the file">
+
+```css
+/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores.
+:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
+  --accent: #1d5fbf;  //? The blue for links and buttons.
+  --border: #d5dae1;  //? The grey for borders.
+  --danger: #b3261e;  //? The red for errors.
+  --muted: #59636e;  //? The grey for quieter text.
+  --subtle: #f4f6f9;  //? The pale grey for a row under the pointer.
+  --text: #1c2128;  //? The colour of the text.
+}
+
+* {  //? Rules for every element.
+  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
+}
+
+body {  //? Rules for the page's body.
+  margin: 0;  //? No space outside.
+  color: var(--text);  //? Ordinary text colour.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
+  line-height: 1.5;  //? Spaces the lines of text a little apart.
+}
+
+main {  //? Rules for the main part of the page.
+  max-width: 80rem;  //? Stops it growing too wide on a big screen.
+  margin: 0 auto;  //? Centres it.
+  padding: 1.5rem;  //? Space inside its edges.
+}
+
+a {  //? Rules for links.
+  color: var(--accent);  //? Links are blue.
+}
+
+.page-header {  //? Rules for the bar at the top.
+  display: flex;  //? Puts the children side by side, in a row.
+  align-items: center;  //? Lines them up through their middles.
+  gap: 1.25rem;  //? Space between the items.
+  padding: 0.75rem 1.5rem;  //? Space inside: top and bottom, then left and right.
+  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+}
+
+.brand {  //? Rules for the app's name in the top bar.
+  color: var(--text);
+  font-weight: 600;  //? Semi-bold.
+  text-decoration: none;  //? No underline.
+}
+
+table {  //? Rules for tables.
+  width: 100%;  //? …fills the width.
+  border-collapse: collapse;  //? Cells share one border, instead of a double one.
+}
+
+th,  //? Rules for heading cells…
+td {  //? …and ordinary cells.
+  padding: 0.6rem 0.75rem;  //? Space inside each cell.
+  border-bottom: 1px solid var(--border);
+  text-align: left;  //? Text starts at the left.
+  vertical-align: top;  //? Text starts at the top of the cell.
+}
+
+tbody tr:hover {  //? A row in the body, while the pointer is over it.
+  background: var(--subtle);  //? Gets a pale grey background.
+}
+
+label {  //? Rules for labels.
+  display: block;  //? Puts the label on its own line, above its field.
+  margin-bottom: 0.25rem;  //? A little space below the label.
+  font-weight: 500;  //? Slightly bold.
+}
+
+input,  //? Rules for text boxes…
+select,  //? …drop-down lists…
+textarea,  //? …larger text boxes…
+button {  //? Rules for buttons.
+  padding: 0.5rem 0.75rem;  //? Space inside each field.
+  border: 1px solid var(--border);  //? A thin grey border.
+  border-radius: 6px;  //? Rounded corners.
+  font: inherit;  //? The same font as the page, not the browser's own.
+}
+
+input:not([type='checkbox']),  //? Every input except a checkbox…
+select,
+textarea {  //? …and larger text boxes…
+  width: 100%;
+}
+
+button {
+  border-color: var(--accent);  //? A blue border.
+  background: var(--accent);  //? A blue background.
+  color: white;
+  cursor: pointer;  //? A hand as the pointer, to show that it can be clicked.
+}
+
+.filters {  //? Rules for the filter form.
+  display: grid;  //? Lays the fields out in a grid.
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;  //? Five columns: the search twice as wide, then three lists, then the buttons.
+  align-items: end;  //? Lines the fields up along their bottom edges.
+  gap: 0.75rem;  //? Space between the fields.
+  margin-bottom: 1.5rem;  //? Space below the form.
+}
+
+.actions {  //? Rules for the Search button and the Clear link.
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 50rem) {  //? Only on a narrow screen…
+  .filters {
+    grid-template-columns: 1fr 1fr;  //? …use two columns instead.
+  }
+}
+
+.pages {  //? Rules for the page links below the table.
+  display: flex;
+  gap: 1rem;  //? Space between the links.
+  margin-top: 1rem;  //? Space above them.
+}
+
+
+.form {  //? Forms on their own page.
+  display: grid;
+  justify-items: start;  //? Each item keeps its own width, on the left.
+  gap: 1rem;
+  max-width: 28rem;  //? Not too wide to read.
+}
+
+.form > div {  //? Each field in such a form…
+  width: 100%;
+}
+
+.error {  //? Error messages…
+  color: var(--danger);  //? …in the danger colour.
+}
+
+.error ul {  //? The list of errors…
+  margin: 0;
+  padding: 0;  //? No space inside.
+  list-style: none;  //? No bullets.
+}
+
+.push-right {  //? Something pushed to the right…
+  margin-left: auto;  //? …by taking all the free space on its left.
+}
+
+.button-quiet {  //? A quiet button, such as Sign out.
+  border-color: var(--border);  //? A plain border.
+  background: none;  //? No background.
+  color: var(--text);
+}
+
+
+.facts {  //? The list of facts…
+  display: grid;
+  grid-template-columns: max-content 1fr;  //? …in two columns: the names as wide as they need, and the values in the rest.
+  gap: 0.25rem 1.5rem;  //? Space between rows, then between columns.
+}
+
+.facts dt {  //? The names…
+  font-weight: 500;
+}
+
+.facts dd {  //? The values…
+  margin: 0;
+}
+
+.entry {  //? Each comment…
+  margin-bottom: 0.75rem;  //? Space below it.
+  padding: 0.75rem 1rem;  //? Space inside it.
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.entry p {  //? Paragraphs inside a comment…
+  margin: 0;
+}
+
+.entry-private {  //? A private note…
+  background: #fff6dd;  //? …has a pale yellow background.
+}
+
+.muted {  //? Quieter text…
+  color: var(--muted);  //? …in grey.
+}
+
+.nowrap {  //? Text that must stay on one line…
+  white-space: nowrap;  //? …never breaks.
+}
+
+.preserve-lines {  //? Text with line breaks…
+  white-space: pre-line;  //? …shows the line breaks that people type.
+}
+
+
+.checkbox {  //? A tick box with its label…
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;  //? A little space between the items.
+}
+
+.checkbox label {  //? The label beside a tick box…
+  margin: 0;
+  font-weight: normal;  //? …is not bold.
+}
+
+
+.fields-row {  //? Fields in a row…
+  display: flex;
+  flex-wrap: wrap;  //? Moves items to a new line when they no longer fit.
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.fields-row > div {  //? Each field in the row…
+  min-width: 12rem;  //? …is at least this wide.
+}
+
+.notice {  //? A message to notice…
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #d99a00;  //? …with a thick amber line on the left…
+  background: #fff6dd;
+}
+
+
 .badge {
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
@@ -402,18 +844,91 @@ code should depend on an idea, and not on one particular thing. Here, the page d
 
 </Box>
 
-The badge says "Overdue" in words too, because some people cannot tell red from green.
+</details>
 
 **5. Show the due time on the ticket page:**
 
 <Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="change the line with the reference">
 
 ```html
-    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt).
-    Answer by @UkTime.Format(Model.Ticket.DueAt).
+    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt).  //? The reference, customer, category and when, now with a full stop…
+    Answer by @UkTime.Format(Model.Ticket.DueAt).  //? …and when it is due.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>Details.cshtml</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace everything in the file">
+
+```html
+@model TicketPage  //? The page now receives a TicketPage.
+@{  //? Opens a block of C# in the view.
+    ViewData["Title"] = Model.Ticket.Reference;  //? The reference, in the browser tab.
+}
+
+<h1>@Model.Ticket.Subject</h1>  //? The subject, as the heading.
+<p class="muted">  //? A quieter line…
+    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt).
+    Answer by @UkTime.Format(Model.Ticket.DueAt).
+</p>  //? Ends the paragraph.
+
+@if (TempData["Message"] is string message)  //? If there is a message, name it message…
+{
+    <p class="notice" role="alert">@message</p>  //? …and show it. role="alert" makes a screen reader announce it.
+}
+
+<form asp-action="Change" asp-route-id="@Model.Ticket.TicketId" class="fields-row">  //? The change form, with its fields in a row.
+    <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Change.RowVersion)" />  //? Carries the version, as text.
+    <div>  //? Groups one label with its field.
+        <label asp-for="Change.Status"></label>  //? The label: Status.
+        <select asp-for="Change.Status" name="Status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()"></select>  //? The status list, showing the present status.
+    </div>  //? Closes the group.
+    <div>
+        <label asp-for="Change.Priority"></label>  //? The label: Priority.
+        <select asp-for="Change.Priority" name="Priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()"></select>  //? The priority list.
+    </div>
+    <div>
+        <label asp-for="Change.AssignedToId"></label>  //? The label: Owner, from [Display].
+        <select asp-for="Change.AssignedToId" name="AssignedToId" asp-items="Model.Staff">  //? The owner list, from the staff.
+            <option value="">Unassigned</option>  //? First, with an empty value: nobody.
+        </select>  //? Closes the drop-down list.
+    </div>
+    <button type="submit">Save changes</button>  //? Sends the form.
+</form>  //? Closes the form.
+
+<p class="preserve-lines">@Model.Ticket.Description</p>  //? The description, with its line breaks.
+
+<h2>Timeline</h2>  //? A heading for the timeline.
+@foreach (var entry in Model.Ticket.Timeline)  //? Once for each entry. No if about comments or changes: each answers for itself.
+{
+    <article class="entry @(entry.IsPrivate ? "entry-private" : "")">  //? One entry. Private ones get a yellow background.
+        <p class="muted">@entry.Heading, @UkTime.Format(entry.At)</p>  //? The heading, and when.
+        @if (entry.Body is not null)  //? Only when there is text…
+        {
+            <p class="preserve-lines">@entry.Body</p>  //? …show it, with its line breaks.
+        }
+    </article>  //? Ends the comment.
+}
+
+<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">  //? The reply form. It posts to Reply, with the ticket's ID in the address.
+    <div>
+        <label for="Body">Reply</label>  //? The label for the text box.
+        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>  //? A larger text box. Its name matches ReplyForm.Body, and it puts back what was typed after an error.
+        <span class="error">@Html.ValidationMessage("Body")</span>  //? The error message for Body, if there is one.
+    </div>
+    <div class="checkbox">  //? The tick box and its label, side by side.
+        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />  //? A tick box. It sends true only when it is ticked.
+        <label for="IsInternal">Private note</label>  //? Its label.
+    </div>
+    <button type="submit">Send</button>  //? Sends the form.
+</form>
+```
+
+</Box>
+
+</details>
 
 **6. Run the tests:**
 
@@ -428,7 +943,7 @@ The badge says "Overdue" in words too, because some people cannot tell red from 
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>

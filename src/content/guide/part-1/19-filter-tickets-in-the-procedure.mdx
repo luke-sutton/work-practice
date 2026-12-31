@@ -1,8 +1,7 @@
 ---
 title: "Filter tickets in the procedure"
 stage: 3
-goal: "The database can search and filter tickets. You change `dbo.Ticket_Search` so that it can search the text, and filter by status, priority and category."
-why: "a list of 50 tickets is easy to read. A list of 5,000 is not. The filtering belongs in SQL, where the data is."
+goal: "Update the SQL Server stored procedure so that it can search the text and filter tickets."
 ---
 
 ### Where you are
@@ -43,19 +42,53 @@ At the end of this step, the database understands filters, but the staff page do
 
 **1. Add the parameters** between the first line and `as`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `create or alter procedure dbo.Ticket_Search`">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `create or alter procedure dbo.Ticket_Search`">
 
 ```sql
-    @Search     nvarchar(100) = null,
-    @Status     nvarchar(20)  = null,
-    @Priority   nvarchar(20)  = null,
-    @CategoryId int           = null
+    @Search     nvarchar(100) = null,  //? Words to search for. A parameter starts with @. = null is the default, so a caller can leave it out.
+    @Status     nvarchar(20)  = null,  //? Show only this status. Its type matches the Status column.
+    @Priority   nvarchar(20)  = null,  //? Show only this priority.
+    @CategoryId int           = null  //? Show only this category. No comma: it is the last parameter.
 ```
 
 </Box>
 
-- A parameter starts with `@`. Its type matches the column that it filters.
-- `= null` is the default, so a caller can leave it out.
+<details>
+<summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Ticket_Search  //? Creates the procedure, or replaces it if it is already in the database.
+    @Search     nvarchar(100) = null,
+    @Status     nvarchar(20)  = null,
+    @Priority   nvarchar(20)  = null,
+    @CategoryId int           = null
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
+    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+
+    select top (50)  //? At most 50 rows. Each column is listed by name: never select *, or a new column would change what every app receives.
+        t.TicketId,  //? The ticket's number, which links on the page will use.
+        t.Reference,  //? The reference that people see, such as SD-000042.
+        t.Subject,  //? The subject line.
+        t.Status,  //? New, InProgress, Waiting or Resolved.
+        t.Priority,  //? Low, Normal, High or Urgent.
+        cat.Name        as Category,  //? The category's name, from Categories.
+        c.DisplayName   as Customer,  //? The customer's name.
+        a.DisplayName   as AssignedTo,  //? The owner's name, or null if nobody owns it.
+        t.CreatedAt  //? When the ticket was raised.
+    from dbo.Tickets t  //? Reads Tickets, and calls it t for short. t is an alias.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category, called cat.
+    join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer from Users, called c. join keeps only rows that have a match.
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
+    order by t.CreatedAt desc, t.TicketId desc;  //? Newest first. TicketId settles ties, so the order is always the same.
+end  //? Closes the body of the procedure.
+```
+
+</Box>
+
+</details>
 
 **Check:** the procedure takes four parameters, but does nothing with them yet.
 
@@ -70,11 +103,11 @@ At the end of this step, the database understands filters, but the staff page do
 <Box sql>
 
 ```sql
-declare @Status nvarchar(20) = null;
+declare @Status nvarchar(20) = null;  //? declare makes a variable, which works like a parameter. null means no status was chosen.
 
-select top (5) Reference, Status
-from dbo.Tickets
-where (@Status is null or Status = @Status);
+select top (5) Reference, Status  //? Five rows are enough to see the filter work.
+from dbo.Tickets  //? Reads the Tickets table.
+where (@Status is null or Status = @Status);  //? If no status was chosen, every row passes. Otherwise only rows with that status.
 ```
 
 </Box>
@@ -86,7 +119,7 @@ With `null`, the condition lets every status through, though `top (5)` still sho
 <Box sql>
 
 ```sql
-declare @Status nvarchar(20) = 'Waiting';
+declare @Status nvarchar(20) = 'Waiting';  //? The same, with a status chosen.
 ```
 
 </Box>
@@ -95,23 +128,58 @@ The rows shown are all waiting tickets.
 
 **3. Add that one condition** above `order by` in `Ticket_Search.sql`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above `order by`">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above `order by`">
 
 ```sql
-    where (@Status is null or t.Status = @Status)
+    where (@Status is null or t.Status = @Status)  //? @Status is null when the caller chose no status, so every row passes. Otherwise only rows with that status.
 ```
 
 </Box>
 
-- `@Status is null` means the caller did not choose a status, so this condition is true for every row.
-- When `@Status` has a value, only rows whose `t.Status` equals it pass.
+<details>
+<summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Ticket_Search
+    @Search     nvarchar(100) = null,
+    @Status     nvarchar(20)  = null,
+    @Priority   nvarchar(20)  = null,
+    @CategoryId int           = null
+as
+begin
+    set nocount on;
+
+    select top (50)
+        t.TicketId,
+        t.Reference,
+        t.Subject,
+        t.Status,
+        t.Priority,
+        cat.Name        as Category,
+        c.DisplayName   as Customer,
+        a.DisplayName   as AssignedTo,
+        t.CreatedAt
+    from dbo.Tickets t
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Users c on c.UserId = t.CustomerId
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where (@Status is null or t.Status = @Status)
+    order by t.CreatedAt desc, t.TicketId desc;
+end
+```
+
+</Box>
+
+</details>
 
 **4. Put this version in the database.** Saving the `.sql` file changes only the file on your Mac. `make migrate`, from [step 6](/part-1/06-create-the-program-that-builds-the-tables/#5-run-it-with-one-command), updates the database's copy of the procedure. It does not change your data.
 
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Puts the procedure in the database. It does not change your data.
 ```
 
 </Box>
@@ -121,8 +189,8 @@ make migrate
 <Box sql>
 
 ```sql
-exec dbo.Ticket_Search;
-exec dbo.Ticket_Search @Status = 'Waiting';
+exec dbo.Ticket_Search;  //? Runs the procedure, to see its column names before writing the C#.
+exec dbo.Ticket_Search @Status = 'Waiting';  //? Only waiting tickets, up to 50.
 ```
 
 </Box>
@@ -139,15 +207,55 @@ The first call still returns up to 50 newest tickets. The second returns up to 5
 
 **1. Add the two conditions** to the `where` clause:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the status-only `where` clause">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the status-only `where` clause">
 
 ```sql
     where (@Status is null or t.Status = @Status)
-      and (@Priority is null or t.Priority = @Priority)
-      and (@CategoryId is null or t.CategoryId = @CategoryId)
+      and (@Priority is null or t.Priority = @Priority)  //? and means a row must pass every filter that has a value. The same pattern, for priority.
+      and (@CategoryId is null or t.CategoryId = @CategoryId)  //? The same, for category.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Ticket_Search
+    @Search     nvarchar(100) = null,
+    @Status     nvarchar(20)  = null,
+    @Priority   nvarchar(20)  = null,
+    @CategoryId int           = null
+as
+begin
+    set nocount on;
+
+    select top (50)
+        t.TicketId,
+        t.Reference,
+        t.Subject,
+        t.Status,
+        t.Priority,
+        cat.Name        as Category,
+        c.DisplayName   as Customer,
+        a.DisplayName   as AssignedTo,
+        t.CreatedAt
+    from dbo.Tickets t
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Users c on c.UserId = t.CustomerId
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where (@Status is null or t.Status = @Status)
+      and (@Priority is null or t.Priority = @Priority)
+      and (@CategoryId is null or t.CategoryId = @CategoryId)
+    order by t.CreatedAt desc, t.TicketId desc;
+end
+```
+
+</Box>
+
+</details>
 
 **2. Put it in the database:**
 
@@ -164,12 +272,12 @@ make migrate
 <Box sql>
 
 ```sql
-declare @BillingCategoryId int = (select CategoryId from dbo.Categories where Name = 'Billing');
+declare @BillingCategoryId int = (select CategoryId from dbo.Categories where Name = 'Billing');  //? Looks up Billing's ID, instead of guessing a number.
 
-exec dbo.Ticket_Search
-    @Status = 'Waiting',
-    @Priority = 'High',
-    @CategoryId = @BillingCategoryId;
+exec dbo.Ticket_Search  //? Runs the procedure with the parameters below.
+    @Status = 'Waiting',  //? Waiting…
+    @Priority = 'High',  //? …and High…
+    @CategoryId = @BillingCategoryId;  //? …and in Billing.
 ```
 
 </Box>
@@ -184,32 +292,76 @@ exec dbo.Ticket_Search
 
 **1. Build the pattern.** Add this variable below `set nocount on;`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `set nocount on;`">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `set nocount on;`">
 
 ```sql
-    -- Treat %, _ and [ as ordinary characters, because people type them in searches.
-    declare @Pattern nvarchar(400) =
-        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.  //? A comment, which SQL Server ignores.
+    declare @Pattern nvarchar(400) =  //? A variable for the search, ready for like.
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';  //? Makes the pattern: % at each end finds the words anywhere. Any %, _ or [ that was typed goes in brackets, so it counts as an ordinary character.
 ```
 
 </Box>
 
-- The `%` at each end lets the search match text anywhere. The replacements turn typed `%`, `_` and `[` into ordinary characters.
-- `[` is replaced first, so the brackets added for the other replacements are not changed again.
-- When `@Search` is null, `@Pattern` is null too, and the condition in the next box lets every row through.
-
 **2. Add the search condition** after the category condition in the `where` clause. The brackets group the three `or` parts, so the other filters still have to match too:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add after the category condition">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add after the category condition">
 
 ```sql
+      and (@Search is null  //? With no search, every row passes. Otherwise one of the three lines below must match. The brackets group them.
+           or t.Subject like @Pattern  //? The words appear in the subject…
+           or t.Reference like @Pattern  //? …or in the reference…
+           or c.DisplayName like @Pattern)  //? …or in the customer's name.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Ticket_Search
+    @Search     nvarchar(100) = null,
+    @Status     nvarchar(20)  = null,
+    @Priority   nvarchar(20)  = null,
+    @CategoryId int           = null
+as
+begin
+    set nocount on;
+
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.
+    declare @Pattern nvarchar(400) =
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';
+
+    select top (50)
+        t.TicketId,
+        t.Reference,
+        t.Subject,
+        t.Status,
+        t.Priority,
+        cat.Name        as Category,
+        c.DisplayName   as Customer,
+        a.DisplayName   as AssignedTo,
+        t.CreatedAt
+    from dbo.Tickets t
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Users c on c.UserId = t.CustomerId
+    left join dbo.Users a on a.UserId = t.AssignedToId
+    where (@Status is null or t.Status = @Status)
+      and (@Priority is null or t.Priority = @Priority)
+      and (@CategoryId is null or t.CategoryId = @CategoryId)
       and (@Search is null
            or t.Subject like @Pattern
            or t.Reference like @Pattern
            or c.DisplayName like @Pattern)
+    order by t.CreatedAt desc, t.TicketId desc;
+end
 ```
 
 </Box>
+
+</details>
 
 **3. Put it in the database:**
 
@@ -226,12 +378,12 @@ make migrate
 <Box sql>
 
 ```sql
-declare @Reference nvarchar(20) =
-    (select top (1) Reference from dbo.Tickets order by CreatedAt desc, TicketId desc);
-declare @ReferenceFragment nvarchar(20) = left(@Reference, 8);
+declare @Reference nvarchar(20) =  //? A real ticket's reference…
+    (select top (1) Reference from dbo.Tickets order by CreatedAt desc, TicketId desc);  //? …the newest one's.
+declare @ReferenceFragment nvarchar(20) = left(@Reference, 8);  //? The first 8 characters of it.
 
-exec dbo.Ticket_Search @Search = 'charged';
-exec dbo.Ticket_Search @Search = @ReferenceFragment;
+exec dbo.Ticket_Search @Search = 'charged';  //? Finds tickets with "charged" in the subject.
+exec dbo.Ticket_Search @Search = @ReferenceFragment;  //? Finds tickets by part of a real reference, so it does not depend on a particular ID.
 ```
 
 </Box>
@@ -248,11 +400,11 @@ The first call finds tickets with "charged" in the subject. The second searches 
 
 **1. Add `option (recompile)`** below the `order by` line, and move the semicolon to it:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line `order by t.CreatedAt desc, t.TicketId desc;` into these two">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line `order by t.CreatedAt desc, t.TicketId desc;` into these two">
 
 ```sql
-    order by t.CreatedAt desc, t.TicketId desc
-    option (recompile);
+    order by t.CreatedAt desc, t.TicketId desc  //? Newest first. The semicolon has moved to the next line.
+    option (recompile);  //? Makes SQL Server plan the query again for each call, so the plan suits the filters used.
 ```
 
 </Box>
@@ -262,9 +414,9 @@ the first time a procedure runs, SQL Server makes a plan that suits that call's 
 </Principle>
 
 <details>
-<summary><strong>Compare: the finished <code>Ticket_Search.sql</code></strong></summary>
+<summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
 
 ```sql
 create or alter procedure dbo.Ticket_Search
@@ -332,7 +484,7 @@ make migrate
 
 ```sql
 exec dbo.Ticket_Search;
-exec dbo.Ticket_Search @Status = 'Waiting', @Priority = 'Urgent';
+exec dbo.Ticket_Search @Status = 'Waiting', @Priority = 'Urgent';  //? Two filters at once.
 exec dbo.Ticket_Search @Search = 'charged';
 ```
 
@@ -343,28 +495,28 @@ exec dbo.Ticket_Search @Search = 'charged';
 <Box sql>
 
 ```sql
-begin try
-    begin transaction;
+begin try  //? If anything below fails, jump to begin catch.
+    begin transaction;  //? Starts a transaction, so the changes can be undone.
 
-    declare @CustomerId int =
-        (select top (1) UserId from dbo.Users where Role = 'Customer' order by UserId);
-    declare @CategoryId int =
-        (select top (1) CategoryId from dbo.Categories order by CategoryId);
+    declare @CustomerId int =  //? An existing customer…
+        (select top (1) UserId from dbo.Users where Role = 'Customer' order by UserId);  //? …the first one.
+    declare @CategoryId int =  //? An existing category…
+        (select top (1) CategoryId from dbo.Categories order by CategoryId);  //? …the first one.
 
-    insert into dbo.Tickets
-        (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)
-    values
-        (@CustomerId, @CategoryId, null, 'Step 19 check: 100% safe', 'Temporary search test.',
-         'New', 'Normal', sysutcdatetime(), sysutcdatetime());
+    insert into dbo.Tickets  //? Adds a ticket…
+        (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)  //? …filling these columns…
+    values  //? …with these values.
+        (@CustomerId, @CategoryId, null, 'Step 19 check: 100% safe', 'Temporary search test.',  //? A subject with a % in it.
+         'New', 'Normal', sysutcdatetime(), sysutcdatetime());  //? The rest of the values.
 
-    exec dbo.Ticket_Search @Search = '100% safe';
+    exec dbo.Ticket_Search @Search = '100% safe';  //? Searches for it. % must match only a real %.
 
-    rollback transaction;
-end try
-begin catch
-    if @@trancount > 0 rollback transaction;
-    throw;
-end catch;
+    rollback transaction;  //? Undoes the insert, so nothing is left behind.
+end try  //? Ends the try block.
+begin catch  //? Runs if something failed.
+    if @@trancount > 0 rollback transaction;  //? Undoes the transaction, if one is still open.
+    throw;  //? Shows the error again.
+end catch;  //? Ends the catch block.
 ```
 
 </Box>

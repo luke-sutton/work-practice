@@ -1,8 +1,7 @@
 ---
 title: "Give Claude firmer rules"
 stage: 2
-goal: "Firmer rules for Claude Code. You add rules to `CLAUDE.md`, and create `.claude/settings.json`, which says what Claude may run without asking, and a hook script that stops it editing a migration that has already run. From now on, work joins `main` through pull requests."
-why: "`CLAUDE.md` is advice. Permissions and hooks are enforced. You need both before the code grows."
+goal: "Give Claude Code firmer rules, and start joining work to main through pull requests."
 ---
 
 ### Where you are
@@ -24,9 +23,45 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 
 **1. Add these to the end of `CLAUDE.md`:**
 
-<Box type open="CLAUDE.md" note="add this to the end">
+<Box copy open="CLAUDE.md" note="add this to the end">
 
 ```markdown
+
+# Commands  //? A heading for the commands Claude should use.
+- Check everything before saying work is done: `make check`  //? So Claude never says "done" without running the checks.
+- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? How to run one class of tests, which is quicker.
+- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Saving a SQL file does not change the database.
+
+# Tests  //? A heading.
+- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? A test that never failed proves nothing.
+
+# Code  //? A heading.
+- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? The pattern from step 12.
+- Controllers and endpoints hold no SQL and no rules.  //? They only handle requests.
+- Never use `Html.Raw`.  //? It turns off Razor's protection against cross-site scripting.
+
+# Database  //? A heading.
+- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? DbUp never runs a migration twice, so an edit would never reach the database.
+- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Procedures run every time, so they are edited in place.
+- When a table changes, update `Local/seed-data.sql` to match.  //? Otherwise make db-reset would fail.
+- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? They cannot be undone.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>CLAUDE.md</code></strong></summary>
+
+<Box copy open="CLAUDE.md" note="replace everything in the file">
+
+```markdown
+# Support desk  //? The title.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Points Claude at the plan, and stops it adding features.
+- Follow the patterns already in the code.  //? So that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Stops Claude doing more than you asked.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? A failing test is a message. Claude must not silence it.
+- Ask before adding a package.  //? Every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? You stay in charge of what goes into Git.
 
 # Commands
 - Check everything before saying work is done: `make check`
@@ -50,6 +85,8 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 
 </Box>
 
+</details>
+
 **Check:** `CLAUDE.md` has the new sections at the end.
 
 ### 2. Say what Claude may run
@@ -63,21 +100,21 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 <Box copy create=".claude/settings.json" newFolder>
 
 ```json
-{
-  "permissions": {
-    "allow": ["Bash(make check)", "Bash(make test)", "Bash(make migrate)", "Bash(dotnet build *)", "Bash(dotnet test *)"],
-    "ask": ["Bash(git commit *)", "Bash(git push *)", "Bash(dotnet add *)", "Bash(dotnet package add *)", "Bash(npm install *)", "Bash(make db-reset)", "Bash(make db-teardown)"]
-  },
-  "hooks": {
-    "PreToolUse": [
+{  //? Opens a block. The matching } closes it.
+  "permissions": {  //? What Claude may run.
+    "allow": ["Bash(make check)", "Bash(make test)", "Bash(make migrate)", "Bash(dotnet build *)", "Bash(dotnet test *)"],  //? Commands Claude may run without asking. * matches anything after.
+    "ask": ["Bash(git commit *)", "Bash(git push *)", "Bash(dotnet add *)", "Bash(dotnet package add *)", "Bash(npm install *)", "Bash(make db-reset)", "Bash(make db-teardown)"]  //? Commands that always need your approval: Git, new packages, and anything that deletes data.
+  },  //? Closes the section. The comma means another follows.
+  "hooks": {  //? Scripts of yours that Claude Code runs at set moments.
+    "PreToolUse": [  //? Before Claude uses a tool…
       {
-        "matcher": "Edit|Write",
-        "hooks": [
+        "matcher": "Edit|Write",  //? …if the tool is Edit or Write…
+        "hooks": [  //? …run these.
           {
-            "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-merged-migrations.sh"
-          }
-        ]
+            "type": "command",  //? A command to run.
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-merged-migrations.sh"  //? The script that you write next. $CLAUDE_PROJECT_DIR is the main folder.
+          }  //? Closes the block opened by the matching {.
+        ]  //? Closes the list.
       }
     ]
   }
@@ -85,10 +122,6 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 ```
 
 </Box>
-
-- `allow` lists commands that Claude may run without asking.
-- `ask` lists those that always need your approval, such as a commit or a command that deletes data.
-- `hooks` runs a script of yours before Claude edits or writes a file. You write the script next.
 
 **Check:** `settings.json` is in `.claude`. The hook that it names is the next part.
 
@@ -103,26 +136,21 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 <Box copy create=".claude/hooks/protect-merged-migrations.sh" newFolder>
 
 ```bash
-#!/usr/bin/env bash
-# Blocks edits to a migration script that is already on main.
-file=$(jq -r '.tool_input.file_path // empty')
-relative=${file#"$CLAUDE_PROJECT_DIR"/}
+#!/usr/bin/env bash  //? Says that this is a Bash script.
+# Blocks edits to a migration script that is already on main.  //? A comment, which starts with #.
+file=$(jq -r '.tool_input.file_path // empty')  //? jq reads the name of the file that Claude wants to change, from what Claude Code sends the script.
+relative=${file#"$CLAUDE_PROJECT_DIR"/}  //? Removes the main folder from the start of the path.
 
-if [[ $relative == SupportDesk.Database/Migrations/*.sql ]] &&
-  git -C "$CLAUDE_PROJECT_DIR" cat-file -e "main:$relative" 2>/dev/null; then
-  echo "$relative is already on main. Add a new numbered script instead." >&2
-  exit 2
-fi
+if [[ $relative == SupportDesk.Database/Migrations/*.sql ]] &&  //? If the file is a migration…
+  git -C "$CLAUDE_PROJECT_DIR" cat-file -e "main:$relative" 2>/dev/null; then  //? …and it is already on main…
+  echo "$relative is already on main. Add a new numbered script instead." >&2  //? …print a message for Claude…
+  exit 2  //? …and block the edit. 2 is the code that means "blocked".
+fi  //? Ends the if.
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `#!/usr/bin/env bash` says that it is a Bash script.
-- `jq` reads the name of the file that Claude wants to change. Recent versions of macOS include it. If yours does not, run `brew install jq`.
-- `git cat-file -e "main:$relative"` checks whether the file is already on `main`.
-- `exit 2` blocks the edit, and sends the message to Claude.
+`jq` reads the name of the file that Claude wants to change. Recent versions of macOS include it. If yours does not, run `brew install jq`.
 
 **A blocked edit:** if Claude tries to change `SupportDesk.Database/Migrations/0001_create_tables.sql` and that file is already on `main`, the hook stops the write and prints the instruction to add a new numbered script. No file is changed.
 
@@ -133,7 +161,7 @@ This is a guardrail, not a complete security boundary. The hook runs for Claude'
 <Box run in="support-desk">
 
 ```bash
-make check
+make check  //? Runs the tests, then checks the formatting.
 ```
 
 </Box>

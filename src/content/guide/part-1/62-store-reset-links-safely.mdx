@@ -1,8 +1,7 @@
 ---
 title: "Store reset links safely"
 stage: 7
-goal: "The database can create and use password reset links. You create the `PasswordResets` table, and two procedures: `dbo.PasswordReset_Create`, which stores a new link, and `dbo.PasswordReset_Use`, which checks a link and changes the password."
-why: "both ends of the app work, so you can build one feature through every layer, as in most tasks at work. The database comes first."
+goal: "Update the SQL Server database so that it can create and use password reset links."
 ---
 
 ### Where you are
@@ -58,17 +57,17 @@ Listing the attacks before you write code is called **threat modelling**.
 
 **1. Create the migration:**
 
-<Box type create="SupportDesk.Database/Migrations/0006_create_password_resets.sql">
+<Box copy create="SupportDesk.Database/Migrations/0006_create_password_resets.sql">
 
 ```sql
-create table dbo.PasswordResets
-(
-    TokenHash binary(32)   not null constraint PK_PasswordResets primary key,
-    UserId    int          not null constraint FK_PasswordResets_User references dbo.Users (UserId),
-    ExpiresAt datetime2(0) not null
-);
+create table dbo.PasswordResets  //? The reset links.
+(  //? Opens a bracket. The matching ) closes it.
+    TokenHash binary(32)   not null constraint PK_PasswordResets primary key,  //? The hash of the token. A SHA-256 hash is always 32 bytes. It is the key, because it is what you look up.
+    UserId    int          not null constraint FK_PasswordResets_User references dbo.Users (UserId),  //? Whose link it is.
+    ExpiresAt datetime2(0) not null  //? When it stops working.
+);  //? Closes the bracket, and ends the statement.
 
-create index IX_PasswordResets_UserId on dbo.PasswordResets (UserId);
+create index IX_PasswordResets_UserId on dbo.PasswordResets (UserId);  //? Makes deleting a user's old links fast.
 ```
 
 </Box>
@@ -85,39 +84,37 @@ The hash is the primary key, because it is the only thing that you look up. A SH
 
 **1. Create it:**
 
-<Box type create="SupportDesk.Database/StoredProcedures/PasswordReset_Create.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/PasswordReset_Create.sql">
 
 ```sql
-create or alter procedure dbo.PasswordReset_Create
-    @Email     nvarchar(254),
-    @TokenHash binary(32),
-    @ExpiresAt datetime2(0)
-as
-begin
-    set nocount on;
-    set xact_abort on;
+create or alter procedure dbo.PasswordReset_Create  //? Stores a new reset link.
+    @Email     nvarchar(254),  //? The email that was typed.
+    @TokenHash binary(32),  //? The hash of the new token, never the token.
+    @ExpiresAt datetime2(0)  //? When the link stops working.
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
+    set xact_abort on;  //? Any error undoes the whole transaction. Use it in every procedure that changes data.
 
-    declare @UserId int = (select UserId from dbo.Users where Email = @Email and Role = 'Customer');
+    declare @UserId int = (select UserId from dbo.Users where Email = @Email and Role = 'Customer');  //? The customer with this email, or null. Staff cannot reset here.
 
-    begin transaction;
+    begin transaction;  //? Starts a transaction, so the changes can be undone, or saved together.
 
-    delete from dbo.PasswordResets where UserId = @UserId;
+    delete from dbo.PasswordResets where UserId = @UserId;  //? Deletes any earlier link, so only the newest works.
 
-    insert into dbo.PasswordResets (TokenHash, UserId, ExpiresAt)
-    select @TokenHash, @UserId, @ExpiresAt
-    where @UserId is not null;
+    insert into dbo.PasswordResets (TokenHash, UserId, ExpiresAt)  //? Adds the new link…
+    select @TokenHash, @UserId, @ExpiresAt  //? …with these values…
+    where @UserId is not null;  //? …only if there is such a customer.
 
-    commit transaction;
+    commit transaction;  //? Saves both changes together.
 
-    select cast(case when @UserId is null then 0 else 1 end as bit) as WasCreated;
-end
+    select cast(case when @UserId is null then 0 else 1 end as bit) as WasCreated;  //? Returns 1 if a link was made, so the C# knows whether to send an email.
+end  //? Ends the block that begin or case started.
 ```
 
 </Box>
 
-- It deletes any earlier link first.
-- `where @UserId is not null` inserts nothing when nobody has this email.
-- It returns 0 in that case, and the C# then sends nothing.
+It deletes any earlier link first, and inserts nothing when no customer has this email. It returns 0 in that case, and the C# then sends nothing.
 
 **Check:** the procedure is in `StoredProcedures`. It runs with `make migrate` in part 6.
 
@@ -127,112 +124,44 @@ end
 
 **Why:** a link must work once, and only before it expires.
 
-**1. What information will you need after removing a link?** Set up a temporary table for the user ID and expiry. Finish the procedure before running `make migrate`.
+**1. Create it:**
 
-<Box type create="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql">
 
 ```sql
-create or alter procedure dbo.PasswordReset_Use
-    @TokenHash    binary(32),
-    @PasswordHash nvarchar(100)
+create or alter procedure dbo.PasswordReset_Use  //? Uses a link: changes the password, once, before it expires.
+    @TokenHash    binary(32),  //? The hash of the token from the link.
+    @PasswordHash nvarchar(100)  //? The hash of their password, never the password.
 as
 begin
     set nocount on;
     set xact_abort on;
 
-    declare @Used table (UserId int not null, ExpiresAt datetime2(0) not null);
+    declare @Used table (UserId int not null, ExpiresAt datetime2(0) not null);  //? A table variable: a small temporary table.
+
+    begin transaction;
+
+    delete from dbo.PasswordResets  //? Deletes the link…
+    output deleted.UserId, deleted.ExpiresAt into @Used  //? …and saves what it held, in the same step. A second request finds nothing.
+    where TokenHash = @TokenHash;  //? …with this hash.
+
+    update u  //? Changes the user…
+    set PasswordHash = @PasswordHash  //? Sets the new password's hash…
+    from dbo.Users u  //? …from the users…
+    join @Used used on used.UserId = u.UserId  //? …whose link was just deleted…
+    where used.ExpiresAt > sysutcdatetime();  //? …only if the link has not expired.
+
+    declare @Changed int = @@rowcount;  //? How many passwords changed. Saved straight away, because the next statement would change it.
+
+    commit transaction;
+
+    select cast(@Changed as bit) as WasChanged;  //? Returns yes or no.
 end
 ```
 
 </Box>
 
-`declare @Used table` is a **table variable**, a small temporary table.
-
-**2. Which request gets to use the link?** Start a transaction. The delete captures the details of the row it removed. A second request for the same link has no row to capture.
-
-<Box type open="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql" note="add above the final `end`">
-
-```sql
-    begin transaction;
-
-    delete from dbo.PasswordResets
-    output deleted.UserId, deleted.ExpiresAt into @Used
-    where TokenHash = @TokenHash;
-```
-
-</Box>
-
-`delete … output deleted.… into` removes the row and tells you what was in it, in one step. If two requests use the same link at once, only one works.
-
-**3. Whose password may change?** Join to the captured user and check the expiry before updating.
-
-<Box type open="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql" note="add above the final `end`">
-
-```sql
-    update u
-    set PasswordHash = @PasswordHash
-    from dbo.Users u
-    join @Used used on used.UserId = u.UserId
-    where used.ExpiresAt > sysutcdatetime();
-```
-
-</Box>
-
-The `update` changes the password only if the link has not expired. An expired link is still deleted.
-
-**4. What does the caller need to know?** Save the row count immediately after the update. Commit the transaction and return a yes or no answer.
-
-<Box type open="SupportDesk.Database/StoredProcedures/PasswordReset_Use.sql" note="add above the final `end`">
-
-```sql
-    declare @Changed int = @@rowcount;
-
-    commit transaction;
-
-    select cast(@Changed as bit) as WasChanged;
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>PasswordReset_Use.sql</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```sql
-create or alter procedure dbo.PasswordReset_Use
-    @TokenHash    binary(32),
-    @PasswordHash nvarchar(100)
-as
-begin
-    set nocount on;
-    set xact_abort on;
-
-    declare @Used table (UserId int not null, ExpiresAt datetime2(0) not null);
-
-    begin transaction;
-
-    delete from dbo.PasswordResets
-    output deleted.UserId, deleted.ExpiresAt into @Used
-    where TokenHash = @TokenHash;
-
-    update u
-    set PasswordHash = @PasswordHash
-    from dbo.Users u
-    join @Used used on used.UserId = u.UserId
-    where used.ExpiresAt > sysutcdatetime();
-
-    declare @Changed int = @@rowcount;
-
-    commit transaction;
-
-    select cast(@Changed as bit) as WasChanged;
-end
-```
-
-</Box>
-
-</details>
+`declare @Used table` is a **table variable**, a small temporary table. `delete … output deleted.… into` removes the row and saves what was in it, in one step. If two requests use the same link at once, only one of them finds the row. The `update` changes the password only if the link has not expired, and an expired link is still deleted. `@@rowcount` is saved straight after the `update`, because the next statement would change it.
 
 **Check:** the procedure is in `StoredProcedures`. It runs with `make migrate` in part 6.
 
@@ -247,17 +176,98 @@ end
 <Box copy open="SupportDesk.Database/Local/seed-data.sql" note="add above `delete from dbo.TicketHistory;`">
 
 ```sql
-delete from dbo.PasswordResets;
+delete from dbo.PasswordResets;  //? Empties the new table first, because it points to Users.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>seed-data.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace everything in the file">
+
+```sql
+-- Sample data for local use. Replaces everything in the database.  //? A comment, which SQL Server ignores.
+set nocount on;
+
+delete from dbo.PasswordResets;
+delete from dbo.TicketHistory;  //? Deletes the history first, because it points to tickets.
+delete from dbo.TicketComments;  //? Deletes the comments first, because they point to tickets.
+delete from dbo.Tickets;  //? Empties the tables first, children before parents, so the foreign keys allow it.
+delete from dbo.Categories;  //? Then the categories…
+delete from dbo.Users;  //? …and the users.
+
+insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling these three columns. The others use their defaults.
+values  //? …with these values.
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),  //? A manager. .test addresses can never belong to a real person.
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),  //? An agent: a member of staff who answers tickets.
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),  //? Another agent.
+    ('alex@example.test',     'Alex Morgan',  'Customer'),  //? A customer.
+    ('priya@example.test',    'Priya Shah',   'Customer'),  //? A customer.
+    ('tom@example.test',      'Tom Evans',    'Customer'),  //? A customer.
+    ('grace@example.test',    'Grace Lee',    'Customer');  //? The last customer. The semicolon ends the insert.
+
+insert into dbo.Categories (Name)  //? Adds the row. It does not check whether the name exists: the unique constraint does that.
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');  //? Four categories. No ticket uses Feature request: an empty category is a good test for a report later.
+
+-- 300 tickets, spread across people, categories, statuses and the last few months.  //? A comment, which SQL Server ignores.
+with Numbers as  //? Numbers is a common table expression (CTE): a named query that the next statement can use.
+(
+    select 1 as N  //? Starts at 1…
+    union all  //? Joins two lists of rows.
+    select N + 1 from Numbers where N < 300  //? …which refers to Numbers itself, adding 1 each time, until 300. This is a recursive CTE.
+)  //? Closes the bracket opened by the matching (.
+insert into dbo.Tickets  //? Adds the sample tickets…
+    (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority,  //? …filling these columns…
+     CreatedAt, UpdatedAt, DueAt, FirstResponseAt, ResolvedAt)  //? …and the new times.
+select  //? Starts the list of columns to return.
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,  //? The customer. N % 4 is the remainder after dividing by 4, so choose picks each of the four customers in turn.
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),  //? The four customers that choose picks from.
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),  //? The category, taking the three in turn.
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,  //? Every fifth ticket has no owner. The others go to one of the two agents.
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,  //? The two agents.
+    choose(N % 6 + 1,  //? The subject, taking six in turn.
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',  //? Three of the subjects.
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),  //? The other three.
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',  //? The description, with the number in it. cast turns the number into text.
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,  //? Tickets with no owner are New. The rest are spread between the other statuses.
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),  //? The priority. Normal is the most common, as in real life.
+    dateadd(hour, -7 * N, sysutcdatetime()),  //? Created 7 hours apart, going back into the past.
+    dateadd(hour, -7 * N + 1, sysutcdatetime()),  //? Updated an hour after it was raised.
+    dateadd(hour, -7 * N + 24, sysutcdatetime()),  //? Due a day after it was raised.
+    case when N % 5 <> 0 then dateadd(hour, -7 * N + 1, sysutcdatetime()) end,  //? Answered an hour later, if it has an owner. <> means not equal.
+    case when N % 5 <> 0 and N / 3 % 3 = 2 then dateadd(hour, -7 * N + 1 + N % 48, sysutcdatetime()) end  //? Resolved some hours later, for the resolved tickets.
+from Numbers  //? One row for each number in the CTE.
+option (maxrecursion 300);  //? SQL Server stops a recursive CTE after 100 rounds unless you allow more.
+
+-- Everybody's password is password1234. Only its hash is ever stored.  //? A comment, which SQL Server ignores.
+update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';  //? Gives every user the hash of password1234. $2b$12$ at the start says how it was made.
+
+-- A reply on every ticket that somebody owns, and a private note on some of them.  //? A comment.
+insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)  //? Adds comments, from the rows below.
+select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt  //? A reply from the owner…
+from dbo.Tickets  //? Reads the tickets.
+where AssignedToId is not null  //? …on every ticket that somebody owns.
+union all
+select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt  //? A private note…
+from dbo.Tickets
+where AssignedToId is not null and TicketId % 4 = 0;  //? …on every fourth owned ticket. % gives the remainder.
+
+-- Alex pays for faster answers.  //? A comment.
+update dbo.Users set SupportPlan = 'Premium' where Email = 'alex@example.test';  //? Makes Alex a Premium customer.
+go  //? Ends a batch. SQL Server checks a whole batch before it runs it, so a later batch can use a column that this one adds.
+```
+
+</Box>
+
+</details>
 
 **2. Build the table:**
 
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
 ```
 
 </Box>

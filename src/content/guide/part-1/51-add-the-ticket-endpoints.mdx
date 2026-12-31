@@ -1,8 +1,7 @@
 ---
 title: "Add the ticket endpoints"
 stage: 6
-goal: "The API can list a customer's tickets, open one, raise one and add a reply. You create `TicketEndpoints`, which adds the addresses under `/api/tickets`, and calls `CustomerTicketService`."
-why: "the database and the service are ready. The API needs addresses that call them, and tests that try to break in."
+goal: "Add endpoints to the minimal API so that customers can list, open, raise and reply to their tickets."
 claude: true
 ---
 
@@ -25,392 +24,128 @@ You are still on the branch `feat/customer-tickets`.
 
 **Why:** these are the most important tests in the project. They try to see, and answer, somebody else's ticket.
 
-**1. Create the class and connect to the test database.** Use the repository to set up tickets and inspect saved rows. Make the requests under test through the API.
+**1. Create the test class.** It uses the repository to set up tickets and read saved rows, and makes the requests under test through the API:
 
-<Box type create="SupportDesk.Tests/CustomerTicketTests.cs">
-
-```csharp
-using System.Net;
-using System.Net.Http.Json;
-using SupportDesk.Core.Data;
-using SupportDesk.Core.ResponseTimes;
-using SupportDesk.Core.Tickets;
-
-namespace SupportDesk.Tests;
-
-public sealed class CustomerTicketTests(SupportDeskFixture fixture)
-{
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
-}
-```
-
-</Box>
-
-**2. Can another customer read or answer a ticket?** Let the fixture pick the owner, and sign in as a different customer. Start the test:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add inside the class, above its final `}`">
+<Box copy create="SupportDesk.Tests/CustomerTicketTests.cs">
 
 ```csharp
-    [Fact]
-    public async Task Customers_cannot_see_or_answer_somebody_elses_ticket()
+using System.Net;  //? Lets the file use HttpStatusCode.
+using System.Net.Http.Json;  //? Lets the file send and read JSON.
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time classes.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+
+public sealed class CustomerTicketTests(SupportDeskFixture fixture)  //? The tests for the ticket addresses.
+{  //? Opens a block. The matching } closes it.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
+
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task Customers_cannot_see_or_answer_somebody_elses_ticket()  //? The most important test: no customer reaches another's ticket.
     {
-        var id = await fixture.AddTicketAsync("Somebody else's secret");
-        var (client, _) = await SignedInAsync();
-    }
-```
+        var id = await fixture.AddTicketAsync("Somebody else's secret");  //? A ticket for a customer the fixture chooses.
+        var (client, _) = await SignedInAsync();  //? Signs in a different customer. _ throws away the ID.
 
-</Box>
+        var open = await client.GetAsync($"/api/tickets/{id}");  //? Tries to open it…
+        var reply = await client.PostAsJsonAsync($"/api/tickets/{id}/replies", new { body = "Hello" });  //? …and to reply.
 
-- `AddTicketAsync` gives the ticket a customer of the fixture's own choosing.
-- `SignedInAsync` is a helper that you add at the end of the class. It signs in a new customer, and returns their client and ID. The call is red until then.
-- `var (client, _)` keeps the client. `_` throws away the ID, which this test does not need.
+        Assert.Equal(HttpStatusCode.NotFound, open.StatusCode);  //? 404, as if it did not exist. A 403 would say that it does.
+        Assert.Equal(HttpStatusCode.NotFound, reply.StatusCode);  //? The reply is refused in the same way.
+        Assert.DoesNotContain("secret", await client.GetStringAsync("/api/tickets"));  //? The list leaves it out too. It is a different query, so it is checked as well.
+    }  //? Closes the block opened by the matching {.
 
-**3. Try to open the ticket, and to reply to it.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add below the `var (client, _)` line">
-
-```csharp
-
-        var open = await client.GetAsync($"/api/tickets/{id}");
-        var reply = await client.PostAsJsonAsync($"/api/tickets/{id}/replies", new { body = "Hello" });
-```
-
-</Box>
-
-**4. Check that both were refused, and that the list leaves it out.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add below the `var reply` line">
-
-```csharp
-
-        Assert.Equal(HttpStatusCode.NotFound, open.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, reply.StatusCode);
-        Assert.DoesNotContain("secret", await client.GetStringAsync("/api/tickets"));
-```
-
-</Box>
-
-- Both answers must be 404, as if the ticket did not exist. A 403 would tell a stranger that ticket `id` is real.
-- The last line checks the list separately, because it is a different query.
-
-**5. Which messages can the owner read?** Give the customer's own ticket a private note and a public reply. Start the test:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
     [Fact]
-    public async Task Private_notes_never_reach_the_customer()
+    public async Task Private_notes_never_reach_the_customer()  //? Private notes stay private.
     {
-        var (client, customerId) = await SignedInAsync();
-        var agent = await fixture.AddUserAsync("Agent", "Agent");
-        var id = await fixture.AddTicketAsync("Mine", customerId);
-        await _tickets.AddCommentAsync(id, agent, "This person is difficult", isInternal: true, default);
-        await _tickets.AddCommentAsync(id, agent, "Happy to help", isInternal: false, default);
+        var (client, customerId) = await SignedInAsync();  //? Signs in, and keeps the ID, so the ticket can be theirs.
+        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Someone to make the changes.
+        var id = await fixture.AddTicketAsync("Mine", customerId);  //? A ticket of their own.
+        await _tickets.AddCommentAsync(id, agent, "This person is difficult", isInternal: true, default);  //? A private note…
+        await _tickets.AddCommentAsync(id, agent, "Happy to help", isInternal: false, default);  //? …and a public reply.
+
+        var json = await client.GetStringAsync($"/api/tickets/{id}");  //? Opens the ticket.
+
+        Assert.Contains("Happy to help", json);  //? The public reply is there, so an empty conversation cannot pass.
+        Assert.DoesNotContain("difficult", json);  //? The private note is not.
     }
-```
 
-</Box>
-
-- This time the test keeps `customerId`, so that the ticket belongs to the signed-in customer.
-- An agent adds two comments: a private note, with `isInternal: true`, and a public reply.
-
-**6. Read the ticket, and look for both comments.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add below the second `AddCommentAsync` line">
-
-```csharp
-
-        var json = await client.GetStringAsync($"/api/tickets/{id}");
-
-        Assert.Contains("Happy to help", json);
-        Assert.DoesNotContain("difficult", json);
-```
-
-</Box>
-
-The test checks for the public reply too. Otherwise an empty conversation would pass.
-
-**7. Can the customer raise a ticket, and follow its address?** Start the test with a customer and a category:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
     [Fact]
-    public async Task A_customer_can_raise_a_ticket_and_reply()
+    public async Task A_customer_can_raise_a_ticket_and_reply()  //? Raising and replying work.
     {
         var (client, _) = await SignedInAsync();
-        var category = await fixture.AddCategoryAsync();
+        var category = await fixture.AddCategoryAsync();  //? A new category, so other tests' tickets never get mixed in.
+
+        var created = await client.PostAsJsonAsync("/api/tickets",  //? Raises a ticket.
+            new { subject = "Broken chair", description = "It fell over.", categoryId = category, priority = "High" });  //? A new ticket, as JSON.
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);  //? 201: something new was made.
+
+        await client.PostAsJsonAsync($"{created.Headers.Location}/replies", new { body = "Twice now." });  //? Replies at the new ticket's address, as the Vue app will.
+
+        Assert.Contains("Broken chair", await client.GetStringAsync("/api/tickets"));  //? The new ticket is on the list.
+        Assert.Contains("Twice now.", await client.GetStringAsync(created.Headers.Location));  //? The reply is on the ticket.
     }
-```
 
-</Box>
-
-**8. Raise the ticket.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add below the `var category` line">
-
-```csharp
-
-        var created = await client.PostAsJsonAsync("/api/tickets",
-            new { subject = "Broken chair", description = "It fell over.", categoryId = category, priority = "High" });
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-```
-
-</Box>
-
-`HttpStatusCode.Created` is 201, the answer when something new was made.
-
-**9. Reply at the new address, and read both back.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add below the `HttpStatusCode.Created` line">
-
-```csharp
-
-        await client.PostAsJsonAsync($"{created.Headers.Location}/replies", new { body = "Twice now." });
-
-        Assert.Contains("Broken chair", await client.GetStringAsync("/api/tickets"));
-        Assert.Contains("Twice now.", await client.GetStringAsync(created.Headers.Location));
-```
-
-</Box>
-
-`created.Headers.Location` is the address of the new ticket, which a 201 answer includes. The test uses it as the Vue app will.
-
-**10. Where did the deadline come from?** Raise a ticket with a Low priority. Start the test:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
     [Fact]
-    public async Task A_new_ticket_is_due_according_to_the_plan()
+    public async Task A_new_ticket_is_due_according_to_the_plan()  //? The due time comes from the plan.
     {
         var (client, _) = await SignedInAsync();
         var category = await fixture.AddCategoryAsync();
 
         var created = await client.PostAsJsonAsync("/api/tickets",
-            new { subject = "Due?", description = "When?", categoryId = category, priority = "Low" });
+            new { subject = "Due?", description = "When?", categoryId = category, priority = "Low" });  //? A new ticket with a Low priority.
+
+        var id = int.Parse(created.Headers.Location!.ToString().Split('/')[^1]);  //? The new ID: the last piece of the address. [^1] means the last.
+        var ticket = (await _tickets.GetAsync(id, default))!;  //? Reads the saved row from the database.
+        Assert.Equal(new StandardResponsePolicy().DueAt(ticket.CreatedAt, TicketPriority.Low), ticket.DueAt);  //? A new customer is on the Standard plan, so its policy gives the due time.
     }
-```
 
-</Box>
-
-**11. Read the saved row, and work out the expected deadline.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add below the `PostAsJsonAsync` call in this test">
-
-```csharp
-
-        var id = int.Parse(created.Headers.Location!.ToString().Split('/')[^1]);
-        var ticket = (await _tickets.GetAsync(id, default))!;
-        Assert.Equal(new StandardResponsePolicy().DueAt(ticket.CreatedAt, TicketPriority.Low), ticket.DueAt);
-```
-
-</Box>
-
-- The new ID is the last part of the address. `Split('/')` cuts the address at each `/`, and `[^1]` takes the last piece.
-- `_tickets.GetAsync` reads the saved row from the database.
-- The new customer is on the Standard plan, so `StandardResponsePolicy`, from step 37, gives the deadline that should be stored.
-
-**12. What should the form tell the customer?** Try missing text and an invalid category. Check the reason as well as the 400 status.
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    [Theory]
-    [InlineData("", "It broke.", "Give your ticket a subject.")]
-    [InlineData("Chair", "", "Tell us what happened.")]
-    [InlineData("Chair", "It broke.", "Choose a category.")]
-    public async Task Bad_tickets_are_refused_with_a_reason(string subject, string description, string reason)
+    [Theory]  //? A test that runs once for each [InlineData] line below.
+    [InlineData("", "It broke.", "Give your ticket a subject.")]  //? No subject.
+    [InlineData("Chair", "", "Tell us what happened.")]  //? No description.
+    [InlineData("Chair", "It broke.", "Choose a category.")]  //? Only the category is wrong: -1 is never a real one.
+    public async Task Bad_tickets_are_refused_with_a_reason(string subject, string description, string reason)  //? Runs once for each row above.
     {
         var (client, _) = await SignedInAsync();
 
-        var response = await client.PostAsJsonAsync("/api/tickets",
-            new { subject, description, categoryId = -1, priority = "Normal" });
+        var response = await client.PostAsJsonAsync("/api/tickets",  //? Raises a bad ticket.
+            new { subject, description, categoryId = -1, priority = "Normal" });  //? The row's values, with a category that never exists.
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains(reason, await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? 400 Bad Request is the answer when the token is missing.
+        Assert.Contains(reason, await response.Content.ReadAsStringAsync());  //? The answer holds the message, so the Vue app can show it.
     }
-```
 
-</Box>
-
-- It has the same shape as the registration test in step 48: one row for each mistake, and the message to expect.
-- `categoryId = -1` is never a real category. In the first two rows another field is wrong too, but the test only looks for that row's message.
-
-**13. How will the browser recognise UTC?** Pick a known time and check the exact text in the response.
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
     [Fact]
-    public async Task Times_say_that_they_are_utc()
+    public async Task Times_say_that_they_are_utc()  //? Times are sent with a Z, so browsers convert them correctly.
     {
         var (client, customerId) = await SignedInAsync();
-        await fixture.AddTicketAsync("Mine", customerId, createdAt: new DateTime(2027, 1, 13, 10, 0, 0));
+        await fixture.AddTicketAsync("Mine", customerId, createdAt: new DateTime(2027, 1, 13, 10, 0, 0));  //? A ticket of theirs, at a known time.
 
-        Assert.Contains("\"2027-01-13T10:00:00Z\"", await client.GetStringAsync("/api/tickets"));
-    }
-```
-
-</Box>
-
-`Times_say_that_they_are_utc` looks for the "Z" at the end of a time. Without it, browsers show every time an hour out in summer.
-
-**14. How do the tests get a signed-in customer?** Create one in the fixture, and sign in with the endpoint from step 48. Start the helper with the new customer:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    private async Task<(HttpClient Client, int CustomerId)> SignedInAsync()
-    {
-        var email = $"{Guid.NewGuid():N}@example.test";
-        var customerId = await fixture.AddUserAsync("Nadia", "Customer", email, TestBrowser.Password);
-        var client = fixture.Api.CreateClient();
-    }
-```
-
-</Box>
-
-- A **tuple** lets `SignedInAsync` return the client and the customer ID together. `(HttpClient Client, int CustomerId)` names the two parts.
-- `Guid.NewGuid():N` makes an address that no other test uses.
-- `TestBrowser.Password` is the sample password from step 28.
-
-**15. Sign in, and return both.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add below the `var client` line in `SignedInAsync`">
-
-```csharp
-
-        (await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestBrowser.Password }))
-            .EnsureSuccessStatusCode();
-        return (client, customerId);
-```
-
-</Box>
-
-`EnsureSuccessStatusCode` throws an error if the answer is not a success. If sign-in broke, every test would say so clearly, instead of failing later for no clear reason.
-
-**Check:** all calls to `SignedInAsync` should now resolve. The API still needs the ticket endpoints, so the next test run should reach the server and fail.
-
-<details>
-<summary><strong>Compare: the finished <code>CustomerTicketTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using System.Net;
-using System.Net.Http.Json;
-using SupportDesk.Core.Data;
-using SupportDesk.Core.ResponseTimes;
-using SupportDesk.Core.Tickets;
-
-namespace SupportDesk.Tests;
-
-public sealed class CustomerTicketTests(SupportDeskFixture fixture)
-{
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
-
-    [Fact]
-    public async Task Customers_cannot_see_or_answer_somebody_elses_ticket()
-    {
-        var id = await fixture.AddTicketAsync("Somebody else's secret");
-        var (client, _) = await SignedInAsync();
-
-        var open = await client.GetAsync($"/api/tickets/{id}");
-        var reply = await client.PostAsJsonAsync($"/api/tickets/{id}/replies", new { body = "Hello" });
-
-        Assert.Equal(HttpStatusCode.NotFound, open.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, reply.StatusCode);
-        Assert.DoesNotContain("secret", await client.GetStringAsync("/api/tickets"));
+        Assert.Contains("\"2027-01-13T10:00:00Z\"", await client.GetStringAsync("/api/tickets"));  //? The time ends in Z, which means UTC.
     }
 
-    [Fact]
-    public async Task Private_notes_never_reach_the_customer()
+    private async Task<(HttpClient Client, int CustomerId)> SignedInAsync()  //? Signs in a new customer. A tuple returns the client and the ID together.
     {
-        var (client, customerId) = await SignedInAsync();
-        var agent = await fixture.AddUserAsync("Agent", "Agent");
-        var id = await fixture.AddTicketAsync("Mine", customerId);
-        await _tickets.AddCommentAsync(id, agent, "This person is difficult", isInternal: true, default);
-        await _tickets.AddCommentAsync(id, agent, "Happy to help", isInternal: false, default);
+        var email = $"{Guid.NewGuid():N}@example.test";  //? An address no other test uses.
+        var customerId = await fixture.AddUserAsync("Nadia", "Customer", email, TestBrowser.Password);  //? Adds the customer, with the test password from TestBrowser, in step 28.
+        var client = fixture.Api.CreateClient();  //? A client for the API. It keeps its cookie between requests.
 
-        var json = await client.GetStringAsync($"/api/tickets/{id}");
-
-        Assert.Contains("Happy to help", json);
-        Assert.DoesNotContain("difficult", json);
-    }
-
-    [Fact]
-    public async Task A_customer_can_raise_a_ticket_and_reply()
-    {
-        var (client, _) = await SignedInAsync();
-        var category = await fixture.AddCategoryAsync();
-
-        var created = await client.PostAsJsonAsync("/api/tickets",
-            new { subject = "Broken chair", description = "It fell over.", categoryId = category, priority = "High" });
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-
-        await client.PostAsJsonAsync($"{created.Headers.Location}/replies", new { body = "Twice now." });
-
-        Assert.Contains("Broken chair", await client.GetStringAsync("/api/tickets"));
-        Assert.Contains("Twice now.", await client.GetStringAsync(created.Headers.Location));
-    }
-
-    [Fact]
-    public async Task A_new_ticket_is_due_according_to_the_plan()
-    {
-        var (client, _) = await SignedInAsync();
-        var category = await fixture.AddCategoryAsync();
-
-        var created = await client.PostAsJsonAsync("/api/tickets",
-            new { subject = "Due?", description = "When?", categoryId = category, priority = "Low" });
-
-        var id = int.Parse(created.Headers.Location!.ToString().Split('/')[^1]);
-        var ticket = (await _tickets.GetAsync(id, default))!;
-        Assert.Equal(new StandardResponsePolicy().DueAt(ticket.CreatedAt, TicketPriority.Low), ticket.DueAt);
-    }
-
-    [Theory]
-    [InlineData("", "It broke.", "Give your ticket a subject.")]
-    [InlineData("Chair", "", "Tell us what happened.")]
-    [InlineData("Chair", "It broke.", "Choose a category.")]
-    public async Task Bad_tickets_are_refused_with_a_reason(string subject, string description, string reason)
-    {
-        var (client, _) = await SignedInAsync();
-
-        var response = await client.PostAsJsonAsync("/api/tickets",
-            new { subject, description, categoryId = -1, priority = "Normal" });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains(reason, await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task Times_say_that_they_are_utc()
-    {
-        var (client, customerId) = await SignedInAsync();
-        await fixture.AddTicketAsync("Mine", customerId, createdAt: new DateTime(2027, 1, 13, 10, 0, 0));
-
-        Assert.Contains("\"2027-01-13T10:00:00Z\"", await client.GetStringAsync("/api/tickets"));
-    }
-
-    private async Task<(HttpClient Client, int CustomerId)> SignedInAsync()
-    {
-        var email = $"{Guid.NewGuid():N}@example.test";
-        var customerId = await fixture.AddUserAsync("Nadia", "Customer", email, TestBrowser.Password);
-        var client = fixture.Api.CreateClient();
-
-        (await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestBrowser.Password }))
-            .EnsureSuccessStatusCode();
-        return (client, customerId);
+        (await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestBrowser.Password }))  //? Signs in through the API, from step 48…
+            .EnsureSuccessStatusCode();  //? …and fails the test at once if that did not work, so the problem is clear.
+        return (client, customerId);  //? Returns both, as a tuple.
     }
 }
 ```
 
 </Box>
 
-</details>
+The first test signs in as a different customer from the one who owns the ticket. Both its answers must be 404, as if the ticket did not exist: a 403 would tell a stranger that the ticket is real. The second gives the customer's own ticket a private note and a public reply, and checks for both, because an empty conversation would also leave out the note.
 
-**16. Run the tests:**
+The third follows `created.Headers.Location`, the address of the new ticket that a 201 answer includes, as the Vue app will. The fourth checks the stored deadline against `StandardResponsePolicy`, from step 37, because a new customer is on the Standard plan. `Times_say_that_they_are_utc` looks for the "Z" at the end of a time. Without it, browsers show every time an hour out in summer.
+
+`SignedInAsync` signs in a new customer, and returns their client and ID together, as a **tuple**. `var (client, _)` keeps the client, and `_` throws away the ID. `EnsureSuccessStatusCode` throws an error if sign-in fails, so every test would say so clearly.
+
+**2. Run the tests:**
 
 <ItShouldFail />
 
@@ -422,147 +157,61 @@ They fail, because the API has no ticket addresses yet.
 
 **Why:** the API should send only what a customer may see, and not the types from `Core`.
 
-**1. What may a customer send?** Start with the two requests. Match the messages to the validation tests. The server gets the customer ID from the sign-in cookie.
+**1. Create the file,** in a new folder, `Tickets`. It holds what a customer may send, and what the API sends back:
 
-<Box type create="SupportDesk.Api/Tickets/TicketContracts.cs" newFolder>
+<Box copy create="SupportDesk.Api/Tickets/TicketContracts.cs" newFolder>
 
 ```csharp
-using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes.
 using SupportDesk.Core.Tickets;
 
-namespace SupportDesk.Api.Tickets;
+namespace SupportDesk.Api.Tickets;  //? Matches the folder.
 
-public sealed record CreateTicketRequest(
-    [Required(ErrorMessage = "Give your ticket a subject."), StringLength(200)] string Subject,
-    [Required(ErrorMessage = "Tell us what happened."), StringLength(10_000)] string Description,
-    int CategoryId,
-    [EnumDataType(typeof(TicketPriority))] TicketPriority Priority);
+public sealed record CreateTicketRequest(  //? What raising a ticket may send. There is no customer ID: it comes from the cookie.
+    [Required(ErrorMessage = "Give your ticket a subject."), StringLength(200)] string Subject,  //? A subject is needed, up to 200 characters.
+    [Required(ErrorMessage = "Tell us what happened."), StringLength(10_000)] string Description,  //? A description is needed.
+    int CategoryId,  //? The category chosen.
+    [EnumDataType(typeof(TicketPriority))] TicketPriority Priority);  //? Must be one of the priorities.
 
-public sealed record ReplyRequest(
-    [Required(ErrorMessage = "Please write something first."), StringLength(10_000)] string Body);
-```
+public sealed record ReplyRequest(  //? What a reply may send.
+    [Required(ErrorMessage = "Please write something first."), StringLength(10_000)] string Body);  //? The reply's text.
 
-</Box>
+public sealed record CategoryResponse(int Id, string Name);  //? A category, as sent.
 
-These types are the **contract** of the API. Changing one may break an app that uses it.
+public sealed record TicketCreated(int Id);  //? The answer to a new ticket: its ID.
 
-**2. What does a list need?** Use `TicketSummary` as your starting point. Choose the fields for the customer and give the smaller category and creation responses their own types.
-
-<Box type open="SupportDesk.Api/Tickets/TicketContracts.cs" note="add at the end of the file">
-
-```csharp
-public sealed record CategoryResponse(int Id, string Name);
-
-public sealed record TicketCreated(int Id);
-
-public sealed record TicketListItem(
-    int Id, string Reference, string Subject, TicketStatus Status, string Category, DateTime CreatedAt)
+public sealed record TicketListItem(  //? A ticket on the customer's list.
+    int Id, string Reference, string Subject, TicketStatus Status, string Category, DateTime CreatedAt)  //? Only what the list shows.
 {
-    public static TicketListItem From(TicketSummary ticket) =>
-        new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Status, ticket.Category, ticket.CreatedAt.AsUtc());
+    public static TicketListItem From(TicketSummary ticket) =>  //? Turns a Core type into the one that is sent.
+        new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Status, ticket.Category, ticket.CreatedAt.AsUtc());  //? Copies across only these fields, with the time marked as UTC.
+}
+
+public sealed record Message(int Id, string Author, string Body, DateTime CreatedAt);  //? One public comment, as sent.
+
+public sealed record TicketResponse(  //? One ticket and its conversation.
+    int Id, string Reference, string Subject, string Description, TicketStatus Status, TicketPriority Priority,  //? What a customer may see of a ticket…
+    string Category, DateTime CreatedAt, IReadOnlyList<Message> Messages)  //? …and its public conversation.
+{
+    public static TicketResponse From(TicketDetails ticket) =>  //? Turns a Core type into the one that is sent.
+        new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Description, ticket.Status, ticket.Priority,  //? Copies across only these fields…
+            ticket.Category, ticket.CreatedAt.AsUtc(),  //? …with the time marked as UTC…
+            [.. ticket.Comments.Select(c => new Message(c.CommentId, c.Author, c.Body, c.CreatedAt.AsUtc()))]);  //? Each public comment, as a Message. .. spreads them into a new list.
+}
+
+internal static class DateTimeExtensions  //? internal: only this project can use it.
+{
+    // SQL Server does not say which time zone a value is in. Without this, the JSON has no "Z",  //? A comment.
+    // and browsers read the time as local time.  //? A comment.
+    public static DateTime AsUtc(this DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);  //? Labels the time as UTC, so the JSON ends it with Z.
 }
 ```
 
 </Box>
 
-`From` turns a `Core` type into the one that is sent. `AsUtc` adds the "Z" to each time.
+These types are the **contract** of the API. Changing one may break an app that uses it. The requests have no customer ID: the server takes it from the sign-in cookie. Each response has a `From` method, which turns a `Core` type into the one that is sent, with only the fields that a customer may see. `[.. ticket.Comments.Select(…)]` turns each comment into a `Message`, and `..` spreads them into a new list.
 
-**3. What changes when someone opens a ticket?** Include its description and public conversation. Step 49 already limits the comments in the customer query.
-
-<Box type open="SupportDesk.Api/Tickets/TicketContracts.cs" note="add at the end of the file">
-
-```csharp
-public sealed record Message(int Id, string Author, string Body, DateTime CreatedAt);
-
-public sealed record TicketResponse(
-    int Id, string Reference, string Subject, string Description, TicketStatus Status, TicketPriority Priority,
-    string Category, DateTime CreatedAt, IReadOnlyList<Message> Messages)
-{
-    public static TicketResponse From(TicketDetails ticket) =>
-        new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Description, ticket.Status, ticket.Priority,
-            ticket.Category, ticket.CreatedAt.AsUtc(),
-            [.. ticket.Comments.Select(c => new Message(c.CommentId, c.Author, c.Body, c.CreatedAt.AsUtc()))]);
-}
-```
-
-</Box>
-
-- `TicketResponse` holds the ticket and its conversation. `Messages` lists the public comments.
-- `[.. ticket.Comments.Select(…)]` turns each comment into a `Message`, and `..` spreads them into a new list.
-
-**4. How do you preserve the meaning of the time?** Both mappings call `AsUtc`. SQL stores UTC but returns a value without a time zone. Label that value before writing JSON.
-
-<Box type open="SupportDesk.Api/Tickets/TicketContracts.cs" note="add at the end of the file">
-
-```csharp
-internal static class DateTimeExtensions
-{
-    // SQL Server does not say which time zone a value is in. Without this, the JSON has no "Z",
-    // and browsers read the time as local time.
-    public static DateTime AsUtc(this DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
-}
-```
-
-</Box>
-
-`internal` means that only this project can use the class.
-
-**Check:** both calls to `AsUtc` should now resolve. Compare the properties of `TicketResponse` with the private fields left out of the customer view.
-
-<details>
-<summary><strong>Compare: the finished <code>TicketContracts.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using System.ComponentModel.DataAnnotations;
-using SupportDesk.Core.Tickets;
-
-namespace SupportDesk.Api.Tickets;
-
-public sealed record CreateTicketRequest(
-    [Required(ErrorMessage = "Give your ticket a subject."), StringLength(200)] string Subject,
-    [Required(ErrorMessage = "Tell us what happened."), StringLength(10_000)] string Description,
-    int CategoryId,
-    [EnumDataType(typeof(TicketPriority))] TicketPriority Priority);
-
-public sealed record ReplyRequest(
-    [Required(ErrorMessage = "Please write something first."), StringLength(10_000)] string Body);
-
-public sealed record CategoryResponse(int Id, string Name);
-
-public sealed record TicketCreated(int Id);
-
-public sealed record TicketListItem(
-    int Id, string Reference, string Subject, TicketStatus Status, string Category, DateTime CreatedAt)
-{
-    public static TicketListItem From(TicketSummary ticket) =>
-        new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Status, ticket.Category, ticket.CreatedAt.AsUtc());
-}
-
-public sealed record Message(int Id, string Author, string Body, DateTime CreatedAt);
-
-public sealed record TicketResponse(
-    int Id, string Reference, string Subject, string Description, TicketStatus Status, TicketPriority Priority,
-    string Category, DateTime CreatedAt, IReadOnlyList<Message> Messages)
-{
-    public static TicketResponse From(TicketDetails ticket) =>
-        new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Description, ticket.Status, ticket.Priority,
-            ticket.Category, ticket.CreatedAt.AsUtc(),
-            [.. ticket.Comments.Select(c => new Message(c.CommentId, c.Author, c.Body, c.CreatedAt.AsUtc()))]);
-}
-
-internal static class DateTimeExtensions
-{
-    // SQL Server does not say which time zone a value is in. Without this, the JSON has no "Z",
-    // and browsers read the time as local time.
-    public static DateTime AsUtc(this DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
-}
-```
-
-</Box>
-
-</details>
+SQL Server stores UTC, but returns a time without a time zone. `AsUtc` labels each time as UTC, so the JSON ends it with "Z". `internal` means that only this project can use the class.
 
 <Pattern name="Data transfer object (DTO)">
 A class that exists only to be sent, or received, over the network. It holds the fields that the other side needs, and nothing else. Here, `TicketDetails` holds things that customers should not see, such as staff details. So the API sends its own records instead, and copies across only the fields that customers may see. If somebody adds a field to `TicketDetails` later, it is not sent by accident. **Use it when** data leaves your program.
@@ -604,248 +253,103 @@ Make `CustomerTicketTests` pass without changing it.
 
 Each endpoint does the same three things: take the customer's ID from the signed-in user, call the service, and turn the answer into a status code. The rules stay in the service.
 
-**1. Create the class, with the five addresses.** Each address names a method that you add below, so they are red at first:
+**1. Create the class,** with the five addresses and a method for each:
 
 <Box copy create="SupportDesk.Api/Tickets/TicketEndpoints.cs">
 
 ```csharp
-namespace SupportDesk.Api.Tickets;
-
-public static class TicketEndpoints
-{
-    public static void MapTicketEndpoints(this IEndpointRouteBuilder app)
-    {
-        app.MapGet("/api/categories", ListCategoriesAsync);
-
-        var tickets = app.MapGroup("/api/tickets");
-        tickets.MapGet("/", ListAsync);
-        tickets.MapGet("/{id:int}", GetAsync);
-        tickets.MapPost("/", CreateAsync);
-        tickets.MapPost("/{id:int}/replies", ReplyAsync);
-    }
-}
-```
-
-</Box>
-
-- It is shaped like `AccountEndpoints` from step 48.
-- `/api/categories` is outside the group, because its address does not start with `/api/tickets`.
-- `{id:int}` only matches a number, and fills in the method's `id` parameter.
-
-**2. List the categories that a customer may choose.** Add this below `MapTicketEndpoints`, after an empty line:
-
-<Box copy open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the `MapTicketEndpoints` method">
-
-```csharp
-
-    private static async Task<Ok<IEnumerable<CategoryResponse>>> ListCategoriesAsync(
-        CategoryRepository categories, CancellationToken ct) =>
-        TypedResults.Ok((await categories.ListAsync(ct))
-            .Where(c => c.IsActive)
-            .Select(c => new CategoryResponse(c.CategoryId, c.Name)));
-```
-
-</Box>
-
-- `categories.ListAsync` is the method from step 42, which returns every category.
-- `.Where(c => c.IsActive)` keeps the ones that can still be chosen.
-- `.Select(…)` turns each into a `CategoryResponse`, with only the ID and the name.
-
-**3. List the customer's tickets.** Add this below, after an empty line:
-
-<Box copy open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the `ListCategoriesAsync` method">
-
-```csharp
-
-    private static async Task<Ok<IEnumerable<TicketListItem>>> ListAsync(
-        ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
-        TypedResults.Ok((await tickets.ListAsync(user.GetUserId(), ct)).Select(TicketListItem.From));
-```
-
-</Box>
-
-- `ClaimsPrincipal user` is the signed-in customer. `user.GetUserId()` is their ID, from the cookie, and never from the request.
-- `.Select(TicketListItem.From)` turns each `TicketSummary` into what is sent.
-
-**4. Open one ticket.** Add this below, after an empty line:
-
-<Box copy open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the `ListAsync` method">
-
-```csharp
-
-    private static async Task<Results<Ok<TicketResponse>, NotFound>> GetAsync(
-        int id, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
-        await tickets.GetAsync(id, user.GetUserId(), ct) is { } ticket
-            ? TypedResults.Ok(TicketResponse.From(ticket))
-            : TypedResults.NotFound();
-```
-
-</Box>
-
-- `is { } ticket` means "is not null", and names the value `ticket`.
-- `? … : …` chooses one of two answers: 200 with the ticket, or 404.
-
-**5. Raise a ticket.** Add this below, after an empty line. Start it by asking the service:
-
-<Box copy open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the `GetAsync` method">
-
-```csharp
-
-    private static async Task<Results<Created<TicketCreated>, ValidationProblem>> CreateAsync(
-        CreateTicketRequest request, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct)
-    {
-        var id = await tickets.CreateAsync(
-            new NewTicket(user.GetUserId(), request.CategoryId, request.Subject, request.Description, request.Priority), ct);
-    }
-```
-
-</Box>
-
-`NewTicket` is built from the request and the signed-in customer's ID. `id` is the new ticket's ID, or null if the category cannot be chosen.
-
-**6. Answer with the new address, or with the problem.** Add this below the `var id` lines, after an empty line:
-
-<Box copy open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the `var id` lines in `CreateAsync`">
-
-```csharp
-
-        return id is { } created
-            ? TypedResults.Created($"/api/tickets/{created}", new TicketCreated(created))
-            : TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["CategoryId"] = ["Choose a category."] });
-```
-
-</Box>
-
-- `TypedResults.Created` answers 201. Its first value becomes the `Location` header, which the tests follow.
-- A bad category gets the same 400 shape as the other mistakes, with its message beside `CategoryId`.
-
-**7. Reply to a ticket.** Add this at the end of the class, after an empty line:
-
-<Box copy open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the `CreateAsync` method">
-
-```csharp
-
-    private static async Task<Results<NoContent, NotFound>> ReplyAsync(
-        int id, ReplyRequest request, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
-        await tickets.ReplyAsync(id, user.GetUserId(), request.Body, ct)
-            ? TypedResults.NoContent()
-            : TypedResults.NotFound();
-```
-
-</Box>
-
-`ReplyAsync` in the service returns false for somebody else's ticket, so the answer is 404. Otherwise it is 204, with nothing to send back.
-
-**8. Add the `using` lines** that Rider underlines, at the top of the file:
-
-<Box copy open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add at the top of the file">
-
-```csharp
-using System.Security.Claims;
-using Microsoft.AspNetCore.Http.HttpResults;
-using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Categories;
-using SupportDesk.Core.Tickets;
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>TicketEndpoints.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using System.Security.Claims;
-using Microsoft.AspNetCore.Http.HttpResults;
-using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Categories;
+using System.Security.Claims;  //? Lets the file use claims.
+using Microsoft.AspNetCore.Http.HttpResults;  //? Lets the file use Results and Ok.
+using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
 using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Api.Tickets;
 
-public static class TicketEndpoints
+public static class TicketEndpoints  //? The ticket addresses.
 {
-    public static void MapTicketEndpoints(this IEndpointRouteBuilder app)
+    public static void MapTicketEndpoints(this IEndpointRouteBuilder app)  //? Program.cs calls it as app.MapTicketEndpoints().
     {
-        app.MapGet("/api/categories", ListCategoriesAsync);
+        app.MapGet("/api/categories", ListCategoriesAsync);  //? Outside the group, because its address does not start with /api/tickets.
 
-        var tickets = app.MapGroup("/api/tickets");
-        tickets.MapGet("/", ListAsync);
-        tickets.MapGet("/{id:int}", GetAsync);
-        tickets.MapPost("/", CreateAsync);
-        tickets.MapPost("/{id:int}/replies", ReplyAsync);
+        var tickets = app.MapGroup("/api/tickets");  //? Every address in the group starts with /api/tickets.
+        tickets.MapGet("/", ListAsync);  //? GET /api/tickets: the list.
+        tickets.MapGet("/{id:int}", GetAsync);  //? GET /api/tickets/5. {id:int} only matches a number.
+        tickets.MapPost("/", CreateAsync);  //? POST /api/tickets: raise one.
+        tickets.MapPost("/{id:int}/replies", ReplyAsync);  //? POST /api/tickets/5/replies: reply.
     }
 
-    private static async Task<Ok<IEnumerable<CategoryResponse>>> ListCategoriesAsync(
-        CategoryRepository categories, CancellationToken ct) =>
-        TypedResults.Ok((await categories.ListAsync(ct))
-            .Where(c => c.IsActive)
-            .Select(c => new CategoryResponse(c.CategoryId, c.Name)));
+    private static async Task<Ok<IEnumerable<CategoryResponse>>> ListCategoriesAsync(  //? The categories a customer may choose.
+        CategoryRepository categories, CancellationToken ct) =>  //? The repository from step 42.
+        TypedResults.Ok((await categories.ListAsync(ct))  //? Answers 200 with every category…
+            .Where(c => c.IsActive)  //? …keeps those that can still be chosen…
+            .Select(c => new CategoryResponse(c.CategoryId, c.Name)));  //? …with only the ID and the name.
 
-    private static async Task<Ok<IEnumerable<TicketListItem>>> ListAsync(
-        ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
-        TypedResults.Ok((await tickets.ListAsync(user.GetUserId(), ct)).Select(TicketListItem.From));
+    private static async Task<Ok<IEnumerable<TicketListItem>>> ListAsync(  //? The customer's tickets.
+        ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>  //? The signed-in customer, and the service.
+        TypedResults.Ok((await tickets.ListAsync(user.GetUserId(), ct)).Select(TicketListItem.From));  //? The customer's own tickets, by the ID in the cookie, each turned into what is sent.
 
-    private static async Task<Results<Ok<TicketResponse>, NotFound>> GetAsync(
-        int id, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
-        await tickets.GetAsync(id, user.GetUserId(), ct) is { } ticket
-            ? TypedResults.Ok(TicketResponse.From(ticket))
-            : TypedResults.NotFound();
+    private static async Task<Results<Ok<TicketResponse>, NotFound>> GetAsync(  //? Opens one ticket: 200, or 404.
+        int id, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>  //? The ID from the address, the customer, and the service.
+        await tickets.GetAsync(id, user.GetUserId(), ct) is { } ticket  //? is { } ticket means "is not null", and names it ticket…
+            ? TypedResults.Ok(TicketResponse.From(ticket))  //? 200 with the ticket…
+            : TypedResults.NotFound();  //? …or 404 for somebody else's ticket.
 
-    private static async Task<Results<Created<TicketCreated>, ValidationProblem>> CreateAsync(
-        CreateTicketRequest request, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct)
+    private static async Task<Results<Created<TicketCreated>, ValidationProblem>> CreateAsync(  //? Raises a ticket: 201, or 400.
+        CreateTicketRequest request, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct)  //? The request from the JSON, the customer, and the service.
     {
-        var id = await tickets.CreateAsync(
-            new NewTicket(user.GetUserId(), request.CategoryId, request.Subject, request.Description, request.Priority), ct);
+        var id = await tickets.CreateAsync(  //? Asks the service to raise it…
+            new NewTicket(user.GetUserId(), request.CategoryId, request.Subject, request.Description, request.Priority), ct);  //? …built from the request, and the customer's ID from the cookie.
 
-        return id is { } created
-            ? TypedResults.Created($"/api/tickets/{created}", new TicketCreated(created))
-            : TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["CategoryId"] = ["Choose a category."] });
+        return id is { } created  //? If there is a new ID…
+            ? TypedResults.Created($"/api/tickets/{created}", new TicketCreated(created))  //? Answers 201. The first value becomes the Location header…
+            : TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["CategoryId"] = ["Choose a category."] });  //? …or 400, with the message beside CategoryId.
     }
 
-    private static async Task<Results<NoContent, NotFound>> ReplyAsync(
-        int id, ReplyRequest request, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
-        await tickets.ReplyAsync(id, user.GetUserId(), request.Body, ct)
-            ? TypedResults.NoContent()
+    private static async Task<Results<NoContent, NotFound>> ReplyAsync(  //? Replies: 204, or 404.
+        int id, ReplyRequest request, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>  //? The ID from the address, the reply, the customer, and the service.
+        await tickets.ReplyAsync(id, user.GetUserId(), request.Body, ct)  //? False for somebody else's ticket…
+            ? TypedResults.NoContent()  //? 204 if the reply was saved…
             : TypedResults.NotFound();
 }
 ```
 
 </Box>
 
-</details>
+It is shaped like `AccountEndpoints` from step 48. `/api/categories` is outside the group, because its address does not start with `/api/tickets`. `{id:int}` only matches a number, and fills in the method's `id` parameter. `user.GetUserId()` is the customer's ID, from the cookie, and never from the request.
+
+`is { } ticket` means "is not null", and names the value `ticket`. `TypedResults.Created` answers 201, and its first value becomes the `Location` header, which the tests follow. A bad category gets the same 400 shape as the other mistakes, with its message beside `CategoryId`. `ReplyAsync` returns false for somebody else's ticket, so the answer is 404. Otherwise it is 204, with nothing to send back.
 
 **Why 404, and not 403?** A 403 would confirm that the ticket exists.
 
-**9. Register the services** below `AddCustomerSignIn`:
+**2. Register the services** below `AddCustomerSignIn`:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add below `AddCustomerSignIn`">
 
 ```csharp
-builder.Services.AddScoped<TicketRepository>();
-builder.Services.AddScoped<CategoryRepository>();
-builder.Services.AddScoped<CustomerTicketService>();
+builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.Services.AddScoped<CustomerTicketService>();  //? Lets endpoints ask for the customer service.
 ```
 
 </Box>
 
-**10. Map the endpoints** below `MapAccountEndpoints`:
+**3. Map the endpoints** below `MapAccountEndpoints`:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add below `MapAccountEndpoints`">
 
 ```csharp
-app.MapTicketEndpoints();
+app.MapTicketEndpoints();  //? Turns the ticket addresses on.
 ```
 
 </Box>
 
-**11. Add the `using` lines** at the top of the file:
+**4. Add the `using` lines** at the top of the file:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using SupportDesk.Api.Tickets;
+using SupportDesk.Api.Tickets;  //? Lets Program.cs use MapTicketEndpoints.
 using SupportDesk.Core.Categories;
 using SupportDesk.Core.Tickets;
 ```
@@ -853,63 +357,63 @@ using SupportDesk.Core.Tickets;
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
+<summary><strong>Show the full <code>Program.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
 
 ```csharp
-using System.Text.Json.Serialization;
-using SupportDesk.Api.Accounts;
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
+using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
 using SupportDesk.Api.Tickets;
 using SupportDesk.Core.Categories;
 using SupportDesk.Core.Data;
 using SupportDesk.Core.Tickets;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
-builder.Services.AddSingleton(TimeProvider.System);
-builder.AddCustomerSignIn();
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
+builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
+builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
 builder.Services.AddScoped<TicketRepository>();
 builder.Services.AddScoped<CategoryRepository>();
 builder.Services.AddScoped<CustomerTicketService>();
 
-builder.Services.AddProblemDetails();
-builder.Services.AddValidation();
-builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
+builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
 
-var app = builder.Build();
+var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
 
-app.UseExceptionHandler();
-if (!app.Environment.IsDevelopment())
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
+if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
 {
-    app.UseHsts();
-    app.UseHttpsRedirection();
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
+    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
 }
 
-app.UseRateLimiter();
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseRateLimiter();  //? Turns on the rate limit for each request.
+app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
 
-app.MapAccountEndpoints();
+app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the API does not answer them.
 app.MapTicketEndpoints();
 
-app.Run();
+app.Run();  //? Starts the app, and waits for requests.
 ```
 
 </Box>
 
 </details>
 
-**12. Run the tests:**
+**5. Run the tests:**
 
 <ItShouldPass />
 
-**13. Commit,** before Claude looks at it:
+**6. Commit,** before Claude looks at it:
 
 <Rider commit="feat: add ticket endpoints for customers" />
 

@@ -1,8 +1,7 @@
 ---
 title: "Create the Vue app"
 stage: 7
-goal: "An empty Vue app for customers, running in your browser. You create the Vue project `customer-app`, which runs at `http://localhost:5173`."
-why: "customers get an app of their own, which runs in the browser and calls the API."
+goal: "Create the Vue customer app, and run it in your browser."
 leaveOutOfGit: "`node_modules`, which `npm install` creates. It is already ignored."
 webstorm: true
 apps: ["customer"]
@@ -39,7 +38,7 @@ They share one branch, which joins `main` at the end of step 54.
 <Box run in="support-desk">
 
 ```bash
-npm create vue@latest
+npm create vue@latest  //? Runs Vue's project creator, which asks some questions. @latest gets the newest one.
 ```
 
 </Box>
@@ -71,16 +70,13 @@ At the end, it suggests `git init`. **Do not run that,** because the folder is a
 <Box run in="support-desk">
 
 ```bash
-cd customer-app
-npm install
-rm src/stores/counter.ts
-rm -r src/__tests__
+cd customer-app  //? Goes into the new folder.
+npm install  //? Downloads the packages listed in package.json into a folder called node_modules.
+rm src/stores/counter.ts  //? Deletes the sample store.
+rm -r src/__tests__  //? Deletes the sample tests, and their folder.
 ```
 
 </Box>
-
-- `npm install` downloads the packages listed in `package.json` into a folder called `node_modules`.
-- The `rm` lines delete the samples.
 
 A funding notice is informational. Review any package warnings separately.
 
@@ -109,7 +105,7 @@ The template also made the settings files that every Vue project has. You rarely
 <Box run in="customer-app">
 
 ```bash
-npm run dev
+npm run dev  //? Starts the app with Vite, and reloads it each time you save.
 ```
 
 </Box>

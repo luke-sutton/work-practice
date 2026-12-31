@@ -1,8 +1,7 @@
 ---
 title: "Make a slow query fast"
 stage: 8
-goal: "A customer's tickets load quickly, however many tickets there are. You create `load-many-tickets.sql`, which adds many tickets to test with, and a migration that adds an index, so SQL Server can find one customer's tickets without reading them all."
-why: "with 300 rows, every query looks fast."
+goal: "Add a SQL Server index so that a customer's tickets load quickly, however many there are."
 ---
 
 ### Where you are
@@ -54,71 +53,128 @@ years. Follow the columns in the migrations, and do not change any table.
 <Box copy create="SupportDesk.Database/Local/load-many-tickets.sql">
 
 ```sql
--- Adds 1,000 customers and 200,000 tickets, for testing speed. Undo it with "make db-reset".
-set nocount on;
+-- Adds 1,000 customers and 200,000 tickets, for testing speed. Undo it with "make db-reset".  //? A comment.
+set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
 
-with Numbers as
+with Numbers as  //? Numbers is a common table expression (CTE): a named query that the next statement can use.
+(  //? Opens a bracket. The matching ) closes it.
+    select top (1000) row_number() over (order by (select null)) as N  //? The numbers 1 to 1,000. order by (select null) means any order.
+    from sys.all_columns  //? Any big system table will do: only its rows are counted.
+)  //? Closes the bracket opened by the matching (.
+insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling these three columns. The others use their defaults.
+select concat('customer', N, '@load.test'), concat('Customer ', N), 'Customer'  //? An email, a name and the role for each number.
+from Numbers;  //? …once for each number.
+
+with Customers as  //? A CTE: the customers just added, numbered.
 (
-    select top (1000) row_number() over (order by (select null)) as N
+    select UserId, row_number() over (order by UserId) as N  //? Each load-test customer, numbered from 1.
+    from dbo.Users  //? Reads the Users table.
+    where Email like '%@load.test'  //? Only the load-test customers.
+),  //? Closes the first CTE. A comma starts the next one.
+Copies as  //? A second CTE: 200 copies.
+(
+    select top (200) row_number() over (order by (select null)) as N  //? The numbers 1 to 200.
     from sys.all_columns
 )
-insert into dbo.Users (Email, DisplayName, Role)
-select concat('customer', N, '@load.test'), concat('Customer ', N), 'Customer'
-from Numbers;
-
-with Customers as
-(
-    select UserId, row_number() over (order by UserId) as N
-    from dbo.Users
-    where Email like '%@load.test'
-),
-Copies as
-(
-    select top (200) row_number() over (order by (select null)) as N
-    from sys.all_columns
-)
-insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description, Status, CreatedAt, UpdatedAt, DueAt)
-select
-    c.UserId,
-    (select min(CategoryId) from dbo.Categories),
-    concat('Load test ticket ', c.N, '-', k.N),
-    'Created to test speed.',
-    'Resolved',
-    dateadd(minute, -(c.N * 7 + k.N * 1000), sysutcdatetime()),
-    sysutcdatetime(),
-    sysutcdatetime()
-from Customers c
-cross join Copies k;
-go
+insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description, Status, CreatedAt, UpdatedAt, DueAt)  //? Adds tickets, filling these columns.
+select  //? The values for each new ticket:
+    c.UserId,  //? The customer.
+    (select min(CategoryId) from dbo.Categories),  //? The first category.
+    concat('Load test ticket ', c.N, '-', k.N),  //? A subject such as Load test ticket 5-17.
+    'Created to test speed.',  //? The description.
+    'Resolved',  //? The status, so the staff list is not flooded with open tickets.
+    dateadd(minute, -(c.N * 7 + k.N * 1000), sysutcdatetime()),  //? A created time, spread over the past few years.
+    sysutcdatetime(),  //? Updated now.
+    sysutcdatetime()  //? Due now.
+from Customers c  //? For each customer…
+cross join Copies k;  //? Pairs every customer with every copy: 1,000 × 200 tickets.
+go  //? Ends a batch. SQL Server checks a whole batch before it runs it, so a later batch can use a column that this one adds.
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `Numbers` is a list of the numbers 1 to 1,000, taken from any big system table.
-- `cross join` pairs every row on one side with every row on the other, so 1,000 customers and 200 copies make 200,000 tickets.
-- `dateadd(minute, …)` spreads the created times over the past few years.
+`cross join` pairs every row on one side with every row on the other, so 1,000 customers and 200 copies make 200,000 tickets.
 
 **2. Add a command for it** to the `Makefile`:
 
 <Box copy open="Makefile" note="add above `db-teardown:`">
 
 ```makefile
-db-load:
-	$(SQLCMD) -d SupportDesk < $(LOCAL)/load-many-tickets.sql
+db-load:  //? A new command: make db-load.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/load-many-tickets.sql  //? Runs the load script in the SupportDesk database.
 ```
 
 </Box>
 
-**3. Add `db-load` to the `.PHONY` line** that begins with `db-create` as well.
+**3. Add `db-load` to the `.PHONY` line** that begins with `db-create`:
+
+<Box copy open="Makefile" note="change the line that begins `.PHONY: db-create`">
+
+```makefile
+.PHONY: db-create db-seed db-load db-teardown db-reset  //? Says that these are commands, and not files.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Makefile</code></strong></summary>
+
+<Box copy open="Makefile" note="replace everything in the file">
+
+```text
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? export gives this setting to every command in the Makefile. It says where SQL Server is, which database, and how to sign in.
+
+.PHONY: up down migrate test check  //? test and check are commands too.
+
+up:  //? The target make up. The lines below, starting with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
+	docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
+
+down:  //? The target make down.
+	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
+
+migrate:  //? The target make migrate.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the program that runs the SQL files.
+
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A variable that runs Microsoft's command-line tool, sqlcmd, inside the container.
+LOCAL = SupportDesk.Database/Local  //? A variable for the folder with the three files.
+
+.PHONY: db-create db-seed db-load db-teardown db-reset
+
+db-create:  //? The target make db-create.
+	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql. $(…) uses a variable, and < feeds the file in.
+
+db-seed:  //? The target make db-seed.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql in the SupportDesk database.
+
+db-load:
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/load-many-tickets.sql
+
+db-teardown:  //? The target make db-teardown.
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql.
+
+db-reset: db-teardown db-create migrate db-seed  //? make db-reset runs these four targets, in order.
+
+test:  //? The target make test.
+	dotnet test  //? Builds the solution, and runs every test.
+	cd customer-app && npx vitest run  //? Runs the Vue tests once, after the .NET tests.
+
+check: test  //? The target make check. test after the colon means it runs make test first.
+	dotnet format --verify-no-changes  //? dotnet format lays out code to the rules in .editorconfig. --verify-no-changes changes nothing, and fails if any file breaks the rules.
+	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build  //? Looks for mistakes, checks the formatting, and builds, which checks the types.
+```
+
+</Box>
+
+</details>
 
 **4. Run it:**
 
 <Box run in="support-desk">
 
 ```bash
-make db-load
+make db-load  //? Adds the test data. It takes a little while.
 ```
 
 </Box>
@@ -136,10 +192,10 @@ make db-load
 <Box sql>
 
 ```sql
-set statistics io, time on;
+set statistics io, time on;  //? Shows how many pages were read, and how long it took, in the Output.
 
-declare @Id int = (select UserId from dbo.Users where Email = 'customer500@load.test');
-exec dbo.Ticket_ListForCustomer @CustomerId = @Id;
+declare @Id int = (select UserId from dbo.Users where Email = 'customer500@load.test');  //? One of the load-test customers.
+exec dbo.Ticket_ListForCustomer @CustomerId = @Id;  //? Runs the customer list, which you are measuring.
 ```
 
 </Box>
@@ -164,10 +220,10 @@ In the **Output** tab, find the line about `Tickets` and write down its **logica
 
 **1. Create the migration:**
 
-<Box type create="SupportDesk.Database/Migrations/0007_index_tickets_by_customer.sql">
+<Box copy create="SupportDesk.Database/Migrations/0007_index_tickets_by_customer.sql">
 
 ```sql
-create index IX_Tickets_CustomerId on dbo.Tickets (CustomerId, CreatedAt desc);
+create index IX_Tickets_CustomerId on dbo.Tickets (CustomerId, CreatedAt desc);  //? A sorted list beside the table: each customer's tickets together, newest first, as the page needs.
 ```
 
 </Box>
@@ -181,7 +237,7 @@ create index IX_Tickets_CustomerId on dbo.Tickets (CustomerId, CreatedAt desc);
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
 ```
 
 </Box>
@@ -197,11 +253,11 @@ An index on `CreatedAt` helps only one of these queries, although they ask for t
 <Box read>
 
 ```sql
--- Slow. SQL Server must work out year() and month() for every row.
-where year(CreatedAt) = 2026 and month(CreatedAt) = 12
+-- Slow. SQL Server must work out year() and month() for every row.  //? A comment.
+where year(CreatedAt) = 2026 and month(CreatedAt) = 12  //? The column is inside functions, so no index can help.
 
--- Fast. SQL Server can jump to the first of December and stop at the end.
-where CreatedAt >= '2026-12-01' and CreatedAt < '2027-01-01'
+-- Fast. SQL Server can jump to the first of December and stop at the end.  //? A comment.
+where CreatedAt >= '2026-12-01' and CreatedAt < '2027-01-01'  //? The column is left alone, so the index can be used.
 ```
 
 </Box>
@@ -230,7 +286,7 @@ people are bad at guessing which part of a program is slow. So measure before yo
 <Box run in="support-desk">
 
 ```bash
-make db-reset
+make db-reset  //? Deletes the local database, builds it again, and adds the sample data.
 ```
 
 </Box>

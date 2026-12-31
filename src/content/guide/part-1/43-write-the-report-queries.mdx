@@ -1,8 +1,7 @@
 ---
 title: "Write the report queries"
 stage: 5
-goal: "SQL and C# that produce two reports. You create two procedures, `dbo.Report_TicketsByCategory` and `dbo.Report_TicketsByMonth`, and `ReportRepository`, a class in `SupportDesk.Core` that runs them."
-why: "there is enough data to learn from, and reports are the best way to practise SQL."
+goal: "Add SQL Server stored procedures, and code in the shared C# class library, that produce two reports."
 ---
 
 ### Where you are
@@ -38,10 +37,10 @@ They share one branch, which joins `main` at the end of step 44.
 <Box sql>
 
 ```sql
-select c.Name, count(*) as Tickets
-from dbo.Tickets t
-join dbo.Categories c on c.CategoryId = t.CategoryId
-group by c.Name;
+select c.Name, count(*) as Tickets  //? Each category's name, and how many rows it has.
+from dbo.Tickets t  //? Reads the tickets, called t.
+join dbo.Categories c on c.CategoryId = t.CategoryId  //? Joins each ticket's category.
+group by c.Name;  //? Puts the rows into one pile for each name. count(*) counts each pile.
 ```
 
 </Box>
@@ -53,9 +52,9 @@ group by c.Name;
 <Box sql>
 
 ```sql
-select c.Name, count(t.TicketId) as Tickets
-from dbo.Categories c
-left join dbo.Tickets t on t.CategoryId = c.CategoryId
+select c.Name, count(t.TicketId) as Tickets  //? Counts only real tickets, and not the placeholder row.
+from dbo.Categories c  //? Starts from the categories, so every one appears.
+left join dbo.Tickets t on t.CategoryId = c.CategoryId  //? Keeps a category with no tickets, with nulls for the ticket.
 group by c.Name;
 ```
 
@@ -81,41 +80,36 @@ That row is why `count(*)` returns 1 for the empty category: it counts the place
 
 **1. Create the procedure.** It starts from every category, as the query above does, and adds the tickets created between the two dates. For each category, it counts them, counts those still open and those answered late, and averages the hours to resolve them:
 
-<Box type create="SupportDesk.Database/StoredProcedures/Report_TicketsByCategory.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/Report_TicketsByCategory.sql">
 
 ```sql
-create or alter procedure dbo.Report_TicketsByCategory
-    @From datetime2(0),
-    @To   datetime2(0)
-as
-begin
-    set nocount on;
+create or alter procedure dbo.Report_TicketsByCategory  //? The report by category.
+    @From datetime2(0),  //? The start of the period, included.
+    @To   datetime2(0)  //? The end of the period, left out.
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
 
-    select
-        c.CategoryId,
-        c.Name                                                          as Category,
-        count(t.TicketId)                                               as Total,
-        sum(case when t.Status <> 'Resolved' then 1 else 0 end)         as StillOpen,
-        sum(case when coalesce(t.FirstResponseAt, sysutcdatetime()) > t.DueAt then 1 else 0 end) as AnsweredLate,
-        avg(datediff(minute, t.CreatedAt, t.ResolvedAt) / 60.0)         as AverageHoursToResolve
+    select  //? Starts the list of columns to return.
+        c.CategoryId,  //? The category's ID.
+        c.Name                                                          as Category,  //? Its name.
+        count(t.TicketId)                                               as Total,  //? How many tickets. Nulls are not counted.
+        sum(case when t.Status <> 'Resolved' then 1 else 0 end)         as StillOpen,  //? Counts the tickets that match: 1 for each one not resolved.
+        sum(case when coalesce(t.FirstResponseAt, sysutcdatetime()) > t.DueAt then 1 else 0 end) as AnsweredLate,  //? Counts those answered after their due time. One not answered yet counts from now.
+        avg(datediff(minute, t.CreatedAt, t.ResolvedAt) / 60.0)         as AverageHoursToResolve  //? The average hours to resolve. avg ignores nulls, and 60.0 keeps the decimals.
     from dbo.Categories c
-    left join dbo.Tickets t
-        on t.CategoryId = c.CategoryId
-        and t.CreatedAt >= @From
-        and t.CreatedAt < @To
-    group by c.CategoryId, c.Name
-    order by Total desc, c.Name;
-end
+    left join dbo.Tickets t  //? Joins the tickets, keeping empty categories…
+        on t.CategoryId = c.CategoryId  //? …for this category…
+        and t.CreatedAt >= @From  //? …created on or after the start…
+        and t.CreatedAt < @To  //? …and before the end. In a where, these would throw the empty categories away. Avoid between for dates.
+    group by c.CategoryId, c.Name  //? One row for each category.
+    order by Total desc, c.Name;  //? The busiest first, then by name.
+end  //? Ends the block that begin or case started.
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `sum(case when … then 1 else 0 end)` counts the rows that match a condition.
-- `avg` ignores nulls. Dividing by `60.0`, and not `60`, keeps the decimals.
-- The dates are in the `on` part. In a `where`, they would throw the empty categories away again. **This is an easy mistake with a `left join`.**
-- `>= @From and < @To` works for any dates. Avoid `between` for dates and times.
+The dates are in the `on` part. In a `where`, they would throw the empty categories away again. **This is an easy mistake with a `left join`.**
 
 **Check:** the procedure is in `StoredProcedures`. Its tests come in part 5.
 
@@ -127,40 +121,36 @@ end
 
 **1. Create the procedure:**
 
-<Box type create="SupportDesk.Database/StoredProcedures/Report_TicketsByMonth.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/Report_TicketsByMonth.sql">
 
 ```sql
-create or alter procedure dbo.Report_TicketsByMonth
+create or alter procedure dbo.Report_TicketsByMonth  //? The report by month.
     @From datetime2(0),
     @To   datetime2(0)
 as
 begin
     set nocount on;
 
-    with Months as
-    (
-        select datefromparts(year(CreatedAt), month(CreatedAt), 1) as MonthStart, count(*) as Created
-        from dbo.Tickets
-        where CreatedAt >= @From and CreatedAt < @To
-        group by datefromparts(year(CreatedAt), month(CreatedAt), 1)
-    )
+    with Months as  //? A CTE called Months: one row for each month with tickets.
+    (  //? Opens a bracket. The matching ) closes it.
+        select datefromparts(year(CreatedAt), month(CreatedAt), 1) as MonthStart, count(*) as Created  //? Turns each date into the first of its month, so they group together, and counts them.
+        from dbo.Tickets  //? Reads the tickets.
+        where CreatedAt >= @From and CreatedAt < @To  //? Only in the period.
+        group by datefromparts(year(CreatedAt), month(CreatedAt), 1)  //? One pile for each month.
+    )  //? Closes the bracket opened by the matching (.
     select
-        cast(MonthStart as datetime2(0)) as MonthStart,
-        Created,
-        sum(Created) over (order by MonthStart) as RunningTotal,
-        Created - lag(Created) over (order by MonthStart) as ChangeFromLastMonth
-    from Months
-    order by MonthStart;
+        cast(MonthStart as datetime2(0)) as MonthStart,  //? The month, as a time, which C# reads as a DateTime.
+        Created,  //? How many were created that month.
+        sum(Created) over (order by MonthStart) as RunningTotal,  //? A window function: this month and all the earlier ones, added up.
+        Created - lag(Created) over (order by MonthStart) as ChangeFromLastMonth  //? lag looks at the row before. Null for the first month.
+    from Months  //? Reads the CTE.
+    order by MonthStart;  //? Oldest first.
 end
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `datefromparts(year, month, 1)` turns every date into the first of its month, so they group together.
-- `sum(…) over (order by …)` is a **window function**. It adds up this row and all the earlier ones.
-- `lag` looks at the row before.
+`sum(…) over (order by …)` is a **window function**. It adds up this row and all the earlier ones, and `lag` looks at the row before.
 
 Here is what those columns mean when the period contains tickets in January, February and April, but none in March:
 
@@ -177,7 +167,7 @@ The query groups only months that have tickets, so March has no row. `lag` compa
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
 ```
 
 </Box>
@@ -187,8 +177,8 @@ make migrate
 <Box sql>
 
 ```sql
-exec dbo.Report_TicketsByCategory @From = '2026-01-01', @To = '2100-01-01';
-exec dbo.Report_TicketsByMonth @From = '2026-01-01', @To = '2100-01-01';
+exec dbo.Report_TicketsByCategory @From = '2026-01-01', @To = '2100-01-01';  //? The category report, over a long period.
+exec dbo.Report_TicketsByMonth @From = '2026-01-01', @To = '2100-01-01';  //? The month report, over the same period.
 ```
 
 </Box>
@@ -201,161 +191,60 @@ exec dbo.Report_TicketsByMonth @From = '2026-01-01', @To = '2100-01-01';
 
 **Why:** the edges matter: an empty category, and a ticket that falls a moment outside the period.
 
-**1. Create the test class,** with a period that no other test uses, and a repository for the test database:
+**1. Create the test class,** with a period that no other test uses, a repository for the test database, and two tests:
 
-<Box type create="SupportDesk.Tests/ReportTests.cs">
-
-```csharp
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Reports;
-
-namespace SupportDesk.Tests;
-
-public sealed class ReportTests(SupportDeskFixture fixture)
-{
-    // A period that no other test uses.
-    private static readonly DateTime From = new(2001, 1, 1);
-    private static readonly DateTime To = new(2001, 4, 1);
-
-    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));
-}
-```
-
-</Box>
-
-- Other tests add tickets at today's date. These tests use dates from 2001, and later 1990, so no other test's tickets are counted.
-- `ReportRepository` is the class that you write in part 6.
-
-**2. Start the first test: categories without tickets are included.** It adds an empty category, and a busy one with three tickets:
-
-<Box type open="SupportDesk.Tests/ReportTests.cs" note="add inside the class, below the `_reports` field">
+<Box copy create="SupportDesk.Tests/ReportTests.cs">
 
 ```csharp
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Reports;  //? Lets the file use the report classes.
+
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+
+public sealed class ReportTests(SupportDeskFixture fixture)  //? The tests for the reports.
+{  //? Opens a block. The matching } closes it.
+    // A period that no other test uses.  //? A comment.
+    private static readonly DateTime From = new(2001, 1, 1);  //? The start: 1 January 2001.
+    private static readonly DateTime To = new(2001, 4, 1);  //? The end: 1 April 2001, left out.
+
+    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A report repository for the test database.
+
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task Categories_without_tickets_are_included()  //? An empty category still has a row.
+    {
+        var empty = await fixture.AddCategoryAsync();  //? A category with no tickets.
+        var busy = await fixture.AddCategoryAsync();  //? A category with tickets.
+        await fixture.AddTicketAsync("One", categoryId: busy, createdAt: From);  //? Open, at the very start.
+        await fixture.AddTicketAsync("Two", categoryId: busy, createdAt: From.AddDays(1), status: "Resolved");  //? Resolved, the next day.
+        await fixture.AddTicketAsync("Too late to count", categoryId: busy, createdAt: To);  //? Exactly at the end, which is left out, so it must not count.
+
+        var rows = await _reports.ByCategoryAsync(From, To, default);  //? Runs the report.
+
+        Assert.Equal((2, 1), rows.Where(r => r.CategoryId == busy).Select(r => (r.Total, r.StillOpen)).Single());  //? Where keeps the busy category's row. (Total, StillOpen) is a tuple, so one check covers both: 2 tickets, 1 open.
+        Assert.Equal((0, 0), rows.Where(r => r.CategoryId == empty).Select(r => (r.Total, r.StillOpen)).Single());  //? The empty category has a row too, with no tickets.
+    }  //? Closes the block opened by the matching {.
 
     [Fact]
-    public async Task Categories_without_tickets_are_included()
+    public async Task Months_have_a_running_total()  //? The month report adds up as it goes.
     {
-        var empty = await fixture.AddCategoryAsync();
-        var busy = await fixture.AddCategoryAsync();
-        await fixture.AddTicketAsync("One", categoryId: busy, createdAt: From);
-        await fixture.AddTicketAsync("Two", categoryId: busy, createdAt: From.AddDays(1), status: "Resolved");
-        await fixture.AddTicketAsync("Too late to count", categoryId: busy, createdAt: To);
-    }
-```
+        var start = new DateTime(1990, 1, 1);  //? January 1990, which no other test uses.
+        await fixture.AddTicketAsync("January", createdAt: start);  //? One ticket in January.
+        await fixture.AddTicketAsync("February", createdAt: start.AddMonths(1));  //? One in February…
+        await fixture.AddTicketAsync("February again", createdAt: start.AddMonths(1));  //? …and another.
 
-</Box>
+        var months = await _reports.ByMonthAsync(start, start.AddYears(1), default);  //? Runs the report, over that year.
 
-- "One" is open, and "Two" is resolved, so the busy category has 2 tickets, and 1 still open.
-- "Too late to count" is created at `To`, exactly at the end of the period. The period leaves its end out, so this ticket must not count. It checks the edge.
-
-**3. Run the report, and check both categories.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/ReportTests.cs" note="add below the last `AddTicketAsync` line in the first test">
-
-```csharp
-
-        var rows = await _reports.ByCategoryAsync(From, To, default);
-
-        Assert.Equal((2, 1), rows.Where(r => r.CategoryId == busy).Select(r => (r.Total, r.StillOpen)).Single());
-        Assert.Equal((0, 0), rows.Where(r => r.CategoryId == empty).Select(r => (r.Total, r.StillOpen)).Single());
-```
-
-</Box>
-
-- `Where`, from LINQ, keeps only the items for which the lambda is true. Here, `rows.Where(r => r.CategoryId == busy)` keeps the busy category's row.
-- `(r.Total, r.StillOpen)` makes a tuple, so one `Assert` can check both numbers. `(2, 1)` is the tuple it expects.
-- The empty category must have a row too, with `(0, 0)`.
-
-**4. Start the second test: months have a running total.** It adds one ticket in January 1990, and two in February:
-
-<Box type open="SupportDesk.Tests/ReportTests.cs" note="add inside the class, below the first test">
-
-```csharp
-
-    [Fact]
-    public async Task Months_have_a_running_total()
-    {
-        var start = new DateTime(1990, 1, 1);
-        await fixture.AddTicketAsync("January", createdAt: start);
-        await fixture.AddTicketAsync("February", createdAt: start.AddMonths(1));
-        await fixture.AddTicketAsync("February again", createdAt: start.AddMonths(1));
-    }
-```
-
-</Box>
-
-**5. Run the report, and check the totals.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/ReportTests.cs" note="add below the last `AddTicketAsync` line in the second test">
-
-```csharp
-
-        var months = await _reports.ByMonthAsync(start, start.AddYears(1), default);
-
-        Assert.Equal([1, 3], months.Select(m => m.RunningTotal));
-        Assert.Equal([null, 1], months.Select(m => m.ChangeFromLastMonth));
-```
-
-</Box>
-
-- The running total is 1 after January, and 3 after February.
-- January has no month before it, so its change is null. February has one more than January.
-
-<details>
-<summary><strong>Compare: the finished <code>ReportTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Reports;
-
-namespace SupportDesk.Tests;
-
-public sealed class ReportTests(SupportDeskFixture fixture)
-{
-    // A period that no other test uses.
-    private static readonly DateTime From = new(2001, 1, 1);
-    private static readonly DateTime To = new(2001, 4, 1);
-
-    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));
-
-    [Fact]
-    public async Task Categories_without_tickets_are_included()
-    {
-        var empty = await fixture.AddCategoryAsync();
-        var busy = await fixture.AddCategoryAsync();
-        await fixture.AddTicketAsync("One", categoryId: busy, createdAt: From);
-        await fixture.AddTicketAsync("Two", categoryId: busy, createdAt: From.AddDays(1), status: "Resolved");
-        await fixture.AddTicketAsync("Too late to count", categoryId: busy, createdAt: To);
-
-        var rows = await _reports.ByCategoryAsync(From, To, default);
-
-        Assert.Equal((2, 1), rows.Where(r => r.CategoryId == busy).Select(r => (r.Total, r.StillOpen)).Single());
-        Assert.Equal((0, 0), rows.Where(r => r.CategoryId == empty).Select(r => (r.Total, r.StillOpen)).Single());
-    }
-
-    [Fact]
-    public async Task Months_have_a_running_total()
-    {
-        var start = new DateTime(1990, 1, 1);
-        await fixture.AddTicketAsync("January", createdAt: start);
-        await fixture.AddTicketAsync("February", createdAt: start.AddMonths(1));
-        await fixture.AddTicketAsync("February again", createdAt: start.AddMonths(1));
-
-        var months = await _reports.ByMonthAsync(start, start.AddYears(1), default);
-
-        Assert.Equal([1, 3], months.Select(m => m.RunningTotal));
-        Assert.Equal([null, 1], months.Select(m => m.ChangeFromLastMonth));
+        Assert.Equal([1, 3], months.Select(m => m.RunningTotal));  //? 1 after January, 3 after February.
+        Assert.Equal([null, 1], months.Select(m => m.ChangeFromLastMonth));  //? January has no month before it. February has one more.
     }
 }
 ```
 
 </Box>
 
-</details>
+Other tests add tickets at today's date. These tests use dates from 2001 and 1990, so no other test's tickets are counted. In the first test, "Too late to count" is created at `To`, exactly at the end of the period. The period leaves its end out, so this ticket must not count. `ReportRepository` is the class that you write in part 6.
 
-**6. Run the tests:**
+**2. Run the tests:**
 
 <ItShouldFail />
 
@@ -367,154 +256,59 @@ public sealed class ReportTests(SupportDeskFixture fixture)
 
 **Why:** the page needs the rows as C# objects, as with tickets.
 
-**1. Create the file,** in a new folder, `Reports`, with a record for a row of the category report:
+**1. Create the file,** in a new folder, `Reports`, with a record for each kind of row, and the repository:
 
 <Box copy create="SupportDesk.Core/Reports/ReportRepository.cs" newFolder>
 
 ```csharp
-namespace SupportDesk.Core.Reports;
-
-public sealed record CategoryReportRow
-{
-    public required int CategoryId { get; init; }
-    public required string Category { get; init; }
-    public required int Total { get; init; }
-    public required int StillOpen { get; init; }
-    public required int AnsweredLate { get; init; }
-    public decimal? AverageHoursToResolve { get; init; }
-}
-```
-
-</Box>
-
-Each property matches a column of `dbo.Report_TicketsByCategory`. `decimal?` may be null: a category with no resolved tickets has no average.
-
-**2. Add a record for a row of the month report** below it, after an empty line:
-
-<Box copy open="SupportDesk.Core/Reports/ReportRepository.cs" note="add below the `CategoryReportRow` record">
-
-```csharp
-
-public sealed record MonthReportRow
-{
-    public required DateTime MonthStart { get; init; }
-    public required int Created { get; init; }
-    public required int RunningTotal { get; init; }
-    public int? ChangeFromLastMonth { get; init; }
-}
-```
-
-</Box>
-
-`int?` may be null too: the first month has no month before it.
-
-**3. Add the repository, with one method for each report.** Add this below, after an empty line:
-
-<Box copy open="SupportDesk.Core/Reports/ReportRepository.cs" note="add below the `MonthReportRow` record">
-
-```csharp
-
-public sealed class ReportRepository(SqlConnectionFactory db)
-{
-    public Task<IReadOnlyList<CategoryReportRow>> ByCategoryAsync(DateTime from, DateTime to, CancellationToken ct) =>
-        RunAsync<CategoryReportRow>("dbo.Report_TicketsByCategory", from, to, ct);
-
-    public Task<IReadOnlyList<MonthReportRow>> ByMonthAsync(DateTime from, DateTime to, CancellationToken ct) =>
-        RunAsync<MonthReportRow>("dbo.Report_TicketsByMonth", from, to, ct);
-}
-```
-
-</Box>
-
-Both reports take the same two dates, so each method passes its procedure's name and its type of row to `RunAsync`, which you write next.
-
-**4. Add the shared method that runs a report.** Add this at the end of the class, after an empty line:
-
-<Box copy open="SupportDesk.Core/Reports/ReportRepository.cs" note="add below the `ByMonthAsync` method">
-
-```csharp
-
-    private async Task<IReadOnlyList<TRow>> RunAsync<TRow>(string procedure, DateTime from, DateTime to, CancellationToken ct)
-    {
-        await using var connection = db.Create();
-        var rows = await connection.QueryAsync<TRow>(new CommandDefinition(
-            procedure, new { From = from, To = to }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
-
-        return rows.AsList();
-    }
-```
-
-</Box>
-
-- `RunAsync<TRow>` is a **generic** method. `<TRow>` is the type of row, which each caller fills in.
-- The body is the usual three lines: a connection, a query, and a list. `QueryAsync<TRow>` turns each row into whichever type was asked for.
-
-**5. Add the `using` lines** that Rider underlines, at the top of the file:
-
-<Box copy open="SupportDesk.Core/Reports/ReportRepository.cs" note="add at the top of the file">
-
-```csharp
-using System.Data;
-using Dapper;
-using SupportDesk.Core.Data;
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>ReportRepository.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using System.Data;
-using Dapper;
+using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
 using SupportDesk.Core.Data;
 
-namespace SupportDesk.Core.Reports;
+namespace SupportDesk.Core.Reports;  //? Matches the folder.
 
-public sealed record CategoryReportRow
+public sealed record CategoryReportRow  //? One row of the category report. Each property matches a column.
 {
-    public required int CategoryId { get; init; }
-    public required string Category { get; init; }
-    public required int Total { get; init; }
-    public required int StillOpen { get; init; }
-    public required int AnsweredLate { get; init; }
-    public decimal? AverageHoursToResolve { get; init; }
+    public required int CategoryId { get; init; }  //? The category's ID.
+    public required string Category { get; init; }  //? Its name.
+    public required int Total { get; init; }  //? How many tickets.
+    public required int StillOpen { get; init; }  //? How many are not resolved.
+    public required int AnsweredLate { get; init; }  //? How many were answered late.
+    public decimal? AverageHoursToResolve { get; init; }  //? May be null: a category with no resolved tickets has no average.
 }
 
-public sealed record MonthReportRow
+public sealed record MonthReportRow  //? One row of the month report.
 {
-    public required DateTime MonthStart { get; init; }
-    public required int Created { get; init; }
-    public required int RunningTotal { get; init; }
-    public int? ChangeFromLastMonth { get; init; }
+    public required DateTime MonthStart { get; init; }  //? The first of the month.
+    public required int Created { get; init; }  //? How many were created.
+    public required int RunningTotal { get; init; }  //? The total so far.
+    public int? ChangeFromLastMonth { get; init; }  //? Null for the first month.
 }
 
-public sealed class ReportRepository(SqlConnectionFactory db)
+public sealed class ReportRepository(SqlConnectionFactory db)  //? Runs the reports.
 {
-    public Task<IReadOnlyList<CategoryReportRow>> ByCategoryAsync(DateTime from, DateTime to, CancellationToken ct) =>
-        RunAsync<CategoryReportRow>("dbo.Report_TicketsByCategory", from, to, ct);
+    public Task<IReadOnlyList<CategoryReportRow>> ByCategoryAsync(DateTime from, DateTime to, CancellationToken ct) =>  //? The category report…
+        RunAsync<CategoryReportRow>("dbo.Report_TicketsByCategory", from, to, ct);  //? …passes its procedure and its type of row to RunAsync.
 
-    public Task<IReadOnlyList<MonthReportRow>> ByMonthAsync(DateTime from, DateTime to, CancellationToken ct) =>
-        RunAsync<MonthReportRow>("dbo.Report_TicketsByMonth", from, to, ct);
+    public Task<IReadOnlyList<MonthReportRow>> ByMonthAsync(DateTime from, DateTime to, CancellationToken ct) =>  //? The month report…
+        RunAsync<MonthReportRow>("dbo.Report_TicketsByMonth", from, to, ct);  //? …the same way.
 
-    private async Task<IReadOnlyList<TRow>> RunAsync<TRow>(string procedure, DateTime from, DateTime to, CancellationToken ct)
+    private async Task<IReadOnlyList<TRow>> RunAsync<TRow>(string procedure, DateTime from, DateTime to, CancellationToken ct)  //? A generic method: TRow is the type of row, which each caller fills in.
     {
-        await using var connection = db.Create();
-        var rows = await connection.QueryAsync<TRow>(new CommandDefinition(
-            procedure, new { From = from, To = to }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
+        var rows = await connection.QueryAsync<TRow>(new CommandDefinition(  //? Turns each row into whichever type was asked for.
+            procedure, new { From = from, To = to }, commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure, and its two dates.
 
-        return rows.AsList();
+        return rows.AsList();  //? Returns them as a list.
     }
 }
 ```
 
 </Box>
 
-</details>
+Each property matches a column of its procedure. `decimal?` and `int?` may be null: a category with no resolved tickets has no average, and the first month has no month before it. Both reports take the same two dates, so each method passes its procedure's name and its type of row to `RunAsync`. `RunAsync<TRow>` is a **generic** method: `<TRow>` is the type of row, which each caller fills in.
 
-**6. Run the tests:**
+**2. Run the tests:**
 
 <ItShouldPass />
 

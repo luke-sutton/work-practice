@@ -1,8 +1,7 @@
 ---
 title: "Create the repository"
 stage: 1
-goal: "A folder for the project, with Git keeping its history. You create the folder `support-desk`, and a `.gitignore` file, which lists the files that Git should not store, such as build output."
-why: "everything you build goes in this folder, and Git lets you go back to any point that you save."
+goal: "Create a folder for the project, and set up Git so that it keeps a history of your work."
 before: "Open **Terminal**. This step needs nothing else running."
 noSqlServer: true
 ---
@@ -27,14 +26,11 @@ Every project at work lives in a **Git repository**: a folder whose history Git 
 <Box run note="in the folder where you keep your projects">
 
 ```bash
-mkdir support-desk
-cd support-desk
+mkdir support-desk  //? mkdir makes a directory, another word for a folder, called support-desk.
+cd support-desk  //? cd changes the folder that Terminal works in. Every command after this runs inside support-desk.
 ```
 
 </Box>
-
-- `mkdir` makes a directory, which is another word for a folder.
-- `cd` changes the directory that the terminal is working in. Every command after this one runs inside `support-desk`.
 
 **Check:** the terminal now works inside `support-desk`. Its prompt usually shows the folder's name.
 
@@ -49,19 +45,17 @@ cd support-desk
 <Box run in="support-desk">
 
 ```bash
-git init
+git init  //? Starts a Git repository here. Git keeps the history in a hidden folder called .git, which you never need to open.
 ```
 
 </Box>
-
-`git init` creates a hidden folder called `.git`, where Git keeps the history. You never need to open it.
 
 **2. Create the list of files to ignore.** .NET has a ready-made list, so you do not have to write one:
 
 <Box run in="support-desk">
 
 ```bash
-dotnet new gitignore
+dotnet new gitignore  //? Creates .gitignore from the .NET template, which already lists build output such as bin and obj.
 ```
 
 </Box>
@@ -82,10 +76,10 @@ This creates `.gitignore`, a list of files that Git should leave out. The .NET v
 
 **3. Ignore Claude Code's personal settings.** Later, Claude Code keeps your own settings in a file called `.claude/settings.local.json`. They are yours, and should not be shared, so add the file to the end of `.gitignore`:
 
-<Box type open=".gitignore" fromTemplate note="add to the end">
+<Box copy open=".gitignore" fromTemplate note="add to the end">
 
 ```ini
-.claude/settings.local.json
+.claude/settings.local.json  //? Claude Code's personal settings for you alone. Git now leaves this file out.
 ```
 
 </Box>

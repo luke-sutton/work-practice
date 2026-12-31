@@ -1,27 +1,21 @@
 ---
 title: "Build the test fixture"
 stage: 2
-goal: "Tests that run against a real, fresh database. You create `SupportDeskFixture`, a class in the test project that builds a new database once for each test run, and a first test that checks that it works."
-why: "the first ticket test will insert real rows. It needs a database separate from your sample tickets."
+goal: "Set up the xUnit tests so that they run against a real, fresh SQL Server database."
 ---
 
 ### Where you are
 
 You have an empty test project. Almost every test in this guide reads or writes the database. Before you write those tests, they need a safe database of their own, and quick ways to add users, categories and tickets.
 
-In this step you build that: a **test fixture**, a class that prepares what the tests share. You write one small test first, and build the fixture until it passes.
+In this step you build that: a **test fixture**, a class that prepares what the tests share. You write one small test first, and then the fixture that makes it pass.
 
 ### The plan for this step
 
 1. **Decide what the tests need**, and so what the fixture must do.
 2. **Write the first test**, as if the fixture already existed. It fails.
-3. **Create the fixture class**, empty, so the test can find it.
-4. **Choose the server and the database** that the tests use.
-5. **Create a fresh database** before the tests run.
-6. **Add a way to create a user.**
-7. **Add a way to create a category**, without repeating code.
-8. **Add a way to create a ticket.**
-9. **Run the test**, and see it pass.
+3. **Write the fixture.**
+4. **Run the test**, and see it pass.
 
 ### 1. Decide what the tests need
 
@@ -45,25 +39,25 @@ The class that provides these is the **test fixture**. You will call it `Support
 <Box read>
 
 ```csharp
-public sealed class SupportDeskFixture
-{
-    // A database of their own: built before the first test
-    public ValueTask InitializeAsync() { … }
-    public ValueTask DisposeAsync() { … }
+public sealed class SupportDeskFixture  //? The outline: a class that prepares what the tests share.
+{  //? Opens a block. The matching } closes it.
+    // A database of their own: built before the first test  //? A comment, which C# ignores.
+    public ValueTask InitializeAsync() { … }  //? Runs before the first test.
+    public ValueTask DisposeAsync() { … }  //? Runs after the last test.
 
-    // One way to reach it
-    public string ConnectionString { get; }
+    // One way to reach it  //? A comment.
+    public string ConnectionString { get; }  //? Where the test database is.
 
-    // Short ways to add a user, a category and a ticket. Each returns the new ID.
-    public Task<int> AddUserAsync(…) { … }
-    public Task<int> AddCategoryAsync() { … }
-    public Task<int> AddTicketAsync(string subject, …) { … }
-}
+    // Short ways to add a user, a category and a ticket. Each returns the new ID.  //? A comment.
+    public Task<int> AddUserAsync(…) { … }  //? Adds a user.
+    public Task<int> AddCategoryAsync() { … }  //? Adds a category.
+    public Task<int> AddTicketAsync(string subject, …) { … }  //? Adds a ticket. Only the subject is needed.
+}  //? Closes the block opened by the matching {.
 ```
 
 </Box>
 
-This is where the step is going. Each part below fills in one piece of it.
+This is where the step is going.
 
 **How would you know how to write it?** Search the xUnit documentation for "shared context". It lists three ways to share one object between tests. The widest, an **assembly fixture**, is one object for the whole test run, which is what a database needs. You do not have to remember any of this. You need to know what to look for.
 
@@ -105,543 +99,144 @@ Each helper inserts a row with Dapper and returns its ID.
 
 **Why start with the test:** it makes you answer one question: **what is the most useful thing the fixture must do?** Here, it must add a ticket when a test gives it nothing but a subject. You write the test as if the fixture already existed.
 
-**1. Create a class called `TestDatabaseTests`.** It asks xUnit for the fixture:
+**1. Create a class called `TestDatabaseTests`:**
 
-<Box type create="SupportDesk.Tests/TestDatabaseTests.cs">
+<Box copy create="SupportDesk.Tests/TestDatabaseTests.cs">
 
 ```csharp
-using Dapper;
-using Microsoft.Data.SqlClient;
+using Dapper;  //? Lets the file use Dapper's methods, such as QuerySingleAsync and ExecuteAsync.
+using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection, which connects to SQL Server.
 
-namespace SupportDesk.Tests;
+namespace SupportDesk.Tests;  //? Matches the project's name, as in step 6.
 
-public sealed class TestDatabaseTests(SupportDeskFixture fixture)
+public sealed class TestDatabaseTests(SupportDeskFixture fixture)  //? The test class. The brackets after its name are a primary constructor: xUnit passes in the shared fixture there. sealed means no class can build on it.
 {
-}
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `using Dapper;` lets this file use Dapper's methods.
-- `namespace SupportDesk.Tests;` matches the project's name, as in step 6.
-- `(SupportDeskFixture fixture)` is a **primary constructor**. It says "to create this class, I need a `SupportDeskFixture`". xUnit sees that, and passes one in.
-- `sealed` means that no other class can **inherit** from this one, which means build a new class on top of it and change how it works. Most classes in this project are `sealed`. The ones that are not are made to be built on, such as `ResponsePolicy` in step 37, or follow the style of the MVC template, such as the controllers. `sealed` tells whoever reads the code that nothing else depends on how this class works inside. If you ever need to build on it, you remove `sealed` on purpose, and not by accident.
-
-**2. Start the test, and add a ticket.** A test does three things: it sets up some data, does one thing, and checks the result. You write it in that order. Put this inside the braces of the class:
-
-<Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add inside the class">
-
-```csharp
-    [Fact]
-    public async Task A_ticket_can_be_added_with_only_a_subject()
+    [Fact]  //? An attribute: a label that tells xUnit the method below is a test.
+    public async Task A_ticket_can_be_added_with_only_a_subject()  //? async Task means the method waits for slow work, such as the database. The name is a sentence, so a failure says what is broken.
     {
-        var ticketId = await fixture.AddTicketAsync("Printer on fire");
-    }
-```
+        var ticketId = await fixture.AddTicketAsync("Printer on fire");  //? Asks the fixture to add a ticket with only a subject, waits for it, and keeps the new ID.
 
-</Box>
+        await using var connection = new SqlConnection(fixture.ConnectionString);  //? Opens a connection to the test database, and closes it when the method ends.
+        var subject = await connection.QuerySingleAsync<string>(  //? QuerySingleAsync, from Dapper, runs the SQL below, and expects exactly one row with one value, a string.
+            "select Subject from dbo.Tickets where TicketId = @ticketId", new { ticketId });  //? @ticketId is a parameter, and new { ticketId } gives its value. Dapper matches them by name. Never paste a value into SQL yourself.
 
-**What this code does, line by line**
-
-- `[Fact]` is an **attribute**: a label that tells xUnit "this method is a test".
-- `async Task` means that the method waits for slow work, such as the database. A test that uses the database is always `async`.
-- The method's name is a sentence, with underscores. When it fails, the name says what is broken.
-- `fixture.AddTicketAsync("Printer on fire")` asks the fixture to add a ticket with only a subject. You write that method in part 8.
-- `var ticketId = await …` runs the method, waits for it to finish, and keeps the answer, the new ticket's ID. `var` lets C# work out the type, here `int`.
-
-**3. Read the ticket's subject straight from the database.** Add this below the `ticketId` line, after an empty line:
-
-<Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add below the `var ticketId` line">
-
-```csharp
-
-        await using var connection = new SqlConnection(fixture.ConnectionString);
-        var subject = await connection.QuerySingleAsync<string>(
-            "select Subject from dbo.Tickets where TicketId = @ticketId", new { ticketId });
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `new SqlConnection(fixture.ConnectionString)` makes a connection to the test database. `await using var connection` opens it for the rest of the method, and closes it when the method ends.
-- `QuerySingleAsync<string>(…)`, from Dapper, runs the SQL, and expects exactly one row with one value, a `string`.
-- `@ticketId` in the SQL is a **parameter**. `new { ticketId }` supplies its value. Dapper matches them by name. Never paste a value into SQL text yourself.
-- `var subject` keeps the value that came back.
-
-**4. Check the result.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add below the `QuerySingleAsync` call">
-
-```csharp
-
-        Assert.Equal("Printer on fire", subject);
-```
-
-</Box>
-
-`Assert.Equal(expected, actual)`, from xUnit, fails the test if the two are different. The value you expect always goes first.
-
-Empty lines separate the three parts: set up the data, do one thing, check the result. Most tests have this shape. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
-
-<details>
-<summary><strong>Compare: the finished <code>TestDatabaseTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using Dapper;
-using Microsoft.Data.SqlClient;
-
-namespace SupportDesk.Tests;
-
-public sealed class TestDatabaseTests(SupportDeskFixture fixture)
-{
-    [Fact]
-    public async Task A_ticket_can_be_added_with_only_a_subject()
-    {
-        var ticketId = await fixture.AddTicketAsync("Printer on fire");
-
-        await using var connection = new SqlConnection(fixture.ConnectionString);
-        var subject = await connection.QuerySingleAsync<string>(
-            "select Subject from dbo.Tickets where TicketId = @ticketId", new { ticketId });
-
-        Assert.Equal("Printer on fire", subject);
+        Assert.Equal("Printer on fire", subject);  //? Assert.Equal, from xUnit, fails the test if the two differ. The value you expect goes first.
     }
 }
 ```
 
 </Box>
 
-</details>
+A test does three things, separated by empty lines: it sets up some data, does one thing, and checks the result. Most tests have this shape. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
 
-**Why type the tests yourself:** a test says what "correct" means. At work, if AI writes the test *and* the code, it can misunderstand you in both.
-
-**5. Run the test, and see it fail:**
+**2. Run the test, and see it fail:**
 
 <Box run in="support-desk">
 
 ```bash
-dotnet test
+dotnet test  //? Builds the solution, and runs every test.
 ```
 
 </Box>
 
 **Check:** the test does not compile, because `SupportDeskFixture` does not exist yet. That counts as failing. You write the test first, see it fail (**red**), make it pass (**green**), and then tidy up (**refactor**). This is **test-driven development**.
 
-In Rider, the test file has red underlines where it uses things that do not exist yet: `SupportDeskFixture`, `AddTicketAsync` and `ConnectionString`. **They are your to-do list.** The parts below remove them, one at a time.
+In Rider, the test file has red underlines where it uses things that do not exist yet: `SupportDeskFixture`, `AddTicketAsync` and `ConnectionString`. **They are your to-do list.**
 
-### 3. Create the fixture class
+### 3. Write the fixture
 
-**What you need:** an empty class called `SupportDeskFixture`, which xUnit creates once for the whole test run.
+**What you need:** a class called `SupportDeskFixture`, which xUnit creates once for the whole test run.
 
 **Where the answer comes from:** the xUnit page that you searched for, "Shared Context between Tests", says what an assembly fixture needs. It needs an `AssemblyFixture` attribute on the project, and two methods: one that runs before the first test, and one that runs after the last.
 
 This is what happens when you run `dotnet test`:
 
 1. xUnit creates one `SupportDeskFixture`.
-2. It calls `InitializeAsync`, which will build the test database.
+2. It calls `InitializeAsync`, which deletes the test database, creates it again, and adds your tables with step 6's `DatabaseMigrator`. Every run starts from the same, known state.
 3. It runs every test. Each test asks for the fixture, and gets that same object.
 4. After the last test, it calls `DisposeAsync`.
 
-**1. Create a class called `SupportDeskFixture`,** with the attribute and two empty methods:
+The tests run on your Mac, and later on GitHub, which has its own SQL Server. So the server comes from an **environment variable** called `TEST_SQL` when there is one, and from the same address as in step 6 when there is not.
 
-<Box type create="SupportDesk.Tests/SupportDeskFixture.cs">
+**1. Create a class called `SupportDeskFixture`:**
+
+<Box copy create="SupportDesk.Tests/SupportDeskFixture.cs">
 
 ```csharp
-[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from step 6.
+
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? An attribute on the whole project, which .NET calls an assembly. It tells xUnit to create one SupportDeskFixture for the whole run.
 
 namespace SupportDesk.Tests;
 
-public sealed class SupportDeskFixture : IAsyncLifetime
+public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, from xUnit, is an interface: a list of methods that the class promises to have, here InitializeAsync and DisposeAsync.
 {
-    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+    private const string LocalServer =  //? const is a value fixed when the code is built. This is the local SQL Server's address.
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The same server and sign-in as in step 6, without a database.
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? The server for the tests: GitHub's, from TEST_SQL, or else the local one. It is worked out once, when the tests start.
+
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone. $"…{Server}…" puts the server's name in the text.
+
+    public async ValueTask InitializeAsync()  //? Runs before the first test. ValueTask is how xUnit 3 asks for an async method.
+    {
+        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to master, which every SQL Server has, because you cannot delete a database while connected to it. The connection closes at the closing brace.
+        {
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? ExecuteAsync, from Dapper, runs SQL that returns no rows. This deletes the old test database, if there is one.
+            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates it again, empty.
+        }
+
+        DatabaseMigrator.Migrate(ConnectionString);  //? Adds your tables and procedures to the new database, using step 6's class.
+    }
+
+    public Task<int> AddUserAsync(string name = "Test Customer", string role = "Customer") =>  //? Adds a user and returns the new ID. The values after = are defaults, so a test can write AddUserAsync() when it does not care.
+        InsertAsync(  //? Calls the shared method at the bottom of the class.
+            "insert into dbo.Users (Email, DisplayName, Role) values (@email, @name, @role)",  //? The insert, with a parameter for each value.
+            new { email = $"{Guid.NewGuid():N}@example.test", name, role });  //? The values. Guid.NewGuid makes a value that is different every time, so no two users share an email. name on its own is short for name = name.
+
+    public Task<int> AddCategoryAsync() =>  //? Adds a category and returns its ID.
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? A category with a name that is different every time.
+
+    public async Task<int> AddTicketAsync(  //? Adds a ticket and returns its ID.
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? subject has no default, so every test must give one. int? is an int that may be null: here null means "the test did not say".
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More values with defaults, for the tests that care.
+        await InsertAsync(  //? Calls the shared method.
+            """  //? Starts or ends a raw string, which can cover several lines.
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt)  //? The columns to fill.
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt)  //? A parameter for each value. Every test ticket has the same description.
+            """,  //? Ends the raw string. The comma means another value follows.
+            new  //? Starts an object made on the spot, with the values below.
+            {
+                customerId = customerId ?? await AddUserAsync(),  //? The test's customer, or a new one if it gave none. This is why the method is async.
+                categoryId = categoryId ?? await AddCategoryAsync(),  //? The test's category, or a new one.
+                assignedToId,  //? The owner, or null.
+                subject,  //? The subject.
+                status,  //? The status.
+                priority,  //? The priority.
+                createdAt = createdAt ?? DateTime.UtcNow,  //? The test's time, or now, in UTC. The database stores UTC.
+            });  //? Closes the object and the call.
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;  //? Runs after the last test. There is nothing to do, so it is "finished at once". => writes a method in one line.
+
+    private async Task<int> InsertAsync(string sql, object values)  //? The lines that every helper shares. object accepts any values.
+    {
+        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database.
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the ID that SQL Server gave the new row.
+    }
 }
 ```
 
 </Box>
 
-**What this code does, line by line**
+The three helpers share one private method, `InsertAsync`, which runs an `insert` and returns the new row's ID. Each helper holds only its own `insert` and values, so a fix to the shared lines is made once.
 
-- `[assembly: …]` puts an attribute on the whole project, which .NET calls an **assembly**. It tells xUnit to create one `SupportDeskFixture` for the whole test run.
-- `typeof(…)` gives the type itself, and not an object of that type.
-- `: IAsyncLifetime`, from xUnit, means that the class promises to have the methods that `IAsyncLifetime` lists. A list of promised methods is called an **interface**. Rider underlines the class in red until both methods exist.
-- `InitializeAsync` runs before the first test. `DisposeAsync` runs after the last.
-- `ValueTask` is how an `async` method says "I may take a while". xUnit 3 asks for it here.
-- `=> ValueTask.CompletedTask` is a short way to write a method with one line. `CompletedTask` means "finished at once". There is nothing to do yet.
-
-**Check:** the red underline under `SupportDeskFixture` in the test has gone. `AddTicketAsync` and `ConnectionString` are still red.
-
-### 4. Choose the server and the database
-
-**What you need:** a connection string for the test database.
-
-**Why:** the tests run on your Mac, and later on GitHub, which has its own SQL Server. So the server comes from an **environment variable** when there is one, and from the same address as in step 6 when there is not.
-
-**1. Add the address of the local server.** Put it at the top of the class, above `InitializeAsync`:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top of the class">
-
-```csharp
-    private const string LocalServer =
-        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";
-
-```
-
-</Box>
-
-- `const` is a value fixed when the code is built. It suits text that never changes.
-
-**2. Use GitHub's server when there is one.** Add this below the `LocalServer` constant:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `LocalServer` constant">
-
-```csharp
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;
-
-```
-
-</Box>
-
-- `static readonly` is a value worked out once, when the program runs. An environment variable is only known then, so it cannot be a `const`.
-- A value that belongs to a class, such as `Server`, is called a **field**.
-- `GetEnvironmentVariable` returns null when the variable is not set, as on your Mac, so `??` uses `LocalServer`.
-
-**3. Add a property with the connection string for the test database.** This is what the test reads as `fixture.ConnectionString`. Add it below the `Server` field:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Server` field">
-
-```csharp
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";
-
-```
-
-</Box>
-
-- `{ get; } = …` is a **property** that others can read, and nobody can change. It has its value from the start.
-- `$"…{Server}…"` is an **interpolated string**. C# puts the value of `Server` where the braces are.
-- `Database=SupportDeskTests` is a database for the tests alone, so they never touch your own data.
-
-**Check:** `fixture.ConnectionString` is no longer red in the test.
-
-### 5. Create a fresh database before the tests
-
-**What you need:** code in `InitializeAsync` that deletes the test database, creates it again, and adds your tables.
-
-**Why:** every run must start from the same, known state. Otherwise a test could pass or fail because of rows left behind by an earlier run.
-
-**1. Try the SQL by hand first.** It is quicker to fix a mistake in a query console than in C#. Open a query console in Rider, and run this:
-
-<Box sql>
-
-```sql
-drop database if exists SupportDeskTests;
-create database SupportDeskTests;
-```
-
-</Box>
-
-Refresh the **Database** window. `SupportDeskTests` is there, and it is empty. Run it again: it still works, because `if exists` skips the drop when there is nothing to drop.
-
-**2. Make `InitializeAsync` run the same SQL.** Change the line with `InitializeAsync` into a method with a body:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="change the line with `InitializeAsync`">
-
-```csharp
-    public async ValueTask InitializeAsync()
-    {
-        await using (var server = new SqlConnection($"{Server};Database=master"))
-        {
-            await server.ExecuteAsync("drop database if exists SupportDeskTests");
-            await server.ExecuteAsync("create database SupportDeskTests");
-        }
-    }
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `async` lets the method use `await`. The method now has real work to wait for, so it no longer returns `ValueTask.CompletedTask`.
-- `Database=master` connects to `master`, a database that every SQL Server has. You cannot connect to `SupportDeskTests` in order to delete it, so you connect somewhere else.
-- `await using (…) { … }` closes the connection at the closing brace. The next instruction needs it closed.
-- `ExecuteAsync` is Dapper's way to run SQL that returns no rows.
-- The two lines of SQL are the ones that you tried in the query console.
-
-**3. Add the tables.** Step 6's `DatabaseMigrator.Migrate` adds the tables to any database that you give it. Add this below the closing brace of the `await using` block, after an empty line:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `}` that closes the `await using` block">
-
-```csharp
-
-        DatabaseMigrator.Migrate(ConnectionString);
-```
-
-</Box>
-
-It runs the migrations against `SupportDeskTests`, after the old connection is closed. The migrations open a connection of their own.
-
-**4. Add the missing `using` lines.** Rider underlines `SqlConnection`, `ExecuteAsync` and `DatabaseMigrator` in red, because the file does not know where they are. Click each one, press **Option+Enter**, and choose the `using` that Rider suggests. Or add these at the very top of the file:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the very top of the file">
-
-```csharp
-using Dapper;
-using Microsoft.Data.SqlClient;
-using SupportDesk.Database;
-
-```
-
-</Box>
-
-**Check:** `InitializeAsync` has no red underlines.
-
-### 6. Add a way to create a user
-
-**What you need:** a method called `AddUserAsync`, which adds a user and returns the new ID.
-
-**Why:** a ticket needs a customer, so the fixture must be able to create one. Later tests also need agents and managers.
-
-**1. Try the insert by hand first,** on your own `SupportDesk` database. `begin transaction` and `rollback` undo it afterwards, so nothing is kept:
-
-<Box sql>
-
-```sql
-begin transaction;
-
-insert into dbo.Users (Email, DisplayName, Role) values ('try@example.test', 'Test Customer', 'Customer');
-select cast(scope_identity() as int) as NewId;
-
-rollback;
-```
-
-</Box>
-
-You see one number: the ID that SQL Server gave the new row. `scope_identity()` returns it, and `cast(… as int)` makes it an `int`, which C# expects.
-
-**2. Add a method called `AddUserAsync` that runs the same SQL.** Replace each value with a parameter, and give the method sensible values for a test that does not care. Add it above `DisposeAsync`:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add above `DisposeAsync`">
-
-```csharp
-    public async Task<int> AddUserAsync(string name = "Test Customer", string role = "Customer")
-    {
-        await using var connection = new SqlConnection(ConnectionString);
-        return await connection.ExecuteScalarAsync<int>(
-            """
-            insert into dbo.Users (Email, DisplayName, Role) values (@email, @name, @role);
-            select cast(scope_identity() as int);
-            """,
-            new { email = $"{Guid.NewGuid():N}@example.test", name, role });
-    }
-
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `Task<int>` means "this method takes a while, and then gives back an `int`", the new user's ID.
-- `string name = "Test Customer"` is a **default value**. A test can write `AddUserAsync()` when it does not care who the user is, or `AddUserAsync("Nadia")` when it does.
-- `"""` starts a **raw string**, which can cover several lines. It ends at the next `"""`.
-- `ExecuteScalarAsync<int>`, from Dapper, runs the SQL, and returns the single value that it selects.
-- `new { email = …, name, role }` creates an object on the spot, with three values. `name` on its own is short for `name = name`.
-- `Guid.NewGuid()` makes a value that is different every time, so no two test users share an email. The column must be unique. `:N` writes it without dashes.
-
-**Check:** `AddUserAsync` has no red underlines. The test still fails, because it also needs `AddTicketAsync`, which you add in part 8.
-
-### 7. Add a way to create a category, without repeating yourself
-
-**What you need:** a method called `AddCategoryAsync`, and a private method called `InsertAsync` that both helpers share.
-
-**Why:** a category needs the same lines again. Copying them works once, but a ticket would need them a third time, and a fix would then need making in three places.
-
-**1. Look at what copying would give you.** Do not type this. If you copied `AddUserAsync` and changed the SQL, it would look like this:
-
-<Box read>
-
-```csharp
-    public async Task<int> AddCategoryAsync()
-    {
-        await using var connection = new SqlConnection(ConnectionString);
-        return await connection.ExecuteScalarAsync<int>(
-            """
-            insert into dbo.Categories (Name) values (@name);
-            select cast(scope_identity() as int);
-            """,
-            new { name = $"Category {Guid.NewGuid():N}" });
-    }
-```
-
-</Box>
-
-Compare it with `AddUserAsync`. Only the `insert` and the values differ. The connection, the `select` and the `return` are the same.
-
-**2. Add a private method called `InsertAsync` that holds the shared lines.** It takes the `insert` and its values, and adds the rest. Add it at the end of the class, below `DisposeAsync`:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the end of the class, below `DisposeAsync`">
-
-```csharp
-
-    private async Task<int> InsertAsync(string sql, object values)
-    {
-        await using var connection = new SqlConnection(ConnectionString);
-        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);
-    }
-```
-
-</Box>
-
-- `object values` accepts any object, so each helper can pass its own values.
-- `$"{sql}; select …"` adds the `select` to whatever `insert` it is given.
-
-**3. Make `AddUserAsync` use it, and add `AddCategoryAsync` below it.** Replace the whole of `AddUserAsync` with these two methods:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `AddUserAsync` with these two">
-
-```csharp
-    public Task<int> AddUserAsync(string name = "Test Customer", string role = "Customer") =>
-        InsertAsync(
-            "insert into dbo.Users (Email, DisplayName, Role) values (@email, @name, @role)",
-            new { email = $"{Guid.NewGuid():N}@example.test", name, role });
-
-    public Task<int> AddCategoryAsync() =>
-        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });
-
-```
-
-</Box>
-
-The helpers no longer need `async` and `await`, because they return `InsertAsync`'s `Task` as it is.
-
-This change is called a **refactor**: the code does the same as before, but is easier to change. Each helper now holds only its own `insert` and values. If the shared lines ever need a fix, you make it once, in `InsertAsync`.
-
-**Check:** both helpers call `InsertAsync`, and Rider shows no red underlines in them.
-
-### 8. Add a way to create a ticket
-
-**What you need:** a method called `AddTicketAsync`, which the test calls.
-
-**Why:** the test calls `AddTicketAsync("Printer on fire")`, with no customer and no category. So the method must create them when they are missing, and use the test's own when it gives them. Later tests also choose the owner, the status, the priority and the created time, so those get defaults too.
-
-**1. Add a method called `AddTicketAsync`** above `DisposeAsync`:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add above `DisposeAsync`">
-
-```csharp
-    public async Task<int> AddTicketAsync(
-        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,
-        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>
-        await InsertAsync(
-            """
-            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt)
-            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt)
-            """,
-            new
-            {
-                customerId = customerId ?? await AddUserAsync(),
-                categoryId = categoryId ?? await AddCategoryAsync(),
-                assignedToId,
-                subject,
-                status,
-                priority,
-                createdAt = createdAt ?? DateTime.UtcNow,
-            });
-
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `subject` has no default, so every test must give one.
-- `int?` is an `int` that may be null. Here, null means "the test did not say".
-- `customerId ?? await AddUserAsync()` uses the test's customer, or adds a new one. This is why the method is `async`.
-- `DateTime.UtcNow` is the time now, in UTC. The database stores UTC, and the pages convert it to UK time.
-- A later test can skip to the values it cares about by naming them: `AddTicketAsync("Late", priority: "High")`.
+`AddTicketAsync` creates a customer and a category when the test gives none. A later test can skip to the values it cares about by naming them: `AddTicketAsync("Late", priority: "High")`.
 
 **Check:** the test file has no red underlines left. That only says that C# can find the fixture and its methods. Running the test, next, is the first check that the database and the helpers really work together.
 
-<details>
-<summary><strong>Compare: the finished <code>SupportDeskFixture.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using Dapper;
-using Microsoft.Data.SqlClient;
-using SupportDesk.Database;
-
-[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]
-
-namespace SupportDesk.Tests;
-
-public sealed class SupportDeskFixture : IAsyncLifetime
-{
-    private const string LocalServer =
-        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";
-
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;
-
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";
-
-    public async ValueTask InitializeAsync()
-    {
-        await using (var server = new SqlConnection($"{Server};Database=master"))
-        {
-            await server.ExecuteAsync("drop database if exists SupportDeskTests");
-            await server.ExecuteAsync("create database SupportDeskTests");
-        }
-
-        DatabaseMigrator.Migrate(ConnectionString);
-    }
-
-    public Task<int> AddUserAsync(string name = "Test Customer", string role = "Customer") =>
-        InsertAsync(
-            "insert into dbo.Users (Email, DisplayName, Role) values (@email, @name, @role)",
-            new { email = $"{Guid.NewGuid():N}@example.test", name, role });
-
-    public Task<int> AddCategoryAsync() =>
-        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });
-
-    public async Task<int> AddTicketAsync(
-        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,
-        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>
-        await InsertAsync(
-            """
-            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt)
-            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt)
-            """,
-            new
-            {
-                customerId = customerId ?? await AddUserAsync(),
-                categoryId = categoryId ?? await AddCategoryAsync(),
-                assignedToId,
-                subject,
-                status,
-                priority,
-                createdAt = createdAt ?? DateTime.UtcNow,
-            });
-
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-
-    private async Task<int> InsertAsync(string sql, object values)
-    {
-        await using var connection = new SqlConnection(ConnectionString);
-        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);
-    }
-}
-```
-
-</Box>
-
-</details>
-
-### 9. Run the test
+### 4. Run the test
 
 **1. Run it:**
 

@@ -1,8 +1,7 @@
 ---
 title: "Add sort and page links"
 stage: 3
-goal: "Staff can sort the list and move through the pages. You move the table into a partial view, `_TicketTable.cshtml`. Its column headings sort the list, and its links change the page without losing the filters."
-why: "the procedure and the C# can sort and page. The page needs links to ask for it."
+goal: "Update the MVC staff app so that staff can sort the ticket list and move through the pages."
 apps: ["staff"]
 ---
 
@@ -16,8 +15,8 @@ Since step 23, the C# can ask for any sort and any page. But the page has no way
 
 1. **Write the test:** following the **Next** link keeps every filter.
 2. **Build the links in one place**, on `TicketListPage`.
-3. **Move the table into its own file**, because it is about to grow.
-4. **Add the links** to the column headings and below the table.
+3. **Move the table into its own file, with the links.**
+4. **Space out the page links**, and run the tests.
 5. **Try it**, and finish the branch.
 
 ### 1. Write the test
@@ -28,20 +27,139 @@ Since step 23, the C# can ask for any sort and any page. But the page has no way
 
 **1. Add the `using` lines** that the test needs, at the top of `TicketPagingTests.cs`:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add at the top of the file, with the other `using` lines">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="add at the top of the file, above the other `using` lines">
 
 ```csharp
-using System.Net;
-using System.Text.RegularExpressions;
+using System.Net;  //? Lets the test use WebUtility, which decodes HTML.
+using System.Text.RegularExpressions;  //? Lets the test use Regex, which finds a pattern in text.
 ```
 
 </Box>
 
-**2. Start the test, and add 26 tickets.** That is one more than fits on a page, so there is a page 2. Put it at the end of the class:
+**2. Add the test** at the end of the class:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the last test">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the last test">
 
 ```csharp
+
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task Following_the_next_link_keeps_all_filters()  //? The new test: following the Next link keeps every filter and the sort.
+    {  //? Opens a block. The matching } closes it.
+        var category = await fixture.AddCategoryAsync();  //? Adds a new category, so the test can look only at its own tickets.
+        for (var i = 0; i < 26; i++)  //? Runs the block 26 times, which makes two pages.
+        {
+            await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);  //? Adds "Printer 00" to "Printer 25". {i:D2} writes two digits, so the subjects sort the same as text and as numbers.
+        }  //? Closes the block opened by the matching {.
+
+        var browser = fixture.Staff.CreateClient();  //? One client for the staff app, used twice: for page 1, and to follow the link.
+        var html = await browser.GetStringAsync(  //? Opens the ticket list at the address on the next line, and keeps the HTML.
+            $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");  //? Every filter and a sort, as somebody would choose them with the form and a heading.
+        var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");  //? Regex.Match, from .NET, finds an <a> whose text is Next and whose href contains Page=2. The round brackets capture the address.
+
+        Assert.True(next.Success, html);  //? Fails if no Next link was found, and shows the page's HTML so you can see why.
+        var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);  //? Reads the captured address, and turns &amp; back into &, as a browser would.
+        Assert.Contains("Search=Printer", pageTwoUrl);  //? The link keeps the search…
+        Assert.Contains("Status=New", pageTwoUrl);  //? …the status…
+        Assert.Contains("Priority=Normal", pageTwoUrl);  //? …the priority…
+        Assert.Contains($"CategoryId={category}", pageTwoUrl);  //? …the category…
+        Assert.Contains("SortBy=Subject", pageTwoUrl);  //? …the sort column…
+        Assert.Contains("Descending=True", pageTwoUrl);  //? …and the direction. If one were forgotten, its line would fail and name it.
+        Assert.Contains("Page=2", pageTwoUrl);  //? And it goes to page 2.
+
+        var pageTwo = await browser.GetStringAsync(pageTwoUrl);  //? Follows the link.
+        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);  //? Page 2 of the same search.
+        Assert.Contains("Printer 00", pageTwo);  //? The sort is Z to A, so page 2 holds the lowest subject.
+    }
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>TicketPagingTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="replace everything in the file">
+
+```csharp
+using System.Net;
+using System.Text.RegularExpressions;
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets this file use the ticket classes, such as TicketRepository and TicketFilter.
+
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+
+public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? The class for the paging tests. xUnit passes in the shared fixture, which holds the test database.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
+
+    [Fact]
+    public async Task Pages_do_not_overlap_and_the_total_is_right()  //? The first test. Its name says what it checks.
+    {
+        var category = await fixture.AddCategoryAsync();
+        var sameMoment = DateTime.UtcNow;  //? Keeps one time, so that every ticket gets exactly the same one.
+        for (var i = 0; i < 30; i++)  //? Runs the block 30 times. i starts at 0, goes up by one each time (i++), and the loop stops before 30.
+        {
+            await fixture.AddTicketAsync($"Ticket {i}", categoryId: category, createdAt: sameMoment);  //? Adds a ticket called "Ticket 0", "Ticket 1" and so on, all at the same moment, to prove that the order never changes between pages.
+        }
+
+        var first = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 1 }, default);  //? Reads page 1 of this test's category. Page is new on TicketFilter, in part 3.
+        var second = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 2 }, default);  //? Reads page 2.
+
+        Assert.Equal(30, first.TotalCount);  //? TotalCount is how many tickets matched, on every page.
+        Assert.Equal(2, first.PageCount);  //? 30 tickets at 25 to a page make two pages.
+        Assert.Equal(25, first.Items.Count);  //? Items is the tickets on this page. The first page is full.
+        Assert.Equal(5, second.Items.Count);  //? The second page has the last five.
+        Assert.Equal(30, first.Items.Concat(second.Items).Select(t => t.TicketId).Distinct().Count());  //? Joins both pages (Concat), keeps the IDs (Select), removes repeats (Distinct) and counts them. A ticket on both pages would make it fewer than 30.
+    }
+
+    [Fact]
+    public async Task Priority_sorts_by_importance_and_not_by_letter()  //? The second test: priority sorts from Low to Urgent.
+    {
+        var category = await fixture.AddCategoryAsync();
+        foreach (var priority in new[] { "High", "Low", "Urgent", "Normal" })  //? Runs the block once for each priority, in a muddled order.
+        {
+            await fixture.AddTicketAsync(priority, categoryId: category, priority: priority);  //? Adds a ticket whose subject is its priority, so the order can be compared as text.
+        }
+
+        var result = await _tickets.SearchAsync(  //? Searches, with the filter on the next line.
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.Priority, Descending = false }, default);  //? This category, sorted by priority, least important first. SortBy, TicketSort and Descending are new in part 3.
+
+        Assert.Equal(["Low", "Normal", "High", "Urgent"], result.Items.Select(t => t.Subject));  //? The expected order, compared with the subjects of the tickets on the page.
+    }
+
+    [Theory]  //? Tells xUnit to run the test once for each [InlineData] line below.
+    [InlineData(0, 1)]  //? 0 tickets still make one page, so the page never says "page 1 of 0".
+    [InlineData(1, 1)]  //? 1 ticket makes one page.
+    [InlineData(25, 1)]  //? Exactly one full page.
+    [InlineData(26, 2)]  //? One more ticket needs a second page. Mistakes hide at edges like this.
+    public void Page_count_rounds_up(int total, int pages) =>  //? Takes the two values from each [InlineData] line. It needs no database, so it is not async.
+        Assert.Equal(pages, new PagedResult<string>([], 1, 25, total).PageCount);  //? Makes an empty page with that total, and checks the number of pages.
+
+    [Fact]
+    public async Task A_page_past_the_end_shows_the_last_page()  //? The fourth test: asking for a page that does not exist gives the last page.
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)
+        {
+            await fixture.AddTicketAsync($"Row {i}", categoryId: category);  //? Adds a ticket called "Row 0", "Row 1" and so on.
+        }
+
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);  //? Asks for page 9, which does not exist.
+
+        Assert.Equal(26, result.TotalCount);  //? All 26 tickets matched.
+        Assert.Equal(2, result.PageCount);  //? They make two pages.
+        Assert.Equal(2, result.Page);  //? Page 2, the last page, came back instead of page 9.
+        Assert.Single(result.Items);  //? It holds the one ticket that did not fit on page 1.
+    }
+
+    [Fact]
+    public async Task No_matches_on_a_later_page_still_returns_no_matches()  //? The fifth test: a search with no matches stays on page 1.
+    {
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);  //? No category has the ID -1, so nothing matches.
+
+        Assert.Equal(0, result.TotalCount);  //? Nothing matched.
+        Assert.Equal(1, result.Page);  //? There is no last page to go to, so the result is page 1.
+        Assert.Empty(result.Items);  //? And it is empty.
+    }
 
     [Fact]
     public async Task Following_the_next_link_keeps_all_filters()
@@ -51,39 +169,11 @@ using System.Text.RegularExpressions;
         {
             await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);
         }
-    }
-```
-
-</Box>
-
-`{i:D2}` writes the number with two digits, such as `Printer 03`, so that the subjects sort in the same order as text and as numbers.
-
-**3. Ask for page 1, and find the Next link.** Add this below the loop, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `for` loop in the new test">
-
-```csharp
 
         var browser = fixture.Staff.CreateClient();
         var html = await browser.GetStringAsync(
             $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");
         var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `var browser` keeps one client, so that the test can use it twice: once for page 1, and once to follow the link.
-- The address sets every filter and the sort, as somebody would by using the form and clicking a heading.
-- `Regex.Match`, from .NET, looks for a pattern in the HTML. This pattern finds an `<a>` element whose text is **Next**, and whose `href` contains `Page=2`.
-- The part in round brackets, `([^\"]*Page=2[^\"]*)`, is a **group**. It captures the address inside `href`, so that the test can read it.
-
-**4. Check that the link carries every choice.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `var next` line">
-
-```csharp
 
         Assert.True(next.Success, html);
         var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);
@@ -94,33 +184,21 @@ using System.Text.RegularExpressions;
         Assert.Contains("SortBy=Subject", pageTwoUrl);
         Assert.Contains("Descending=True", pageTwoUrl);
         Assert.Contains("Page=2", pageTwoUrl);
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `Assert.True(next.Success, html)` fails if no **Next** link was found. The second value, `html`, is shown when it fails, so that you can see what the page held.
-- `next.Groups[1].Value` is the address that the group captured.
-- `WebUtility.HtmlDecode` turns `&amp;` in the HTML back into `&`, so that the address is the one a browser would follow.
-- Each `Assert.Contains` checks one choice. If any filter were forgotten, its line would fail, and name it.
-
-**5. Follow the link.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the last `Assert.Contains` line about `pageTwoUrl`">
-
-```csharp
 
         var pageTwo = await browser.GetStringAsync(pageTwoUrl);
         Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);
         Assert.Contains("Printer 00", pageTwo);
+    }
+}
 ```
 
 </Box>
 
-The test checks that page 2 really is page 2 of the same search. Because the sort is descending, page 2 holds the remaining lowest subject, `Printer 00`.
+</details>
 
-**6. Run the tests, and see the new one fail:**
+The test adds 26 tickets, one more than fits on a page. It opens page 1 with every filter and a sort, as somebody would by using the form and clicking a heading. It finds the **Next** link, checks that its address carries every choice, and then follows it to page 2.
+
+**3. Run the tests, and see the new one fail:**
 
 <ItShouldFail />
 
@@ -155,88 +233,50 @@ CSS for the page links to `site.css`.
 
 </details>
 
-**1. Open the record's body.** `TicketListPage` ends with `;`. Change the `;` into braces, so that you can add methods inside:
+**1. Give the record a body with the two methods.** `TicketListPage` ends with `;`. Replace its last line, which ends `Categories);`, with this:
 
-<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="change the `;` at the end of the record">
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="replace the last line, from `TicketFilter Filter` to `Categories);`">
 
 ```csharp
+    TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories)  //? The record's values, as before. The ; has gone, because a body follows.
 {
+    public Dictionary<string, string?> LinkToPage(int page) => RouteFor(Filter with { Page = page });  //? The values for a link to another page: the current filter, with a different page.
+
+    public Dictionary<string, string?> LinkToSort(TicketSort column) => RouteFor(Filter with  //? The values for a link that sorts by a column: the current filter, with the changes below.
+    {
+        SortBy = column,  //? Sort by this column.
+        Descending = Filter.SortBy == column && !Filter.Descending,  //? Clicking the column that is already sorted reverses it. ! means "not". Any other column starts A to Z.
+        Page = 1,  //? A new sort goes back to page 1.
+    });  //? Closes the changes and the method call.
+
+    private static Dictionary<string, string?> RouteFor(TicketFilter filter) => new()  //? Turns a filter into the values for a link. A Dictionary holds pairs of a name and a value, and a link writes each as Name=value.
+    {
+        [nameof(filter.Search)] = filter.Search,  //? nameof gives the text "Search", and follows if the property is renamed.
+        [nameof(filter.Status)] = filter.Status?.ToString(),  //? The status as text, or null. A null value is left out of the address.
+        [nameof(filter.Priority)] = filter.Priority?.ToString(),  //? The priority.
+        [nameof(filter.CategoryId)] = filter.CategoryId?.ToString(),  //? The category.
+        [nameof(filter.SortBy)] = filter.SortBy.ToString(),  //? The sort column.
+        [nameof(filter.Descending)] = filter.Descending.ToString(),  //? The direction, as True or False.
+        [nameof(filter.Page)] = filter.Page.ToString(),  //? The page.
+    };  //? Closes the dictionary.
 }
 ```
 
 </Box>
 
-**2. Add a private method called `RouteFor`** inside the braces. It turns a filter into the values for a link:
-
-<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add inside the braces">
-
-```csharp
-    private static Dictionary<string, string?> RouteFor(TicketFilter filter) => new()
-    {
-        [nameof(filter.Search)] = filter.Search,
-        [nameof(filter.Status)] = filter.Status?.ToString(),
-        [nameof(filter.Priority)] = filter.Priority?.ToString(),
-        [nameof(filter.CategoryId)] = filter.CategoryId?.ToString(),
-        [nameof(filter.SortBy)] = filter.SortBy.ToString(),
-        [nameof(filter.Descending)] = filter.Descending.ToString(),
-        [nameof(filter.Page)] = filter.Page.ToString(),
-    };
-```
-
-</Box>
-
-- A `Dictionary` holds pairs of a name and a value. A link turns each pair into `Name=value` in the address.
-- `nameof(filter.Search)` gives the text `"Search"`, and follows if you rename the property.
-
-**3. Add `LinkToPage`** above the `RouteFor` method. It is the current filter, with a different page:
-
-<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add above the `RouteFor` method">
-
-```csharp
-    public Dictionary<string, string?> LinkToPage(int page) => RouteFor(Filter with { Page = page });
-
-```
-
-</Box>
-
-`Filter with { Page = page }` makes a copy of the filter, with one value changed.
-
-**4. Add `LinkToSort`** below `LinkToPage`. It is the current filter, with a different sort:
-
-<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add below `LinkToPage`">
-
-```csharp
-    public Dictionary<string, string?> LinkToSort(TicketSort column) => RouteFor(Filter with
-    {
-        SortBy = column,
-        Descending = Filter.SortBy == column && !Filter.Descending,
-        Page = 1,
-    });
-
-```
-
-</Box>
-
-- Clicking the column that is already sorted reverses it. `!` means "not".
-- A new sort goes back to page 1.
-
-<Principle name="Don't repeat yourself (DRY)">
-each piece of knowledge should be written in one place. Here, the list of filters that a link must carry is written once, in `RouteFor`. `LinkToPage` and `LinkToSort` both use it. If each link had its own copy of the list, adding a filter would mean changing every copy, and somebody would forget one. Repeating code is fine when it only looks the same. DRY is about knowledge that must change together.
-</Principle>
-
 <details>
-<summary><strong>Compare: the finished <code>TicketListPage.cs</code></strong></summary>
+<summary><strong>Show the full <code>TicketListPage.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets this file use SelectListItem, one choice in a drop-down list.
 using SupportDesk.Core.Data;
 using SupportDesk.Core.Tickets;
 
-namespace SupportDesk.Staff.Models;
+namespace SupportDesk.Staff.Models;  //? Puts the record with the staff app's other models.
 
-public sealed record TicketListPage(
+public sealed record TicketListPage(  //? The view model: everything the ticket list page shows.
     TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories)
 {
     public Dictionary<string, string?> LinkToPage(int page) => RouteFor(Filter with { Page = page });
@@ -265,161 +305,275 @@ public sealed record TicketListPage(
 
 </details>
 
-**Check:** `TicketListPage` has no red underlines. Nothing uses the links until part 4.
+<Principle name="Don't repeat yourself (DRY)">
+each piece of knowledge should be written in one place. Here, the list of filters that a link must carry is written once, in `RouteFor`. `LinkToPage` and `LinkToSort` both use it. If each link had its own copy of the list, adding a filter would mean changing every copy, and somebody would forget one. Repeating code is fine when it only looks the same. DRY is about knowledge that must change together.
+</Principle>
 
-### 3. Move the table into its own file
+**Check:** `TicketListPage` has no red underlines. Nothing uses the links until part 3.
 
-**What you need:** a **partial view** called `_TicketTable.cshtml`, which holds the table.
+### 3. Move the table into its own file, with the links
 
-**Why:** the table is about to grow, with links and page numbers. A file of its own keeps `Index.cshtml` short. A name that starts with `_` is a piece of a page, and not a page.
+**What you need:** a **partial view** called `_TicketTable.cshtml`, which holds the table, its sort links and its page links.
 
-**1. Create a file called `_TicketTable.cshtml`** in `Views/Tickets`, with one line:
+**Why:** the table is growing, with links and page numbers. A file of its own keeps `Index.cshtml` short. A name that starts with `_` is a piece of a page, and not a page.
+
+**1. Create a file called `_TicketTable.cshtml`** in `Views/Tickets`:
 
 <Box copy create="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml">
 
 ```html
-@model TicketListPage
+@model TicketListPage  //? Says that this view is given a TicketListPage, which it reads as Model.
 
-```
-
-</Box>
-
-**2. Move the table.** In `Index.cshtml`, cut everything from `<table>` to `</table>`, and paste it below the `@model` line in `_TicketTable.cshtml`. The table is no longer inside `else { }`, so select it and press **Shift+Tab** to move it one step to the left.
-
-**3. Show the partial view where the table was:**
-
-<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="inside `else { }`, where the table was">
-
-```html
-    <partial name="_TicketTable" model="Model" />
-```
-
-</Box>
-
-**Check:** the build succeeds, and the page looks the same as before.
-
-### 4. Add the links
-
-**What you need:** links on three column headings, and links to the other pages.
-
-**Why:** `LinkToSort` and `LinkToPage` are ready. The table must use them.
-
-**1. Make the `Subject` heading a link.** In `_TicketTable.cshtml`, change the `Subject` heading line:
-
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the line `<th>Subject</th>`">
-
-```html
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
-```
-
-</Box>
-
-**2. Make the `Priority` heading a link** in the same way:
-
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the line `<th>Priority</th>`">
-
-```html
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
-```
-
-</Box>
-
-**3. Make the `Created` heading a link:**
-
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="change the line `<th>Created</th>`">
-
-```html
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
-```
-
-</Box>
-
-`asp-all-route-data` turns the dictionary into the address of the link.
-
-**4. Add the page links** below `</table>`:
-
-<Box copy open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="add below `</table>`">
-
-```html
-
-<nav class="pages" aria-label="Pages">
-    @if (Model.Tickets.Page > 1)
-    {
-        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>
-    }
-    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>
-    @if (Model.Tickets.Page < Model.Tickets.PageCount)
-    {
-        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>
-    }
-</nav>
-```
-
-</Box>
-
-- `<nav>` marks a set of links for moving around. `aria-label` names it for screen readers.
-- There is no **Previous** on page 1, and no **Next** on the last page.
-
-<details>
-<summary><strong>Compare: the finished <code>_TicketTable.cshtml</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```html
-@model TicketListPage
-
-<table>
-    <thead>
-        <tr>
-            <th>Reference</th>
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>
-            <th>Customer</th>
-            <th>Category</th>
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>
-            <th>Status</th>
-            <th>Owner</th>
-            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var ticket in Model.Tickets.Items)
+<table>  //? Starts the table of tickets.
+    <thead>  //? The heading row of the table.
+        <tr>  //? Starts a row.
+            <th>Reference</th>  //? A column heading.
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Subject)">Subject</a></th>  //? The Subject heading is a link. asp-all-route-data turns the dictionary into the link's address.
+            <th>Customer</th>  //? A column heading.
+            <th>Category</th>  //? A column heading.
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.Priority)">Priority</a></th>  //? The Priority heading sorts by priority.
+            <th>Status</th>  //? A column heading.
+            <th>Owner</th>  //? A column heading.
+            <th><a asp-action="Index" asp-all-route-data="Model.LinkToSort(TicketSort.CreatedAt)">Created</a></th>  //? The Created heading sorts by date.
+        </tr>  //? Ends the row.
+    </thead>  //? Ends the heading row.
+    <tbody>  //? The body of the table, with one row for each ticket.
+        @foreach (var ticket in Model.Tickets.Items)  //? Runs the block once for each ticket on this page.
         {
             <tr>
-                <td>@ticket.Reference</td>
-                <td>@ticket.Subject</td>
-                <td>@ticket.Customer</td>
-                <td>@ticket.Category</td>
-                <td>@ticket.Priority</td>
-                <td>@ticket.Status</td>
-                <td>@(ticket.AssignedTo ?? "Unassigned")</td>
-                <td>@UkTime.Format(ticket.CreatedAt)</td>
+                <td>@ticket.Reference</td>  //? A cell with the ticket's reference. @ writes a C# value into the page, as safe text.
+                <td>@ticket.Subject</td>  //? The subject.
+                <td>@ticket.Customer</td>  //? The customer's name.
+                <td>@ticket.Category</td>  //? The category.
+                <td>@ticket.Priority</td>  //? The priority.
+                <td>@ticket.Status</td>  //? The status.
+                <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? The owner's name, or "Unassigned" when it is null. ?? gives the right-hand value when the left is null.
+                <td>@UkTime.Format(ticket.CreatedAt)</td>  //? When the ticket was created, in UK time.
             </tr>
         }
-    </tbody>
-</table>
+    </tbody>  //? Ends the body of the table.
+</table>  //? Ends the table.
 
-<nav class="pages" aria-label="Pages">
-    @if (Model.Tickets.Page > 1)
+<nav class="pages" aria-label="Pages">  //? <nav> marks a set of links for moving around. aria-label names it for screen readers.
+    @if (Model.Tickets.Page > 1)  //? Only after page 1…
     {
-        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page - 1)">Previous</a>  //? …show a link to the page before.
     }
-    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>
-    @if (Model.Tickets.Page < Model.Tickets.PageCount)
+    <span>Page @Model.Tickets.Page of @Model.Tickets.PageCount (@Model.Tickets.TotalCount tickets)</span>  //? Says where you are, such as "Page 1 of 4 (87 tickets)".
+    @if (Model.Tickets.Page < Model.Tickets.PageCount)  //? Only before the last page…
     {
-        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>
+        <a asp-action="Index" asp-all-route-data="Model.LinkToPage(Model.Tickets.Page + 1)">Next</a>  //? …show a link to the next page.
     }
-</nav>
+</nav>  //? Closes the page links.
+```
+
+</Box>
+
+The table is the one from `Index.cshtml`, one step further left. Three headings are now links, and the page links are below it.
+
+**2. Take the table out of `Index.cshtml`.** Replace everything from `<table>` to `</table>`, inside `else { }`, with this line:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace everything from `<table>` to `</table>`">
+
+```html
+    <partial name="_TicketTable" model="Model" />  //? Shows the partial view _TicketTable here, and gives it the same model.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Index.cshtml</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace everything in the file">
+
+```html
+@model TicketListPage
+@{  //? Opens a block of C# in the view.
+    ViewData["Title"] = "Tickets";  //? Sets the page's title, which the layout puts in the browser tab.
+}
+
+<h1>Tickets</h1>  //? The heading at the top of the page.
+
+<form method="get" class="filters">  //? The filter form. method="get" puts the choices in the address, so the page can be bookmarked.
+    <div>  //? Groups one label with its field.
+        <label asp-for="Filter.Search">Search</label>  //? The label for the search box. asp-for links it to the field.
+        <input asp-for="Filter.Search" name="search" type="search" />  //? The search box. asp-for fills it with what was searched last time.
+    </div>  //? Closes the group.
+    <div>
+        <label asp-for="Filter.Status">Status</label>  //? The label for the status list.
+        <select asp-for="Filter.Status" name="status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()">  //? A drop-down list of every status, with the chosen one selected.
+            <option value="">Any</option>  //? An empty choice at the top, which means no filter.
+        </select>  //? Closes the drop-down list.
+    </div>
+    <div>
+        <label asp-for="Filter.Priority">Priority</label>  //? The label for the priority list.
+        <select asp-for="Filter.Priority" name="priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()">  //? A drop-down list of every priority.
+            <option value="">Any</option>
+        </select>
+    </div>
+    <div>
+        <label asp-for="Filter.CategoryId">Category</label>  //? The label for the category list.
+        <select asp-for="Filter.CategoryId" name="categoryId" asp-items="Model.Categories">  //? A drop-down list of the categories, from the view model.
+            <option value="">Any</option>
+        </select>
+    </div>
+    <div class="actions">  //? Groups the two buttons.
+        <button type="submit">Search</button>  //? Sends the form.
+        <a asp-action="Index">Clear</a>  //? A link to the list with no filters.
+    </div>
+</form>  //? Closes the form.
+
+@if (Model.Tickets.Items.Count == 0)  //? If the page holds no tickets… Tickets is now a page, so the tickets are in its Items.
+{
+    <p>There are no tickets to show.</p>  //? …say so…
+}
+else  //? …otherwise show the table.
+{
+    <partial name="_TicketTable" model="Model" />
+}
 ```
 
 </Box>
 
 </details>
 
-**5. Space out the page links** at the end of `site.css`:
+**Check:** the build succeeds.
+
+### 4. Space out the page links
+
+**What you need:** a little CSS, so that the page links do not touch.
+
+**1. Add this** to the end of `site.css`:
 
 <Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="add to the end">
 
 ```css
+
+.pages {  //? Rules for the page links below the table.
+  display: flex;  //? Puts the children side by side, in a row.
+  gap: 1rem;  //? Space between the links.
+  margin-top: 1rem;  //? Space above them.
+}
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>site.css</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="replace everything in the file">
+
+```css
+/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores.
+:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
+  --accent: #1d5fbf;  //? The blue for links and buttons.
+  --border: #d5dae1;  //? The grey for borders.
+  --danger: #b3261e;  //? The red for errors.
+  --muted: #59636e;  //? The grey for quieter text.
+  --subtle: #f4f6f9;  //? The pale grey for a row under the pointer.
+  --text: #1c2128;  //? The colour of the text.
+}
+
+* {  //? Rules for every element.
+  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
+}
+
+body {  //? Rules for the page's body.
+  margin: 0;  //? Removes the browser's own space around the page.
+  color: var(--text);  //? Uses the text colour from :root.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
+  line-height: 1.5;  //? Spaces the lines of text a little apart.
+}
+
+main {  //? Rules for the main part of the page.
+  max-width: 80rem;  //? Stops it growing too wide on a big screen.
+  margin: 0 auto;  //? Centres it.
+  padding: 1.5rem;  //? Space inside its edges.
+}
+
+a {  //? Rules for links.
+  color: var(--accent);  //? Links are blue.
+}
+
+.page-header {  //? Rules for the bar at the top.
+  display: flex;
+  align-items: center;  //? Lines them up through their middles.
+  gap: 1.25rem;  //? Space between the items.
+  padding: 0.75rem 1.5rem;  //? Space inside: top and bottom, then left and right.
+  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+}
+
+.brand {  //? Rules for the app's name in the top bar.
+  color: var(--text);
+  font-weight: 600;  //? Semi-bold.
+  text-decoration: none;  //? No underline.
+}
+
+table {  //? Rules for tables.
+  width: 100%;  //? As wide as the space it is in.
+  border-collapse: collapse;  //? Cells share one border, instead of a double one.
+}
+
+th,  //? Rules for heading cells…
+td {  //? …and ordinary cells.
+  padding: 0.6rem 0.75rem;  //? Space inside each cell.
+  border-bottom: 1px solid var(--border);
+  text-align: left;  //? Text starts at the left.
+  vertical-align: top;  //? Text starts at the top of the cell.
+}
+
+tbody tr:hover {  //? A row in the body, while the pointer is over it.
+  background: var(--subtle);  //? Gets a pale grey background.
+}
+
+label {  //? Rules for labels.
+  display: block;  //? Puts the label on its own line, above its field.
+  margin-bottom: 0.25rem;  //? A little space below the label.
+  font-weight: 500;  //? Slightly bold.
+}
+
+input,  //? Rules for text boxes…
+select,  //? …drop-down lists…
+textarea,  //? …larger text boxes…
+button {  //? Rules for buttons, and for the elements listed just above it.
+  padding: 0.5rem 0.75rem;  //? Space inside each field.
+  border: 1px solid var(--border);  //? A thin grey border.
+  border-radius: 6px;  //? Rounded corners.
+  font: inherit;  //? The same font as the page, not the browser's own.
+}
+
+input:not([type='checkbox']),  //? Every input except a checkbox…
+select,
+textarea {  //? …and larger text boxes…
+  width: 100%;
+}
+
+button {
+  border-color: var(--accent);  //? A blue border.
+  background: var(--accent);  //? A blue background.
+  color: white;  //? White text.
+  cursor: pointer;  //? A hand as the pointer, to show that it can be clicked.
+}
+
+.filters {  //? Rules for the filter form.
+  display: grid;  //? Lays the fields out in a grid.
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;  //? Five columns: the search twice as wide, then three lists, then the buttons.
+  align-items: end;  //? Lines the fields up along their bottom edges.
+  gap: 0.75rem;  //? Space between the fields.
+  margin-bottom: 1.5rem;  //? Space below the form.
+}
+
+.actions {  //? Rules for the Search button and the Clear link.
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 50rem) {  //? Only on a narrow screen…
+  .filters {
+    grid-template-columns: 1fr 1fr;  //? …use two columns instead.
+  }
+}
 
 .pages {
   display: flex;
@@ -430,7 +584,9 @@ public sealed record TicketListPage(
 
 </Box>
 
-**6. Run the tests:**
+</details>
+
+**2. Run the tests:**
 
 <ItShouldPass />
 
@@ -443,7 +599,7 @@ public sealed record TicketListPage(
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>

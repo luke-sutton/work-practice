@@ -1,8 +1,7 @@
 ---
 title: "Start SQL Server"
 stage: 1
-goal: "SQL Server running on your Mac, started and stopped with one short command. You create `compose.yaml`, which tells Docker how to run SQL Server, and a `Makefile`, which gives you the commands `make up` and `make down`."
-why: "the apps need data to show, so the database comes first. Running it in Docker means there is nothing to install."
+goal: "Run SQL Server in Docker on your Mac, so that you can start and stop it with one short command."
 before: "Open **Rider**. There is nothing to start yet, because this step sets up SQL Server."
 ---
 
@@ -30,37 +29,28 @@ You have a plan and a repository. The apps will need a database, so that comes f
 <Box copy create="compose.yaml">
 
 ```yaml
-services:
-  sqlserver:
-    image: mcr.microsoft.com/mssql/azure-sql-db-server:latest
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: Practice-Pass1
-    ports:
-      - "127.0.0.1:1433:1433"
-    volumes:
-      - sqlserver-data:/var/opt/mssql
-    healthcheck:
-      test: /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "select 1"
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 60s
+services:  //? Lists the containers to run.
+  sqlserver:  //? The one container, called sqlserver.
+    image: mcr.microsoft.com/mssql/azure-sql-db-server:latest  //? Microsoft's Azure SQL Database image, which runs directly on Apple chips. It all stays on your Mac.
+    environment:  //? Settings passed to SQL Server when it starts.
+      ACCEPT_EULA: "Y"  //? Accepts Microsoft's licence, which SQL Server needs before it starts.
+      MSSQL_SA_PASSWORD: Practice-Pass1  //? The password for the main account, sa. It only protects this practice server, so it can go in Git. A real password never should.
+    ports:  //? Which ports your Mac can reach.
+      - "127.0.0.1:1433:1433"  //? Your apps connect on port 1433. 127.0.0.1 means only your own Mac can.
+    volumes:  //? Storage that outlives the container.
+      - sqlserver-data:/var/opt/mssql  //? Keeps SQL Server's files in a volume, so your data stays when the container is removed.
+    healthcheck:  //? How Docker tells when SQL Server is ready to use.
+      test: /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "select 1"  //? Runs select 1 with sqlcmd. When it works, SQL Server is ready. $$ stops Docker reading $ itself.
+      interval: 5s  //? Tries every 5 seconds…
+      timeout: 5s  //? …gives each try 5 seconds…
+      retries: 12  //? …and gives up after 12 failures in a row.
+      start_period: 60s  //? Failures in the first minute do not count, while SQL Server starts.
 
 volumes:
-  sqlserver-data:
+  sqlserver-data:  //? Creates the named volume used above.
 ```
 
 </Box>
-
-**What this code does, line by line**
-
-- `services` lists the containers. There is one, called `sqlserver`.
-- `image` is Microsoft's Azure SQL Database, which runs directly on Apple chips. It all stays on your Mac.
-- `MSSQL_SA_PASSWORD` is the password for the main account, `sa`. It only protects this practice server, so it can go in Git. A real password never should.
-- `ports` lets your apps connect, on port 1433. `127.0.0.1` means only your own Mac can.
-- `volumes` keeps your data when the container is removed.
-- `healthcheck` tells Docker when SQL Server is ready to use.
 
 > **Do you already have a SQL Server container?** [Stop it first](/reference/83-the-sql-server-container/#if-you-have-an-older-sql-server-container), because both use port 1433.
 
@@ -75,15 +65,11 @@ volumes:
 <Box run in="support-desk">
 
 ```bash
-docker desktop start
-docker compose up -d --wait
+docker desktop start  //? Opens Docker Desktop, if it is not open.
+docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
 ```
 
 </Box>
-
-- `docker desktop start` opens Docker, if it is not open.
-- `up -d` starts the containers in `compose.yaml`, and gives you the terminal back.
-- `--wait` waits until the health check says that SQL Server is ready.
 
 **Check:** wait for `Healthy` before going on. That means SQL Server answered the test query in `compose.yaml`.
 
@@ -100,31 +86,26 @@ docker compose up -d --wait
 <Box copy create="Makefile" note="indent with tabs, not spaces">
 
 ```makefile
-.PHONY: up down
+.PHONY: up down  //? Says that up and down are commands, and not files.
 
-up:
-	docker info > /dev/null 2>&1 || docker desktop start
+up:  //? The target make up. The lines below, starting with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
 	docker compose up -d --wait
 
-down:
-	docker compose down
-	test -n "$$(docker ps -q)" || docker desktop stop
+down:  //? The target make down.
+	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
 ```
 
 </Box>
-
-- Each name followed by `:` is a **target**. The lines below it are what it runs.
-- `make up` starts Docker if it is not running, and then SQL Server.
-- `make down` stops SQL Server, and keeps your data. It stops Docker too, unless another project is using it.
-- `.PHONY` says that these are commands, and not files.
 
 **2. Try them.** This stops SQL Server, and starts it again:
 
 <Box run in="support-desk">
 
 ```bash
-make down
-make up
+make down  //? Stops SQL Server.
+make up  //? Starts it again.
 ```
 
 </Box>

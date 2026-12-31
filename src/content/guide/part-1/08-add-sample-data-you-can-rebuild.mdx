@@ -1,8 +1,7 @@
 ---
 title: "Add sample data you can rebuild"
 stage: 1
-goal: "Realistic sample data, and one command that rebuilds your local database from nothing. You create three SQL files in `SupportDesk.Database/Local` that create, fill and delete the database, with 300 tickets, and a `make db-reset` command that runs them."
-why: "empty tables are hard to build pages for. And while you learn, you will often want to throw the database away and start again."
+goal: "Fill the SQL Server database with realistic sample data, and add one command that rebuilds it from nothing."
 ---
 
 ### Where you are
@@ -24,31 +23,27 @@ The database has tables, but they are empty. In this step you fill them with rea
 
 **1. Create a file called `create-database.sql`** in a new folder, `Local`:
 
-<Box type create="SupportDesk.Database/Local/create-database.sql" newFolder>
+<Box copy create="SupportDesk.Database/Local/create-database.sql" newFolder>
 
 ```sql
-create database SupportDesk;
-go
+create database SupportDesk;  //? Creates an empty database called SupportDesk.
+go  //? Tells the tool to run everything above it before it carries on.
 ```
 
 </Box>
-
-`go` tells the tool to run everything above it, before it carries on.
 
 **2. Create a file called `teardown-database.sql`.** It does the opposite:
 
 <Box copy create="SupportDesk.Database/Local/teardown-database.sql">
 
 ```sql
--- Permanently deletes the local database and everything in it.
+-- Permanently deletes the local database and everything in it.  //? A comment, which SQL Server ignores. -- starts it.
 
-drop database if exists SupportDesk;
+drop database if exists SupportDesk;  //? Deletes the database, if there is one. A live database is never deleted like this.
 go
 ```
 
 </Box>
-
-`--` starts a comment, which SQL Server ignores.
 
 **Check:** both files are in `SupportDesk.Database/Local`. You give them short commands in part 3.
 
@@ -63,61 +58,54 @@ go
 <Box copy create="SupportDesk.Database/Local/seed-data.sql">
 
 ```sql
--- Sample data for local use. Replaces everything in the database.
-set nocount on;
+-- Sample data for local use. Replaces everything in the database.  //? A comment, which SQL Server ignores.
+set nocount on;  //? Stops SQL Server printing a "rows affected" message for each statement.
 
-delete from dbo.Tickets;
-delete from dbo.Categories;
-delete from dbo.Users;
+delete from dbo.Tickets;  //? Empties the tables first, children before parents, so the foreign keys allow it.
+delete from dbo.Categories;  //? Then the categories…
+delete from dbo.Users;  //? …and the users.
 
-insert into dbo.Users (Email, DisplayName, Role)
-values
-    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),
-    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),
-    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),
-    ('alex@example.test',     'Alex Morgan',  'Customer'),
-    ('priya@example.test',    'Priya Shah',   'Customer'),
-    ('tom@example.test',      'Tom Evans',    'Customer'),
-    ('grace@example.test',    'Grace Lee',    'Customer');
+insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling these three columns. The others use their defaults.
+values  //? The rows to add, one per line in brackets.
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),  //? A manager. .test addresses can never belong to a real person.
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),  //? An agent: a member of staff who answers tickets.
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),  //? Another agent.
+    ('alex@example.test',     'Alex Morgan',  'Customer'),  //? A customer.
+    ('priya@example.test',    'Priya Shah',   'Customer'),  //? A customer.
+    ('tom@example.test',      'Tom Evans',    'Customer'),  //? A customer.
+    ('grace@example.test',    'Grace Lee',    'Customer');  //? The last customer. The semicolon ends the insert.
 
-insert into dbo.Categories (Name)
-values ('Billing'), ('Technical'), ('Account'), ('Feature request');
+insert into dbo.Categories (Name)  //? Adds the categories.
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');  //? Four categories. No ticket uses Feature request: an empty category is a good test for a report later.
 
--- 300 tickets, spread across people, categories, statuses and the last few months.
-with Numbers as
-(
-    select 1 as N
-    union all
-    select N + 1 from Numbers where N < 300
-)
-insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)
-select
-    (select UserId from dbo.Users where Email = choose(N % 4 + 1,
-        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),
-    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),
-    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,
-        'sam@supportdesk.test', 'lena@supportdesk.test')) end,
-    choose(N % 6 + 1,
-        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',
-        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),
-    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',
-    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,
-    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),
-    dateadd(hour, -7 * N, sysutcdatetime()),
-    dateadd(hour, -7 * N + 1, sysutcdatetime())
-from Numbers
-option (maxrecursion 300);
+-- 300 tickets, spread across people, categories, statuses and the last few months.  //? A comment, which SQL Server ignores.
+with Numbers as  //? Numbers is a common table expression (CTE): a named query that the next statement can use.
+(  //? Opens a bracket. The matching ) closes it.
+    select 1 as N  //? Starts at 1…
+    union all  //? …and adds the rows from the query below…
+    select N + 1 from Numbers where N < 300  //? …which refers to Numbers itself, adding 1 each time, until 300. This is a recursive CTE.
+)  //? Closes the bracket opened by the matching (.
+insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)  //? Adds one ticket for each number, filling these columns in this order.
+select  //? Starts the list of columns to return.
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,  //? The customer. N % 4 is the remainder after dividing by 4, so choose picks each of the four customers in turn.
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),  //? The four customers that choose picks from.
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),  //? The category, taking the three in turn.
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,  //? Every fifth ticket has no owner. The others go to one of the two agents.
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,  //? The two agents.
+    choose(N % 6 + 1,  //? The subject, taking six in turn.
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',  //? Three of the subjects.
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),  //? The other three.
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',  //? The description, with the number in it. cast turns the number into text.
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,  //? Tickets with no owner are New. The rest are spread between the other statuses.
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),  //? The priority. Normal is the most common, as in real life.
+    dateadd(hour, -7 * N, sysutcdatetime()),  //? Created 7 hours apart, going back into the past.
+    dateadd(hour, -7 * N + 1, sysutcdatetime())  //? Updated an hour after it was created.
+from Numbers  //? One row for each number in the CTE.
+option (maxrecursion 300);  //? SQL Server stops a recursive CTE after 100 rounds unless you allow more.
 go
 ```
 
 </Box>
-
-**What this code does**
-
-- The `delete` lines empty the tables first, children before parents, so that the foreign keys allow it.
-- `Numbers` is a **common table expression** (CTE), a named query that you can use in the next statement. This one counts from 1 to 300.
-- `N % 4` and `choose` spread the tickets evenly between customers.
-- No ticket uses "Feature request". An empty category is a good test for a report later.
 
 **Check:** `seed-data.sql` is next to the other two files in `Local`. It runs with the commands from part 3.
 
@@ -132,6 +120,46 @@ go
 <Box copy open="Makefile" note="add to the end. Indent with tabs, not spaces">
 
 ```makefile
+
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A variable that runs Microsoft's command-line tool, sqlcmd, inside the container.
+LOCAL = SupportDesk.Database/Local  //? A variable for the folder with the three files.
+
+.PHONY: db-create db-seed db-teardown db-reset  //? These four are commands, and not files.
+
+db-create:  //? The target make db-create.
+	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql. $(…) uses a variable, and < feeds the file in.
+
+db-seed:  //? The target make db-seed.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql in the SupportDesk database.
+
+db-teardown:  //? The target make db-teardown.
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql.
+
+db-reset: db-teardown db-create migrate db-seed  //? make db-reset runs these four targets, in order.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Makefile</code></strong></summary>
+
+<Box copy open="Makefile" note="replace everything in the file">
+
+```makefile
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? export gives this setting to every command in the Makefile. It says where SQL Server is, which database, and how to sign in.
+
+.PHONY: up down migrate  //? migrate is a command too.
+
+up:  //? The target make up. The lines below, starting with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
+	docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
+
+down:  //? The target make down.
+	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
+
+migrate:  //? The target make migrate.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the program that runs the SQL files.
 
 SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1
 LOCAL = SupportDesk.Database/Local
@@ -152,9 +180,7 @@ db-reset: db-teardown db-create migrate db-seed
 
 </Box>
 
-- `SQLCMD` runs Microsoft's command-line tool inside the container.
-- `LOCAL` is the folder with the three files.
-- `db-reset: db-teardown db-create migrate db-seed` runs those four targets, in order.
+</details>
 
 **2. Rebuild the database.**
 
@@ -163,7 +189,7 @@ db-reset: db-teardown db-create migrate db-seed
 <Box run in="support-desk">
 
 ```bash
-make db-reset
+make db-reset  //? Deletes the local database, creates it, adds the tables and adds the sample data.
 ```
 
 </Box>
@@ -180,24 +206,24 @@ If it says that the database is **in use**, stop any app that is running, discon
 
 **1. Create a file called `README.md`** in the main folder:
 
-<Box type create="README.md">
+<Box copy create="README.md">
 
 ```markdown
-# Support desk
+# Support desk  //? The title. In Markdown, # makes a heading.
 
-`docs/SPEC.md` says what it does.
+`docs/SPEC.md` says what it does.  //? Points readers to the plan.
 
-## Start
-1. `make up` starts Docker and SQL Server, and waits until they are ready
-2. `make migrate` brings the database up to date
+## Start  //? A heading.
+1. `make up` starts Docker and SQL Server, and waits until they are ready  //? A numbered list. Markdown numbers it for you.
+2. `make migrate` brings the database up to date  //? The second thing to run.
 
-## Database
-- `make db-reset` deletes the local database, creates it and adds sample data
-- `make db-teardown` deletes it
+## Database  //? A heading.
+- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list.
+- `make db-teardown` deletes it  //? Another item.
 
-## Apps
-| App | Folder | Command | Address |
-|---|---|---|---|
+## Apps  //? A heading. The table below gets a line for each app as you build it.
+| App | Folder | Command | Address |  //? A table's heading row. | separates the columns.
+|---|---|---|---|  //? The line that marks the row above as headings.
 ```
 
 </Box>

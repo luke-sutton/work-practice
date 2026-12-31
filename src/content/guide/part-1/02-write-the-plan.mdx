@@ -1,8 +1,7 @@
 ---
 title: "Write the plan"
 stage: 1
-goal: "A written plan for the project. You create `docs/SPEC.md`, which says what the app will and will not do, and `CLAUDE.md`, the rules that Claude Code follows when it helps you."
-why: "it is easier to spot a missing feature in a short plan than halfway through building it."
+goal: "Write a plan that says what the app will do, and the rules that Claude Code follows when it helps you."
 before: "Open **Rider**, with the `support-desk` folder. This step needs nothing else running."
 noSqlServer: true
 ---
@@ -24,7 +23,86 @@ You have an empty repository. Before writing code, a developer writes down what 
 
 **1. Create a file called `SPEC.md`** in a new folder, `docs`. Read it as you type it: it is the whole project in one page.
 
-<Box type create="docs/SPEC.md" newFolder>
+<Box copy create="docs/SPEC.md" newFolder>
+
+```markdown
+# Support desk  //? The title. In Markdown, # makes a heading.
+
+Customers ask for help. Staff answer them.  //? The whole project in one sentence.
+
+## Staff app (MVC)  //? The web pages that staff use to work on tickets. ## makes a smaller heading.
+- Staff sign in. They see tickets in a table.  //? Each - starts an item in a list. Steps 13 to 29 build these.
+- Search, filter, sort and page through the tickets.  //? Steps 19 to 24.
+- Open a ticket, reply, add a private note, and change its status, priority  //? Steps 30 to 36. A list item can carry on over the next line.
+  and owner. Every change is recorded.  //? The rest of the item above.
+- Managers can edit categories and see reports.  //? Steps 41 to 44.
+
+## Customer app (Vue, using the API)  //? The separate app that customers use. It reaches the database only through the API.
+- Register, sign in and sign out. Reset a forgotten password by email.  //? Steps 45 to 57, and 62 to 64.
+- Raise a ticket, see my own tickets, and reply.  //? Steps 49 to 61.
+
+## Rules  //? What must always be true, whichever app is used.
+- Every ticket has a time by which staff must answer. It depends on the  //? The response time rules, built in steps 37 to 40.
+  priority and on the customer's support plan.  //? The rest of the rule above.
+- Customers never see private notes or other people's tickets.  //? A security rule. Step 49 enforces it in SQL.
+- If two people change a ticket at once, the second is told.  //? Built in step 33.
+- All database access goes through stored procedures.  //? No SQL in the C# code: every query is a stored procedure.
+
+## Not included  //? What you will not build. This matters, because an AI agent often adds things that you did not ask for.
+- Attachments, live chat, payments, a screen for creating staff accounts.  //? Things to say no to, even if they would be nice.
+```
+
+</Box>
+
+**Check:** `docs/SPEC.md` describes the two apps, the rules, and what is not included.
+
+### 2. Decide how the code is split
+
+**What you need:** a list of the projects, and what each one holds.
+
+**Why:** the list of features says *what* to build. You also need to decide *where* each part goes before you write code, because moving code between projects later is slow.
+
+A developer works this out by asking three questions.
+
+**Question 1: what runs on its own?** Read the specification again. There are three things that people or computers use: the staff app, the API and the customer app. Each one becomes a project of its own.
+
+**Question 2: what do they share?** The staff app and the API read the same tickets, from the same procedures. They also follow the same rules. A ticket's due time must be the same for the customer and for the member of staff. The **Rules** section of the plan applies to both apps.
+
+**Question 3: where does the shared code live?** There are a few ways to do it:
+
+| Choice | What is good about it | What it costs |
+|---|---|---|
+| Each app has its own copy of the code | Each app can change, and go live, without waiting for the other. | The rules are written twice. The copies drift apart, and customers and staff could see different due times. |
+| One app holds both the staff pages and the API | There is one app to run and to put online. | The staff pages and the customer API always go live together, and you must keep their sign-in rules apart. |
+| The staff app calls the API, as the customer app does | Only the API talks to the database. | Every staff page waits for an extra request over the network, and the staff app must sign in to the API. |
+| **A class library that both apps use** | The rules and the database calls are written once, and the staff app calls them directly. | Both apps depend on the same library, so a change to it must be checked in both. |
+
+**The choice here is a class library.** A **class library** is a project of code for other projects to use. It cannot run on its own. Here it is called `SupportDesk.Core`. The staff app and the API are both .NET apps that need the same rules and the same calls to the database, so one shared library suits them.
+
+It is not the only good answer. Some teams put everything behind the API, so that each part can go live on its own.
+
+**1. Write the decision down.** Add it to the end of `SPEC.md`, so that you, and Claude, can check where each new piece of code belongs:
+
+<Box copy open="docs/SPEC.md" note="add at the end of the file, below `## Not included` and its line">
+
+```markdown
+
+## How it is built  //? Where each part of the code lives.
+- `SupportDesk.Database`: the tables and the stored procedures.  //? Created in step 6.
+- `SupportDesk.Core`: a class library with the rules and the calls to the  //? The shared library, created in step 10.
+  procedures. Both apps use it. It knows nothing about web pages.  //? The rest of the item above.
+- `SupportDesk.Staff`: the staff app. `SupportDesk.Api`: the API.  //? The two .NET apps, created in steps 13 and 45.
+- `customer-app`: the Vue app, which uses only the API.  //? Created in step 52.
+- `SupportDesk.Tests`: the .NET tests.  //? Created in step 10.
+- The apps hold pages, addresses and sign-in. They hold no SQL, and no rules.  //? Keeps the apps thin, so the rules are written once, in Core.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>SPEC.md</code></strong></summary>
+
+<Box copy open="docs/SPEC.md" note="replace everything in the file">
 
 ```markdown
 # Support desk
@@ -51,49 +129,6 @@ Customers ask for help. Staff answer them.
 
 ## Not included
 - Attachments, live chat, payments, a screen for creating staff accounts.
-```
-
-</Box>
-
-**What this file says:**
-
-- **Staff app:** the web pages that staff use to work on tickets.
-- **Customer app:** the separate app that customers use. It talks to the database through an API.
-- **Rules:** what must always be true, whichever app is used.
-- **Not included:** what you will not build. This matters, because an AI agent often adds things that you did not ask for.
-
-**Check:** `docs/SPEC.md` describes the two apps, the rules, and what is not included.
-
-### 2. Decide how the code is split
-
-**What you need:** a list of the projects, and what each one holds.
-
-**Why now:** the list of features says *what* to build. You also need to decide *where* each part goes before you write code, because moving code between projects later is slow.
-
-A developer works this out by asking three questions.
-
-**Question 1: what runs on its own?** Read the specification again. There are three things that people or computers use: the staff app, the API and the customer app. Each one becomes a project of its own.
-
-**Question 2: what do they share?** The staff app and the API read the same tickets, from the same procedures. They also follow the same rules. A ticket's due time must be the same for the customer and for the member of staff. The **Rules** section of the plan applies to both apps.
-
-**Question 3: where does the shared code live?** There are a few ways to do it:
-
-| Choice | What is good about it | What it costs |
-|---|---|---|
-| Each app has its own copy of the code | Each app can change, and go live, without waiting for the other. | The rules are written twice. The copies drift apart, and customers and staff could see different due times. |
-| One app holds both the staff pages and the API | There is one app to run and to put online. | The staff pages and the customer API always go live together, and you must keep their sign-in rules apart. |
-| The staff app calls the API, as the customer app does | Only the API talks to the database. | Every staff page waits for an extra request over the network, and the staff app must sign in to the API. |
-| **A class library that both apps use** | The rules and the database calls are written once, and the staff app calls them directly. | Both apps depend on the same library, so a change to it must be checked in both. |
-
-**The choice here is a class library.** A **class library** is a project of code for other projects to use. It cannot run on its own. Here it is called `SupportDesk.Core`. The staff app and the API are both .NET apps that need the same rules and the same calls to the database, so one shared library suits them.
-
-It is not the only good answer. Some teams put everything behind the API, so that each part can go live on its own.
-
-**1. Write the decision down.** Add it to the end of `SPEC.md`, so that you, and Claude, can check where each new piece of code belongs:
-
-<Box type open="docs/SPEC.md" note="add at the end of the file, below `## Not included` and its line">
-
-```markdown
 
 ## How it is built
 - `SupportDesk.Database`: the tables and the stored procedures.
@@ -106,6 +141,8 @@ It is not the only good answer. Some teams put everything behind the API, so tha
 ```
 
 </Box>
+
+</details>
 
 You create each project in the step that first needs it, and not all at once.
 
@@ -121,16 +158,16 @@ At work, this is usually decided already. Most .NET solutions have a shared libr
 
 **1. Create a file called `CLAUDE.md`** in the main folder:
 
-<Box type create="CLAUDE.md">
+<Box copy create="CLAUDE.md">
 
 ```markdown
 # Support desk
-- `docs/SPEC.md` says what we are building. Do not add features that are not in it.
-- Follow the patterns already in the code.
-- Do only what I ask. Do not add projects, files or tests that I did not mention.
-- Never weaken, skip or delete a test to make a build pass. Stop and ask.
-- Ask before adding a package.
-- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Points Claude at the plan, and stops it adding features.
+- Follow the patterns already in the code.  //? So that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Stops Claude doing more than you asked.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? A failing test is a message. Claude must not silence it.
+- Ask before adding a package.  //? Every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? You stay in charge of what goes into Git.
 ```
 
 </Box>

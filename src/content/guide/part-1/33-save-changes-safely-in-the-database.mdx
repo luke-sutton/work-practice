@@ -1,8 +1,7 @@
 ---
 title: "Save changes safely in the database"
 stage: 5
-goal: "The database can change a ticket safely. You create the `TicketHistory` table, which records each change, and `dbo.Ticket_Update`, which changes a ticket, and refuses if someone else changed it first."
-why: "staff can answer a ticket, and now need to move it towards \"resolved\". Two people may try at once."
+goal: "Update the SQL Server database so that it can change a ticket safely, and record each change."
 ---
 
 ### Where you are
@@ -47,42 +46,111 @@ Everybody can open and edit a ticket at the same time. Nothing is locked while t
 
 **1. Create a file called `0004_add_ticket_history.sql`:**
 
-<Box type create="SupportDesk.Database/Migrations/0004_add_ticket_history.sql">
+<Box copy create="SupportDesk.Database/Migrations/0004_add_ticket_history.sql">
 
 ```sql
-alter table dbo.Tickets add
-    RowVersion rowversion   not null,
-    ResolvedAt datetime2(0) null;
+alter table dbo.Tickets add  //? Adds two columns to Tickets.
+    RowVersion rowversion   not null,  //? A version that SQL Server changes by itself every time the row changes. You never set it.
+    ResolvedAt datetime2(0) null;  //? When the ticket was resolved, or null.
 
-create table dbo.TicketHistory
-(
-    HistoryId   int           not null identity constraint PK_TicketHistory primary key,
-    TicketId    int           not null constraint FK_TicketHistory_Ticket references dbo.Tickets (TicketId),
-    ChangedById int           not null constraint FK_TicketHistory_ChangedBy references dbo.Users (UserId),
-    Field       nvarchar(20)  not null,
-    OldValue    nvarchar(100) null,
-    NewValue    nvarchar(100) null,
-    ChangedAt   datetime2(0)  not null constraint DF_TicketHistory_ChangedAt default sysutcdatetime()
-);
+create table dbo.TicketHistory  //? The audit trail: who changed what, and when.
+(  //? Opens a bracket. The matching ) closes it.
+    HistoryId   int           not null identity constraint PK_TicketHistory primary key,  //? Each change's ID.
+    TicketId    int           not null constraint FK_TicketHistory_Ticket references dbo.Tickets (TicketId),  //? The ticket that changed.
+    ChangedById int           not null constraint FK_TicketHistory_ChangedBy references dbo.Users (UserId),  //? Who changed it.
+    Field       nvarchar(20)  not null,  //? Which field: Status, Priority or Owner.
+    OldValue    nvarchar(100) null,  //? The value before. Text, so one table can record any field.
+    NewValue    nvarchar(100) null,  //? The value after.
+    ChangedAt   datetime2(0)  not null constraint DF_TicketHistory_ChangedAt default sysutcdatetime()  //? When, in UTC.
+);  //? Closes the bracket, and ends the statement.
 
-create index IX_TicketHistory_TicketId on dbo.TicketHistory (TicketId, ChangedAt);
+create index IX_TicketHistory_TicketId on dbo.TicketHistory (TicketId, ChangedAt);  //? Finds one ticket's history quickly, in order.
 ```
 
 </Box>
-
-- `rowversion` changes by itself every time the row does. You never set it.
-- `OldValue` and `NewValue` are text, so one table can record any field.
 
 **2. Empty the new table in the sample data.** History points to tickets, so it goes first:
 
 <Box copy open="SupportDesk.Database/Local/seed-data.sql" note="change the line `delete from dbo.TicketComments;` into these two">
 
 ```sql
-delete from dbo.TicketHistory;
-delete from dbo.TicketComments;
+delete from dbo.TicketHistory;  //? Deletes the history first, because it points to tickets.
+delete from dbo.TicketComments;  //? Deletes the comments first, because they point to tickets.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>seed-data.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace everything in the file">
+
+```sql
+-- Sample data for local use. Replaces everything in the database.  //? A comment, which SQL Server ignores.
+set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+
+delete from dbo.TicketHistory;
+delete from dbo.TicketComments;
+delete from dbo.Tickets;  //? Empties the tables first, children before parents, so the foreign keys allow it.
+delete from dbo.Categories;  //? Then the categories…
+delete from dbo.Users;  //? …and the users.
+
+insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling these three columns. The others use their defaults.
+values  //? …with these values.
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),  //? A manager. .test addresses can never belong to a real person.
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),  //? An agent: a member of staff who answers tickets.
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),  //? Another agent.
+    ('alex@example.test',     'Alex Morgan',  'Customer'),  //? A customer.
+    ('priya@example.test',    'Priya Shah',   'Customer'),  //? A customer.
+    ('tom@example.test',      'Tom Evans',    'Customer'),  //? A customer.
+    ('grace@example.test',    'Grace Lee',    'Customer');  //? The last customer. The semicolon ends the insert.
+
+insert into dbo.Categories (Name)  //? Adds the categories.
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');  //? Four categories. No ticket uses Feature request: an empty category is a good test for a report later.
+
+-- 300 tickets, spread across people, categories, statuses and the last few months.  //? A comment, which SQL Server ignores.
+with Numbers as  //? Numbers is a common table expression (CTE): a named query that the next statement can use.
+(
+    select 1 as N  //? Starts at 1…
+    union all  //? Joins two lists of rows.
+    select N + 1 from Numbers where N < 300  //? …which refers to Numbers itself, adding 1 each time, until 300. This is a recursive CTE.
+)  //? Closes the bracket opened by the matching (.
+insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)  //? Adds one ticket for each number, filling these columns in this order.
+select  //? Starts the list of columns to return.
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,  //? The customer. N % 4 is the remainder after dividing by 4, so choose picks each of the four customers in turn.
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),  //? The four customers that choose picks from.
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),  //? The category, taking the three in turn.
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,  //? Every fifth ticket has no owner. The others go to one of the two agents.
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,  //? The two agents.
+    choose(N % 6 + 1,  //? The subject, taking six in turn.
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',  //? Three of the subjects.
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),  //? The other three.
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',  //? The description, with the number in it. cast turns the number into text.
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,  //? Tickets with no owner are New. The rest are spread between the other statuses.
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),  //? The priority. Normal is the most common, as in real life.
+    dateadd(hour, -7 * N, sysutcdatetime()),  //? Created 7 hours apart, going back into the past.
+    dateadd(hour, -7 * N + 1, sysutcdatetime())  //? Updated an hour after it was created.
+from Numbers  //? One row for each number in the CTE.
+option (maxrecursion 300);  //? SQL Server stops a recursive CTE after 100 rounds unless you allow more.
+
+-- Everybody's password is password1234. Only its hash is ever stored.  //? A comment, which SQL Server ignores.
+update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';  //? Gives every user the hash of password1234. $2b$12$ at the start says how it was made.
+
+-- A reply on every ticket that somebody owns, and a private note on some of them.  //? A comment.
+insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)  //? Adds comments, from the rows below.
+select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt  //? A reply from the owner…
+from dbo.Tickets  //? Reads the Tickets table.
+where AssignedToId is not null  //? …on every ticket that somebody owns.
+union all
+select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt  //? A private note…
+from dbo.Tickets
+where AssignedToId is not null and TicketId % 4 = 0;  //? …on every fourth owned ticket. % gives the remainder.
+go  //? Tells the tool to run everything above it before it carries on.
+```
+
+</Box>
+
+</details>
 
 **3. Rebuild the database:**
 
@@ -91,7 +159,7 @@ delete from dbo.TicketComments;
 <Box run in="support-desk">
 
 ```bash
-make db-reset
+make db-reset  //? Deletes the local database, builds it again, and adds the sample data.
 ```
 
 </Box>
@@ -107,18 +175,18 @@ The whole procedure rests on one question: **how does SQL Server refuse a save f
 <Box sql>
 
 ```sql
-begin transaction;
+begin transaction;  //? Starts a transaction, so the changes can be undone, or saved together.
 
-declare @Id int = (select max(TicketId) from dbo.Tickets);
-declare @Version binary(8) = (select RowVersion from dbo.Tickets where TicketId = @Id);
+declare @Id int = (select max(TicketId) from dbo.Tickets);  //? The newest ticket.
+declare @Version binary(8) = (select RowVersion from dbo.Tickets where TicketId = @Id);  //? Its version now, as a user's page would hold it.
 
-update dbo.Tickets set Priority = 'High' where TicketId = @Id and RowVersion = @Version;
-select @@rowcount as FirstSave;
+update dbo.Tickets set Priority = 'High' where TicketId = @Id and RowVersion = @Version;  //? Saves, only if the version still matches.
+select @@rowcount as FirstSave;  //? @@rowcount is the number of rows the last statement changed: 1.
 
-update dbo.Tickets set Priority = 'Low' where TicketId = @Id and RowVersion = @Version;
-select @@rowcount as SecondSave;
+update dbo.Tickets set Priority = 'Low' where TicketId = @Id and RowVersion = @Version;  //? Saves again, from the same old version.
+select @@rowcount as SecondSave;  //? 0: the first save gave the row a new version.
 
-rollback;
+rollback;  //? Undoes everything.
 ```
 
 </Box>
@@ -127,145 +195,63 @@ rollback;
 
 ### 5. Change a ticket, only from the latest version
 
-**What you need:** a procedure called `dbo.Ticket_Update`, in three pieces: check the version, save the change, and record it.
+**What you need:** a procedure called `dbo.Ticket_Update`, which does three things: check the version, save the change, and record it.
 
 **Why:** the check and the change must happen together, in one transaction. Otherwise somebody could save in between. A save that matches nothing should not pass quietly, either. The user must be told.
 
-**1. Create the procedure, with the check.** In one transaction, it reads the ticket, but only at the version that the user saw. If it finds nothing, it stops with an error:
+**1. Create the procedure.** In one transaction, it reads the ticket, but only at the version that the user saw. If it finds nothing, it stops with an error. Otherwise it saves the change, and records each field that really changed:
 
-<Box type create="SupportDesk.Database/StoredProcedures/Ticket_Update.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/Ticket_Update.sql">
 
 ```sql
-create or alter procedure dbo.Ticket_Update
-    @TicketId     int,
-    @Status       nvarchar(20),
-    @Priority     nvarchar(20),
-    @AssignedToId int,
-    @ChangedById  int,
-    @RowVersion   binary(8)
-as
-begin
+create or alter procedure dbo.Ticket_Update  //? Changes a ticket, only from the latest version, and records the change.
+    @TicketId     int,  //? The ticket.
+    @Status       nvarchar(20),  //? The new status.
+    @Priority     nvarchar(20),  //? The new priority.
+    @AssignedToId int,  //? The new owner, or null.
+    @ChangedById  int,  //? Who is making the change.
+    @RowVersion   binary(8)  //? The version that the user saw.
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
     set nocount on;
-    set xact_abort on;
+    set xact_abort on;  //? Any error undoes the whole transaction. Use it in every procedure that changes data.
 
-    declare @OldStatus nvarchar(20), @OldPriority nvarchar(20), @OldOwner nvarchar(100);
+    declare @OldStatus nvarchar(20), @OldPriority nvarchar(20), @OldOwner nvarchar(100);  //? Three variables for the old values, which the history needs.
 
     begin transaction;
 
-    select @OldStatus = t.Status, @OldPriority = t.Priority, @OldOwner = a.DisplayName
-    from dbo.Tickets t with (updlock)
-    left join dbo.Users a on a.UserId = t.AssignedToId
-    where t.TicketId = @TicketId and t.RowVersion = @RowVersion;
+    select @OldStatus = t.Status, @OldPriority = t.Priority, @OldOwner = a.DisplayName  //? Reads the old values into the variables…
+    from dbo.Tickets t with (updlock)  //? …reserving the row until the transaction ends, so nobody can change it in between…
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
+    where t.TicketId = @TicketId and t.RowVersion = @RowVersion;  //? …but only at the version the user saw. An old version finds nothing.
 
-    if @OldStatus is null
-        throw 50001, 'This ticket was changed by somebody else.', 1;
+    if @OldStatus is null  //? If nothing was found…
+        throw 50001, 'This ticket was changed by somebody else.', 1;  //? …stop with an error of your own, numbered 50000 or higher. It undoes the transaction.
 
-    commit transaction;
-end
+    update dbo.Tickets  //? Changes the ticket…
+    set Status       = @Status,  //? The new status.
+        Priority     = @Priority,  //? The new priority.
+        AssignedToId = @AssignedToId,  //? The new owner.
+        ResolvedAt   = case when @Status = 'Resolved' then coalesce(ResolvedAt, sysutcdatetime()) end,  //? When resolved, keep the first time it was resolved: coalesce gives the first value that is not null. Any other status clears it.
+        UpdatedAt    = sysutcdatetime()  //? It changed now.
+    where TicketId = @TicketId;  //? …for this ticket only.
+
+    insert into dbo.TicketHistory (TicketId, ChangedById, Field, OldValue, NewValue)  //? Records each change…
+    select @TicketId, @ChangedById, Changes.Field, Changes.OldValue, Changes.NewValue  //? …from the rows below.
+    from (values  //? values (…) lists rows by hand: three possible changes.
+        ('Status',   @OldStatus,   @Status),  //? The status, before and after.
+        ('Priority', @OldPriority, @Priority),  //? The priority, before and after.
+        ('Owner',    @OldOwner,    (select DisplayName from dbo.Users where UserId = @AssignedToId))  //? The owner's name, before and after.
+    ) as Changes (Field, OldValue, NewValue)  //? Names the list and its columns.
+    where isnull(Changes.OldValue, '') <> isnull(Changes.NewValue, '');  //? Keeps only the real changes. isnull is needed, because in SQL null never equals anything.
+
+    commit transaction;  //? Saves both changes together.
+end  //? Closes the body of the procedure.
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `declare` makes three variables, to hold the old values. The history needs them later.
-- The `select` looks for the ticket *and* the version that the user saw, as you tried by hand. If the version is old, it finds nothing, and `@OldStatus` stays null.
-- `with (updlock)` reserves the row until the transaction ends, so nobody can change it between the check and the save.
-- `throw` stops the procedure with an error of your own, numbered 50000 or higher, and undoes the transaction.
-
-**2. Save the change.** Add the `update` above `commit transaction;`:
-
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Update.sql" note="add above `commit transaction;`">
-
-```sql
-    update dbo.Tickets
-    set Status       = @Status,
-        Priority     = @Priority,
-        AssignedToId = @AssignedToId,
-        ResolvedAt   = case when @Status = 'Resolved' then coalesce(ResolvedAt, sysutcdatetime()) end,
-        UpdatedAt    = sysutcdatetime()
-    where TicketId = @TicketId;
-
-```
-
-</Box>
-
-`coalesce` returns the first value that is not null, so a ticket keeps the time when it was first resolved. Any other status clears it.
-
-**3. Record each field that really changed.** Add the `insert` above `commit transaction;`, below the `update`:
-
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Update.sql" note="add above `commit transaction;`">
-
-```sql
-    insert into dbo.TicketHistory (TicketId, ChangedById, Field, OldValue, NewValue)
-    select @TicketId, @ChangedById, Changes.Field, Changes.OldValue, Changes.NewValue
-    from (values
-        ('Status',   @OldStatus,   @Status),
-        ('Priority', @OldPriority, @Priority),
-        ('Owner',    @OldOwner,    (select DisplayName from dbo.Users where UserId = @AssignedToId))
-    ) as Changes (Field, OldValue, NewValue)
-    where isnull(Changes.OldValue, '') <> isnull(Changes.NewValue, '');
-
-```
-
-</Box>
-
-`values (…)` lists three possible changes, and the `where` keeps the real ones. `isnull` is needed because in SQL, null never equals anything.
-
-<details>
-<summary><strong>Compare: the finished <code>Ticket_Update.sql</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```sql
-create or alter procedure dbo.Ticket_Update
-    @TicketId     int,
-    @Status       nvarchar(20),
-    @Priority     nvarchar(20),
-    @AssignedToId int,
-    @ChangedById  int,
-    @RowVersion   binary(8)
-as
-begin
-    set nocount on;
-    set xact_abort on;
-
-    declare @OldStatus nvarchar(20), @OldPriority nvarchar(20), @OldOwner nvarchar(100);
-
-    begin transaction;
-
-    select @OldStatus = t.Status, @OldPriority = t.Priority, @OldOwner = a.DisplayName
-    from dbo.Tickets t with (updlock)
-    left join dbo.Users a on a.UserId = t.AssignedToId
-    where t.TicketId = @TicketId and t.RowVersion = @RowVersion;
-
-    if @OldStatus is null
-        throw 50001, 'This ticket was changed by somebody else.', 1;
-
-    update dbo.Tickets
-    set Status       = @Status,
-        Priority     = @Priority,
-        AssignedToId = @AssignedToId,
-        ResolvedAt   = case when @Status = 'Resolved' then coalesce(ResolvedAt, sysutcdatetime()) end,
-        UpdatedAt    = sysutcdatetime()
-    where TicketId = @TicketId;
-
-    insert into dbo.TicketHistory (TicketId, ChangedById, Field, OldValue, NewValue)
-    select @TicketId, @ChangedById, Changes.Field, Changes.OldValue, Changes.NewValue
-    from (values
-        ('Status',   @OldStatus,   @Status),
-        ('Priority', @OldPriority, @Priority),
-        ('Owner',    @OldOwner,    (select DisplayName from dbo.Users where UserId = @AssignedToId))
-    ) as Changes (Field, OldValue, NewValue)
-    where isnull(Changes.OldValue, '') <> isnull(Changes.NewValue, '');
-
-    commit transaction;
-end
-```
-
-</Box>
-
-</details>
+The `select` looks for the ticket *and* the version that the user saw, as you tried by hand. If the version is old, it finds nothing, and `@OldStatus` stays null. `with (updlock)` reserves the row until the transaction ends, so nobody can change it between the check and the save.
 
 <Principle name="Race conditions">
 two people, or two requests, act at the same time, and the result depends on which one is faster. If the code checks the version first, and saves in a separate statement later, somebody else can save in between, and their change is lost. Here, the check and the change are in one transaction, in one procedure, so there is no gap for anybody to slip into.
@@ -280,7 +266,7 @@ two people, or two requests, act at the same time, and the result depends on whi
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Puts the procedure in the database. It does not change your data.
 ```
 
 </Box>
@@ -292,10 +278,10 @@ make migrate
 ```sql
 declare @Id int = (select max(TicketId) from dbo.Tickets);
 declare @Version binary(8) = (select RowVersion from dbo.Tickets where TicketId = @Id);
-declare @Sam int = (select UserId from dbo.Users where Email = 'sam@supportdesk.test');
+declare @Sam int = (select UserId from dbo.Users where Email = 'sam@supportdesk.test');  //? Sam's ID.
 
-exec dbo.Ticket_Update @Id, 'Resolved', 'Normal', @Sam, @Sam, @Version;
-exec dbo.Ticket_Update @Id, 'New', 'Urgent', @Sam, @Sam, @Version;
+exec dbo.Ticket_Update @Id, 'Resolved', 'Normal', @Sam, @Sam, @Version;  //? Lena's save: it works.
+exec dbo.Ticket_Update @Id, 'New', 'Urgent', @Sam, @Sam, @Version;  //? Sam's save, from the old version: refused.
 ```
 
 </Box>

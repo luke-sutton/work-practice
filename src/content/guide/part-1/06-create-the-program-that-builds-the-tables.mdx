@@ -1,8 +1,7 @@
 ---
 title: "Create the program that builds the tables"
 stage: 1
-goal: "A small program that builds the database's tables from your SQL files. You create a console project, `SupportDesk.Database`, with a class called `DatabaseMigrator` that uses DbUp to run each SQL file once, and a `make migrate` command that starts it."
-why: "you will write your tables as SQL files. The same files must run on your database, the one for the tests, and one day a live one."
+goal: "Create a .NET console app that builds the SQL Server tables from your SQL files."
 leaveOutOfGit: "`bin` and `obj`, which the build creates. They are already ignored."
 ---
 
@@ -35,7 +34,7 @@ In this step you build that program. It has no SQL files to run yet: step 7 writ
 <Box run in="support-desk">
 
 ```bash
-dotnet new sln -n SupportDesk
+dotnet new sln -n SupportDesk  //? Creates a solution called SupportDesk: a list of projects that open and build together. It is saved as SupportDesk.slnx.
 ```
 
 </Box>
@@ -47,22 +46,19 @@ This creates `SupportDesk.slnx`.
 <Box run in="support-desk">
 
 ```bash
-dotnet new console -n SupportDesk.Database
-dotnet sln add SupportDesk.Database
+dotnet new console -n SupportDesk.Database  //? Creates a console app from a template. -n gives it its name, and a folder with that name.
+dotnet sln add SupportDesk.Database  //? Adds the project to the solution's list.
 ```
 
 </Box>
-
-- `dotnet new console` makes the project from a template. `-n` gives it its name, and a folder with that name.
-- `dotnet sln add` puts it in the solution's list.
 
 **3. Add DbUp to the project.** Packages are code that other people wrote. `dotnet add … package` downloads one, and records it in the project:
 
 <Box run in="support-desk">
 
 ```bash
-dotnet add SupportDesk.Database package dbup-sqlserver
-dotnet add SupportDesk.Database package System.Security.Cryptography.Pkcs
+dotnet add SupportDesk.Database package dbup-sqlserver  //? Downloads DbUp for SQL Server, and records it in the project.
+dotnet add SupportDesk.Database package System.Security.Cryptography.Pkcs  //? A newer version of a package that DbUp uses, because the one it asks for has a security problem.
 ```
 
 </Box>
@@ -84,15 +80,12 @@ The second line adds a newer version of a package that DbUp uses, because the on
 <Box copy open="SupportDesk.Database/SupportDesk.Database.csproj" fromTemplate note="add above the last line, `</Project>`">
 
 ```xml
-  <ItemGroup>
-    <EmbeddedResource Include="Migrations/*.sql;StoredProcedures/*.sql" />
-  </ItemGroup>
+  <ItemGroup>  //? A group of items in the project file.
+    <EmbeddedResource Include="Migrations/*.sql;StoredProcedures/*.sql" />  //? Packs every SQL file in Migrations and StoredProcedures into the program, so it can always find them.
+  </ItemGroup>  //? Closes the group.
 ```
 
 </Box>
-
-- `EmbeddedResource` packs files into the program.
-- `Migrations` will hold the files that change tables. `StoredProcedures` will hold the procedures.
 
 **Check:** the project file has the new `ItemGroup`. There are no SQL files to pack yet: the first one comes in step 7.
 
@@ -102,176 +95,49 @@ The second line adds a newer version of a package that DbUp uses, because the on
 
 **Why a class:** the tests will need to build their own database too. A class, and not code in `Program.cs`, lets them call it.
 
-Most of this class is DbUp's own settings, so you copy it, one piece at a time.
+Most of this class is DbUp's own settings, so you copy it.
 
 **1. Create a class called `DatabaseMigrator`** in `SupportDesk.Database`:
 
 <Box copy create="SupportDesk.Database/DatabaseMigrator.cs">
 
 ```csharp
-namespace SupportDesk.Database;
+using System.Reflection;  //? Lets the file use Assembly. A using line means you can write Assembly instead of System.Reflection.Assembly.
+using DbUp;  //? Lets the file use DeployChanges, from DbUp.
+using DbUp.Engine;  //? Lets the file use DatabaseUpgradeResult.
+using DbUp.Helpers;  //? Lets the file use NullJournal.
 
-public static class DatabaseMigrator
-{
-}
-```
+namespace SupportDesk.Database;  //? Puts everything in this file in the group SupportDesk.Database. A namespace keeps names apart. By habit it matches the project and folder.
 
-</Box>
-
-**What this code does, line by line**
-
-- `namespace SupportDesk.Database;` puts everything in this file into a group called `SupportDesk.Database`. A **namespace** keeps names apart, so that two projects can each have a class with the same name. By habit, it matches the project and the folder.
-- A **class** is a named piece of code that holds methods, and often data. All C# code lives inside a class. `{` and `}` mark where it starts and ends.
-- `public` means that code outside this class, and outside this project, may use it. Its opposite, `private`, appears below.
-- `static class` holds methods that need no object. You will call `DatabaseMigrator.Migrate(…)` directly, without `new`. Most classes in this project are not static: you create an **object** from the class with `new`, and each object keeps its own data.
-
-**2. Add the `Migrate` method** inside the class. It takes the connection string, and starts by finding the program's own files:
-
-<Box copy open="SupportDesk.Database/DatabaseMigrator.cs" note="add inside the class">
-
-```csharp
-    public static void Migrate(string connectionString)
+public static class DatabaseMigrator  //? A class holds methods. public means any code may use it. static means it needs no object: you call DatabaseMigrator.Migrate directly, without new.
+{  //? Opens a block. The matching } closes it.
+    public static void Migrate(string connectionString)  //? A method that anybody can call. void means it gives nothing back. string connectionString is its parameter: the text that says which database to use.
     {
-        var assembly = Assembly.GetExecutingAssembly();
-    }
-```
+        var assembly = Assembly.GetExecutingAssembly();  //? Gets the running program itself, where the SQL files are packed. var lets C# work out the type.
 
-</Box>
+        // Tables: each script runs once, and DbUp remembers which ones have run.  //? A comment, which C# ignores.
+        Check(DeployChanges.To.SqlDatabase(connectionString)  //? DeployChanges.To.SqlDatabase, from DbUp, starts describing an upgrade of that database. Each line below adds a setting. Check looks at the result.
+            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".Migrations."))  //? Chooses the packed files whose names contain .Migrations. name => … is a lambda: a small method without a name, which DbUp calls for each file.
+            .WithTransactionPerScript()  //? A file that fails changes nothing.
+            .LogToConsole()  //? Prints each file's name as it runs.
+            .Build()  //? Makes the upgrader from these settings.
+            .PerformUpgrade());  //? Runs it, and gives back a result that says whether it worked.
 
-**What this code does, line by line**
-
-- `public static void Migrate(string connectionString)` is a method that anybody can call, needs no object, and returns nothing. The caller says which database to use.
-- A **method** is a named list of steps, between `{` and `}`. `void` means that it gives nothing back. `string connectionString` is its **parameter**: a value that the caller passes in. `string` is its type, which means text.
-- `var assembly = …` keeps the answer in a **variable** called `assembly`. `var` lets C# work out the type from the right-hand side, so you do not have to write it.
-- `Assembly.GetExecutingAssembly()` returns the running program itself. The SQL files are packed inside it, as `EmbeddedResource`, so this is where DbUp will look for them.
-
-**3. Run the table files.** Add this below the `assembly` line:
-
-<Box copy open="SupportDesk.Database/DatabaseMigrator.cs" note="add below `var assembly = Assembly.GetExecutingAssembly();`">
-
-```csharp
-
-        // Tables: each script runs once, and DbUp remembers which ones have run.
+        // Stored procedures: every script runs every time.  //? A comment, which C# ignores.
         Check(DeployChanges.To.SqlDatabase(connectionString)
-            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".Migrations."))
+            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".StoredProcedures."))  //? Chooses the files in the StoredProcedures folder.
+            .JournalTo(new NullJournal())  //? Tells DbUp not to remember these files, so they run every time.
             .WithTransactionPerScript()
             .LogToConsole()
             .Build()
             .PerformUpgrade());
-```
+    }  //? Closes the block opened by the matching {.
 
-</Box>
-
-**What this code does, line by line**
-
-- `DeployChanges.To.SqlDatabase(connectionString)`, from DbUp, starts describing an upgrade of that database. Each line below adds one setting to it.
-- `WithScriptsEmbeddedInAssembly(assembly, name => …)` chooses the SQL files packed in the program. `name => name.Contains(".Migrations.")` is a **lambda**: a small method without a name, passed to another method. DbUp calls it once for each file, with the file's name in `name`, and keeps the files for which the answer is true: here, those in the `Migrations` folder. Each of those files changes tables, so each runs **once**. Creating a table twice would fail.
-- `WithTransactionPerScript()` means a file that fails changes nothing.
-- `LogToConsole()` prints each file's name as it runs.
-- `Build()` makes the upgrader from those settings, and `PerformUpgrade()` runs it. It gives back a result that says whether it worked.
-- `Check(…)` looks at that result. You write it in instruction 5.
-
-**4. Run the procedure files.** Add this below the first `Check`, after an empty line:
-
-<Box copy open="SupportDesk.Database/DatabaseMigrator.cs" note="add below the first `Check(…);`">
-
-```csharp
-
-        // Stored procedures: every script runs every time.
-        Check(DeployChanges.To.SqlDatabase(connectionString)
-            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".StoredProcedures."))
-            .JournalTo(new NullJournal())
-            .WithTransactionPerScript()
-            .LogToConsole()
-            .Build()
-            .PerformUpgrade());
-```
-
-</Box>
-
-It is the same as the one above, with two differences:
-
-- It chooses the files in the `StoredProcedures` folder.
-- `JournalTo(new NullJournal())` tells DbUp not to remember them, so they run **every time**. A procedure holds no data, so it is safe to replace. That way, a change to a procedure always reaches the database.
-
-**5. Add the `Check` method** below `Migrate`, inside the class:
-
-<Box copy open="SupportDesk.Database/DatabaseMigrator.cs" note="add below the `Migrate` method">
-
-```csharp
-
-    private static void Check(DatabaseUpgradeResult result)
+    private static void Check(DatabaseUpgradeResult result)  //? private means only this class can call it. It looks at the result of an upgrade.
     {
-        if (!result.Successful)
+        if (!result.Successful)  //? True when a file failed. ! means "not".
         {
-            throw new InvalidOperationException("Database migration failed.", result.Error);
-        }
-    }
-```
-
-</Box>
-
-- `private` means that only this class can call it.
-- `if (!result.Successful)` is true when a file failed. `!` means "not".
-- `throw new InvalidOperationException(…)` stops the program with a message. `result.Error` is passed in too, so the message says which file failed, and why.
-
-**6. Add the `using` lines** that Rider underlines in red, at the top of the file:
-
-<Box copy open="SupportDesk.Database/DatabaseMigrator.cs" note="add at the top of the file">
-
-```csharp
-using System.Reflection;
-using DbUp;
-using DbUp.Engine;
-using DbUp.Helpers;
-```
-
-</Box>
-
-A `using` line means "I want to use code from this namespace", so that you can write `Assembly` and not `System.Reflection.Assembly`. `System.Reflection` holds `Assembly`. The three `DbUp` lines hold `DeployChanges`, `DatabaseUpgradeResult` and `NullJournal`.
-
-<details>
-<summary><strong>Compare: the finished <code>DatabaseMigrator.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using System.Reflection;
-using DbUp;
-using DbUp.Engine;
-using DbUp.Helpers;
-
-namespace SupportDesk.Database;
-
-public static class DatabaseMigrator
-{
-    public static void Migrate(string connectionString)
-    {
-        var assembly = Assembly.GetExecutingAssembly();
-
-        // Tables: each script runs once, and DbUp remembers which ones have run.
-        Check(DeployChanges.To.SqlDatabase(connectionString)
-            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".Migrations."))
-            .WithTransactionPerScript()
-            .LogToConsole()
-            .Build()
-            .PerformUpgrade());
-
-        // Stored procedures: every script runs every time.
-        Check(DeployChanges.To.SqlDatabase(connectionString)
-            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".StoredProcedures."))
-            .JournalTo(new NullJournal())
-            .WithTransactionPerScript()
-            .LogToConsole()
-            .Build()
-            .PerformUpgrade());
-    }
-
-    private static void Check(DatabaseUpgradeResult result)
-    {
-        if (!result.Successful)
-        {
-            throw new InvalidOperationException("Database migration failed.", result.Error);
+            throw new InvalidOperationException("Database migration failed.", result.Error);  //? Stops the program with a message. result.Error goes with it, so you can see which file failed, and why.
         }
     }
 }
@@ -279,7 +145,7 @@ public static class DatabaseMigrator
 
 </Box>
 
-</details>
+`Migrate` runs the SQL files in two groups. The files in `Migrations` change tables, so each runs **once**, and DbUp remembers which have run: creating a table twice would fail. The files in `StoredProcedures` run **every time**. A procedure holds no data, so it is safe to replace, and a change to one always reaches the database.
 
 **Check:** nothing in `DatabaseMigrator.cs` is red.
 
@@ -297,61 +163,20 @@ Sometimes a piece of code needs an object, but you want it to do nothing. Instea
 
 **Why:** the program needs to know where the database is. A **connection string** says where it is, and how to sign in. The program reads it from a setting, so that the same program works with any database.
 
-**1. Delete the template's code.** `Program.cs` holds one line, which prints "Hello, World!". Delete it.
+**1. Replace everything in `Program.cs`.** The template's file holds one line, which prints "Hello, World!":
 
-**2. Read the connection string.** Add this to the empty file:
-
-<Box copy open="SupportDesk.Database/Program.cs" fromTemplate note="the file is empty now">
+<Box copy open="SupportDesk.Database/Program.cs" fromTemplate note="replace everything in the file">
 
 ```csharp
-var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__SupportDesk")
-    ?? throw new InvalidOperationException("Set ConnectionStrings__SupportDesk before running migrations.");
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator.
+
+var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__SupportDesk")  //? Reads the connection string from a setting in the terminal that runs the program. It is null if the setting is missing.
+    ?? throw new InvalidOperationException("Set ConnectionStrings__SupportDesk before running migrations.");  //? ?? means "unless it is null". If it is null, stop at once with a message that names the setting.
+
+DatabaseMigrator.Migrate(connectionString);  //? Runs the SQL files against that database.
 ```
 
 </Box>
-
-- `Environment.GetEnvironmentVariable` reads a setting from the terminal that runs the program. It returns null if the setting is not there.
-- `??` means "use the left side, unless it is null". Here, the right side is `throw`, which stops the program with a message.
-
-**3. Run the files.** Add this below, after an empty line:
-
-<Box copy open="SupportDesk.Database/Program.cs" note="add below the `connectionString` lines">
-
-```csharp
-DatabaseMigrator.Migrate(connectionString);
-```
-
-</Box>
-
-This calls the method that you wrote in part 3, with the connection string.
-
-**4. Add the `using` line** for `DatabaseMigrator`, at the top of the file:
-
-<Box copy open="SupportDesk.Database/Program.cs" note="add at the top of the file">
-
-```csharp
-using SupportDesk.Database;
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using SupportDesk.Database;
-
-var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__SupportDesk")
-    ?? throw new InvalidOperationException("Set ConnectionStrings__SupportDesk before running migrations.");
-
-DatabaseMigrator.Migrate(connectionString);
-```
-
-</Box>
-
-</details>
 
 <Principle name="Fail fast">
 when something is wrong, stop at once, and say clearly what is wrong. If the program carried on, the mistake would show up later, somewhere else, as a strange error that is hard to trace back. Here, if the connection string is missing, the program stops on the first line, and the message names the missing setting.
@@ -370,20 +195,18 @@ when something is wrong, stop at once, and say clearly what is wrong. If the pro
 <Box copy open="Makefile" note="add at the very top of the file">
 
 ```makefile
-export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? export gives this setting to every command in the Makefile. It says where SQL Server is, which database, and how to sign in.
 
 ```
 
 </Box>
-
-`export` gives the setting to every command in the `Makefile`.
 
 **2. Add `migrate` to the list of commands:**
 
 <Box copy open="Makefile" note="change the `.PHONY` line">
 
 ```makefile
-.PHONY: up down migrate
+.PHONY: up down migrate  //? migrate is a command too.
 ```
 
 </Box>
@@ -394,18 +217,44 @@ export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDe
 
 ```makefile
 
+migrate:  //? The target make migrate.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the program that runs the SQL files.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Makefile</code></strong></summary>
+
+<Box copy open="Makefile" note="replace everything in the file">
+
+```makefile
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
+
+.PHONY: up down migrate
+
+up:  //? The target make up. The lines below, starting with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
+	docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
+
+down:  //? The target make down.
+	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
+
 migrate:
 	dotnet run --project SupportDesk.Database
 ```
 
 </Box>
 
+</details>
+
 **4. Run it:**
 
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Runs the program, with the connection string from the Makefile.
 ```
 
 </Box>

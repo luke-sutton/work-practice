@@ -1,8 +1,7 @@
 ---
 title: "Let the app reach the API"
 stage: 7
-goal: "The Vue app gets its first answer from the API. You make `App.vue` call `/api/auth/me` for now, and add a CORS policy to the API's `Program.cs`, which lets the browser call the API from the Vue app."
-why: "the browser blocks an answer from another address, unless the API allows it. You need to see this happen once."
+goal: "Update the Vue customer app and the minimal API so that the browser gets its first answer from the API."
 webstorm: true
 apps: ["api", "customer"]
 ---
@@ -19,7 +18,7 @@ You can check the connection without building a sign-in form. Follow the request
 
 ```text
 App.vue on localhost:5173       asks who is signed in
-    ↓
+    ↓  //? Which calls…
 client.ts                       calls fetch with credentials
     ↓
 API on localhost:5200           answers 401 for a signed-out user
@@ -46,45 +45,40 @@ App.vue                         can read the status if allowed
 
 **1. Replace `App.vue`.** The template's version holds only a welcome message, and this one is temporary:
 
-<Box type open="customer-app/src/App.vue" fromTemplate note="replace everything in the file. It is temporary">
+<Box copy open="customer-app/src/App.vue" fromTemplate note="replace everything in the file. It is temporary">
 
 ```vue
-<script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { api, ApiError, messageFrom } from '@/api/client'
+<script setup lang="ts">  //? The component's TypeScript.
+import { onMounted, ref } from 'vue'  //? The parts of Vue that the page uses.
+import { api, ApiError, messageFrom } from '@/api/client'  //? The client from step 53. @ means src.
 
-const answer = ref('asking…')
+const answer = ref('asking…')  //? ref, from Vue, holds a value that the page watches.
 
-onMounted(async () => {
-  try {
-    await api.get('/api/auth/me')
-  } catch (error) {
-    answer.value = error instanceof ApiError ? `status ${error.status}` : messageFrom(error)
-  }
-})
-</script>
+onMounted(async () => {  //? Runs once, when the page appears.
+  try {  //? Tries…
+    await api.get('/api/auth/me')  //? Asks the API who is signed in.
+  } catch (error) {  //? …and if that fails:
+    answer.value = error instanceof ApiError ? `status ${error.status}` : messageFrom(error)  //? Shows the status if the API answered, or the sentence if it could not be reached.
+  }  //? Closes the block opened by the matching {.
+})  //? Ends the list.
+</script>  //? Ends the script.
 
-<template>
-  <h1>Support desk</h1>
-  <p>The API says: {{ answer }}</p>
-</template>
+<template>  //? The component's HTML.
+  <h1>Support desk</h1>  //? The heading.
+  <p>The API says: {{ answer }}</p>  //? {{ }} shows a value, and updates when it changes.
+</template>  //? Ends the HTML.
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `<script setup lang="ts">` holds the component's TypeScript. `<template>` holds its HTML.
-- `ref`, from Vue, holds a value that the page watches. Change `answer.value`, and `{{ answer }}` updates by itself. This is **reactivity**.
-- `onMounted` runs once, when the component appears.
-- `@/api/client` means `src/api/client`.
+`ref`, from Vue, holds a value that the page watches. Change `answer.value`, and `{{ answer }}` updates by itself. This is **reactivity**.
 
 **2. Start Vue** in its own terminal. This also loads the address you added to `.env.development` in step 53.
 
 <Box run in="customer-app">
 
 ```bash
-npm run dev
+npm run dev  //? Starts the app with Vite, and reloads it each time you save.
 ```
 
 </Box>
@@ -96,7 +90,7 @@ npm run dev
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>
@@ -127,78 +121,146 @@ This is what happens:
 
 **Why:** the API must say which origin it trusts, and it should trust only the customer app.
 
-**1. Start the test, with one row for each origin.** Create the class:
+**1. Create the test class,** with one row for each origin:
 
-<Box type create="SupportDesk.Tests/CorsTests.cs">
+<Box copy create="SupportDesk.Tests/CorsTests.cs">
 
 ```csharp
-namespace SupportDesk.Tests;
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
 
-public sealed class CorsTests(SupportDeskFixture fixture)
-{
-    [Theory]
-    [InlineData("http://localhost:5173", true)]
-    [InlineData("https://another-site.example", false)]
-    public async Task Only_the_customer_app_may_read_answers(string origin, bool isAllowed)
+public sealed class CorsTests(SupportDeskFixture fixture)  //? The tests for CORS.
+{  //? Opens a block. The matching } closes it.
+    [Theory]  //? A test that runs once for each [InlineData] line below.
+    [InlineData("http://localhost:5173", true)]  //? The customer app: allowed.
+    [InlineData("https://another-site.example", false)]  //? Any other website: not allowed.
+    public async Task Only_the_customer_app_may_read_answers(string origin, bool isAllowed)  //? Runs once for each row above.
     {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");  //? A request that you build yourself, so that you can add headers.
+        request.Headers.Add("Origin", origin);  //? Adds the header that a browser would add.
+
+        var response = await fixture.Api.CreateClient().SendAsync(request);  //? Sends it.
+
+        Assert.Equal(isAllowed, response.Headers.Contains("Access-Control-Allow-Origin"));  //? The API allows an origin by adding this header to its answer.
     }
 }
 ```
 
 </Box>
 
-The first row is the customer app, which must be allowed. The second is any other website, which must not be. `isAllowed` says which answer each row expects.
+The first row is the customer app, which must be allowed. The second is any other website, which must not be. A browser adds an `Origin` header to every request from a web page, so the test adds it by hand, to a request that it builds itself. The API allows an origin by adding the `Access-Control-Allow-Origin` header to its answer.
 
-**2. Send a request from that origin.** Add this inside the test:
+**2. Give the tests the address.** In the fixture, add this below the line with `SignInAttemptsPerMinute`:
 
-<Box type open="SupportDesk.Tests/CorsTests.cs" note="add inside the test method">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the line with `SignInAttemptsPerMinute`">
 
 ```csharp
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
-        request.Headers.Add("Origin", origin);
-
-        var response = await fixture.Api.CreateClient().SendAsync(request);
+            builder.UseSetting("CustomerAppUrl", "http://localhost:5173");  //? The customer app's address, for the API in the tests.
 ```
 
 </Box>
-
-- A browser adds an `Origin` header to every request from a web page. The test adds it by hand.
-- `HttpRequestMessage` is a request that you build yourself, so that you can add headers. `SendAsync` sends it.
-
-**3. Check whether the answer allows it.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/CorsTests.cs" note="add below the `var response` line">
-
-```csharp
-
-        Assert.Equal(isAllowed, response.Headers.Contains("Access-Control-Allow-Origin"));
-```
-
-</Box>
-
-The API allows an origin by adding the `Access-Control-Allow-Origin` header. Without it, the browser hides the answer from the page.
 
 <details>
-<summary><strong>Compare: the finished <code>CorsTests.cs</code></strong></summary>
+<summary><strong>Show the full <code>SupportDeskFixture.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything in the file">
 
 ```csharp
+using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
+using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting.
+using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory.
+using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
+using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
+using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from step 6.
+using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, to find the staff app.
+
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? An attribute on the whole project, which .NET calls an assembly. It tells xUnit to create one SupportDeskFixture for the whole run.
+
 namespace SupportDesk.Tests;
 
-public sealed class CorsTests(SupportDeskFixture fixture)
+public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, from xUnit, is an interface: a list of methods that the class promises to have, here InitializeAsync and DisposeAsync.
 {
-    [Theory]
-    [InlineData("http://localhost:5173", true)]
-    [InlineData("https://another-site.example", false)]
-    public async Task Only_the_customer_app_may_read_answers(string origin, bool isAllowed)
+    private const string LocalServer =  //? const is a value fixed when the code is built. This is the local SQL Server's address.
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The same server and sign-in as in step 6, without a database.
+
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? The server for the tests: GitHub's, from TEST_SQL, or else the local one. It is worked out once, when the tests start.
+
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone. $"…{Server}…" puts the server's name in the text.
+
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. WebApplicationFactory, from Mvc.Testing, finds the app through one of its classes. = null! promises that it is set before use.
+
+    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;  //? The API, running inside the tests. RegisterRequest is a class from it, to say which app.
+
+    public async ValueTask InitializeAsync()  //? Runs before the first test. ValueTask is how xUnit 3 asks for an async method.
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
-        request.Headers.Add("Origin", origin);
+        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to master, which every SQL Server has, because you cannot delete a database while connected to it. The connection closes at the closing brace.
+        {
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? ExecuteAsync, from Dapper, runs SQL that returns no rows. This deletes the old test database, if there is one.
+            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates it again, empty.
+        }
 
-        var response = await fixture.Api.CreateClient().SendAsync(request);
+        DatabaseMigrator.Migrate(ConnectionString);  //? Adds your tables and procedures to the new database, using step 6's class.
 
-        Assert.Equal(isAllowed, response.Headers.Contains("Access-Control-Allow-Origin"));
+        Staff = Configure(new WebApplicationFactory<TicketsController>());  //? Makes the staff app, with the shared settings.
+        Api = Configure(new WebApplicationFactory<RegisterRequest>());  //? Makes the API the same way. Any class from the API project names it.
+        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the app now. Otherwise several tests asking at once could each try to start it. // starts a comment.
+        Api.StartServer();  //? Starts the API on a real port.
+    }
+
+    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>  //? Works for either app. TApp is the class that names it, and must be a class.
+        factory.WithWebHostBuilder(builder =>  //? Gives the app these settings:
+        {
+            builder.UseEnvironment("Testing");  //? Tells the app it is running in a test.
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Points the app at the test database, not at yours.
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the limit for the tests, which sign in very often.
+            builder.UseSetting("CustomerAppUrl", "http://localhost:5173");
+        });  //? Closes the block, and the brackets opened above it.
+
+    public Task<int> AddUserAsync(  //? Adds a user for a test, and returns their ID.
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? Two new optional values come last, so every test that calls it still works.
+        InsertAsync(  //? Calls the shared method at the bottom of the class.
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? Inserts the user, with a hash.
+            new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+            {
+                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email given, or a new unique one.
+                name,  //? The name, sent as @name.
+                role,  //? The role, sent as @role.
+                hash = password is null ? null : PasswordHasher.Hash(password),  //? Stores a hash only when there is a password.
+            });
+
+    public Task<int> AddCategoryAsync() =>  //? Adds a category and returns its ID.
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? A category with a name that is different every time.
+
+    public async Task<int> AddTicketAsync(  //? Adds a ticket and returns its ID.
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? subject has no default, so every test must give one. int? is an int that may be null: here null means "the test did not say".
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More values with defaults, for the tests that care.
+        await InsertAsync(  //? Calls the shared method.
+            """  //? Starts or ends a raw string, which can cover several lines.
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Every insert must now give a DueAt…
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? …so the values…
+                dateadd(day, 2, @createdAt))  //? …end with two days after it was created.
+            """,  //? Ends the raw string. The comma means another value follows.
+            new
+            {
+                customerId = customerId ?? await AddUserAsync(),  //? The test's customer, or a new one if it gave none. This is why the method is async.
+                categoryId = categoryId ?? await AddCategoryAsync(),  //? The test's category, or a new one.
+                assignedToId,  //? The owner, or null.
+                subject,  //? The subject.
+                status,  //? The status.
+                priority,  //? The priority.
+                createdAt = createdAt ?? DateTime.UtcNow,  //? The test's time, or now, in UTC. The database stores UTC.
+            });
+
+    public async ValueTask DisposeAsync()  //? Runs after the last test.
+    {
+        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the app, if it was started. If the database could not be created, it never was.
+        if (Api is not null) await Api.DisposeAsync();  //? Stops the API.
+    }
+
+    private async Task<int> InsertAsync(string sql, object values)  //? The lines that every helper shares. object accepts any values.
+    {
+        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database.
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the ID that SQL Server gave the new row.
     }
 }
 ```
@@ -207,39 +269,53 @@ public sealed class CorsTests(SupportDeskFixture fixture)
 
 </details>
 
-**4. Give the tests the address.** In the fixture, add this below the line with `SignInAttemptsPerMinute`:
-
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the line with `SignInAttemptsPerMinute`">
-
-```csharp
-            builder.UseSetting("CustomerAppUrl", "http://localhost:5173");
-```
-
-</Box>
-
-**5. Run the tests:**
+**3. Run the tests:**
 
 <ItShouldFail />
 
 It fails, because the API does not allow any other origin yet.
 
-**6. Give the API the address,** in `appsettings.Development.json`, with a comma after it:
+**4. Give the API the address,** in `appsettings.Development.json`, with a comma after it:
 
-<Box type open="SupportDesk.Api/appsettings.Development.json" note="add below the opening `{`">
+<Box copy open="SupportDesk.Api/appsettings.Development.json" note="add below the opening `{`">
 
 ```json
-  "CustomerAppUrl": "http://localhost:5173",
+  "CustomerAppUrl": "http://localhost:5173",  //? The address of the customer app, which the API trusts.
 ```
 
 </Box>
 
-**7. Read the address** in `Program.cs`, above `AddProblemDetails`:
+<details>
+<summary><strong>Show the full <code>appsettings.Development.json</code></strong></summary>
 
-<Box type open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddProblemDetails();`">
+<Box copy open="SupportDesk.Api/appsettings.Development.json" note="replace everything in the file">
+
+```json
+{
+  "CustomerAppUrl": "http://localhost:5173",
+  "Logging": {  //? From the template: how much the app logs.
+    "LogLevel": {  //? The level of detail for each part.
+      "Default": "Information",  //? Log ordinary information and anything worse.
+      "Microsoft.AspNetCore": "Warning"  //? Only warnings and errors from ASP.NET Core itself.
+    }
+  },  //? Closes the anonymous object.
+  "ConnectionStrings": {  //? The connection strings for this app on your Mac.
+    "SupportDesk": "Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true"  //? Your own database. Safe in Git, because it is only the practice password. For a real one, use dotnet user-secrets.
+  }
+}
+```
+
+</Box>
+
+</details>
+
+**5. Read the address** in `Program.cs`, above `AddProblemDetails`:
+
+<Box copy open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddProblemDetails();`">
 
 ```csharp
-var customerAppUrl = builder.Configuration["CustomerAppUrl"]
-    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");
+var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address…
+    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");  //? …or stop with a clear message if it is missing.
 
 ```
 
@@ -247,59 +323,56 @@ var customerAppUrl = builder.Configuration["CustomerAppUrl"]
 
 As with the connection string, a missing setting stops the app with a clear message.
 
-**8. Add the policy** below it:
+**6. Add the policy** below it:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add below the `customerAppUrl` lines">
+<Box copy open="SupportDesk.Api/Program.cs" note="add below the `customerAppUrl` lines">
 
 ```csharp
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
-    .WithOrigins(customerAppUrl)
-    .WithMethods("GET", "POST")
-    .WithHeaders("Content-Type")
-    .AllowCredentials()));
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy  //? AddCors, from ASP.NET Core, sets the CORS policy:
+    .WithOrigins(customerAppUrl)  //? Trusts this one exact origin…
+    .WithMethods("GET", "POST")  //? …for only GET and POST…
+    .WithHeaders("Content-Type")  //? …with only the JSON header…
+    .AllowCredentials()));  //? …and lets the cookie through.
 ```
 
 </Box>
 
-- `AddCors` and `WithOrigins`, from ASP.NET Core's CORS, allow one exact origin.
-- `WithMethods` and `WithHeaders` allow only what the Vue app sends: `GET`, `POST` and JSON.
-- `AllowCredentials` lets the cookie through.
-- Never "fix" a CORS error by allowing every origin.
+It allows one exact origin, and only what the Vue app sends. Never "fix" a CORS error by allowing every origin.
 
-**9. Turn it on** for each request, above `UseRateLimiter`:
+**7. Turn it on** for each request, above `UseRateLimiter`:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add above `app.UseRateLimiter()`">
+<Box copy open="SupportDesk.Api/Program.cs" note="add above `app.UseRateLimiter()`">
 
 ```csharp
-app.UseCors();
+app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and sign-in.
 ```
 
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
+<summary><strong>Show the full <code>Program.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
 
 ```csharp
-using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
 using SupportDesk.Api.Accounts;
-using SupportDesk.Api.Tickets;
-using SupportDesk.Core.Categories;
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Tickets;
+using SupportDesk.Api.Tickets;  //? Lets Program.cs use MapTicketEndpoints.
+using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
-builder.Services.AddSingleton(TimeProvider.System);
-builder.AddCustomerSignIn();
-builder.Services.AddScoped<TicketRepository>();
-builder.Services.AddScoped<CategoryRepository>();
-builder.Services.AddScoped<CustomerTicketService>();
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
+builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
+builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
+builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.Services.AddScoped<CustomerTicketService>();  //? Lets endpoints ask for the customer service.
 
 var customerAppUrl = builder.Configuration["CustomerAppUrl"]
     ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");
@@ -310,36 +383,36 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithHeaders("Content-Type")
     .AllowCredentials()));
 
-builder.Services.AddProblemDetails();
-builder.Services.AddValidation();
-builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
+builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
 
-var app = builder.Build();
+var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
 
-app.UseExceptionHandler();
-if (!app.Environment.IsDevelopment())
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
+if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
 {
-    app.UseHsts();
-    app.UseHttpsRedirection();
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
+    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
 }
 
 app.UseCors();
-app.UseRateLimiter();
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseRateLimiter();  //? Turns on the rate limit for each request.
+app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
 
-app.MapAccountEndpoints();
-app.MapTicketEndpoints();
+app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the API does not answer them.
+app.MapTicketEndpoints();  //? Turns the ticket addresses on.
 
-app.Run();
+app.Run();  //? Starts the app, and waits for requests.
 ```
 
 </Box>
 
 </details>
 
-**10. Run the tests:**
+**8. Run the tests:**
 
 <ItShouldPass />
 
@@ -353,13 +426,43 @@ app.Run();
 
 **2. Add the app to the README:**
 
-<Box type open="README.md" note="add to the end">
+<Box copy open="README.md" note="add to the end">
 
 ```markdown
+| Customer app | `customer-app` | `npm install` once, then `npm run dev` | http://localhost:5173 |  //? A row for the customer app.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>README.md</code></strong></summary>
+
+<Box copy open="README.md" note="replace everything in the file">
+
+```markdown
+# Support desk  //? The title.
+
+`docs/SPEC.md` says what it does.  //? Points readers to the plan.
+
+## Start  //? A heading.
+1. `make up` starts Docker and SQL Server, and waits until they are ready  //? A numbered list. Markdown numbers it for you.
+2. `make migrate` brings the database up to date  //? The second thing to run.
+
+## Database  //? A heading.
+- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list.
+- `make db-teardown` deletes it  //? Another item.
+
+## Apps  //? A heading. The table below gets a line for each app as you build it.
+| App | Folder | Command | Address |  //? A table's heading row. | separates the columns.
+|---|---|---|---|  //? The line that marks the row above as headings.
+| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row for the staff app: its folder, how to start it, and its address.
+| API | `SupportDesk.Api` | `dotnet run` | http://localhost:5200 |  //? A row for the API.
 | Customer app | `customer-app` | `npm install` once, then `npm run dev` | http://localhost:5173 |
 ```
 
 </Box>
+
+</details>
 
 <FinishTheBranch step={54} branch="feat/customer-app" message="feat: create the customer app" description="Part of #7" />
 

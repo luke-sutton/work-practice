@@ -1,8 +1,7 @@
 ---
 title: "Create the first tables"
 stage: 1
-goal: "The first tables in the database. You create `0001_create_tables.sql`, the first migration, which adds tables for users, categories and tickets."
-why: "the first page lists tickets, so it needs somewhere to read them from."
+goal: "Add the first SQL Server tables: users, categories and tickets."
 ---
 
 ### Where you are
@@ -12,10 +11,8 @@ You have a program that runs SQL files on the database, but no SQL files for it 
 ### The plan for this step
 
 1. **Design the tables** on paper first.
-2. **Create the `Users` table.**
-3. **Create the `Categories` table.**
-4. **Create the `Tickets` table**, which points to the other two.
-5. **Run the migration**, and see how DbUp remembers it.
+2. **Create the tables** in the first migration.
+3. **Run the migration**, and see how DbUp remembers it.
 
 ### 1. Design the tables
 
@@ -26,9 +23,9 @@ You have a program that runs SQL files on the database, but no SQL files for it 
 <Box read>
 
 ```text
-Users ──────< Tickets >────── Categories
-(customers        │
- and staff)       └── AssignedToId points to Users as well
+Users ──────< Tickets >────── Categories  //? One user has many tickets, and one category has many tickets. The < and > mark the "many" end.
+(customers        │  //? Users holds customers and staff…
+ and staff)       └── AssignedToId points to Users as well  //? …so the owner of a ticket points to Users too.
 ```
 
 </Box>
@@ -39,111 +36,57 @@ Users ──────< Tickets >────── Categories
 each fact is stored in one place only. A ticket stores the customer's ID, and not their name. The name lives once, in `dbo.Users`, and every ticket points to it. If a customer changes their name, you correct one row, and every ticket shows the new name. If each ticket kept its own copy, some copies would be missed, and the data would disagree with itself.
 </Principle>
 
-### 2. Create the users table
+### 2. Create the tables
 
-**What you need:** the first **migration**, a numbered SQL file that DbUp runs once. It starts with the `Users` table.
+**What you need:** the first **migration**, a numbered SQL file that DbUp runs once. It creates the three tables.
 
-**Why one table for everyone:** customers and staff both sign in and appear on tickets, so they share one table, with a role.
+**Why one table for everyone:** customers and staff both sign in and appear on tickets, so they share one `Users` table, with a role. Every ticket has a category, such as Billing. Managers will hide old ones, without deleting them.
 
-**1. Create a file called `0001_create_tables.sql`** in a new folder, `Migrations`, with the `Users` table:
+**1. Create a file called `0001_create_tables.sql`** in a new folder, `Migrations`:
 
-<Box type create="SupportDesk.Database/Migrations/0001_create_tables.sql" newFolder>
+<Box copy create="SupportDesk.Database/Migrations/0001_create_tables.sql" newFolder>
 
 ```sql
-create table dbo.Users
-(
-    UserId      int           not null identity constraint PK_Users primary key,
-    Email       nvarchar(254) not null constraint UQ_Users_Email unique,
-    DisplayName nvarchar(100) not null,
-    Role        nvarchar(20)  not null,
-    CreatedAt   datetime2(0)  not null constraint DF_Users_CreatedAt default sysutcdatetime(),
+create table dbo.Users  //? Creates the Users table. dbo is the default schema, a group of tables. Always write it, so SQL Server never has to guess.
+(  //? Opens the list of columns.
+    UserId      int           not null identity constraint PK_Users primary key,  //? A whole number. identity numbers the rows 1, 2, 3. The primary key is the column that identifies each row.
+    Email       nvarchar(254) not null constraint UQ_Users_Email unique,  //? Text in any language, up to 254 characters, the longest an email can be. unique refuses a second user with the same email.
+    DisplayName nvarchar(100) not null,  //? The name shown on screen. not null means that a value is required.
+    Role        nvarchar(20)  not null,  //? Customer, Agent or Manager.
+    CreatedAt   datetime2(0)  not null constraint DF_Users_CreatedAt default sysutcdatetime(),  //? A date and time, to the second. The default fills it with the current time in UTC.
 
-    constraint CK_Users_Role check (Role in ('Customer', 'Agent', 'Manager'))
+    constraint CK_Users_Role check (Role in ('Customer', 'Agent', 'Manager'))  //? Refuses any role that is not in the list.
+);  //? Closes the list of columns, and ends the statement.
+
+create table dbo.Categories  //? Creates the Categories table.
+(
+    CategoryId int           not null identity constraint PK_Categories primary key,  //? The category's number, and its primary key.
+    Name       nvarchar(100) not null constraint UQ_Categories_Name unique,  //? The category's name, such as Billing. No two may share a name.
+    IsActive   bit           not null constraint DF_Categories_IsActive default 1  //? bit is yes or no, stored as 1 or 0. A new category is active. Managers switch old ones off instead of deleting them.
+);
+
+create table dbo.Tickets  //? Creates the Tickets table, which the whole project is about.
+(
+    TicketId     int           not null identity constraint PK_Tickets primary key,  //? The ticket's number, and its primary key.
+    Reference    as ('SD-' + right('000000' + cast(TicketId as varchar(10)), 6)) persisted,  //? A computed column: ticket 42 is always SD-000042. persisted stores it, so it can be searched quickly.
+    CustomerId   int           not null constraint FK_Tickets_Customer references dbo.Users (UserId),  //? The customer who raised it. references makes it a foreign key: it must point to a user who exists.
+    CategoryId   int           not null constraint FK_Tickets_Category references dbo.Categories (CategoryId),  //? The ticket's category, which must exist.
+    AssignedToId int           null     constraint FK_Tickets_AssignedTo references dbo.Users (UserId),  //? The member of staff who owns it. null is allowed, because a new ticket has no owner.
+    Subject      nvarchar(200) not null,  //? A short subject line.
+    Description  nvarchar(max) not null,  //? max has no fixed limit, for long descriptions.
+    Status       nvarchar(20)  not null constraint DF_Tickets_Status default 'New',  //? A new ticket starts as New.
+    Priority     nvarchar(20)  not null constraint DF_Tickets_Priority default 'Normal',  //? A new ticket starts as Normal.
+    CreatedAt    datetime2(0)  not null constraint DF_Tickets_CreatedAt default sysutcdatetime(),  //? When the ticket was raised, in UTC.
+    UpdatedAt    datetime2(0)  not null constraint DF_Tickets_UpdatedAt default sysutcdatetime(),  //? When it last changed.
+
+    constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved')),  //? Refuses any other status.
+    constraint CK_Tickets_Priority check (Priority in ('Low', 'Normal', 'High', 'Urgent'))  //? Refuses any other priority.
 );
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `dbo` is the default **schema**, a group of tables. Always write it, so SQL Server never has to guess.
-- `int` is a whole number. `identity` numbers the rows 1, 2, 3 and so on.
-- `constraint PK_Users primary key` makes `UserId` the column that identifies each row.
-- `nvarchar(254)` stores text in any language, up to 254 characters, the longest an email can be.
-- `unique` refuses a second user with the same email.
-- `not null` means that a value is required.
-- `datetime2(0)` is a date and time, to the second. `default sysutcdatetime()` fills it with the current time in UTC.
-- `check (Role in (…))` refuses any role that is not in the list.
-- Every constraint has a name, such as `CK_Users_Role`, so that error messages make sense.
-
-**Check:** `0001_create_tables.sql` is in `SupportDesk.Database/Migrations`, and holds the `Users` table. It runs in part 5.
-
-### 3. Create the categories table
-
-**What you need:** the `Categories` table, in the same file.
-
-**Why:** every ticket has a category, such as Billing. Managers will hide old ones, without deleting them.
-
-**1. Add the `Categories` table** below `Users`:
-
-<Box type open="SupportDesk.Database/Migrations/0001_create_tables.sql" note="add to the end">
-
-```sql
-
-create table dbo.Categories
-(
-    CategoryId int           not null identity constraint PK_Categories primary key,
-    Name       nvarchar(100) not null constraint UQ_Categories_Name unique,
-    IsActive   bit           not null constraint DF_Categories_IsActive default 1
-);
-```
-
-</Box>
-
-- `bit` is a yes-or-no value, stored as 1 or 0. `default 1` means a new category is active.
-
-**Check:** the same file now creates two tables.
-
-### 4. Create the tickets table
-
-**What you need:** the `Tickets` table, which points to the other two.
-
-**Why:** this is the table that the whole project is about.
-
-**1. Add the `Tickets` table** below `Categories`:
-
-<Box type open="SupportDesk.Database/Migrations/0001_create_tables.sql" note="add to the end">
-
-```sql
-
-create table dbo.Tickets
-(
-    TicketId     int           not null identity constraint PK_Tickets primary key,
-    Reference    as ('SD-' + right('000000' + cast(TicketId as varchar(10)), 6)) persisted,
-    CustomerId   int           not null constraint FK_Tickets_Customer references dbo.Users (UserId),
-    CategoryId   int           not null constraint FK_Tickets_Category references dbo.Categories (CategoryId),
-    AssignedToId int           null     constraint FK_Tickets_AssignedTo references dbo.Users (UserId),
-    Subject      nvarchar(200) not null,
-    Description  nvarchar(max) not null,
-    Status       nvarchar(20)  not null constraint DF_Tickets_Status default 'New',
-    Priority     nvarchar(20)  not null constraint DF_Tickets_Priority default 'Normal',
-    CreatedAt    datetime2(0)  not null constraint DF_Tickets_CreatedAt default sysutcdatetime(),
-    UpdatedAt    datetime2(0)  not null constraint DF_Tickets_UpdatedAt default sysutcdatetime(),
-
-    constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved')),
-    constraint CK_Tickets_Priority check (Priority in ('Low', 'Normal', 'High', 'Urgent'))
-);
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `Reference` is a **computed column**. SQL Server works it out from the ID, so ticket 42 is always `SD-000042`. `persisted` stores it, so that it can be searched quickly.
-- `references dbo.Users (UserId)` is a **foreign key**. A ticket cannot point to a user who does not exist.
-- `AssignedToId` may be null, because a new ticket has no owner.
-- `nvarchar(max)` has no fixed limit, for long descriptions.
-- `Status` and `Priority` have defaults, and checks that refuse anything else.
+`Tickets` comes last, because it points to the other two. Every constraint has a name, such as `CK_Users_Role`, so that error messages make sense.
 
 **An example.** Imagine these rows. The IDs are made up:
 
@@ -163,9 +106,9 @@ Ticket 101 belongs to Maya and is assigned to Ravi: both IDs point to rows in `U
 every reference between tables must point to a row that exists. A **foreign key** is the rule that makes SQL Server check this. With a foreign key on `CustomerId`, SQL Server refuses to save a ticket for a customer who does not exist, and refuses to delete a customer who still has tickets. The database keeps itself correct, even if a bug in the C# tries to break it.
 </Principle>
 
-**Check:** the file creates all three tables, with `Tickets` last, because it points to the other two.
+**Check:** `0001_create_tables.sql` is in `SupportDesk.Database/Migrations`, and creates all three tables. It runs in part 3.
 
-### 5. Run the migration
+### 3. Run the migration
 
 **What you need:** the three tables, in your `SupportDesk` database.
 
@@ -176,7 +119,7 @@ every reference between tables must point to a row that exists. A **foreign key*
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Runs the program, with the connection string from the Makefile.
 ```
 
 </Box>
@@ -200,7 +143,7 @@ It says that there is nothing new to run. DbUp keeps a list of the files that it
 <Box sql>
 
 ```sql
-select ScriptName, Applied from dbo.SchemaVersions;
+select ScriptName, Applied from dbo.SchemaVersions;  //? Shows DbUp's list of the migrations that have run, and when.
 ```
 
 </Box>

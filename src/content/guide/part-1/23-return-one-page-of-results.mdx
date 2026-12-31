@@ -1,8 +1,7 @@
 ---
 title: "Return one page of results"
 stage: 3
-goal: "The C# code can ask for one page of tickets. You create `PagedResult`, a class that holds one page of results with the total and the number of pages, and change `TicketRepository.SearchAsync` to return one. `TicketFilter` gains the sort order and the page number."
-why: "the procedure returns a page and a total. C# needs a type that holds both."
+goal: "Update the shared C# class library so that it asks the stored procedure for one page of tickets, in the chosen order."
 ---
 
 You are still on the branch `feat/sort-and-page`.
@@ -21,317 +20,107 @@ Since step 22, the procedure can sort, count and return one page. But the C# sti
 
 ### 1. Write the tests
 
-**What you need:** a test class called `TicketPagingTests`, with several tests.
+**What you need:** a test class called `TicketPagingTests`.
 
-**Why:** paging goes wrong at the edges: the last page, a page that is exactly full, and rows with the same time.
+**Why:** paging goes wrong at the edges: the last page, a page that is exactly full, and rows with the same time. The tests say what "correct" means before you write the code.
 
 **1. Create the test class:**
 
-<Box type create="SupportDesk.Tests/TicketPagingTests.cs">
+<Box copy create="SupportDesk.Tests/TicketPagingTests.cs">
 
 ```csharp
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Tickets;
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets this file use the ticket classes, such as TicketRepository and TicketFilter.
 
-namespace SupportDesk.Tests;
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
 
-public sealed class TicketPagingTests(SupportDeskFixture fixture)
-{
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
-}
-```
+public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? The class for the paging tests. xUnit passes in the shared fixture, which holds the test database.
+{  //? Opens a block. The matching } closes it.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
 
-</Box>
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task Pages_do_not_overlap_and_the_total_is_right()  //? The first test. Its name says what it checks.
+    {
+        var category = await fixture.AddCategoryAsync();  //? Adds a new category, so the test can look only at its own tickets.
+        var sameMoment = DateTime.UtcNow;  //? Keeps one time, so that every ticket gets exactly the same one.
+        for (var i = 0; i < 30; i++)  //? Runs the block 30 times. i starts at 0, goes up by one each time (i++), and the loop stops before 30.
+        {
+            await fixture.AddTicketAsync($"Ticket {i}", categoryId: category, createdAt: sameMoment);  //? Adds a ticket called "Ticket 0", "Ticket 1" and so on, all at the same moment, to prove that the order never changes between pages.
+        }  //? Closes the block opened by the matching {.
 
-**2. Start a test that pages do not overlap.** It adds 30 tickets in a new category, all at the same moment:
+        var first = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 1 }, default);  //? Reads page 1 of this test's category. Page is new on TicketFilter, in part 3.
+        var second = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 2 }, default);  //? Reads page 2.
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
-
-```csharp
+        Assert.Equal(30, first.TotalCount);  //? TotalCount is how many tickets matched, on every page.
+        Assert.Equal(2, first.PageCount);  //? 30 tickets at 25 to a page make two pages.
+        Assert.Equal(25, first.Items.Count);  //? Items is the tickets on this page. The first page is full.
+        Assert.Equal(5, second.Items.Count);  //? The second page has the last five.
+        Assert.Equal(30, first.Items.Concat(second.Items).Select(t => t.TicketId).Distinct().Count());  //? Joins both pages (Concat), keeps the IDs (Select), removes repeats (Distinct) and counts them. A ticket on both pages would make it fewer than 30.
+    }
 
     [Fact]
-    public async Task Pages_do_not_overlap_and_the_total_is_right()
+    public async Task Priority_sorts_by_importance_and_not_by_letter()  //? The second test: priority sorts from Low to Urgent.
     {
         var category = await fixture.AddCategoryAsync();
-        var sameMoment = DateTime.UtcNow;
-        for (var i = 0; i < 30; i++)
+        foreach (var priority in new[] { "High", "Low", "Urgent", "Normal" })  //? Runs the block once for each priority, in a muddled order.
         {
-            await fixture.AddTicketAsync($"Ticket {i}", categoryId: category, createdAt: sameMoment);
+            await fixture.AddTicketAsync(priority, categoryId: category, priority: priority);  //? Adds a ticket whose subject is its priority, so the order can be compared as text.
         }
+
+        var result = await _tickets.SearchAsync(  //? Searches, with the filter on the next line.
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.Priority, Descending = false }, default);  //? This category, sorted by priority, least important first. SortBy, TicketSort and Descending are new in part 3.
+
+        Assert.Equal(["Low", "Normal", "High", "Urgent"], result.Items.Select(t => t.Subject));  //? The expected order, compared with the subjects of the tickets on the page.
     }
-```
 
-</Box>
-
-**What this code does, line by line**
-
-- `var sameMoment` keeps one time, so that every ticket gets exactly the same one. All 30 tickets have the same time, to prove that the order never changes between pages.
-- `for (var i = 0; i < 30; i++)` runs the line inside 30 times. `i` starts at 0, goes up by one each time (`i++`), and the loop stops before 30.
-- `$"Ticket {i}"` gives each ticket a different subject, such as "Ticket 7".
-
-**3. Read page 1 and page 2.** Add this below the loop, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `for` loop in the first test">
-
-```csharp
-
-        var first = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 1 }, default);
-        var second = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 2 }, default);
-```
-
-</Box>
-
-`Page` is a new value on `TicketFilter`, which you add in part 3. Each call now gives back one page, with the total, and not a plain list.
-
-**4. Check the pages.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `var second` line">
-
-```csharp
-
-        Assert.Equal(30, first.TotalCount);
-        Assert.Equal(2, first.PageCount);
-        Assert.Equal(25, first.Items.Count);
-        Assert.Equal(5, second.Items.Count);
-        Assert.Equal(30, first.Items.Concat(second.Items).Select(t => t.TicketId).Distinct().Count());
-```
-
-</Box>
-
-**What this code does, line by line**
-
-- `TotalCount` is how many tickets matched, on every page. `PageCount` is how many pages that makes.
-- `Items` is the tickets on this page: 25 on the first, and the last 5 on the second.
-- The last line reads from left to right. `Concat` joins the two pages into one sequence. `Select(t => t.TicketId)` keeps only the IDs. `Distinct()` removes repeats, and `Count()` counts what is left. If any ticket were on both pages, it would be fewer than 30.
-
-**5. Start a test that priority is sorted by importance,** and not alphabetically. It adds one ticket of each priority, in a muddled order:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the first test">
-
-```csharp
+    [Theory]  //? Tells xUnit to run the test once for each [InlineData] line below.
+    [InlineData(0, 1)]  //? 0 tickets still make one page, so the page never says "page 1 of 0".
+    [InlineData(1, 1)]  //? 1 ticket makes one page.
+    [InlineData(25, 1)]  //? Exactly one full page.
+    [InlineData(26, 2)]  //? One more ticket needs a second page. Mistakes hide at edges like this.
+    public void Page_count_rounds_up(int total, int pages) =>  //? Takes the two values from each [InlineData] line. It needs no database, so it is not async.
+        Assert.Equal(pages, new PagedResult<string>([], 1, 25, total).PageCount);  //? Makes an empty page with that total, and checks the number of pages.
 
     [Fact]
-    public async Task Priority_sorts_by_importance_and_not_by_letter()
+    public async Task A_page_past_the_end_shows_the_last_page()  //? The fourth test: asking for a page that does not exist gives the last page.
     {
         var category = await fixture.AddCategoryAsync();
-        foreach (var priority in new[] { "High", "Low", "Urgent", "Normal" })
+        for (var i = 0; i < 26; i++)  //? Runs the block 26 times, which makes two pages.
         {
-            await fixture.AddTicketAsync(priority, categoryId: category, priority: priority);
-        }
-    }
-```
-
-</Box>
-
-Each ticket's subject is its priority, so the test can compare the order as text.
-
-**6. Sort by priority.** Add this below the loop, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `foreach` loop in the second test">
-
-```csharp
-
-        var result = await _tickets.SearchAsync(
-            new TicketFilter { CategoryId = category, SortBy = TicketSort.Priority, Descending = false }, default);
-```
-
-</Box>
-
-`SortBy` and `Descending` are also new on `TicketFilter`. `TicketSort` is the list of columns that may be sorted, which you add in part 3.
-
-**7. Check the order.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `var result` line in the second test">
-
-```csharp
-
-        Assert.Equal(["Low", "Normal", "High", "Urgent"], result.Items.Select(t => t.Subject));
-```
-
-</Box>
-
-`["Low", …]` is the expected order, from least to most important. `Select(t => t.Subject)` turns the page into its subjects, so the two can be compared.
-
-**8. Test how the number of pages is worked out:**
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the second test">
-
-```csharp
-
-    [Theory]
-    [InlineData(0, 1)]
-    [InlineData(1, 1)]
-    [InlineData(25, 1)]
-    [InlineData(26, 2)]
-    public void Page_count_rounds_up(int total, int pages) =>
-        Assert.Equal(pages, new PagedResult<string>([], 1, 25, total).PageCount);
-```
-
-</Box>
-
-- `[Theory]`, from xUnit, runs a test once for each `[InlineData]` line, with those values. Mistakes hide at the edges, such as 25 and 26.
-- This test needs no database, so it is an ordinary method, and not `async`.
-
-**9. Start a test for a page past the end.** It adds 26 tickets. With 25 to a page, that makes two pages:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the page-count test">
-
-```csharp
-
-    [Fact]
-    public async Task A_page_past_the_end_shows_the_last_page()
-    {
-        var category = await fixture.AddCategoryAsync();
-        for (var i = 0; i < 26; i++)
-        {
-            await fixture.AddTicketAsync($"Row {i}", categoryId: category);
-        }
-    }
-```
-
-</Box>
-
-**10. Ask for page 9.** Add this below the loop, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `for` loop in the page-past-the-end test">
-
-```csharp
-
-        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);
-```
-
-</Box>
-
-**11. Check that page 2 came back instead.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add below the `var result` line in the page-past-the-end test">
-
-```csharp
-
-        Assert.Equal(26, result.TotalCount);
-        Assert.Equal(2, result.PageCount);
-        Assert.Equal(2, result.Page);
-        Assert.Single(result.Items);
-```
-
-</Box>
-
-Page 9 does not exist, so the result should be the last page, page 2, with the one ticket that did not fit on page 1.
-
-**12. Add a test for a search with no matches at all.** Add it below the last test:
-
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the page-past-the-end test">
-
-```csharp
-
-    [Fact]
-    public async Task No_matches_on_a_later_page_still_returns_no_matches()
-    {
-        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);
-
-        Assert.Equal(0, result.TotalCount);
-        Assert.Equal(1, result.Page);
-        Assert.Empty(result.Items);
-    }
-```
-
-</Box>
-
-- No category has the ID -1, so nothing matches.
-- There is no last page to go to, so the result should be page 1, and empty. The test makes sure that the code does not keep looking for a last page that does not exist.
-
-<details>
-<summary><strong>Compare: the finished <code>TicketPagingTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Tickets;
-
-namespace SupportDesk.Tests;
-
-public sealed class TicketPagingTests(SupportDeskFixture fixture)
-{
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
-
-    [Fact]
-    public async Task Pages_do_not_overlap_and_the_total_is_right()
-    {
-        var category = await fixture.AddCategoryAsync();
-        var sameMoment = DateTime.UtcNow;
-        for (var i = 0; i < 30; i++)
-        {
-            await fixture.AddTicketAsync($"Ticket {i}", categoryId: category, createdAt: sameMoment);
+            await fixture.AddTicketAsync($"Row {i}", categoryId: category);  //? Adds a ticket called "Row 0", "Row 1" and so on.
         }
 
-        var first = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 1 }, default);
-        var second = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 2 }, default);
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);  //? Asks for page 9, which does not exist.
 
-        Assert.Equal(30, first.TotalCount);
-        Assert.Equal(2, first.PageCount);
-        Assert.Equal(25, first.Items.Count);
-        Assert.Equal(5, second.Items.Count);
-        Assert.Equal(30, first.Items.Concat(second.Items).Select(t => t.TicketId).Distinct().Count());
+        Assert.Equal(26, result.TotalCount);  //? All 26 tickets matched.
+        Assert.Equal(2, result.PageCount);  //? They make two pages.
+        Assert.Equal(2, result.Page);  //? Page 2, the last page, came back instead of page 9.
+        Assert.Single(result.Items);  //? It holds the one ticket that did not fit on page 1.
     }
 
     [Fact]
-    public async Task Priority_sorts_by_importance_and_not_by_letter()
+    public async Task No_matches_on_a_later_page_still_returns_no_matches()  //? The fifth test: a search with no matches stays on page 1.
     {
-        var category = await fixture.AddCategoryAsync();
-        foreach (var priority in new[] { "High", "Low", "Urgent", "Normal" })
-        {
-            await fixture.AddTicketAsync(priority, categoryId: category, priority: priority);
-        }
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);  //? No category has the ID -1, so nothing matches.
 
-        var result = await _tickets.SearchAsync(
-            new TicketFilter { CategoryId = category, SortBy = TicketSort.Priority, Descending = false }, default);
-
-        Assert.Equal(["Low", "Normal", "High", "Urgent"], result.Items.Select(t => t.Subject));
-    }
-
-    [Theory]
-    [InlineData(0, 1)]
-    [InlineData(1, 1)]
-    [InlineData(25, 1)]
-    [InlineData(26, 2)]
-    public void Page_count_rounds_up(int total, int pages) =>
-        Assert.Equal(pages, new PagedResult<string>([], 1, 25, total).PageCount);
-
-    [Fact]
-    public async Task A_page_past_the_end_shows_the_last_page()
-    {
-        var category = await fixture.AddCategoryAsync();
-        for (var i = 0; i < 26; i++)
-        {
-            await fixture.AddTicketAsync($"Row {i}", categoryId: category);
-        }
-
-        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);
-
-        Assert.Equal(26, result.TotalCount);
-        Assert.Equal(2, result.PageCount);
-        Assert.Equal(2, result.Page);
-        Assert.Single(result.Items);
-    }
-
-    [Fact]
-    public async Task No_matches_on_a_later_page_still_returns_no_matches()
-    {
-        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);
-
-        Assert.Equal(0, result.TotalCount);
-        Assert.Equal(1, result.Page);
-        Assert.Empty(result.Items);
+        Assert.Equal(0, result.TotalCount);  //? Nothing matched.
+        Assert.Equal(1, result.Page);  //? There is no last page to go to, so the result is page 1.
+        Assert.Empty(result.Items);  //? And it is empty.
     }
 }
 ```
 
 </Box>
 
-</details>
+The five tests check that:
 
-**13. Run the tests, and see them fail:**
+- two pages never share a ticket, even when every ticket has the same time, and the total is right
+- priority sorts from Low to Urgent, and not by letter
+- the number of pages rounds up: 26 tickets make two pages
+- a page past the end gives the last page instead
+- a search with no matches stays on page 1, and does not keep looking for a last page
+
+**2. Run the tests, and see them fail:**
 
 <ItShouldFail />
 
@@ -345,25 +134,18 @@ public sealed class TicketPagingTests(SupportDeskFixture fixture)
 
 **1. Create a record called `PagedResult`** in the `Data` folder:
 
-<Box type create="SupportDesk.Core/Data/PagedResult.cs">
+<Box copy create="SupportDesk.Core/Data/PagedResult.cs">
 
 ```csharp
-namespace SupportDesk.Core.Data;
+namespace SupportDesk.Core.Data;  //? Puts the record with the other data classes in SupportDesk.Core.
 
-public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)  //? One page of results: its items, its number, its size and the total. <T> means the items can be of any type, such as tickets.
 {
-    public int PageCount => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+    public int PageCount => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));  //? Worked out each time it is read. (double) matters, because 26 / 25 is 1 in whole numbers. Math.Ceiling rounds up, and Math.Max makes it at least 1.
 }
 ```
 
 </Box>
-
-**What this code does, line by line**
-
-- `<T>` makes it **generic**. `PagedResult<TicketSummary>` holds tickets, and `PagedResult<string>` holds text.
-- `PageCount => …` is worked out each time that you read it.
-- `(double)` matters. In C#, `26 / 25` is 1, because dividing whole numbers drops the remainder.
-- `Math.Ceiling` rounds up, and `Math.Max(1, …)` means there is always at least one page.
 
 **Check:** `PagedResult` in the tests is no longer red.
 
@@ -375,10 +157,10 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSi
 
 **1. Add the enum** above the record, in `TicketFilter.cs`. It lists the columns that staff may sort by:
 
-<Box type open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add above `public sealed record TicketFilter`">
+<Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add above `public sealed record TicketFilter`">
 
 ```csharp
-public enum TicketSort { CreatedAt, Subject, Priority }
+public enum TicketSort { CreatedAt, Subject, Priority }  //? The columns that staff may sort by. An enum means nobody can sort by any other column.
 
 ```
 
@@ -386,49 +168,45 @@ public enum TicketSort { CreatedAt, Subject, Priority }
 
 **2. Add the page size** as the first line inside the record:
 
-<Box type open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add inside the record, at the top">
+<Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add inside the record, at the top">
 
 ```csharp
-    public const int PageSize = 25;
+    public const int PageSize = 25;  //? A const belongs to the type, not to one object, so you write TicketFilter.PageSize.
 
 ```
 
 </Box>
-
-A `const` belongs to the type, and not to one object, so you write `TicketFilter.PageSize`.
 
 **3. Add the three properties** below `CategoryId`:
 
-<Box type open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add below `CategoryId`">
+<Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add below `CategoryId`">
 
 ```csharp
-    public TicketSort SortBy { get; init; } = TicketSort.CreatedAt;
-    public bool Descending { get; init; } = true;
-    public int Page { get; init; } = 1;
+    public TicketSort SortBy { get; init; } = TicketSort.CreatedAt;  //? The column to sort by. The default is when the ticket was created.
+    public bool Descending { get; init; } = true;  //? true sorts from the biggest or newest down. The default is newest first.
+    public int Page { get; init; } = 1;  //? Which page to show. The default is the first.
 ```
 
 </Box>
 
-`= TicketSort.CreatedAt` gives a default, so a plain address shows the newest tickets first.
-
 <details>
-<summary><strong>Compare: the finished <code>TicketFilter.cs</code></strong></summary>
+<summary><strong>Show the full <code>TicketFilter.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Core/Tickets/TicketFilter.cs" note="replace everything in the file">
 
 ```csharp
-namespace SupportDesk.Core.Tickets;
+namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
 
 public enum TicketSort { CreatedAt, Subject, Priority }
 
-public sealed record TicketFilter
+public sealed record TicketFilter  //? What the person chose: the search, the filters, and now the sort and the page.
 {
     public const int PageSize = 25;
 
-    public string? Search { get; init; }
-    public TicketStatus? Status { get; init; }
-    public TicketPriority? Priority { get; init; }
-    public int? CategoryId { get; init; }
+    public string? Search { get; init; }  //? The words to search for, or null.
+    public TicketStatus? Status { get; init; }  //? The status to show, or null for any.
+    public TicketPriority? Priority { get; init; }  //? The priority to show, or null for any.
+    public int? CategoryId { get; init; }  //? The category to show, or null for any.
     public TicketSort SortBy { get; init; } = TicketSort.CreatedAt;
     public bool Descending { get; init; } = true;
     public int Page { get; init; } = 1;
@@ -449,133 +227,108 @@ public sealed record TicketFilter
 
 **1. Change what `SearchAsync` returns:**
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the first line of `SearchAsync`">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the first line of `SearchAsync`">
 
 ```csharp
-    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The method now returns one page of tickets, with the total, instead of a plain list.
 ```
 
 </Box>
 
 **2. Make sure the page is at least 1.** Add this as the first line inside the method:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add as the first line inside `SearchAsync`">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add as the first line inside `SearchAsync`">
 
 ```csharp
-        var page = Math.Max(1, filter.Page);
+        var page = Math.Max(1, filter.Page);  //? Somebody can type ?page=0 into the address. This makes the page at least 1 before it reaches SQL.
 
 ```
 
 </Box>
-
-Somebody can type `?page=0` into the address. This stops it reaching SQL.
 
 **3. Read each row as a ticket and a total.** Replace the `QueryAsync` call, which starts with `var tickets =`, with this:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the `QueryAsync` call, from `var tickets =` to `cancellationToken: ct));`">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the `QueryAsync` call, from `var tickets =` to `cancellationToken: ct));`">
 
 ```csharp
-        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(
-            new CommandDefinition(
-                "dbo.Ticket_Search",
-                new
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(  //? QueryAsync, from Dapper, reads a TicketSummary and an int from each row, and keeps them together as a tuple: two values without a class.
+            new CommandDefinition(  //? Describes the command to run: its name, its parameters and its options.
+                "dbo.Ticket_Search",  //? The stored procedure to call.
+                new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
-                    Status = filter.Status?.ToString(),
-                    Priority = filter.Priority?.ToString(),
-                    filter.CategoryId,
-                    SortBy = filter.SortBy.ToString(),
-                    SortDescending = filter.Descending,
-                    Page = page,
-                    TicketFilter.PageSize,
-                },
-                commandType: CommandType.StoredProcedure, cancellationToken: ct),
-            (ticket, totalCount) => (ticket, totalCount),
-            splitOn: "TotalCount");
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty, and otherwise the words without spaces at either end.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, or null if none was chosen.
+                    Priority = filter.Priority?.ToString(),  //? Sends the priority as text, or null.
+                    filter.CategoryId,  //? Sends the category. The property name is used as the parameter name.
+                    SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name, such as "Priority".
+                    SortDescending = filter.Descending,  //? Sends the direction. true becomes 1 in SQL.
+                    Page = page,  //? Sends the page, which is at least 1.
+                    TicketFilter.PageSize,  //? Sends the page size, 25.
+                },  //? Closes the anonymous object.
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),  //? Says that the command is a stored procedure, and lets the caller cancel it.
+            (ticket, totalCount) => (ticket, totalCount),  //? A lambda that puts the two values from each row into the tuple.
+            splitOn: "TotalCount");  //? Says where the second thing starts: the columns before TotalCount fill the ticket, and TotalCount fills the int.
 ```
 
 </Box>
-
-**What this code does, line by line**
-
-- The parameters are the same as before, with four more at the end: the sort column, the direction, the page and the page size.
-- `SortBy` is an enum, so nobody can sort by a column that you did not choose. `ToString()` sends its name, such as `"Priority"`.
-- `QueryAsync<TicketSummary, int, (…)>` reads two things from each row, a `TicketSummary` and an `int`, and makes a third from them. The third type is what you get back.
-- `(TicketSummary Ticket, int TotalCount)` is a **tuple**, a quick way to keep two values together without writing a class.
-- `(ticket, totalCount) => (ticket, totalCount)` is the lambda that makes the third thing: it puts the two values into the tuple.
-- `splitOn: "TotalCount"`, from Dapper, says where the second thing starts. The columns before `TotalCount` fill the ticket, and `TotalCount` fills the `int`.
 
 **4. Turn the rows into a list.** Change the `return` line into this:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the line `return tickets.AsList();`">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the line `return tickets.AsList();`">
 
 ```csharp
-        var list = rows.AsList();
+        var list = rows.AsList();  //? AsList, from Dapper, gives the rows as a list, so the code can count them and read the first.
 ```
 
 </Box>
 
-The next lines need to count the rows, and read the first one, so a list is easier than the rows on their own.
-
 **5. Handle a page past the end.** Add this below `list`:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below `var list = rows.AsList();`">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below `var list = rows.AsList();`">
 
 ```csharp
-        if (list.Count == 0 && page > 1)
+        if (list.Count == 0 && page > 1)  //? True when a later page came back empty, which means it is past the end. && means "and".
         {
-            var first = await SearchAsync(filter with { Page = 1 }, ct);
-            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);
+            var first = await SearchAsync(filter with { Page = 1 }, ct);  //? filter with { Page = 1 } is a copy of the filter on page 1. The method calls itself, to learn the total and the number of pages.
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);  //? If there is only one page, return it. Otherwise ask for the last page.
         }
 ```
 
 </Box>
 
-**How it works.** The procedure puts the total on each returned row. A page past the end has no rows, so no total.
-
-- `if (list.Count == 0 && page > 1)` is true when a later page came back empty. `&&` means "and".
-- `filter with { Page = 1 }` is a copy of the filter, on page 1. `SearchAsync` calls itself with it, to learn the total and the number of pages.
-- If there is only one page, the code returns page 1, which it already has. Otherwise, it asks for the last page.
-- A search with no matches at all also has one page, so it stays on page 1.
+**How it works:** the procedure puts the total on each row that it returns. A page past the end has no rows, so it has no total either. The code asks for page 1 to learn the total, and then for the last page.
 
 **6. Return the page.** Add this below the `if` block, after an empty line:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the `}` that closes the `if` block">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the `}` that closes the `if` block">
 
 ```csharp
 
-        return new PagedResult<TicketSummary>(
-            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);
+        return new PagedResult<TicketSummary>(  //? Makes the page from part 2, with its four values in order.
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);  //? The tickets from each tuple in a new list, the page number, the page size, and the total from the first row, or 0 if there are no rows.
 ```
 
 </Box>
 
-**What this code does, piece by piece**
-
-- `new PagedResult<TicketSummary>(…)` makes the record from part 2, with its four values in order.
-- `[.. list.Select(row => row.Ticket)]` keeps only the ticket from each tuple, in a new list.
-- `page` and `TicketFilter.PageSize` say which page this is, and how many fit on one.
-- `list.Count == 0 ? 0 : list[0].TotalCount` reads the total from the first row, or uses 0 when there are no rows to read it from.
-
 <details>
-<summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
+<summary><strong>Show the full <code>TicketRepository.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace everything in the file">
 
 ```csharp
-using System.Data;
-using Dapper;
+using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
+using Dapper;  //? Lets this file use Dapper's methods, such as QueryAsync and AsList.
 using SupportDesk.Core.Data;
 
 namespace SupportDesk.Core.Tickets;
 
-public sealed class TicketRepository(SqlConnectionFactory db)
+public sealed class TicketRepository(SqlConnectionFactory db)  //? The class that reads tickets. It is given the factory that opens connections.
 {
     public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
     {
         var page = Math.Max(1, filter.Page);
 
-        await using var connection = db.Create();
+        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
         var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(
             new CommandDefinition(
                 "dbo.Ticket_Search",
@@ -621,18 +374,18 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 **1. Change the type in `TicketListPage`:**
 
-<Box type open="SupportDesk.Staff/Models/TicketListPage.cs" note="change the second parameter">
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="change the second parameter">
 
 ```csharp
-public sealed record TicketListPage(
-    TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories);
+public sealed record TicketListPage(  //? The view model: everything the ticket list page shows.
+    TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories);  //? The filter, one page of tickets (it was a plain list), and the categories for the drop-down list.
 ```
 
 </Box>
 
 **2. Add the `using` line** at the top of the same file. Rider offers it with **Option+Enter**:
 
-<Box type open="SupportDesk.Staff/Models/TicketListPage.cs" note="add at the top, with the other `using` lines">
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
 using SupportDesk.Core.Data;
@@ -640,12 +393,32 @@ using SupportDesk.Core.Data;
 
 </Box>
 
+<details>
+<summary><strong>Show the full <code>TicketListPage.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="replace everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets this file use SelectListItem, one choice in a drop-down list.
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Models;  //? Puts the record with the staff app's other models.
+
+public sealed record TicketListPage(
+    TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories);
+```
+
+</Box>
+
+</details>
+
 **3. Use the page's `Items` in `Index.cshtml`:**
 
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change `@if (Model.Tickets.Count == 0)`">
 
 ```html
-@if (Model.Tickets.Items.Count == 0)
+@if (Model.Tickets.Items.Count == 0)  //? If the page holds no tickets… Tickets is now a page, so the tickets are in its Items.
 ```
 
 </Box>
@@ -653,37 +426,246 @@ using SupportDesk.Core.Data;
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the `@foreach` line">
 
 ```html
-            @foreach (var ticket in Model.Tickets.Items)
+            @foreach (var ticket in Model.Tickets.Items)  //? Runs the block once for each ticket on this page.
 ```
 
 </Box>
 
-**4. Use `Items` in `TicketFilterTests`.** Change these four lines:
+<details>
+<summary><strong>Show the full <code>Index.cshtml</code></strong></summary>
 
-<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="change the four lines that read the results">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace everything in the file">
+
+```html
+@model TicketListPage  //? Says that this view is given a TicketListPage, which it reads as Model.
+@{  //? Opens a block of C# in the view.
+    ViewData["Title"] = "Tickets";  //? Sets the page's title, which the layout puts in the browser tab.
+}
+
+<h1>Tickets</h1>  //? The heading at the top of the page.
+
+<form method="get" class="filters">  //? The filter form. method="get" puts the choices in the address, so the page can be bookmarked.
+    <div>  //? Groups one label with its field.
+        <label asp-for="Filter.Search">Search</label>  //? The label for the search box. asp-for links it to the field.
+        <input asp-for="Filter.Search" name="search" type="search" />  //? The search box. asp-for fills it with what was searched last time.
+    </div>  //? Closes the group.
+    <div>
+        <label asp-for="Filter.Status">Status</label>  //? The label for the status list.
+        <select asp-for="Filter.Status" name="status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()">  //? A drop-down list of every status, with the chosen one selected.
+            <option value="">Any</option>  //? An empty choice at the top, which means no filter.
+        </select>  //? Closes the drop-down list.
+    </div>
+    <div>
+        <label asp-for="Filter.Priority">Priority</label>  //? The label for the priority list.
+        <select asp-for="Filter.Priority" name="priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()">  //? A drop-down list of every priority.
+            <option value="">Any</option>
+        </select>
+    </div>
+    <div>
+        <label asp-for="Filter.CategoryId">Category</label>  //? The label for the category list.
+        <select asp-for="Filter.CategoryId" name="categoryId" asp-items="Model.Categories">  //? A drop-down list of the categories, from the view model.
+            <option value="">Any</option>
+        </select>
+    </div>
+    <div class="actions">  //? Groups the two buttons.
+        <button type="submit">Search</button>  //? Sends the form.
+        <a asp-action="Index">Clear</a>  //? A link to the list with no filters.
+    </div>
+</form>  //? Closes the form.
+
+@if (Model.Tickets.Items.Count == 0)
+{
+    <p>There are no tickets to show.</p>  //? …say so…
+}
+else  //? …otherwise show the table.
+{
+    <table>  //? Starts the table of tickets.
+        <thead>  //? The heading row of the table.
+            <tr>  //? Starts a row.
+                <th>Reference</th>  //? A column heading.
+                <th>Subject</th>  //? A column heading.
+                <th>Customer</th>  //? A column heading.
+                <th>Category</th>  //? A column heading.
+                <th>Priority</th>  //? A column heading.
+                <th>Status</th>  //? A column heading.
+                <th>Owner</th>  //? A column heading.
+                <th>Created</th>  //? A column heading.
+            </tr>  //? Ends the row.
+        </thead>  //? Ends the heading row.
+        <tbody>  //? The body of the table, with one row for each ticket.
+            @foreach (var ticket in Model.Tickets.Items)
+            {
+                <tr>
+                    <td>@ticket.Reference</td>  //? A cell with the ticket's reference. @ writes a C# value into the page, as safe text.
+                    <td>@ticket.Subject</td>  //? The subject.
+                    <td>@ticket.Customer</td>  //? The customer's name.
+                    <td>@ticket.Category</td>  //? The category.
+                    <td>@ticket.Priority</td>  //? The priority.
+                    <td>@ticket.Status</td>  //? The status.
+                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? The owner's name, or "Unassigned" when it is null. ?? gives the right-hand value when the left is null.
+                    <td>@UkTime.Format(ticket.CreatedAt)</td>  //? When the ticket was created, in UK time.
+                </tr>
+            }
+        </tbody>  //? Ends the body of the table.
+    </table>  //? Ends the table.
+}
+```
+
+</Box>
+
+</details>
+
+**4. Use `Items` in `TicketFilterTests`.** In the first test, change the `Assert.Equal` line:
+
+<Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="in the first test, change the line `Assert.Equal(ticketId, Assert.Single(found).TicketId);`">
 
 ```csharp
+            Assert.Equal(ticketId, Assert.Single(found.Items).TicketId);  //? Checks that exactly one ticket was found on the page, and that it is the right one.
+```
+
+</Box>
+
+**5. In the second test, change both lines that check the results:**
+
+<Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="in the second test, replace the `Assert.Single` and `Assert.Empty` lines">
+
+```csharp
+        Assert.Single((await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default)).Items);  //? Searching for "15% miss" finds exactly one ticket. The brackets around await let you read .Items from the result.
+        Assert.Empty((await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default)).Items);  //? Here % is an ordinary character, not a wildcard, so nothing matches.
+```
+
+</Box>
+
+**6. In the third test, change the last line:**
+
+<Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="in the third test, change the line `Assert.Equal(&quot;Match&quot;, Assert.Single(found).Subject);`">
+
+```csharp
+        Assert.Equal("Match", Assert.Single(found.Items).Subject);  //? Only the ticket that passes every filter is found.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>TicketFilterTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="replace everything in the file">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? The class for the filter tests from step 20.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? Checks that the search looks in three places.
+    {
+        var customer = await fixture.AddUserAsync("Zebedee Quill");  //? Adds a customer with an unusual name, so the search finds only this test's ticket.
+        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);  //? Adds a ticket from that customer, and keeps its ID.
+
+        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })  //? Tries three searches: part of the subject in capitals, the reference, and the customer's name.
+        {
+            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);  //? Searches for one of them.
+
             Assert.Equal(ticketId, Assert.Single(found.Items).TicketId);
+        }
+    }
+
+    [Fact]
+    public async Task A_percent_sign_is_an_ordinary_character()  //? Checks that % in a search is not treated as a wildcard.
+    {
+        await fixture.AddTicketAsync("Discount of 15% missing");  //? Adds a ticket with a % in its subject.
 
         Assert.Single((await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default)).Items);
         Assert.Empty((await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default)).Items);
+    }
+
+    [Fact]
+    public async Task Filters_are_combined()  //? Checks that every filter applies at once.
+    {
+        var category = await fixture.AddCategoryAsync();
+        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");  //? The one ticket that should be found.
+        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");  //? Right priority, wrong status.
+        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");  //? Right status, wrong priority.
+
+        var found = await _tickets.SearchAsync(new TicketFilter  //? Searches with all three filters, on the lines below.
+        {
+            CategoryId = category,  //? Only this test's category.
+            Status = TicketStatus.Waiting,  //? Only Waiting tickets.
+            Priority = TicketPriority.High,  //? Only High tickets.
+        }, default);  //? Closes the filter. default means no cancellation.
 
         Assert.Equal("Match", Assert.Single(found.Items).Subject);
+    }
+
+    [Fact]
+    public async Task The_page_keeps_the_filters_that_were_chosen()  //? The new test: after a search, the page keeps the choices in the form.
+    {
+        await fixture.AddTicketAsync("Purple stapler");  //? A ticket to search for.
+
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=purple&priority=Normal");  //? Asks for the page with what the form will put in the address, without clicking anything.
+
+        Assert.Contains("Purple stapler", html);  //? The matching ticket is listed.
+        Assert.Contains("value=\"purple\"", html);  //? The search box shows what was typed. \" is a " inside C# text.
+        Assert.Contains("selected=\"selected\" value=\"Normal\"", html);  //? The priority list shows what was chosen.
+    }
+}
 ```
 
 </Box>
 
-**5. Use `Items` in `TicketRepositoryTests` too:**
+</details>
 
-<Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="change the line that starts with `.Single`">
+**7. Use `Items` in `TicketRepositoryTests` too:**
+
+<Box copy open="SupportDesk.Tests/TicketRepositoryTests.cs" note="change the line that starts with `.Single`">
 
 ```csharp
-            .Items.Single(t => t.TicketId == id);
+            .Items.Single(t => t.TicketId == id);  //? …and picks this ticket from the page's Items.
 ```
 
 </Box>
 
-**6. Run the tests:**
+<details>
+<summary><strong>Show the full <code>TicketRepositoryTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/TicketRepositoryTests.cs" note="replace everything in the file">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? The class for the first repository test, from step 12.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task A_ticket_comes_back_with_names_and_not_ids()  //? Checks that a ticket comes back with names filled in.
+    {
+        var customer = await fixture.AddUserAsync("Priya Customer");  //? Adds a customer.
+        var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");  //? Adds a High ticket from that customer, and keeps its ID.
+
+        var ticket = (await _tickets.SearchAsync(new TicketFilter { Search = "Kettle is leaking" }, default))  //? Searches for the ticket's own subject, so other tests' tickets do not get in the way…
+            .Items.Single(t => t.TicketId == id);
+
+        Assert.Equal("Priya Customer", ticket.Customer);  //? The customer's name, not their ID.
+        Assert.Equal(TicketPriority.High, ticket.Priority);  //? The priority, read as an enum.
+        Assert.Null(ticket.AssignedTo);  //? Nobody owns the ticket yet.
+    }
+}
+```
+
+</Box>
+
+</details>
+
+**8. Run the tests:**
 
 <ItShouldPass />
 

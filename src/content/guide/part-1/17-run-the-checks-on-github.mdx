@@ -1,8 +1,7 @@
 ---
 title: "Run the checks on GitHub"
 stage: 2
-goal: "GitHub checks every change on a clean machine. You create `ci.yaml`, a GitHub Actions workflow that checks the formatting and runs the tests for each pull request and each push to `main`."
-why: "your Mac may have something that a fresh machine does not. Testing every change on a clean machine is called **continuous integration (CI)**."
+goal: "Set up GitHub Actions so that it checks every change on a clean machine."
 ---
 
 ### Where you are
@@ -50,52 +49,42 @@ each action.
 <Box copy create=".github/workflows/ci.yaml" newFolder>
 
 ```yaml
-name: CI
+name: CI  //? The workflow's name, shown on GitHub.
 
-on:
-  pull_request:
-  push:
-    branches: [main]
+on:  //? When it runs.
+  pull_request:  //? For each pull request: a request to add a set of changes to main. Step 18 explains them.
+  push:  //? And for each push…
+    branches: [main]  //? …to main.
 
-permissions:
-  contents: read
+permissions:  //? What the workflow may do.
+  contents: read  //? Read the code, and nothing else.
 
-jobs:
-  backend:
-    runs-on: ubuntu-latest
-    env:
-      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
-    services:
-      sqlserver:
-        image: mcr.microsoft.com/mssql/server:2025-latest
+jobs:  //? The jobs to run.
+  backend:  //? One job, for the .NET code.
+    runs-on: ubuntu-latest  //? A fresh Linux machine, every time.
+    env:  //? Settings for the commands below.
+      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? The setting that your test fixture reads, so the tests use GitHub's server.
+    services:  //? Programs that run beside the job.
+      sqlserver:  //? A real SQL Server for the tests.
+        image: mcr.microsoft.com/mssql/server:2025-latest  //? The ordinary SQL Server 2025, as at work. It runs only on GitHub.
         env:
-          ACCEPT_EULA: "Y"
-          MSSQL_SA_PASSWORD: Practice-Pass1
-        ports: ["1433:1433"]
-        options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"
-          --health-interval 10s --health-retries 10 --health-start-period 20s
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 11.x
-      - run: dotnet format --verify-no-changes
-      - run: dotnet test
-      - run: dotnet list package --vulnerable --include-transitive
+          ACCEPT_EULA: "Y"  //? Accepts Microsoft's licence.
+          MSSQL_SA_PASSWORD: Practice-Pass1  //? The practice password, as on your Mac.
+        ports: ["1433:1433"]  //? Lets the tests connect on port 1433.
+        options: >-  //? Extra options for the container. >- joins the next lines into one.
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"  //? Checks that SQL Server answers select 1.
+          --health-interval 10s --health-retries 10 --health-start-period 20s  //? Checks every 10 seconds, up to 10 times, after a 20-second start.
+    steps:  //? The steps of the job, in order.
+      - uses: actions/checkout@v5  //? uses runs an action that someone else wrote. checkout gets your code.
+      - uses: actions/setup-dotnet@v5  //? Installs .NET.
+        with:  //? Settings for that action.
+          dotnet-version: 11.x  //? The newest .NET 11.
+      - run: dotnet format --verify-no-changes  //? Checks the formatting.
+      - run: dotnet test  //? Runs the tests.
+      - run: dotnet list package --vulnerable --include-transitive  //? Lists packages with known security problems, including the ones that your packages use.
 ```
 
 </Box>
-
-**What this code does, line by line**
-
-- `on` runs it for each push to `main`, and for each **pull request**, a request to add a set of changes to `main`. Step 18 explains them.
-- `permissions: contents: read` lets it read the code, and nothing else.
-- `runs-on: ubuntu-latest` uses a fresh Linux machine.
-- `TEST_SQL` is the setting that your test fixture reads, so the tests use this server.
-- `services` starts a real SQL Server for the tests. It is the ordinary 2025 version that you use at work, and it runs only on GitHub.
-- `uses` runs an action that someone else wrote. `checkout` gets your code, and `setup-dotnet` installs .NET.
-- Each `run` is a command. The last one lists packages with known security problems.
 
 **Check:** `ci.yaml` is in `.github/workflows`. It runs on GitHub after you push, in part 2.
 

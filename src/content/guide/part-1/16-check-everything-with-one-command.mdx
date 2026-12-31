@@ -1,8 +1,7 @@
 ---
 title: "Check everything with one command"
 stage: 2
-goal: "One command that checks everything before you commit. You add `make test` and `make check` to the `Makefile`. You create `Directory.Build.props`, so that any warning stops the build, and `.editorconfig`, the layout rules that `dotnet format` checks."
-why: "you have tests worth running, and the code is about to grow. Problems are cheapest when they are caught at once."
+goal: "Add one make command that checks the formatting and runs the xUnit tests before you commit."
 ---
 
 ### Where you are
@@ -28,6 +27,62 @@ The staff app works, with tests. As the project grows, you will run the tests be
 
 ```makefile
 
+test:  //? The target make test.
+	dotnet test  //? Builds the solution, and runs every test.
+
+check: test  //? The target make check. test after the colon means it runs make test first.
+	dotnet format --verify-no-changes  //? dotnet format lays out code to the rules in .editorconfig. --verify-no-changes changes nothing, and fails if any file breaks the rules.
+```
+
+</Box>
+
+**2. Add them to the first `.PHONY` line:**
+
+<Box copy open="Makefile" note="change the first `.PHONY` line">
+
+```makefile
+.PHONY: up down migrate test check  //? test and check are commands too.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Makefile</code></strong></summary>
+
+<Box copy open="Makefile" note="replace everything in the file">
+
+```makefile
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? export gives this setting to every command in the Makefile. It says where SQL Server is, which database, and how to sign in.
+
+.PHONY: up down migrate test check
+
+up:  //? The target make up. The lines below, starting with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
+	docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
+
+down:  //? The target make down.
+	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
+
+migrate:  //? The target make migrate.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the program that runs the SQL files.
+
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A variable that runs Microsoft's command-line tool, sqlcmd, inside the container.
+LOCAL = SupportDesk.Database/Local  //? A variable for the folder with the three files.
+
+.PHONY: db-create db-seed db-teardown db-reset  //? These four are commands, and not files.
+
+db-create:  //? The target make db-create.
+	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql. $(…) uses a variable, and < feeds the file in.
+
+db-seed:  //? The target make db-seed.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql in the SupportDesk database.
+
+db-teardown:  //? The target make db-teardown.
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql.
+
+db-reset: db-teardown db-create migrate db-seed  //? make db-reset runs these four targets, in order.
+
 test:
 	dotnet test
 
@@ -37,19 +92,7 @@ check: test
 
 </Box>
 
-- `check: test` means that `check` runs `test` first.
-- `dotnet format` comes with the .NET SDK. It lays out the code to the rules in `.editorconfig`, which you write in part 3.
-- `--verify-no-changes` makes it change nothing, and fail if any file breaks the rules. That makes it a check that you, and later GitHub, can run.
-
-**2. Add them to the first `.PHONY` line:**
-
-<Box copy open="Makefile" note="change the first `.PHONY` line">
-
-```makefile
-.PHONY: up down migrate test check
-```
-
-</Box>
+</details>
 
 **Check:** both targets are in the `Makefile`, and listed in `.PHONY`. You run them in part 4.
 
@@ -64,19 +107,17 @@ check: test
 <Box copy create="Directory.Build.props">
 
 ```xml
-<Project>
-  <PropertyGroup>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
-  </PropertyGroup>
-</Project>
+<Project>  //? Settings for every project in this folder and below it.
+  <PropertyGroup>  //? A group of settings.
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>  //? Every warning stops the build, so warnings never pile up.
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>  //? Except warnings about unsafe packages. A new one can appear on any day, so they do not stop the build.
+  </PropertyGroup>  //? Closes the group.
+</Project>  //? Closes the settings.
 ```
 
 </Box>
 
-- .NET reads this file for every project below it, so you write the setting once.
-- `TreatWarningsAsErrors` makes every warning stop the build.
-- `NU1901` to `NU1904` are warnings about unsafe packages. A new one can appear on any day, so they do not stop the build.
+.NET reads this file for every project below it, so you write the setting once.
 
 **Check:** `dotnet build` still succeeds, with no warnings.
 
@@ -91,24 +132,20 @@ check: test
 <Box copy create=".editorconfig">
 
 ```ini
-root = true
+root = true  //? There are no other settings above this folder.
 
-[*.cs]
-indent_style = space
-indent_size = 4
-insert_final_newline = true
-csharp_style_namespace_declarations = file_scoped:warning
+[*.cs]  //? The rules below apply to C# files.
+indent_style = space  //? Indent with spaces, not tabs.
+indent_size = 4  //? Four spaces for each level.
+insert_final_newline = true  //? Every file ends with an empty line.
+csharp_style_namespace_declarations = file_scoped:warning  //? Asks for namespace X; at the top, not a namespace with braces. Breaking it is a warning, which stops the build.
 
-# Passing a cancellation token to every call in a test adds noise, not safety.
-[SupportDesk.Tests/**.cs]
-dotnet_diagnostic.xUnit1051.severity = none
+# Passing a cancellation token to every call in a test adds noise, not safety.  //? A comment, which starts with #.
+[SupportDesk.Tests/**.cs]  //? The rule below applies only to the tests.
+dotnet_diagnostic.xUnit1051.severity = none  //? Turns off the xUnit warning that asks for a cancellation token on every call.
 ```
 
 </Box>
-
-- `root = true` means there are no other settings above this folder.
-- `[*.cs]` applies the rules below it to C# files. `file_scoped` asks for `namespace X;`, and not braces.
-- The last part turns off one test warning, for the tests only.
 
 **Check:** `.editorconfig` is in the main folder. You see what it checks in part 4.
 
@@ -121,7 +158,7 @@ dotnet_diagnostic.xUnit1051.severity = none
 <Box run in="support-desk">
 
 ```bash
-make check
+make check  //? Runs the tests, then checks the formatting.
 ```
 
 </Box>

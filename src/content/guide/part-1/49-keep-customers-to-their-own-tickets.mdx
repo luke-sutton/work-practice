@@ -1,8 +1,7 @@
 ---
 title: "Keep customers to their own tickets"
 stage: 6
-goal: "SQL that lets a customer use only their own tickets. You create procedures, such as `dbo.Ticket_ListForCustomer` and `dbo.Ticket_Create`, that list, read, raise and answer tickets for one customer, and never return anyone else's."
-why: "the API knows who is asking, so it can safely show what belongs to them. The protection starts in the database."
+goal: "Add SQL Server stored procedures that let a customer use only their own tickets."
 ---
 
 ### Where you are
@@ -51,102 +50,101 @@ So the database itself refuses. A customer's request always carries their own ID
 
 **1. Add the parameter.** Change the line `@TicketId int`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `@TicketId int`">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `@TicketId int`">
 
 ```sql
-    @TicketId   int,
-    @CustomerId int = null
+    @TicketId   int,  //? The ticket.
+    @CustomerId int = null  //? Optional. Staff leave it out and see everything. The API always passes it.
 ```
 
 </Box>
 
 **2. Refuse somebody else's ticket.** Add this below `set nocount on;`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `set nocount on;`">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `set nocount on;`">
 
 ```sql
 
-    -- A customer who asks for somebody else's ticket gets nothing at all.
-    if @CustomerId is not null
-        and not exists (select 1 from dbo.Tickets where TicketId = @TicketId and CustomerId = @CustomerId)
-        set @TicketId = null;
+    -- A customer who asks for somebody else's ticket gets nothing at all.  //? A comment.
+    if @CustomerId is not null  //? If a customer is asking…
+        and not exists (select 1 from dbo.Tickets where TicketId = @TicketId and CustomerId = @CustomerId)  //? …and the ticket is not theirs. exists is true if the query finds any row. The 1 is a placeholder.
+        set @TicketId = null;  //? …forget the ID, so the three queries below find nothing.
 ```
 
 </Box>
 
-- `exists (select 1 …)` is true if the query finds any row. The `1` is a placeholder, because only "any row?" matters.
-- If the ticket belongs to somebody else, `@TicketId` becomes null, and all three queries find nothing.
+If the ticket belongs to somebody else, `@TicketId` becomes null, and all three queries find nothing.
 
 **3. Leave out private notes for customers.** In the comments query, add a line below its `where`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `where tc.TicketId = @TicketId`">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `where tc.TicketId = @TicketId`">
 
 ```sql
-        and (@CustomerId is null or tc.IsInternal = 0)
+        and (@CustomerId is null or tc.IsInternal = 0)  //? Staff see every comment. A customer sees no private notes.
 ```
 
 </Box>
 
 **4. Leave out the history for customers.** In the history query, add a line below its `where`:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `where h.TicketId = @TicketId`">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `where h.TicketId = @TicketId`">
 
 ```sql
-        and @CustomerId is null
+        and @CustomerId is null  //? A customer sees no history at all.
 ```
 
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>Ticket_GetById.sql</code></strong></summary>
+<summary><strong>Show the full <code>Ticket_GetById.sql</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace everything in the file">
 
 ```sql
-create or alter procedure dbo.Ticket_GetById
+create or alter procedure dbo.Ticket_GetById  //? Returns one ticket and its comments: two results in one call.
     @TicketId   int,
     @CustomerId int = null
-as
-begin
-    set nocount on;
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
 
     -- A customer who asks for somebody else's ticket gets nothing at all.
     if @CustomerId is not null
         and not exists (select 1 from dbo.Tickets where TicketId = @TicketId and CustomerId = @CustomerId)
         set @TicketId = null;
 
-    select
-        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,
-        cat.Name        as Category,
-        t.CustomerId,
-        c.DisplayName   as Customer,
-        t.AssignedToId,
-        a.DisplayName   as AssignedTo,
-        t.CreatedAt,
-        t.DueAt,
-        t.FirstResponseAt,
-        c.SupportPlan,
-        t.RowVersion
-    from dbo.Tickets t
-    join dbo.Categories cat on cat.CategoryId = t.CategoryId
-    join dbo.Users c on c.UserId = t.CustomerId
-    left join dbo.Users a on a.UserId = t.AssignedToId
-    where t.TicketId = @TicketId;
+    select  //? Starts the list of columns to return.
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? The ticket's own columns.
+        cat.Name        as Category,  //? The category's name, from the Categories table, returned as a column called Category.
+        t.CustomerId,  //? The customer's ID, as well as their name.
+        c.DisplayName   as Customer,  //? The name of the customer who raised the ticket.
+        t.AssignedToId,  //? The owner's ID, as well as their name.
+        a.DisplayName   as AssignedTo,  //? The name of the member of staff who owns the ticket, or null if nobody does.
+        t.CreatedAt,  //? When it was raised, now with a comma.
+        t.DueAt,  //? When it is due.
+        t.FirstResponseAt,  //? When it was first answered.
+        c.SupportPlan,  //? The customer's plan.
+        t.RowVersion  //? The version, so the page can send it back with a change.
+    from dbo.Tickets t  //? Reads the tickets, called t.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category. join keeps only tickets that have one, which is all of them.
+    join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer, from the Users table, called c.
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the member of staff who owns the ticket. left join keeps tickets that nobody owns yet.
+    where t.TicketId = @TicketId;  //? Only this ticket.
 
-    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt
-    from dbo.TicketComments tc
-    join dbo.Users u on u.UserId = tc.AuthorId
-    where tc.TicketId = @TicketId
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the comments, with the author's name.
+    from dbo.TicketComments tc  //? Reads the comments, called tc.
+    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the author.
+    where tc.TicketId = @TicketId  //? Only this ticket's comments…
         and (@CustomerId is null or tc.IsInternal = 0)
-    order by tc.CreatedAt, tc.CommentId;
+    order by tc.CreatedAt, tc.CommentId;  //? …oldest first.
 
-    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt
-    from dbo.TicketHistory h
-    join dbo.Users u on u.UserId = h.ChangedById
-    where h.TicketId = @TicketId
+    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt  //? The third result: the history, with who made each change.
+    from dbo.TicketHistory h  //? Reads the history, called h.
+    join dbo.Users u on u.UserId = h.ChangedById  //? Joins who made the change.
+    where h.TicketId = @TicketId  //? Only this ticket's history…
         and @CustomerId is null
-    order by h.ChangedAt, h.HistoryId;
-end
+    order by h.ChangedAt, h.HistoryId;  //? …oldest first.
+end  //? Ends the block that begin or case started.
 ```
 
 </Box>
@@ -167,27 +165,27 @@ use several layers of protection, so that one mistake does not expose anything. 
 
 **1. Create it:**
 
-<Box type create="SupportDesk.Database/StoredProcedures/Ticket_ListForCustomer.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/Ticket_ListForCustomer.sql">
 
 ```sql
-create or alter procedure dbo.Ticket_ListForCustomer
-    @CustomerId int
+create or alter procedure dbo.Ticket_ListForCustomer  //? Lists one customer's tickets.
+    @CustomerId int  //? The customer. Required, so the list can only hold their tickets.
 as
 begin
     set nocount on;
 
     select
-        t.TicketId, t.Reference, t.Subject, t.Status, t.Priority,
+        t.TicketId, t.Reference, t.Subject, t.Status, t.Priority,  //? The same ticket columns as Ticket_Search, so the same C# type can hold them.
         cat.Name        as Category,
         c.DisplayName   as Customer,
         a.DisplayName   as AssignedTo,
-        t.CreatedAt, t.DueAt, t.FirstResponseAt
+        t.CreatedAt, t.DueAt, t.FirstResponseAt  //? The times.
     from dbo.Tickets t
     join dbo.Categories cat on cat.CategoryId = t.CategoryId
     join dbo.Users c on c.UserId = t.CustomerId
     left join dbo.Users a on a.UserId = t.AssignedToId
-    where t.CustomerId = @CustomerId
-    order by t.CreatedAt desc, t.TicketId desc;
+    where t.CustomerId = @CustomerId  //? Only this customer's tickets.
+    order by t.CreatedAt desc, t.TicketId desc;  //? Newest first. TicketId settles ties, so the order is always the same.
 end
 ```
 
@@ -205,38 +203,36 @@ It returns the same ticket columns as `Ticket_Search`, so the same C# type can h
 
 **1. Create it:**
 
-<Box type create="SupportDesk.Database/StoredProcedures/Ticket_Create.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/Ticket_Create.sql">
 
 ```sql
-create or alter procedure dbo.Ticket_Create
-    @CustomerId  int,
-    @CategoryId  int,
-    @Subject     nvarchar(200),
-    @Description nvarchar(max),
-    @Priority    nvarchar(20),
-    @CreatedAt   datetime2(0),
-    @DueAt       datetime2(0)
+create or alter procedure dbo.Ticket_Create  //? Raises a ticket.
+    @CustomerId  int,  //? The customer who raises it.
+    @CategoryId  int,  //? The category the customer chose.
+    @Subject     nvarchar(200),  //? The subject.
+    @Description nvarchar(max),  //? The description.
+    @Priority    nvarchar(20),  //? The priority.
+    @CreatedAt   datetime2(0),  //? When it was raised, in UTC.
+    @DueAt       datetime2(0)  //? When an answer is due.
 as
 begin
     set nocount on;
 
-    insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description, Priority, CreatedAt, UpdatedAt, DueAt)
-    select @CustomerId, CategoryId, @Subject, @Description, @Priority, @CreatedAt, @CreatedAt, @DueAt
-    from dbo.Categories
-    where CategoryId = @CategoryId and IsActive = 1;
+    insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description, Priority, CreatedAt, UpdatedAt, DueAt)  //? Adds a ticket…
+    select @CustomerId, CategoryId, @Subject, @Description, @Priority, @CreatedAt, @CreatedAt, @DueAt  //? …with these values, but only for each category row found below.
+    from dbo.Categories  //? Reads the Categories table.
+    where CategoryId = @CategoryId and IsActive = 1;  //? Only if the category exists and is switched on.
 
-    if @@rowcount = 0
-        select cast(null as int) as TicketId;
-    else
-        select cast(scope_identity() as int) as TicketId;
+    if @@rowcount = 0  //? @@rowcount is the number of rows the last statement changed. 0 means the category was refused…
+        select cast(null as int) as TicketId;  //? …so return no ID.
+    else  //? …otherwise show the table.
+        select cast(scope_identity() as int) as TicketId;  //? Otherwise return the new ticket's ID.
 end
 ```
 
 </Box>
 
-- `insert … select` adds a ticket only if the category exists and is active.
-- `@@rowcount` is the number of rows that the last statement changed.
-- `scope_identity()` is the ID of the new row.
+`insert … select` adds a ticket only if the category exists and is active. If it added nothing, the procedure returns a null ID.
 
 **Check:** the procedure is in `StoredProcedures`. You try it in part 7.
 
@@ -248,18 +244,18 @@ end
 
 **1. Create `User_GetById`:**
 
-<Box type create="SupportDesk.Database/StoredProcedures/User_GetById.sql">
+<Box copy create="SupportDesk.Database/StoredProcedures/User_GetById.sql">
 
 ```sql
-create or alter procedure dbo.User_GetById
-    @UserId int
+create or alter procedure dbo.User_GetById  //? Reads one user, by ID.
+    @UserId int  //? The user to read.
 as
 begin
     set nocount on;
 
-    select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan
-    from dbo.Users
-    where UserId = @UserId;
+    select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan  //? The user's columns, now with their support plan.
+    from dbo.Users  //? Reads the Users table.
+    where UserId = @UserId;  //? Only this user.
 end
 ```
 
@@ -267,13 +263,35 @@ end
 
 **2. Return the plan from `User_GetByEmail` too:**
 
-<Box type open="SupportDesk.Database/StoredProcedures/User_GetByEmail.sql" note="change the line that lists the columns">
+<Box copy open="SupportDesk.Database/StoredProcedures/User_GetByEmail.sql" note="change the line that lists the columns">
 
 ```sql
     select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>User_GetByEmail.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/StoredProcedures/User_GetByEmail.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.User_GetByEmail  //? Creates the procedure, or replaces it.
+    @Email nvarchar(254)  //? The email address to look for. 254 characters is the longest an email can be.
+as
+begin
+    set nocount on;
+
+    select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan
+    from dbo.Users
+    where Email = @Email;  //? Only the user with this email.
+end
+```
+
+</Box>
+
+</details>
 
 **Check:** both procedures return the plan. You try them in part 7.
 
@@ -284,7 +302,7 @@ end
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
 ```
 
 </Box>
@@ -294,11 +312,11 @@ make migrate
 <Box sql>
 
 ```sql
-declare @Id int = (select max(TicketId) from dbo.Tickets where AssignedToId is not null);
-declare @Owner int = (select CustomerId from dbo.Tickets where TicketId = @Id);
+declare @Id int = (select max(TicketId) from dbo.Tickets where AssignedToId is not null);  //? The newest ticket that has an owner, so it has comments.
+declare @Owner int = (select CustomerId from dbo.Tickets where TicketId = @Id);  //? The customer who raised it.
 
-exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = @Owner;
-exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = -1;
+exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = @Owner;  //? As its owner.
+exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = -1;  //? As somebody else: no user has the ID -1.
 ```
 
 </Box>

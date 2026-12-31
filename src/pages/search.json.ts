@@ -15,7 +15,7 @@ function split(text: string) {
     if (line.startsWith('```')) {
       if (code) sections.at(-1)!.blocks.push(code.join(' '))
       code = code ? null : []
-    } else if (code) code.push(line.trim())
+    } else if (code) code.push(line.replace(/\s*\/\/\?.*$/, '').trim())   // leave out the notes on lines
     else if (line.startsWith('### ')) sections.push({ id: slug(line.slice(4)), heading: plain(line.slice(4)), blocks: [] })
     else {
       const file = line.match(/^<Box [^>]*?\b(?:create|open|file)="([^"]+)"/)?.[1] ?? line.match(/^<(?:Principle|Pattern) name="([^"]+)"/)?.[1]
@@ -29,7 +29,7 @@ function split(text: string) {
 export async function GET() {
   const start = (await getEntry('guide', 'start'))!
   const pages = (await getPages()).map(({ url, number, data, body = '' }) => ({
-    url, title: `${number}. ${data.title}`, sections: split([data.goal, data.why].filter(Boolean).join('\n') + '\n' + body),
+    url, title: `${number}. ${data.title}`, sections: split([data.goal].filter(Boolean).join('\n') + '\n' + body),
   }))
   const stagePages = (await getCollection('stages')).map(({ id, body = '' }) => {
     const stage = parseInt(id.replace('stage-', ''))

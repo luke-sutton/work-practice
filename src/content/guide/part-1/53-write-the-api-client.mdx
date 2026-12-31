@@ -1,8 +1,7 @@
 ---
 title: "Write the API client"
 stage: 7
-goal: "One place in the Vue app that calls the API. You create `src/api/client.ts`, which every page uses to talk to the API, with tests, and `.env.development`, which holds the API's address."
-why: "every page will call the API. Setup problems are easiest to find while each side is only a few lines long."
+goal: "Add one place in the Vue customer app that calls the minimal API, with Vitest tests."
 webstorm: true
 ---
 
@@ -32,7 +31,7 @@ In this step you write and test that file. Then you add the Vue checks to `make 
 <Box copy create="customer-app/.env.development">
 
 ```ini
-VITE_API_URL=http://localhost:5200
+VITE_API_URL=http://localhost:5200  //? The API's address on your Mac. Anyone can read a VITE_ value, so never put a secret here.
 ```
 
 </Box>
@@ -47,156 +46,59 @@ Any visitor can read a value that starts with `VITE_`, so never put a password o
 
 **Why:** only this file calls `fetch`. Every other file asks it.
 
-**1. Which information must survive a failed request?** Create the file with the base address and an error type. A page can use the status to decide what to do and the message to explain it.
+**1. Create the client,** in a new folder, `src/api`:
 
-<Box type create="customer-app/src/api/client.ts" newFolder>
+<Box copy create="customer-app/src/api/client.ts" newFolder>
 
 ```ts
-const baseUrl = import.meta.env.VITE_API_URL
+const baseUrl = import.meta.env.VITE_API_URL  //? Reads the API's address from .env.development.
 
-export class ApiError extends Error {
-  readonly status: number
+export class ApiError extends Error {  //? An error that also carries the status code.
+  readonly status: number  //? The status code. readonly: it cannot change.
 
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
+  constructor(status: number, message: string) {  //? Made with a status and a message.
+    super(message)  //? Passes the message to Error.
+    this.status = status  //? Keeps the status, so a page can decide what to do.
+  }  //? Closes the block opened by the matching {.
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {  //? Sends every request. T is the type of the answer, as a generic in C#.
+  const response = await fetch(`${baseUrl}${path}`, {  //? fetch, from the browser, sends the request to the API…
+    method,  //? GET or POST.
+    credentials: 'include',  //? Sends the cookie. Browsers leave it out between different addresses, unless you ask.
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },  //? Says the body is JSON, only when there is one.
+    body: body === undefined ? undefined : JSON.stringify(body),  //? The body, turned into JSON.
+  })  //? Ends the list.
+
+  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))  //? fetch does not fail on 400 or 500, so check ok, and throw an error with a sentence.
+  return response.status === 204 ? (undefined as T) : await response.json()  //? 204 has nothing to read. Otherwise read the JSON.
+}
+
+async function reasonFor(response: Response): Promise<string> {  //? Turns a refused answer into a sentence.
+  if (response.status === 400) {  //? A broken rule, such as a short password…
+    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))  //? Reads the problem. Record is like a Dictionary in C#. If the JSON is broken, use an empty object.
+    const first = Object.values(problem.errors ?? {})[0]?.[0]  //? The first message, for any field. ?. stops at a missing value instead of failing.
+    if (first) return first  //? If there is one, use it.
   }
+  if (response.status === 401) return 'Please sign in.'  //? Not signed in.
+  if (response.status === 404) return 'We could not find that.'  //? Not found.
+  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'  //? The rate limit.
+  return 'Something went wrong. Please try again.'  //? Anything else.
+}
+
+export function messageFrom(error: unknown): string {  //? One sentence for any failure, for the page to show.
+  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'  //? The API's sentence, or one for no answer at all.
+}
+
+export const api = {  //? What pages use: get and post.
+  get: <T>(path: string) => request<T>('GET', path),  //? Reads something. api.get<Customer>(…) gives a Customer.
+  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),  //? Sends something. Without a type, it returns nothing.
 }
 ```
 
 </Box>
 
-- `import.meta.env.VITE_API_URL` reads the address from `.env.development`.
-- `class ApiError extends Error` is an error that also carries the status code.
-
-**2. What does every request have in common?** Send the cookie and add JSON headers only when there is a body. Check the status before reading any JSON. The missing `reasonFor` function comes next.
-
-<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
-
-```ts
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
-    method,
-    credentials: 'include',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-
-  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))
-  return response.status === 204 ? (undefined as T) : await response.json()
-}
-```
-
-</Box>
-
-- `credentials: 'include'` sends the session cookie. Browsers leave it out between different addresses, unless you ask.
-- `fetch` does **not** fail when the server answers 400 or 500. You must check `response.ok` yourself.
-
-**3. How do you explain an HTTP error?** Start with the field errors you saw in step 48. Give common statuses a specific message and use a general one for the rest.
-
-<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
-
-```ts
-async function reasonFor(response: Response): Promise<string> {
-  if (response.status === 400) {
-    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))
-    const first = Object.values(problem.errors ?? {})[0]?.[0]
-    if (first) return first
-  }
-  if (response.status === 401) return 'Please sign in.'
-  if (response.status === 404) return 'We could not find that.'
-  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'
-  return 'Something went wrong. Please try again.'
-}
-```
-
-</Box>
-
-`Record<string, string[]>` is an object whose keys are strings and whose values are lists of strings, like a `Dictionary<string, string[]>` in C#.
-
-**Check:** `reasonFor` now resolves inside `request`. Follow a 204 through the code. It should skip `response.json()`.
-
-**4. What if there is no HTTP response?** A connection failure never reaches `reasonFor`. Give the view one function to use for both kinds of error.
-
-<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
-
-```ts
-export function messageFrom(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'
-}
-```
-
-</Box>
-
-**5. Which operations do pages need?** Expose `get` and `post`. A call that returns no data, such as signing out, uses the default `void`.
-
-<Box type open="customer-app/src/api/client.ts" note="add at the end of the file">
-
-```ts
-export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
-}
-```
-
-</Box>
-
-`<T>` is a generic, as in C#. `await api.get<Customer>(…)` gives you a `Customer`.
-
-<details>
-<summary><strong>Compare: the finished <code>client.ts</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```ts
-const baseUrl = import.meta.env.VITE_API_URL
-
-export class ApiError extends Error {
-  readonly status: number
-
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
-}
-
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
-    method,
-    credentials: 'include',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-
-  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))
-  return response.status === 204 ? (undefined as T) : await response.json()
-}
-
-async function reasonFor(response: Response): Promise<string> {
-  if (response.status === 400) {
-    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))
-    const first = Object.values(problem.errors ?? {})[0]?.[0]
-    if (first) return first
-  }
-  if (response.status === 401) return 'Please sign in.'
-  if (response.status === 404) return 'We could not find that.'
-  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'
-  return 'Something went wrong. Please try again.'
-}
-
-export function messageFrom(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'
-}
-
-export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
-}
-```
-
-</Box>
-
-</details>
+`request` sends every call. It sends the cookie, and adds the JSON header only when there is a body. `fetch` does **not** fail when the server answers 400 or 500, so the code checks `response.ok` itself, and throws an `ApiError`, which carries the status code and a sentence from `reasonFor`. A 204 has no JSON, so it is not read. `messageFrom` gives the page one sentence for both kinds of failure: an answer that says no, and no answer at all. `<T>` is a generic, as in C#: `await api.get<Customer>(…)` gives you a `Customer`.
 
 <Pattern name="Facade">
 A simple front for something complicated. Here, `api.get` and `api.post` hide the details of `fetch`: sending the cookie, turning JSON into objects, and turning each kind of failure into a message. Every page calls these two methods, and none of them repeats those details. If the details change, only the client changes. **Use it when** something complicated is used in many places, always in the same way.
@@ -210,145 +112,57 @@ A simple front for something complicated. Here, `api.get` and `api.post` hide th
 
 **Why:** every page depends on this file, so test it now.
 
-**1. How can you try several responses without starting the API?** Create a helper that replaces `fetch` with a response you choose. Restore the real function before each test and start an empty test group.
+**1. Create the test file,** in a new folder, `src/api/__tests__`:
 
-<Box type create="customer-app/src/api/__tests__/client.spec.ts" newFolder>
+<Box copy create="customer-app/src/api/__tests__/client.spec.ts" newFolder>
 
 ```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, messageFrom } from '../client'
+import { beforeEach, describe, expect, it, vi } from 'vitest'  //? The parts of Vitest that the tests use.
+import { api, ApiError, messageFrom } from '../client'  //? The code under test.
 
-function answerWith(status: number, body?: unknown) {
-  const response = new Response(body === undefined ? null : JSON.stringify(body), { status })
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+function answerWith(status: number, body?: unknown) {  //? Replaces fetch with an answer that you choose.
+  const response = new Response(body === undefined ? null : JSON.stringify(body), { status })  //? A made-up answer, with this status and body.
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)  //? vi.spyOn, from Vitest, replaces the browser's fetch. A stand-in like this is a mock.
 }
 
-beforeEach(() => {
-  vi.restoreAllMocks()
+beforeEach(() => {  //? Before every test…
+  vi.restoreAllMocks()  //? …put the real fetch back.
 })
 
-describe('api client', () => {
-})
-```
+describe('api client', () => {  //? describe, from Vitest, groups the tests.
+  it('sends the session cookie with every request', async () => {  //? Each it is one test.
+    const fetch = answerWith(200, { displayName: 'Nadia' })  //? The API answers 200. fetch keeps a record of each call.
 
-</Box>
+    await api.get('/api/auth/me')  //? Makes a request.
 
-- `describe`, from Vitest, groups tests, and each `it` is one test. `expect(…).toBe(…)` is like `Assert.Equal`.
-- `vi.spyOn(globalThis, 'fetch')`, from Vitest, replaces the browser's `fetch` during the test, so no server is needed. A stand-in like this is called a **mock**.
-- `beforeEach` runs before every test, and puts the real `fetch` back.
-
-If Prettier puts the empty `describe` body on one line, place the cursor between its braces and press Return. Add each `it` inside those braces.
-
-**2. Did the client ask for cookies?** Inspect the options passed to `fetch`. The first call is at index 0 and its second argument holds the options.
-
-<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('sends the session cookie with every request', async () => {
-    const fetch = answerWith(200, { displayName: 'Nadia' })
-
-    await api.get('/api/auth/me')
-
-    expect(fetch.mock.calls[0]?.[1]?.credentials).toBe('include')
-  })
-```
-
-</Box>
-
-**3. What comes back after sign-out?** A 204 has no JSON. This test would fail if the client tried to parse it.
-
-<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('returns nothing when there is nothing to return', async () => {
-    answerWith(204)
-
-    expect(await api.post('/api/auth/logout')).toBeUndefined()
-  })
-```
-
-</Box>
-
-**4. Does the caller get the API’s explanation?** Send a validation error in the same shape as the registration endpoint returns.
-
-<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('passes on the reason when the API refuses', async () => {
-    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })
-
-    await expect(api.post('/api/auth/register', {})).rejects.toEqual(
-      new ApiError(400, 'Use at least 12 characters.'),
-    )
-  })
-```
-
-</Box>
-
-**5. What if the server never answers?** A network error has no HTTP status. Check the message the page will show.
-
-<Box type open="customer-app/src/api/__tests__/client.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('has a sentence for everything else that can go wrong', () => {
-    expect(messageFrom(new TypeError('Failed to fetch'))).toContain('cannot reach the server')
-  })
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>client.spec.ts</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, messageFrom } from '../client'
-
-function answerWith(status: number, body?: unknown) {
-  const response = new Response(body === undefined ? null : JSON.stringify(body), { status })
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
-}
-
-beforeEach(() => {
-  vi.restoreAllMocks()
-})
-
-describe('api client', () => {
-  it('sends the session cookie with every request', async () => {
-    const fetch = answerWith(200, { displayName: 'Nadia' })
-
-    await api.get('/api/auth/me')
-
-    expect(fetch.mock.calls[0]?.[1]?.credentials).toBe('include')
+    expect(fetch.mock.calls[0]?.[1]?.credentials).toBe('include')  //? The first call's options asked for the cookie. toBe is like Assert.Equal.
   })
 
-  it('returns nothing when there is nothing to return', async () => {
-    answerWith(204)
+  it('returns nothing when there is nothing to return', async () => {  //? A 204 has no JSON.
+    answerWith(204)  //? The API answers 204, with nothing in it.
 
-    expect(await api.post('/api/auth/logout')).toBeUndefined()
+    expect(await api.post('/api/auth/logout')).toBeUndefined()  //? It returns nothing, and does not try to read JSON.
   })
 
-  it('passes on the reason when the API refuses', async () => {
-    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })
+  it('passes on the reason when the API refuses', async () => {  //? The API's message reaches the page.
+    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })  //? The API refuses, in the shape that registration uses.
 
-    await expect(api.post('/api/auth/register', {})).rejects.toEqual(
-      new ApiError(400, 'Use at least 12 characters.'),
-    )
+    await expect(api.post('/api/auth/register', {})).rejects.toEqual(  //? The call must fail with…
+      new ApiError(400, 'Use at least 12 characters.'),  //? …the status and the API's own message.
+    )  //? Closes the bracket opened by the matching (.
   })
 
-  it('has a sentence for everything else that can go wrong', () => {
-    expect(messageFrom(new TypeError('Failed to fetch'))).toContain('cannot reach the server')
+  it('has a sentence for everything else that can go wrong', () => {  //? With no answer at all, there is still a sentence.
+    expect(messageFrom(new TypeError('Failed to fetch'))).toContain('cannot reach the server')  //? A failed connection gets its own sentence.
   })
 })
 ```
 
 </Box>
 
-</details>
+`describe`, from Vitest, groups tests, and each `it` is one test. `expect(…).toBe(…)` is like `Assert.Equal`. `answerWith` replaces the browser's `fetch` with an answer that you choose, so no server is needed. A stand-in like this is called a **mock**. `beforeEach` runs before every test, and puts the real `fetch` back.
 
-**6. Run the Vue tests:**
+**2. Run the Vue tests:**
 
 <ItShouldPass vue />
 
@@ -365,7 +179,7 @@ describe('api client', () => {
 <Box copy open="Makefile" note="add below `dotnet test`. Indent with a tab">
 
 ```makefile
-	cd customer-app && npx vitest run
+	cd customer-app && npx vitest run  //? Runs the Vue tests once, after the .NET tests.
 ```
 
 </Box>
@@ -375,12 +189,62 @@ describe('api client', () => {
 <Box copy open="Makefile" note="add below `dotnet format --verify-no-changes`. Indent with a tab">
 
 ```makefile
-	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build
+	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build  //? Looks for mistakes, checks the formatting, and builds, which checks the types.
 ```
 
 </Box>
 
 `oxlint` and `eslint` look for mistakes, `prettier` checks the formatting, and `npm run build` checks the types.
+
+<details>
+<summary><strong>Show the full <code>Makefile</code></strong></summary>
+
+<Box copy open="Makefile" note="replace everything in the file">
+
+```text
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? export gives this setting to every command in the Makefile. It says where SQL Server is, which database, and how to sign in.
+
+.PHONY: up down migrate test check  //? test and check are commands too.
+
+up:  //? The target make up. The lines below, starting with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
+	docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
+
+down:  //? The target make down.
+	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
+
+migrate:  //? The target make migrate.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the program that runs the SQL files.
+
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A variable that runs Microsoft's command-line tool, sqlcmd, inside the container.
+LOCAL = SupportDesk.Database/Local  //? A variable for the folder with the three files.
+
+.PHONY: db-create db-seed db-teardown db-reset  //? These four are commands, and not files.
+
+db-create:  //? The target make db-create.
+	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql. $(…) uses a variable, and < feeds the file in.
+
+db-seed:  //? The target make db-seed.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql in the SupportDesk database.
+
+db-teardown:  //? The target make db-teardown.
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql.
+
+db-reset: db-teardown db-create migrate db-seed  //? make db-reset runs these four targets, in order.
+
+test:  //? The target make test.
+	dotnet test  //? Builds the solution, and runs every test.
+	cd customer-app && npx vitest run
+
+check: test  //? The target make check. test after the colon means it runs make test first.
+	dotnet format --verify-no-changes  //? dotnet format lays out code to the rules in .editorconfig. --verify-no-changes changes nothing, and fails if any file breaks the rules.
+	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build
+```
+
+</Box>
+
+</details>
 
 **When it fails:** for formatting, run `npm run format` in `customer-app`, which corrects the layout. For a lint rule, run `npm run lint`, which corrects most of them, and read the message for the rest. Then run `make check` again.
 
@@ -389,6 +253,68 @@ describe('api client', () => {
 <Box copy open=".github/workflows/ci.yaml" note="add to the end">
 
 ```yaml
+
+  customer-app:  //? A second job, beside the .NET one.
+    runs-on: ubuntu-latest  //? A fresh Linux machine, every time.
+    defaults:  //? Every step…
+      run:  //? …runs…
+        working-directory: customer-app  //? …in the customer-app folder.
+    steps:  //? The steps of the job, in order.
+      - uses: actions/checkout@v5  //? uses runs an action that someone else wrote. checkout gets your code.
+      - uses: actions/setup-node@v5  //? Installs Node.js…
+        with:  //? Settings for that action.
+          node-version: lts/*  //? …the newest long-term version.
+      - run: npm ci  //? Installs exactly the versions in package-lock.json.
+      - run: npx oxlint . && npx eslint . && npx prettier --check src  //? Looks for mistakes, and checks the formatting.
+      - run: npx vitest run  //? Runs the Vue tests once.
+      - run: npm run build  //? Builds the app, which also checks the types…
+        env:  //? Settings for the commands below.
+          VITE_API_URL: https://api.example.com  //? …with a made-up address, because a build needs one.
+```
+
+</Box>
+
+It runs beside the .NET job. `npm ci` installs exactly the versions in `package-lock.json`.
+
+<details>
+<summary><strong>Show the full <code>ci.yaml</code></strong></summary>
+
+<Box copy open=".github/workflows/ci.yaml" note="replace everything in the file">
+
+```yaml
+name: CI  //? The workflow's name, shown on GitHub.
+
+on:  //? When it runs.
+  pull_request:  //? For each pull request: a request to add a set of changes to main. Step 18 explains them.
+  push:  //? And for each push…
+    branches: [main]  //? …to main.
+
+permissions:  //? What the workflow may do.
+  contents: read  //? Read the code, and nothing else.
+
+jobs:  //? The jobs to run.
+  backend:  //? One job, for the .NET code.
+    runs-on: ubuntu-latest
+    env:
+      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? The setting that your test fixture reads, so the tests use GitHub's server.
+    services:  //? Programs that run beside the job.
+      sqlserver:  //? A real SQL Server for the tests.
+        image: mcr.microsoft.com/mssql/server:2025-latest  //? The ordinary SQL Server 2025, as at work. It runs only on GitHub.
+        env:
+          ACCEPT_EULA: "Y"  //? Accepts Microsoft's licence.
+          MSSQL_SA_PASSWORD: Practice-Pass1  //? The practice password, as on your Mac.
+        ports: ["1433:1433"]  //? Lets the tests connect on port 1433.
+        options: >-  //? Extra options for the container. >- joins the next lines into one.
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"  //? Checks that SQL Server answers select 1.
+          --health-interval 10s --health-retries 10 --health-start-period 20s  //? Checks every 10 seconds, up to 10 times, after a 20-second start.
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5  //? Installs .NET.
+        with:
+          dotnet-version: 11.x  //? The newest .NET 11.
+      - run: dotnet format --verify-no-changes  //? Checks the formatting.
+      - run: dotnet test  //? Runs the tests.
+      - run: dotnet list package --vulnerable --include-transitive  //? Lists packages with known security problems, including the ones that your packages use.
 
   customer-app:
     runs-on: ubuntu-latest
@@ -410,13 +336,57 @@ describe('api client', () => {
 
 </Box>
 
-It runs beside the .NET job. `npm ci` installs exactly the versions in `package-lock.json`.
+</details>
 
 **4. Give Claude the rules for the new part:**
 
-<Box type open="CLAUDE.md" note="add to the end">
+<Box copy open="CLAUDE.md" note="add to the end">
 
 ```markdown
+
+# Customer app (`customer-app`)  //? A heading for the Vue app's rules.
+- `<script setup lang="ts">`, with typed props and emits. No `any`.  //? The way each component is written.
+- Data goes down through props, and events come up. Never change a prop.  //? How components talk to each other.
+- Only `src/api` calls `fetch`.  //? Keeps every request in one file.
+- Use a Pinia store only for data that several pages share.  //? Keeps the rest of the data in the page that uses it.
+- Every page shows something sensible while loading, when empty, and on an error.  //? The three states that are easy to forget.
+- Never use `v-html`.  //? It would let a script in a ticket run in the page.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>CLAUDE.md</code></strong></summary>
+
+<Box copy open="CLAUDE.md" note="replace everything in the file">
+
+```markdown
+# Support desk  //? The title.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Points Claude at the plan, and stops it adding features.
+- Follow the patterns already in the code.  //? So that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Stops Claude doing more than you asked.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? A failing test is a message. Claude must not silence it.
+- Ask before adding a package.  //? Every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? You stay in charge of what goes into Git.
+
+# Commands  //? A heading for the commands Claude should use.
+- Check everything before saying work is done: `make check`  //? So Claude never says "done" without running the checks.
+- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? How to run one class of tests, which is quicker.
+- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Saving a SQL file does not change the database.
+
+# Tests  //? A heading.
+- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? A test that never failed proves nothing.
+
+# Code  //? A heading.
+- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? The pattern from step 12.
+- Controllers and endpoints hold no SQL and no rules.  //? They only handle requests.
+- Never use `Html.Raw`.  //? It turns off Razor's protection against cross-site scripting.
+
+# Database  //? A heading.
+- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? DbUp never runs a migration twice, so an edit would never reach the database.
+- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Procedures run every time, so they are edited in place.
+- When a table changes, update `Local/seed-data.sql` to match.  //? Otherwise make db-reset would fail.
+- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? They cannot be undone.
 
 # Customer app (`customer-app`)
 - `<script setup lang="ts">`, with typed props and emits. No `any`.
@@ -429,12 +399,14 @@ It runs beside the .NET job. `npm ci` installs exactly the versions in `package-
 
 </Box>
 
+</details>
+
 **5. Check both projects together.** Run the target that you changed, from the main folder.
 
 <Box run in="support-desk">
 
 ```bash
-make check
+make check  //? Runs the tests, then checks the formatting.
 ```
 
 </Box>

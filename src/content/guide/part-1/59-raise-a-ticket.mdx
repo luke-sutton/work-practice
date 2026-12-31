@@ -1,8 +1,7 @@
 ---
 title: "Raise a ticket"
 stage: 7
-goal: "Customers can raise a new ticket. You create `TicketForm`, a component with the form, a `NewTicketView` page that uses it, and `useCategoriesStore`, which loads the categories for the form."
-why: "customers can see their tickets. Now they need to ask for help."
+goal: "Update the Vue customer app so that customers can raise a new ticket."
 webstorm: true
 apps: ["staff", "api", "customer"]
 ---
@@ -17,7 +16,7 @@ Customers can see their tickets. In this step they can raise a new one, from a f
 
 ```text
 TicketForm.vue                 emits the completed draft
-    ↓
+    ↓  //? Which calls…
 NewTicketView.vue              calls raise
     ↓
 client.ts                      sends POST /api/tickets
@@ -49,24 +48,24 @@ dbo.Ticket_Create              returns the new ID
 
 **1. Create it** in `src/stores`:
 
-<Box type create="customer-app/src/stores/categories.ts">
+<Box copy create="customer-app/src/stores/categories.ts">
 
 ```ts
-import { ref } from 'vue'
-import { defineStore } from 'pinia'
-import { api } from '@/api/client'
-import type { Category } from '@/api/types'
+import { ref } from 'vue'  //? ref, from Vue.
+import { defineStore } from 'pinia'  //? defineStore, from Pinia.
+import { api } from '@/api/client'  //? The client.
+import type { Category } from '@/api/types'  //? The category type.
 
-export const useCategoriesStore = defineStore('categories', () => {
-  const items = ref<Category[]>([])
+export const useCategoriesStore = defineStore('categories', () => {  //? A store for the categories, which several pages may need.
+  const items = ref<Category[]>([])  //? The categories, empty at first.
 
-  async function load() {
-    if (items.value.length > 0) return
-    items.value = await api.get<Category[]>('/api/categories')
-  }
+  async function load() {  //? Loads the categories…
+    if (items.value.length > 0) return  //? …only the first time. They rarely change.
+    items.value = await api.get<Category[]>('/api/categories')  //? Asks the API for the active categories.
+  }  //? Closes the block opened by the matching {.
 
-  return { items, load }
-})
+  return { items, load }  //? What pages may use.
+})  //? Ends the list.
 ```
 
 </Box>
@@ -81,119 +80,54 @@ It asks the API only the first time.
 
 **Why:** the form must hand what the customer wrote to its parent, and must not be sent twice.
 
-**1. What does the parent supply?** Give the form two categories so a test can select the second one. Leave the group ready for the two behaviours below.
+**1. Create the test file:**
 
-<Box type create="customer-app/src/components/__tests__/TicketForm.spec.ts">
-
-```ts
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
-import TicketForm from '../TicketForm.vue'
-
-const categories = [
-  { id: 1, name: 'Billing' },
-  { id: 2, name: 'Technical' },
-]
-
-describe('TicketForm', () => {
-})
-```
-
-</Box>
-
-**2. What should the parent receive?** Fill in the form and inspect its `submit` event. Check that the category ID is a number and the default priority survives.
-
-<Box type open="customer-app/src/components/__tests__/TicketForm.spec.ts" note="add inside `describe`, above its final `})`">
+<Box copy create="customer-app/src/components/__tests__/TicketForm.spec.ts">
 
 ```ts
-  it('tells its parent what the customer wrote', async () => {
-    const form = mount(TicketForm, { props: { categories, busy: false } })
+import { describe, expect, it } from 'vitest'  //? The parts of Vitest that the tests use.
+import { mount } from '@vue/test-utils'  //? mount, from Vue Test Utils, draws a component without a browser.
+import TicketForm from '../TicketForm.vue'  //? The component under test.
 
-    await form.get('input').setValue('Broken chair')
-    await form.get('textarea').setValue('It fell over.')
-    await form.get('select').setValue(2)
-    await form.get('form').trigger('submit')
+const categories = [  //? Two categories, so a test can choose the second.
+  { id: 1, name: 'Billing' },  //? The first category.
+  { id: 2, name: 'Technical' },  //? The second.
+]  //? Closes the list.
 
-    expect(form.emitted('submit')).toEqual([
-      [
-        {
-          subject: 'Broken chair',
-          description: 'It fell over.',
-          categoryId: 2,
-          priority: 'Normal',
-        },
-      ],
-    ])
-  })
-```
+describe('TicketForm', () => {  //? The tests for the form.
+  it('tells its parent what the customer wrote', async () => {  //? The parent receives what was typed.
+    const form = mount(TicketForm, { props: { categories, busy: false } })  //? Draws the form, not busy.
 
-</Box>
+    await form.get('input').setValue('Broken chair')  //? Types a subject.
+    await form.get('textarea').setValue('It fell over.')  //? Types a description.
+    await form.get('select').setValue(2)  //? Chooses the second category.
+    await form.get('form').trigger('submit')  //? trigger sends the form.
 
-`trigger('submit')` sends the form.
-
-**3. Can someone send the form again while it saves?** Set `busy` from the parent and inspect the button.
-
-<Box type open="customer-app/src/components/__tests__/TicketForm.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('cannot be sent twice', () => {
-    const form = mount(TicketForm, { props: { categories, busy: true } })
-
-    expect(form.get('button').attributes('disabled')).toBeDefined()
-  })
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>TicketForm.spec.ts</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```ts
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
-import TicketForm from '../TicketForm.vue'
-
-const categories = [
-  { id: 1, name: 'Billing' },
-  { id: 2, name: 'Technical' },
-]
-
-describe('TicketForm', () => {
-  it('tells its parent what the customer wrote', async () => {
-    const form = mount(TicketForm, { props: { categories, busy: false } })
-
-    await form.get('input').setValue('Broken chair')
-    await form.get('textarea').setValue('It fell over.')
-    await form.get('select').setValue(2)
-    await form.get('form').trigger('submit')
-
-    expect(form.emitted('submit')).toEqual([
-      [
-        {
-          subject: 'Broken chair',
-          description: 'It fell over.',
-          categoryId: 2,
-          priority: 'Normal',
-        },
-      ],
-    ])
+    expect(form.emitted('submit')).toEqual([  //? The form sent one event, with…
+      [  //? Starts a list.
+        {  //? Opens a block. The matching } closes it.
+          subject: 'Broken chair',  //? Its subject.
+          description: 'It fell over.',  //? …the description…
+          categoryId: 2,  //? …the category as a number…
+          priority: 'Normal',  //? The default priority.
+        },  //? Closes the anonymous object.
+      ],  //? Ends the list of claims.
+    ])  //? Ends the list.
   })
 
-  it('cannot be sent twice', () => {
-    const form = mount(TicketForm, { props: { categories, busy: true } })
+  it('cannot be sent twice', () => {  //? While busy, the button is disabled.
+    const form = mount(TicketForm, { props: { categories, busy: true } })  //? Draws the form while busy.
 
-    expect(form.get('button').attributes('disabled')).toBeDefined()
+    expect(form.get('button').attributes('disabled')).toBeDefined()  //? The button is disabled.
   })
 })
 ```
 
 </Box>
 
-</details>
+The first test fills in the form, sends it with `trigger('submit')`, and checks what the parent receives: the category ID as a number, and the default priority. It chooses the second category, so a form that always sent the first would fail. The second test sets `busy` from the parent, and checks that the button is disabled.
 
-**4. Run the Vue tests:**
+**2. Run the Vue tests:**
 
 <ItShouldFail vue />
 
@@ -205,137 +139,61 @@ describe('TicketForm', () => {
 
 **Why:** the form only collects answers. The page that uses it decides what to do with them.
 
-**1. What comes in and what goes out?** Create the script. The parent supplies categories and the busy flag. The form sends back one `NewTicket` in its `submit` event.
+**1. Create the component.** The parent supplies the categories and the busy flag. The form sends back one `NewTicket` in its `submit` event:
 
-<Box type create="customer-app/src/components/TicketForm.vue">
-
-```vue
-<script setup lang="ts">
-import { reactive } from 'vue'
-import type { Category, NewTicket, TicketPriority } from '@/api/types'
-import BaseField from './BaseField.vue'
-
-defineProps<{ categories: Category[]; busy: boolean }>()
-const emit = defineEmits<{ submit: [ticket: NewTicket] }>()
-</script>
-```
-
-</Box>
-
-`defineEmits` lists the events that the component can send to its parent.
-
-**2. What should be filled in already?** Use the default priority from the test. Category 0 means the customer still needs to choose one.
-
-<Box type open="customer-app/src/components/TicketForm.vue" note="inside the script, above `</script>`">
+<Box copy create="customer-app/src/components/TicketForm.vue">
 
 ```vue
-const priorities: TicketPriority[] = ['Low', 'Normal', 'High', 'Urgent']
+<script setup lang="ts">  //? The component's TypeScript.
+import { reactive } from 'vue'  //? reactive, from Vue.
+import type { Category, NewTicket, TicketPriority } from '@/api/types'  //? The types the form uses.
+import BaseField from './BaseField.vue'  //? The field from step 56.
 
-const draft = reactive<NewTicket>({
-  subject: '',
-  description: '',
-  categoryId: 0,
+defineProps<{ categories: Category[]; busy: boolean }>()  //? From the parent: the categories, and whether it is saving.
+const emit = defineEmits<{ submit: [ticket: NewTicket] }>()  //? defineEmits lists the events the form sends to its parent: one NewTicket.
+
+const priorities: TicketPriority[] = ['Low', 'Normal', 'High', 'Urgent']  //? The choices for the priority.
+
+const draft = reactive<NewTicket>({  //? reactive is like ref, for an object: write draft.subject, without .value.
+  subject: '',  //? Empty at first.
+  description: '',  //? Empty at first.
+  categoryId: 0,  //? No category yet: the customer must choose.
   priority: 'Normal',
 })
+</script>  //? Ends the script.
+
+<template>  //? The component's HTML.
+  <form @submit.prevent="emit('submit', { ...draft })">  //? Sends a copy of the draft to the parent, so later typing cannot change it.
+    <BaseField v-model="draft.subject" label="Subject" maxlength="200" />  //? The subject, up to 200 characters, as the API allows.
+    <label class="field">  //? A label with its box inside, so the two are joined.
+      What happened?  //? The label's text.
+      <textarea v-model="draft.description" rows="6" required maxlength="10000"></textarea>  //? The description, as large as the API allows.
+    </label>  //? Ends the label, and the box inside it.
+    <label class="field">
+      Category  //? The label's text.
+      <select v-model="draft.categoryId" required>  //? The category, kept up to date with the draft.
+        <option :value="0" disabled>Choose one</option>  //? A first choice that cannot be chosen.
+        <option v-for="category in categories" :key="category.id" :value="category.id">  //? One choice for each category. Its value is the ID, as a number.
+          {{ category.name }}  //? Its name.
+        </option>  //? Ends the choice.
+      </select>  //? Closes the drop-down list.
+    </label>
+    <label class="field">
+      Priority  //? The label's text.
+      <select v-model="draft.priority">  //? The priority.
+        <option v-for="priority in priorities" :key="priority">{{ priority }}</option>  //? One choice for each priority.
+      </select>
+    </label>
+    <button type="submit" :disabled="busy">Send</button>  //? Sends the form. Disabled while busy, so it is not sent twice.
+  </form>  //? Closes the form.
+</template>  //? Ends the HTML.
 ```
 
 </Box>
 
-`reactive` is like `ref`, but for an object. You write `draft.subject`, without `.value`.
+`defineEmits` lists the events that the component can send to its parent. `reactive` is like `ref`, but for an object: you write `draft.subject`, without `.value`. Category 0 is a first choice that cannot be chosen, so the customer must pick one. `{ ...draft }` sends a copy, so later typing cannot change it.
 
-**3. How does the form send the choices?** Bind each field to the draft. Give each category option its numeric ID and send a copy of the draft on submit.
-
-<Box type open="customer-app/src/components/TicketForm.vue" note="below `</script>`">
-
-```vue
-<template>
-  <form @submit.prevent="emit('submit', { ...draft })">
-    <BaseField v-model="draft.subject" label="Subject" maxlength="200" />
-    <label class="field">
-      What happened?
-      <textarea v-model="draft.description" rows="6" required maxlength="10000"></textarea>
-    </label>
-    <label class="field">
-      Category
-      <select v-model="draft.categoryId" required>
-        <option :value="0" disabled>Choose one</option>
-        <option v-for="category in categories" :key="category.id" :value="category.id">
-          {{ category.name }}
-        </option>
-      </select>
-    </label>
-    <label class="field">
-      Priority
-      <select v-model="draft.priority">
-        <option v-for="priority in priorities" :key="priority">{{ priority }}</option>
-      </select>
-    </label>
-    <button type="submit" :disabled="busy">Send</button>
-  </form>
-</template>
-```
-
-</Box>
-
-- `:value="0"` with `disabled` is a first choice that cannot be chosen.
-- `{ ...draft }` sends a copy, so later typing cannot change it.
-
-<details>
-<summary><strong>Compare: the finished <code>TicketForm.vue</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```vue
-<script setup lang="ts">
-import { reactive } from 'vue'
-import type { Category, NewTicket, TicketPriority } from '@/api/types'
-import BaseField from './BaseField.vue'
-
-defineProps<{ categories: Category[]; busy: boolean }>()
-const emit = defineEmits<{ submit: [ticket: NewTicket] }>()
-
-const priorities: TicketPriority[] = ['Low', 'Normal', 'High', 'Urgent']
-
-const draft = reactive<NewTicket>({
-  subject: '',
-  description: '',
-  categoryId: 0,
-  priority: 'Normal',
-})
-</script>
-
-<template>
-  <form @submit.prevent="emit('submit', { ...draft })">
-    <BaseField v-model="draft.subject" label="Subject" maxlength="200" />
-    <label class="field">
-      What happened?
-      <textarea v-model="draft.description" rows="6" required maxlength="10000"></textarea>
-    </label>
-    <label class="field">
-      Category
-      <select v-model="draft.categoryId" required>
-        <option :value="0" disabled>Choose one</option>
-        <option v-for="category in categories" :key="category.id" :value="category.id">
-          {{ category.name }}
-        </option>
-      </select>
-    </label>
-    <label class="field">
-      Priority
-      <select v-model="draft.priority">
-        <option v-for="priority in priorities" :key="priority">{{ priority }}</option>
-      </select>
-    </label>
-    <button type="submit" :disabled="busy">Send</button>
-  </form>
-</template>
-```
-
-</Box>
-
-</details>
-
-**4. Run the Vue tests:**
+**2. Run the Vue tests:**
 
 <ItShouldPass vue />
 
@@ -347,144 +205,66 @@ const draft = reactive<NewTicket>({
 
 **Why:** the form only collects answers. The page sends them to the API, and then opens the new ticket.
 
-**1. Which parts does the page connect?** Create the view with its category store, router and form. Loading the categories and saving a ticket can both fail, so share one error message and busy flag.
+**1. Create the page.** It loads the categories, sends the form's ticket to the API, and opens the new ticket:
 
-<Box type create="customer-app/src/views/NewTicketView.vue">
-
-```vue
-<script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { api, messageFrom } from '@/api/client'
-import type { NewTicket } from '@/api/types'
-import TicketForm from '@/components/TicketForm.vue'
-import { useCategoriesStore } from '@/stores/categories'
-
-const categories = useCategoriesStore()
-const router = useRouter()
-const busy = ref(false)
-const error = ref('')
-</script>
-```
-
-</Box>
-
-**2. Where should a successful submission take you?** Load categories when the page opens. When the form sends a ticket, post it and use the returned ID to open the ticket route.
-
-<Box type open="customer-app/src/views/NewTicketView.vue" note="inside the script, above `</script>`">
-
-```vue
-onMounted(() => run(() => categories.load()))
-
-function raise(ticket: NewTicket) {
-  return run(async () => {
-    const { id } = await api.post<{ id: number }>('/api/tickets', ticket)
-    await router.push({ name: 'ticket', params: { id } })
-  })
-}
-```
-
-</Box>
-
-`const { id } = …` takes `id` out of the answer.
-
-**Check:** both calls to `run` still need a definition. The next function serves both of them.
-
-**3. What do the two requests share?** Wrap each action in `run`. It clears old errors, handles failure and always releases the busy flag.
-
-<Box type open="customer-app/src/views/NewTicketView.vue" note="inside the script, above `</script>`">
-
-```vue
-async function run(action: () => Promise<void>) {
-  busy.value = true
-  error.value = ''
-  try {
-    await action()
-  } catch (problem) {
-    error.value = messageFrom(problem)
-  } finally {
-    busy.value = false
-  }
-}
-```
-
-</Box>
-
-**4. How does the form reach the page?** Pass the categories and busy flag down. Listen for `submit` and hand the draft to `raise`.
-
-<Box type open="customer-app/src/views/NewTicketView.vue" note="below `</script>`">
-
-```vue
-<template>
-  <h1>Raise a ticket</h1>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <TicketForm :categories="categories.items" :busy="busy" @submit="raise" />
-</template>
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>NewTicketView.vue</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
+<Box copy create="customer-app/src/views/NewTicketView.vue">
 
 ```vue
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { api, messageFrom } from '@/api/client'
-import type { NewTicket } from '@/api/types'
-import TicketForm from '@/components/TicketForm.vue'
-import { useCategoriesStore } from '@/stores/categories'
+import { onMounted, ref } from 'vue'  //? The parts of Vue that the page uses.
+import { useRouter } from 'vue-router'  //? From Vue Router.
+import { api, messageFrom } from '@/api/client'  //? From the client.
+import type { NewTicket } from '@/api/types'  //? The new-ticket type.
+import TicketForm from '@/components/TicketForm.vue'  //? The form.
+import { useCategoriesStore } from '@/stores/categories'  //? The categories store.
 
-const categories = useCategoriesStore()
-const router = useRouter()
-const busy = ref(false)
-const error = ref('')
+const categories = useCategoriesStore()  //? The categories store.
+const router = useRouter()  //? useRouter, from Vue Router, moves to another page.
+const busy = ref(false)  //? True while the form is being sent.
+const error = ref('')  //? The error to show, if any.
 
-onMounted(() => run(() => categories.load()))
+onMounted(() => run(() => categories.load()))  //? Loads the categories when the page appears.
 
-function raise(ticket: NewTicket) {
-  return run(async () => {
-    const { id } = await api.post<{ id: number }>('/api/tickets', ticket)
-    await router.push({ name: 'ticket', params: { id } })
+function raise(ticket: NewTicket) {  //? Runs when the form sends a ticket.
+  return run(async () => {  //? Through run:
+    const { id } = await api.post<{ id: number }>('/api/tickets', ticket)  //? Sends the ticket. const { id } takes id out of the answer.
+    await router.push({ name: 'ticket', params: { id } })  //? …and opens the new ticket.
   })
 }
 
-async function run(action: () => Promise<void>) {
-  busy.value = true
-  error.value = ''
-  try {
-    await action()
-  } catch (problem) {
-    error.value = messageFrom(problem)
-  } finally {
-    busy.value = false
+async function run(action: () => Promise<void>) {  //? Runs an action, with the busy flag and the error handled once.
+  busy.value = true  //? Disables the button…
+  error.value = ''  //? …and clears the last error.
+  try {  //? Tries…
+    await action()  //? Runs the action.
+  } catch (problem) {  //? If it fails…
+    error.value = messageFrom(problem)  //? Shows the reason, such as a taken email.
+  } finally {  //? Whether it worked or not:
+    busy.value = false  //? The button comes back.
   }
 }
 </script>
 
 <template>
-  <h1>Raise a ticket</h1>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <TicketForm :categories="categories.items" :busy="busy" @submit="raise" />
+  <h1>Raise a ticket</h1>  //? The heading.
+  <p v-if="error" class="error" role="alert">{{ error }}</p>  //? The error, if there is one. role="alert" makes a screen reader say it.
+  <TicketForm :categories="categories.items" :busy="busy" @submit="raise" />  //? Passes the categories and busy down. @submit listens for the form's event, and calls raise.
 </template>
 ```
 
 </Box>
 
-</details>
+Loading the categories and saving a ticket can both fail, so both go through `run`, which clears the old error, shows a new one, and always releases the busy flag. `const { id } = …` takes `id` out of the answer.
 
-**5. Add the route** below the first route, `name: 'tickets'`:
+**2. Add the route** below the first route, `name: 'tickets'`:
 
-<Box type open="customer-app/src/router/index.ts" note="add below the first route, `name: 'tickets'`">
+<Box copy open="customer-app/src/router/index.ts" note="add below the first route, `name: 'tickets'`">
 
 ```ts
     {
-      path: '/tickets/new',
-      name: 'new-ticket',
-      component: () => import('@/views/NewTicketView.vue'),
+      path: '/tickets/new',  //? Before the ticket route, so new is not read as an ID.
+      name: 'new-ticket',  //? Its name, which links use.
+      component: () => import('@/views/NewTicketView.vue'),  //? The view, downloaded when opened.
     },
 ```
 
@@ -492,17 +272,146 @@ async function run(action: () => Promise<void>) {
 
 It comes before the ticket route, so that `/tickets/new` is not read as a ticket.
 
-**6. Link to it** from the tickets page, below the heading:
+<details>
+<summary><strong>Show the full <code>router/index.ts</code></strong></summary>
 
-<Box type open="customer-app/src/views/TicketsView.vue" note="add below `<h1>Your tickets</h1>`">
+<Box copy open="customer-app/src/router/index.ts" note="replace everything in the file">
 
-```vue
-  <p><RouterLink :to="{ name: 'new-ticket' }">Raise a ticket</RouterLink></p>
+```ts
+import { createRouter, createWebHistory } from 'vue-router'  //? From Vue Router.
+import { whenSignedOut } from '@/api/client'  //? From the client.
+import { useSessionStore } from '@/stores/session'  //? The session store from step 55.
+
+declare module 'vue-router' {  //? Tells TypeScript…
+  interface RouteMeta {  //? …that a route's meta…
+    public?: boolean  //? …may have public. ? means optional.
+  }
+}
+
+const router = createRouter({  //? Creates the router:
+  history: createWebHistory(import.meta.env.BASE_URL),  //? Uses ordinary addresses, such as /sign-in.
+  routes: [  //? The pages:
+    { path: '/', name: 'tickets', component: () => import('@/views/TicketsView.vue') },  //? The tickets page, at /. It is private.
+    {
+      path: '/tickets/new',
+      name: 'new-ticket',
+      component: () => import('@/views/NewTicketView.vue'),
+    },
+    {
+      path: '/tickets/:id(\\d+)',  //? :id is a route parameter. (\\d+) accepts digits only.
+      name: 'ticket',  //? …the ticket page…
+      component: () => import('@/views/TicketView.vue'),  //? The view, downloaded when opened.
+      props: (route) => ({ id: Number(route.params.id) }),  //? Passes the ID to the view, as a number.
+    },
+    {
+      path: '/sign-in',  //? The address.
+      name: 'sign-in',  //? Its name, which links use.
+      component: () => import('@/views/SignInView.vue'),  //? The view. It is downloaded only when somebody opens it.
+      meta: { public: true },  //? Needs no sign-in.
+    },
+    {
+      path: '/register',  //? The address.
+      name: 'register',  //? Its name, which links use.
+      component: () => import('@/views/RegisterView.vue'),  //? The view. It is downloaded only when somebody opens it.
+      meta: { public: true },
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/' },  //? Any other address goes home.
+  ],
+})
+
+// This only decides what to show. The API is what protects the data.  //? A comment.
+router.beforeEach(async (to) => {  //? Runs before every change of page. Returning an address goes there instead.
+  const session = useSessionStore()  //? The store.
+
+  try {
+    await session.load()  //? Finds out who is signed in. After a reload, this asks the API.
+  } catch {  //? The API could not be reached, or failed…
+    if (to.name === 'sign-in' && to.query.session === 'unavailable') return  //? …already on that page: stay.
+    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }  //? Otherwise go to sign-in, and say that the check failed.
+  }
+
+  if (!to.meta.public && !session.isSignedIn) {  //? A private page, and nobody signed in…
+    return { name: 'sign-in', query: { next: to.fullPath } }  //? …so go to sign-in, and come back here afterwards.
+  }
+  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }  //? Signed in, on a public page such as sign-in: go to the tickets.
+  if (to.name === 'sign-in' && to.query.session === 'unavailable') {  //? The API answers again: drop session=unavailable.
+    return { name: 'sign-in', query: { next: to.query.next } }  //? Keeps ?next= only.
+  }
+})
+
+whenSignedOut(() => {  //? When the API says that the session ended:
+  useSessionStore().clear()  //? Forgets the customer…
+  void router.push({ name: 'sign-in', query: { next: router.currentRoute.value.fullPath } })  //? …and shows the sign-in page, to come back here. void: nothing waits for it.
+})
+
+export default router  //? Lets main.ts use the router.
 ```
 
 </Box>
 
-**7. Run the Vue tests:**
+</details>
+
+**3. Link to it** from the tickets page, below the heading:
+
+<Box copy open="customer-app/src/views/TicketsView.vue" note="add below `<h1>Your tickets</h1>`">
+
+```vue
+  <p><RouterLink :to="{ name: 'new-ticket' }">Raise a ticket</RouterLink></p>  //? A link to the new-ticket page.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>TicketsView.vue</code></strong></summary>
+
+<Box copy open="customer-app/src/views/TicketsView.vue" note="replace everything in the file">
+
+```vue
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'  //? From Vue.
+import { api, messageFrom } from '@/api/client'
+import type { TicketListItem } from '@/api/types'  //? The ticket type.
+import TicketList from '@/components/TicketList.vue'  //? The list.
+
+const tickets = ref<TicketListItem[]>([])  //? The tickets, empty at first.
+const loading = ref(true)  //? True until the tickets arrive, so waiting differs from empty.
+const error = ref('')
+const search = ref('')  //? What is typed in the search box.
+
+const found = computed(() => {  //? The tickets that match the search, worked out again when either changes.
+  const text = search.value.trim().toLowerCase()  //? The search, without spaces, in small letters.
+  return tickets.value.filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? The tickets whose subject contains it. An empty search matches all.
+})
+
+onMounted(async () => {  //? Runs once, when the page appears.
+  try {
+    tickets.value = await api.get<TicketListItem[]>('/api/tickets')  //? Asks the API for the customer's tickets.
+  } catch (problem) {
+    error.value = messageFrom(problem)
+  } finally {
+    loading.value = false  //? …stop loading.
+  }
+})
+</script>
+
+<template>
+  <h1>Your tickets</h1>  //? The heading. The next steps fill the page.
+  <p><RouterLink :to="{ name: 'new-ticket' }">Raise a ticket</RouterLink></p>
+
+  <p v-if="loading">Loading…</p>  //? While waiting…
+  <p v-else-if="error" class="error" role="alert">{{ error }}</p>  //? …otherwise the error, if there is one…
+  <template v-else>  //? …otherwise the search and the list.
+    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />  //? The search box, kept up to date with search.
+    <TicketList :tickets="found" />  //? The list, with only the tickets that match.
+  </template>
+</template>
+```
+
+</Box>
+
+</details>
+
+**4. Run the Vue tests:**
 
 <ItShouldPass vue />
 
@@ -513,7 +422,7 @@ It comes before the ticket route, so that `/tickets/new` is not read as a ticket
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>
@@ -521,7 +430,7 @@ dotnet run
 <Box run in="customer-app">
 
 ```bash
-npm run dev
+npm run dev  //? Starts the app with Vite, and reloads it each time you save.
 ```
 
 </Box>

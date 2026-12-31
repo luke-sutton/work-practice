@@ -1,8 +1,7 @@
 ---
 title: "Reply to a ticket"
 stage: 5
-goal: "Staff can reply to a ticket, or add a private note. You add a form to the ticket page, a `Reply` action in `TicketsController` that receives it, and `TicketRepository.AddCommentAsync`, which saves the comment."
-why: "the page shows the conversation. Now staff can take part in it."
+goal: "Update the MVC staff app's ticket page so that staff can reply, or add a private note."
 apps: ["staff"]
 ---
 
@@ -26,55 +25,83 @@ Staff can open a ticket and read its conversation. In this step they can join it
 
 **Why:** a reply must appear with its author, and an empty one must be refused with a message.
 
-**1. Start a test that a reply appears.** It adds a ticket, and signs in:
+**1. Add the two tests** inside the class, below the second test:
 
-<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class, below the second test">
+<Box copy open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class, below the second test">
 
 ```csharp
+
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task A_reply_appears_on_the_page_with_its_author()  //? The third test: a reply appears, with its author.
+    {  //? Opens a block. The matching } closes it.
+        var id = await fixture.AddTicketAsync("Needs a reply");  //? Adds a ticket.
+        var browser = await TestBrowser.SignedInAsync(fixture);  //? A browser that is signed in as staff.
+
+        await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", "Have you tried a new bulb?"));  //? Loads the ticket page for its token, and posts a reply to /Tickets/Reply/{id}.
+
+        var html = await browser.ReadAsync($"/Tickets/Details/{id}");  //? Opens the ticket's page.
+        Assert.Contains("Have you tried a new bulb?", html);  //? The reply is there…
+        Assert.Contains("Test Agent", html);  //? …with its author's name. SignedInAsync called them Test Agent.
+    }  //? Closes the block opened by the matching {.
+
+    [Fact]
+    public async Task An_empty_reply_is_refused_with_a_message()  //? The fourth test: an empty reply is refused.
+    {
+        var id = await fixture.AddTicketAsync("Empty reply");  //? Adds a ticket.
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", " "));  //? Sends a reply that is only a space, which counts as empty.
+
+        Assert.Contains("Please write something first.", await response.Content.ReadAsStringAsync());  //? The page that comes back shows the message.
+    }
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>TicketPageTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/TicketPageTests.cs" note="replace everything in the file">
+
+```csharp
+using System.Net;  //? Lets the file use HttpStatusCode.
+
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+
+public sealed class TicketPageTests(SupportDeskFixture fixture)  //? The tests for the ticket page.
+{
+    [Fact]
+    public async Task A_ticket_page_shows_the_description()  //? The first test: the page shows the ticket.
+    {
+        var id = await fixture.AddTicketAsync("Broken lamp");  //? Adds a ticket. The fixture gives it the description "Test description".
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var html = await browser.ReadAsync($"/Tickets/Details/{id}");
+
+        Assert.Contains("Broken lamp", html);  //? The subject is there…
+        Assert.Contains("Test description", html);  //? …and the description.
+    }
+
+    [Fact]
+    public async Task An_unknown_ticket_is_not_found()  //? The second test: a ticket that does not exist.
+    {
+        var browser = await TestBrowser.SignedInAsync(fixture);
+        var response = await browser.GetAsync("/Tickets/Details/999999");  //? Asks for a ticket that nobody has, and keeps the whole response.
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);  //? 404 Not Found.
+    }
 
     [Fact]
     public async Task A_reply_appears_on_the_page_with_its_author()
     {
         var id = await fixture.AddTicketAsync("Needs a reply");
         var browser = await TestBrowser.SignedInAsync(fixture);
-    }
-```
-
-</Box>
-
-**2. Send a reply.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add below the `var browser` line in the new test">
-
-```csharp
 
         await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", "Have you tried a new bulb?"));
-```
-
-</Box>
-
-`SubmitAsync` loads the ticket page for its token, and posts the reply to `/Tickets/Reply/{id}`, with one field, `Body`.
-
-**3. Open the page again, and check the reply.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add below the `SubmitAsync` line in the new test">
-
-```csharp
 
         var html = await browser.ReadAsync($"/Tickets/Details/{id}");
         Assert.Contains("Have you tried a new bulb?", html);
         Assert.Contains("Test Agent", html);
-```
-
-</Box>
-
-The reply must be on the page, with the name of the person who wrote it. `SignedInAsync` called them "Test Agent".
-
-**4. Test that an empty reply is refused.** It sends a reply that is only a space, and checks the page that comes back:
-
-<Box type open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class, below the third test">
-
-```csharp
+    }
 
     [Fact]
     public async Task An_empty_reply_is_refused_with_a_message()
@@ -86,13 +113,16 @@ The reply must be on the page, with the name of the person who wrote it. `Signed
 
         Assert.Contains("Please write something first.", await response.Content.ReadAsStringAsync());
     }
+}
 ```
 
 </Box>
 
-A space on its own counts as empty.
+</details>
 
-**5. Run the tests, and see the new ones fail:**
+`SubmitAsync` loads the ticket page for its token, and posts the reply to `/Tickets/Reply/{id}`, with one field, `Body`. The reply must then be on the page, with the name of the person who wrote it: `SignedInAsync` called them "Test Agent". In the second test, a space on its own counts as empty.
+
+**2. Run the tests, and see the new ones fail:**
 
 <ItShouldFail />
 
@@ -104,37 +134,102 @@ A space on its own counts as empty.
 
 **Why:** the controller never calls a procedure itself. The repository does, as it does for `SearchAsync`.
 
-**1. Start the method, and open a connection.** Add this to the end of the class:
+**1. Add `AddCommentAsync`** to the end of the class. It calls `dbo.TicketComment_Add`, from step 30:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
 ```csharp
 
-    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)  //? Task on its own: it returns nothing, but can be awaited.
     {
-        await using var connection = db.Create();
+        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
+        await connection.ExecuteAsync(new CommandDefinition(  //? ExecuteAsync, from Dapper, runs SQL that returns no rows.
+            "dbo.TicketComment_Add",  //? The procedure from step 30.
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },  //? One name for each of its parameters. Trim removes spaces at the start and the end.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
     }
 ```
 
 </Box>
 
-`Task` on its own means that the method returns nothing, but can still be awaited.
+<details>
+<summary><strong>Show the full <code>TicketRepository.cs</code></strong></summary>
 
-**2. Call the procedure.** It is `dbo.TicketComment_Add`, from step 30. Add this below the connection line:
-
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the connection line in `AddCommentAsync`">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace everything in the file">
 
 ```csharp
+using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
+using Dapper;  //? Lets this file use Dapper's methods, such as QueryAsync and AsList.
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+
+namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+
+public sealed class TicketRepository(SqlConnectionFactory db)  //? The class that reads tickets. It is given the factory that opens connections.
+{
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The method now returns one page of tickets, with the total, instead of a plain list.
+    {
+        var page = Math.Max(1, filter.Page);  //? Somebody can type ?page=0 into the address. This makes the page at least 1 before it reaches SQL.
+
+        await using var connection = db.Create();
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(  //? QueryAsync, from Dapper, reads a TicketSummary and an int from each row, and keeps them together as a tuple: two values without a class.
+            new CommandDefinition(  //? Describes the command to run: its name, its parameters and its options.
+                "dbo.Ticket_Search",  //? The stored procedure to call.
+                new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+                {
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty, and otherwise the words without spaces at either end.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, or null if none was chosen.
+                    Priority = filter.Priority?.ToString(),  //? Sends the priority as text, or null.
+                    filter.CategoryId,  //? Sends the category. The property name is used as the parameter name.
+                    SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name, such as "Priority".
+                    SortDescending = filter.Descending,  //? Sends the direction. true becomes 1 in SQL.
+                    Page = page,  //? Sends the page, which is at least 1.
+                    TicketFilter.PageSize,  //? Sends the page size, 25.
+                },  //? Closes the anonymous object.
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),  //? Says that the command is a stored procedure, and lets the caller cancel it.
+            (ticket, totalCount) => (ticket, totalCount),  //? A lambda that puts the two values from each row into the tuple.
+            splitOn: "TotalCount");  //? Says where the second thing starts: the columns before TotalCount fill the ticket, and TotalCount fills the int.
+
+        var list = rows.AsList();  //? AsList, from Dapper, gives the rows as a list, so the code can count them and read the first.
+        if (list.Count == 0 && page > 1)  //? True when a later page came back empty, which means it is past the end. && means "and".
+        {
+            var first = await SearchAsync(filter with { Page = 1 }, ct);  //? filter with { Page = 1 } is a copy of the filter on page 1. The method calls itself, to learn the total and the number of pages.
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);  //? If there is only one page, return it. Otherwise ask for the last page.
+        }
+
+        return new PagedResult<TicketSummary>(  //? Makes the page from part 2, with its four values in order.
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);  //? The tickets from each tuple in a new list, the page number, the page size, and the total from the first row, or 0 if there are no rows.
+    }
+
+    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)  //? Gives back the ticket, or null if there is none with that ID.
+    {
+        await using var connection = db.Create();
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(  //? QueryMultipleAsync, from Dapper, runs the procedure, ready to read its results in order. await using closes them at the end.
+            "dbo.Ticket_GetById", new { TicketId = ticketId },  //? The procedure, and its parameter.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();  //? Reads the first result: exactly one row, or null.
+        if (ticket is null)  //? If there is no ticket…
+        {
+            return null;  //? …return null, and do not read the comments.
+        }
+
+        return ticket with { Comments = (await results.ReadAsync<TicketComment>()).AsList() };  //? Reads the second result, and returns a copy of the ticket with its comments. with is how you change one value of a record.
+    }
+
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)
+    {
+        await using var connection = db.Create();
         await connection.ExecuteAsync(new CommandDefinition(
             "dbo.TicketComment_Add",
             new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+}
 ```
 
 </Box>
 
-- `ExecuteAsync`, from Dapper, runs SQL that returns no rows.
-- Each name in `new { … }` matches one of the procedure's parameters. `body.Trim()` removes spaces at the start and the end.
+</details>
 
 **Check:** `AddCommentAsync` has no red underlines. Nothing calls it until part 3.
 
@@ -171,34 +266,33 @@ signed-in user, and never from the form. Make `TicketPageTests` pass without cha
 <Box copy create="SupportDesk.Staff/Models/ReplyForm.cs">
 
 ```csharp
-using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes.
 
-namespace SupportDesk.Staff.Models;
+namespace SupportDesk.Staff.Models;  //? Puts the record with the staff app's other models.
 
-public sealed class ReplyForm
+public sealed class ReplyForm  //? What the reply form sends. The author is missing on purpose, so nobody can write in another person's name.
 {
-    [Required(ErrorMessage = "Please write something first.")]
-    public string Body { get; set; } = "";
+    [Required(ErrorMessage = "Please write something first.")]  //? Required, with the message to show when it is broken.
+    public string Body { get; set; } = "";  //? The text of the reply.
 
-    public bool IsInternal { get; set; }
+    public bool IsInternal { get; set; }  //? Whether it is a private note.
 }
 ```
 
 </Box>
 
-- `ErrorMessage` is the message to show when the rule is broken.
-- The author is missing on purpose. Otherwise, somebody could change it and write in another person's name.
+The author is missing on purpose. Otherwise, somebody could change it and write in another person's name.
 
 **2. Create a record called `TicketPage`.** It holds what the page shows: the ticket and the reply form:
 
 <Box copy create="SupportDesk.Staff/Models/TicketPage.cs">
 
 ```csharp
-using SupportDesk.Core.Tickets;
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
 
 namespace SupportDesk.Staff.Models;
 
-public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
+public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);  //? What the page shows: the ticket, and the reply form.
 ```
 
 </Box>
@@ -208,8 +302,8 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the `Details` action">
 
 ```csharp
-    public async Task<IActionResult> Details(int id, CancellationToken ct) =>
-        await ShowAsync(id, new ReplyForm(), ct);
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>  //? Shows a ticket's page…
+        await ShowAsync(id, new ReplyForm(), ct);  //? …through ShowAsync, with an empty reply form.
 ```
 
 </Box>
@@ -222,19 +316,16 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 ```csharp
 
-    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)  //? Shows the page in one place. private: a browser cannot ask for it.
     {
-        var ticket = await tickets.GetAsync(id, ct);
-        return ticket is null ? NotFound() : View(nameof(Details), new TicketPage(ticket, reply));
+        var ticket = await tickets.GetAsync(id, ct);  //? Reads the ticket.
+        return ticket is null ? NotFound() : View(nameof(Details), new TicketPage(ticket, reply));  //? 404, or the Details view, with the ticket and the form. The view is named, because the action may be Reply.
     }
 ```
 
 </Box>
 
-- `ShowAsync` is `private`, so it is not an action that a browser can ask for.
-- The first line is the one that `Details` used to have.
-- `View(nameof(Details), …)` names the view, `Details.cshtml`. Without a name, MVC would look for a view named after the action, which is `Reply` when a reply is refused.
-- `new TicketPage(ticket, reply)` puts the ticket and the form together, for the page.
+`View(nameof(Details), …)` names the view, `Details.cshtml`. Without a name, MVC would look for a view named after the action, which is `Reply` when a reply is refused.
 
 **5. Read who is signed in.** The reply needs its author's ID, which is in the cookie. Add a method to the end of `SignInExtensions`:
 
@@ -242,25 +333,89 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 ```csharp
 
-    public static int GetUserId(this ClaimsPrincipal user) =>
-        int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    public static int GetUserId(this ClaimsPrincipal user) =>  //? Reads who is signed in…
+        int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);  //? …from the ID claim that ToPrincipal put in the cookie, as a number.
 ```
 
 </Box>
 
 `FindFirstValue` reads one claim. `ToPrincipal` put the ID there when the person signed in.
 
+<details>
+<summary><strong>Show the full <code>SignInExtensions.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="replace everything in the file">
+
+```csharp
+using System.Security.Claims;  //? Lets the file use claims.
+using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types.
+using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie settings.
+using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation types, such as [AllowAnonymous].
+using SupportDesk.Core.Accounts;  //? Lets the file use PasswordHasher.
+
+namespace SupportDesk.Staff.Extensions;  //? Matches the folder.
+
+public static class SignInExtensions  //? A static class, because it holds extension methods.
+{
+    public const string RateLimit = "sign-in";  //? The name of the rate limit. The controller uses the same name, so it is written once.
+
+    public static void AddSignIn(this WebApplicationBuilder builder)  //? An extension method, so Program.cs can call builder.AddSignIn(). It keeps the sign-in settings together.
+    {
+        builder.Services.AddScoped<UserRepository>();  //? Lets controllers ask for a UserRepository.
+        builder.Services.AddScoped<AccountService>();  //? Lets controllers ask for an AccountService.
+
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? AddAuthentication, from ASP.NET Core, turns on sign-in. The scheme says people sign in with a cookie.
+            .AddCookie(options =>  //? Creates and reads the cookie. Scripts on the page cannot read it.
+            {
+                options.Cookie.Name = "supportdesk-staff";  //? The cookie's name, so you can find it in the browser's tools.
+                options.LoginPath = "/Account/SignIn";  //? Where a visitor who is not signed in is sent.
+                options.AccessDeniedPath = "/Account/NotAllowed";  //? Where the cookie sends someone who is signed in, but not allowed.
+                options.ExpireTimeSpan = TimeSpan.FromHours(10);  //? Signs people out after 10 hours, about one working day.
+            });  //? Closes the block, and the brackets opened above it.
+
+        // Every page needs sign-in unless it says otherwise.  //? A comment.
+        builder.Services.AddAuthorizationBuilder()  //? Sets up the rules for who may do what…
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());  //? …with a fallback policy: every page that says nothing needs a signed-in user.
+
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads a setting, or uses 10 when there is none. The tests raise it.
+        builder.Services.AddRateLimiter(options =>  //? AddRateLimiter, from ASP.NET Core, counts requests, and turns some away.
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer when somebody tries too often: 429 Too Many Requests.
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? A rule called "sign-in". Only actions marked with that name use it. It counts in fixed windows of time…
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? …separately for each network address…
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? …allowing attempts tries a minute, so guessing passwords is too slow to be useful.
+        });
+    }
+
+    public static ClaimsPrincipal ToPrincipal(this User user) =>  //? Decides what goes in the cookie. An extension method, so the controller can write user.ToPrincipal().
+        new(new ClaimsIdentity(  //? new( makes the ClaimsPrincipal: the signed-in person. ClaimsIdentity holds the claims.
+            [  //? Starts a list.
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),  //? Their ID. ClaimTypes holds the usual names for claims.
+                new Claim(ClaimTypes.Name, user.DisplayName),  //? Their name.
+                new Claim(ClaimTypes.Role, user.Role.ToString()),  //? Their role.
+            ],  //? Ends the list.
+            CookieAuthenticationDefaults.AuthenticationScheme));  //? Says that the claims came from a cookie sign-in.
+
+    public static int GetUserId(this ClaimsPrincipal user) =>
+        int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+}
+```
+
+</Box>
+
+</details>
+
 **6. Start the `Reply` action, and refuse an invalid reply.** Add this above the `ShowAsync` method:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above the `ShowAsync` method">
 
 ```csharp
-    [HttpPost]
-    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)
+    [HttpPost]  //? Receives a form.
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)  //? Receives the reply. id comes from the address, and form from the fields.
     {
-        if (!ModelState.IsValid)
+        if (!ModelState.IsValid)  //? ModelState.IsValid, from MVC, is false if a rule such as [Required] was broken…
         {
-            return await ShowAsync(id, form, ct);
+            return await ShowAsync(id, form, ct);  //? An invalid reply shows the page again, with what was typed and the message.
         }
     }
 
@@ -268,33 +423,83 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 </Box>
 
-- `[HttpPost]` receives the form, as in step 28. `id` comes from the address, and `form` from the fields.
-- An invalid reply shows the page again, through `ShowAsync`, with what the person typed and the message.
-
 **7. Save the reply, and go back to the page.** Add this below the `if` block, after an empty line:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add below the `}` that closes the `if` block in `Reply`">
 
 ```csharp
 
-        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
-        return RedirectToAction(nameof(Details), new { id });
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves it. The author comes from the cookie, never the form.
+        return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page: post, redirect, get.
 ```
 
 </Box>
 
-- `User.GetUserId()` reads the author from the cookie.
-- `RedirectToAction(nameof(Details), new { id })` sends the browser back to the ticket's page. This is **post, redirect, get**, explained below.
+Sending the browser back to the ticket's page is called **post, redirect, get**, explained below.
 
 **8. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Extensions;  //? Lets the file use AddSignIn.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>TicketsController.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
+using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets this file use SelectListItem, one choice in a drop-down list.
+using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Tickets;
+using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
+
+namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+
+public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller  //? The controller now asks for a CategoryRepository too.
+{
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets. It has a body now, so no =>.
+    {
+        var found = await tickets.SearchAsync(filter, ct);  //? The tickets that match the filter.
+        var choices = await categories.ListAsync(ct);  //? Every category.
+
+        return View(new TicketListPage(  //? Shows the view, with the view model as its Model.
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));  //? Select (LINQ) turns each category into a choice: the name people see, and the ID for the address. [.. ] puts the results in a new list.
+    }
+
+
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>
+        await ShowAsync(id, new ReplyForm(), ct);
+
+    [HttpPost]
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            return await ShowAsync(id, form, ct);
+        }
+
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)
+    {
+        var ticket = await tickets.GetAsync(id, ct);
+        return ticket is null ? NotFound() : View(nameof(Details), new TicketPage(ticket, reply));
+    }
+}
+```
+
+</Box>
+
+</details>
 
 <Principle name="Post, redirect, get">
 after a form is sent with POST and succeeds, the action redirects to an ordinary page, which the browser fetches with GET. Without the redirect, the browser's last request would be the POST. Reloading the page would then send the reply again, and the ticket would have two copies of it. With the redirect, reloading fetches the page again, and changes nothing.
@@ -313,7 +518,7 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
 <Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="change the first line">
 
 ```html
-@model TicketPage
+@model TicketPage  //? The page now receives a TicketPage.
 ```
 
 </Box>
@@ -326,66 +531,59 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
 
 ```html
 
-<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">
-    <div>
-        <label for="Body">Reply</label>
-        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>
-        <span class="error">@Html.ValidationMessage("Body")</span>
+<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">  //? The reply form. It posts to Reply, with the ticket's ID in the address.
+    <div>  //? Groups one label with its field.
+        <label for="Body">Reply</label>  //? The label for the text box.
+        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>  //? A larger text box. Its name matches ReplyForm.Body, and it puts back what was typed after an error.
+        <span class="error">@Html.ValidationMessage("Body")</span>  //? The error message for Body, if there is one.
+    </div>  //? Closes the group.
+    <div class="checkbox">  //? The tick box and its label, side by side.
+        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />  //? A tick box. It sends true only when it is ticked.
+        <label for="IsInternal">Private note</label>  //? Its label.
     </div>
-    <div class="checkbox">
-        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />
-        <label for="IsInternal">Private note</label>
-    </div>
-    <button type="submit">Send</button>
-</form>
+    <button type="submit">Send</button>  //? Sends the form.
+</form>  //? Closes the form.
 ```
 
 </Box>
 
-**What this code does**
-
-- The names of the inputs match the properties of `ReplyForm`. That is how model binding connects them.
-- `@Model.Reply.Body` puts back what was typed, after an error.
-- `@Html.ValidationMessage("Body")` shows the error message for `Body`, if there is one.
-- A tick box sends `true` only when it is ticked.
-
 <details>
-<summary><strong>Compare: the finished <code>Details.cshtml</code></strong></summary>
+<summary><strong>Show the full <code>Details.cshtml</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace everything in the file">
 
 ```html
 @model TicketPage
-@{
-    ViewData["Title"] = Model.Ticket.Reference;
+@{  //? Opens a block of C# in the view.
+    ViewData["Title"] = Model.Ticket.Reference;  //? The reference, in the browser tab.
 }
 
-<h1>@Model.Ticket.Subject</h1>
-<dl class="facts">
-    <dt>Reference</dt>
-    <dd>@Model.Ticket.Reference</dd>
-    <dt>Customer</dt>
-    <dd>@Model.Ticket.Customer</dd>
-    <dt>Category</dt>
-    <dd>@Model.Ticket.Category</dd>
-    <dt>Priority</dt>
-    <dd>@Model.Ticket.Priority</dd>
-    <dt>Status</dt>
-    <dd>@Model.Ticket.Status</dd>
-    <dt>Owner</dt>
-    <dd>@(Model.Ticket.AssignedTo ?? "Unassigned")</dd>
-</dl>
-<p class="preserve-lines">@Model.Ticket.Description</p>
+<h1>@Model.Ticket.Subject</h1>  //? The subject, as the heading.
+<dl class="facts">  //? A list of names and values.
+    <dt>Reference</dt>  //? dt is a name…
+    <dd>@Model.Ticket.Reference</dd>  //? The reference.
+    <dt>Customer</dt>  //? A name.
+    <dd>@Model.Ticket.Customer</dd>  //? The customer.
+    <dt>Category</dt>  //? A name.
+    <dd>@Model.Ticket.Category</dd>  //? The category.
+    <dt>Priority</dt>  //? A name.
+    <dd>@Model.Ticket.Priority</dd>  //? The priority.
+    <dt>Status</dt>  //? A name.
+    <dd>@Model.Ticket.Status</dd>  //? The status.
+    <dt>Owner</dt>  //? A name.
+    <dd>@(Model.Ticket.AssignedTo ?? "Unassigned")</dd>  //? The owner, or Unassigned.
+</dl>  //? Ends the list.
+<p class="preserve-lines">@Model.Ticket.Description</p>  //? The description, with its line breaks.
 
-<h2>Conversation</h2>
-@foreach (var comment in Model.Ticket.Comments)
+<h2>Conversation</h2>  //? A heading for the comments.
+@foreach (var comment in Model.Ticket.Comments)  //? Once for each comment.
 {
-    <article class="entry @(comment.IsInternal ? "entry-private" : "")">
-        <p class="muted">
-            @comment.Author, @UkTime.Format(comment.CreatedAt) @(comment.IsInternal ? "(private note)" : "")
-        </p>
-        <p class="preserve-lines">@comment.Body</p>
-    </article>
+    <article class="entry @(comment.IsInternal ? "entry-private" : "")">  //? One comment. Private notes get a second class, entry-private.
+        <p class="muted">  //? A quieter line…
+            @comment.Author, @UkTime.Format(comment.CreatedAt) @(comment.IsInternal ? "(private note)" : "")  //? …with who wrote it and when, and (private note) on a note.
+        </p>  //? Ends the paragraph.
+        <p class="preserve-lines">@comment.Body</p>  //? The text, with its line breaks.
+    </article>  //? Ends the comment.
 }
 
 <form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">
@@ -412,6 +610,218 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
 
 ```css
 
+.checkbox {  //? A tick box with its label…
+  display: flex;  //? Puts the children side by side, in a row.
+  align-items: center;  //? Lines them up through their middles.
+  gap: 0.5rem;  //? A little space between the items.
+}
+
+.checkbox label {  //? The label beside a tick box…
+  margin: 0;  //? No space outside.
+  font-weight: normal;  //? …is not bold.
+}
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>site.css</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="replace everything in the file">
+
+```css
+/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores.
+:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
+  --accent: #1d5fbf;  //? The blue for links and buttons.
+  --border: #d5dae1;  //? The grey for borders.
+  --danger: #b3261e;  //? The red for errors.
+  --muted: #59636e;  //? The grey for quieter text.
+  --subtle: #f4f6f9;  //? The pale grey for a row under the pointer.
+  --text: #1c2128;  //? The colour of the text.
+}
+
+* {  //? Rules for every element.
+  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
+}
+
+body {  //? Rules for the page's body.
+  margin: 0;
+  color: var(--text);  //? Ordinary text colour.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
+  line-height: 1.5;  //? Spaces the lines of text a little apart.
+}
+
+main {  //? Rules for the main part of the page.
+  max-width: 80rem;  //? Stops it growing too wide on a big screen.
+  margin: 0 auto;  //? Centres it.
+  padding: 1.5rem;  //? Space inside its edges.
+}
+
+a {  //? Rules for links.
+  color: var(--accent);  //? Links are blue.
+}
+
+.page-header {  //? Rules for the bar at the top.
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;  //? Space between the items.
+  padding: 0.75rem 1.5rem;  //? Space inside: top and bottom, then left and right.
+  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+}
+
+.brand {  //? Rules for the app's name in the top bar.
+  color: var(--text);
+  font-weight: 600;  //? Semi-bold.
+  text-decoration: none;  //? No underline.
+}
+
+table {  //? Rules for tables.
+  width: 100%;  //? …fills the width.
+  border-collapse: collapse;  //? Cells share one border, instead of a double one.
+}
+
+th,  //? Rules for heading cells…
+td {  //? …and ordinary cells.
+  padding: 0.6rem 0.75rem;  //? Space inside each cell.
+  border-bottom: 1px solid var(--border);
+  text-align: left;  //? Text starts at the left.
+  vertical-align: top;  //? Text starts at the top of the cell.
+}
+
+tbody tr:hover {  //? A row in the body, while the pointer is over it.
+  background: var(--subtle);  //? Gets a pale grey background.
+}
+
+label {  //? Rules for labels.
+  display: block;  //? Puts the label on its own line, above its field.
+  margin-bottom: 0.25rem;  //? A little space below the label.
+  font-weight: 500;  //? Slightly bold.
+}
+
+input,  //? Rules for text boxes…
+select,  //? …drop-down lists…
+textarea,  //? …larger text boxes…
+button {  //? Rules for buttons.
+  padding: 0.5rem 0.75rem;  //? Space inside each field.
+  border: 1px solid var(--border);  //? A thin grey border.
+  border-radius: 6px;  //? Rounded corners.
+  font: inherit;  //? The same font as the page, not the browser's own.
+}
+
+input:not([type='checkbox']),  //? Every input except a checkbox…
+select,
+textarea {  //? …and larger text boxes…
+  width: 100%;
+}
+
+button {
+  border-color: var(--accent);  //? A blue border.
+  background: var(--accent);  //? A blue background.
+  color: white;  //? White text.
+  cursor: pointer;  //? A hand as the pointer, to show that it can be clicked.
+}
+
+.filters {  //? Rules for the filter form.
+  display: grid;  //? Lays the fields out in a grid.
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;  //? Five columns: the search twice as wide, then three lists, then the buttons.
+  align-items: end;  //? Lines the fields up along their bottom edges.
+  gap: 0.75rem;  //? Space between the fields.
+  margin-bottom: 1.5rem;  //? Space below the form.
+}
+
+.actions {  //? Rules for the Search button and the Clear link.
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 50rem) {  //? Only on a narrow screen…
+  .filters {
+    grid-template-columns: 1fr 1fr;  //? …use two columns instead.
+  }
+}
+
+.pages {  //? Rules for the page links below the table.
+  display: flex;
+  gap: 1rem;  //? Space between the links.
+  margin-top: 1rem;  //? Space above them.
+}
+
+
+.form {  //? Forms on their own page.
+  display: grid;
+  justify-items: start;  //? Each item keeps its own width, on the left.
+  gap: 1rem;
+  max-width: 28rem;  //? Not too wide to read.
+}
+
+.form > div {  //? Each field in such a form…
+  width: 100%;
+}
+
+.error {  //? Error messages…
+  color: var(--danger);  //? …in the danger colour.
+}
+
+.error ul {  //? The list of errors…
+  margin: 0;
+  padding: 0;  //? No space inside.
+  list-style: none;  //? No bullets.
+}
+
+.push-right {  //? Something pushed to the right…
+  margin-left: auto;  //? …by taking all the free space on its left.
+}
+
+.button-quiet {  //? A quiet button, such as Sign out.
+  border-color: var(--border);  //? A plain border.
+  background: none;  //? No background.
+  color: var(--text);
+}
+
+
+.facts {  //? The list of facts…
+  display: grid;
+  grid-template-columns: max-content 1fr;  //? …in two columns: the names as wide as they need, and the values in the rest.
+  gap: 0.25rem 1.5rem;  //? Space between rows, then between columns.
+}
+
+.facts dt {  //? The names…
+  font-weight: 500;
+}
+
+.facts dd {  //? The values…
+  margin: 0;
+}
+
+.entry {  //? Each comment…
+  margin-bottom: 0.75rem;  //? Space below it.
+  padding: 0.75rem 1rem;  //? Space inside it.
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.entry p {  //? Paragraphs inside a comment…
+  margin: 0;
+}
+
+.entry-private {  //? A private note…
+  background: #fff6dd;  //? …has a pale yellow background.
+}
+
+.muted {  //? Quieter text…
+  color: var(--muted);  //? …in grey.
+}
+
+.nowrap {  //? Text that must stay on one line…
+  white-space: nowrap;  //? …never breaks.
+}
+
+.preserve-lines {  //? Text with line breaks…
+  white-space: pre-line;  //? …shows the line breaks that people type.
+}
+
+
 .checkbox {
   display: flex;
   align-items: center;
@@ -426,6 +836,8 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
 
 </Box>
 
+</details>
+
 **5. Run the tests:**
 
 <ItShouldPass />
@@ -439,7 +851,7 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>

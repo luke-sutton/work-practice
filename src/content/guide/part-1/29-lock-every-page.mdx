@@ -1,8 +1,7 @@
 ---
 title: "Lock every page"
 stage: 4
-goal: "Only staff who have signed in can use the staff app. You add a fallback policy to `Program.cs`: a rule that every page needs sign-in unless it says otherwise. The CSS, the error page and a new `NotAllowed` page are left open."
-why: "anyone can still open the ticket list. A page that you forget to protect should be locked, and not open."
+goal: "Update the MVC staff app so that only staff who have signed in can use it."
 claude: true
 apps: ["staff"]
 ---
@@ -30,20 +29,82 @@ Staff can sign in and out. But a visitor who never signs in can still open `/Tic
 
 **1. Add this test** at the top of the class. It asks for `/Tickets` without signing in, and expects to end up on the sign-in page:
 
-<Box type open="SupportDesk.Tests/StaffSignInTests.cs" note="add inside the class, above the first test">
+<Box copy open="SupportDesk.Tests/StaffSignInTests.cs" note="add inside the class, above the first test">
 
 ```csharp
-    [Fact]
-    public async Task Nobody_sees_tickets_without_signing_in()
-    {
-        var response = await fixture.Staff.CreateClient().GetAsync("/Tickets");
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task Nobody_sees_tickets_without_signing_in()  //? The rule that matters most.
+    {  //? Opens a block. The matching } closes it.
+        var response = await fixture.Staff.CreateClient().GetAsync("/Tickets");  //? Asks for the tickets without signing in.
 
-        Assert.Equal("/Account/SignIn", response.RequestMessage!.RequestUri!.AbsolutePath);
-    }
+        Assert.Equal("/Account/SignIn", response.RequestMessage!.RequestUri!.AbsolutePath);  //? RequestUri is where the response finally came from: the sign-in page. ! after a value means "I know this is not null".
+    }  //? Closes the block opened by the matching {.
 
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>StaffSignInTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/StaffSignInTests.cs" note="replace everything in the file">
+
+```csharp
+using System.Net;  //? Lets the file use HttpStatusCode.
+
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+
+public sealed class StaffSignInTests(SupportDeskFixture fixture)  //? The sign-in tests.
+{
+    [Fact]
+    public async Task Nobody_sees_tickets_without_signing_in()
+    {
+        var response = await fixture.Staff.CreateClient().GetAsync("/Tickets");
+        Assert.Equal("/Account/SignIn", response.RequestMessage!.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Staff_can_sign_in()  //? The first test: staff can sign in.
+    {
+        var browser = await TestBrowser.SignedInAsync(fixture);  //? A browser that is signed in as staff.
+        Assert.Contains("Test Agent", await browser.ReadAsync("/Tickets"));  //? Asks for the tickets as that person. If sign-in worked, the header shows their name.
+    }
+
+    [Fact]
+    public async Task Wrong_passwords_unknown_emails_and_customers_all_look_the_same()  //? The second test: every failure looks the same.
+    {
+        var staff = $"{Guid.NewGuid():N}@supportdesk.test";  //? An email that no other test uses. Guid.NewGuid() is a random ID, and :N writes it without dashes.
+        var customer = $"{Guid.NewGuid():N}@example.test";  //? Another, for a customer.
+        await fixture.AddUserAsync("Staff", "Agent", staff, TestBrowser.Password);  //? Adds a member of staff with the known password.
+        await fixture.AddUserAsync("Customer", "Customer", customer, TestBrowser.Password);  //? Adds a customer with the same password.
+
+        foreach (var (email, password) in new[]  //? Takes each pair in the list in turn, and splits it into email and password.
+        {
+            (staff, "wrong password"),  //? A wrong password.
+            ("nobody@example.test", TestBrowser.Password),  //? An email with no account.
+            (customer, TestBrowser.Password),  //? A customer, who may not use the staff app.
+        })  //? Ends the list.
+        {
+            var browser = new TestBrowser(fixture.Staff.CreateClient(), 0, email);  //? A browser that is not signed in. 0 is the user ID, which this test does not need.
+            var response = await browser.SubmitAsync(  //? Loads the sign-in page, and sends the form…
+                "/Account/SignIn", "/Account/SignIn", ("Email", email), ("Password", password));  //? …with these two fields.
+            Assert.Contains("The email or password is not right.", await response.Content.ReadAsStringAsync());  //? Reads the page that came back. One message for all three, so a stranger cannot tell which emails have accounts.
+        }
+    }
+
+    [Fact]
+    public async Task A_form_without_its_token_is_refused()  //? The third test: a form from another website is refused.
+    {
+        var response = await fixture.Staff.CreateClient().PostAsync("/Account/SignIn",  //? PostAsync sends a form straight to the action, without loading the page, so it has no token.
+            new FormUrlEncodedContent([KeyValuePair.Create("Email", "a@example.test")]));  //? The form's fields, encoded as a browser sends them.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? 400 Bad Request is the answer when the token is missing.
+    }
+}
+```
+
+</Box>
+
+</details>
 
 The app sends a visitor to the sign-in page. `RequestUri` is where the response finally came from.
 
@@ -74,9 +135,9 @@ With the policy, this is what happens when somebody who has not signed in opens 
 
 ```csharp
 
-        // Every page needs sign-in unless it says otherwise.
-        builder.Services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        // Every page needs sign-in unless it says otherwise.  //? A comment.
+        builder.Services.AddAuthorizationBuilder()  //? Sets up the rules for who may do what…
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());  //? …with a fallback policy: every page that says nothing needs a signed-in user.
 ```
 
 </Box>
@@ -86,7 +147,7 @@ With the policy, this is what happens when somebody who has not signed in opens 
 <Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation types, such as [AllowAnonymous].
 ```
 
 </Box>
@@ -96,9 +157,281 @@ the safe choice should happen unless you choose otherwise. Here, every page need
 </Principle>
 
 <details>
-<summary><strong>Compare: the finished <code>SignInExtensions.cs</code></strong></summary>
+<summary><strong>Show the full <code>SignInExtensions.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="replace everything in the file">
+
+```csharp
+using System.Security.Claims;  //? Lets the file use claims.
+using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types.
+using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie settings.
+using Microsoft.AspNetCore.Authorization;
+using SupportDesk.Core.Accounts;  //? Lets the file use PasswordHasher.
+
+namespace SupportDesk.Staff.Extensions;  //? Matches the folder.
+
+public static class SignInExtensions  //? A static class, because it holds extension methods.
+{
+    public const string RateLimit = "sign-in";  //? The name of the rate limit. The controller uses the same name, so it is written once.
+
+    public static void AddSignIn(this WebApplicationBuilder builder)  //? An extension method, so Program.cs can call builder.AddSignIn(). It keeps the sign-in settings together.
+    {
+        builder.Services.AddScoped<UserRepository>();  //? Lets controllers ask for a UserRepository.
+        builder.Services.AddScoped<AccountService>();  //? Lets controllers ask for an AccountService.
+
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? AddAuthentication, from ASP.NET Core, turns on sign-in. The scheme says people sign in with a cookie.
+            .AddCookie(options =>  //? Creates and reads the cookie. Scripts on the page cannot read it.
+            {
+                options.Cookie.Name = "supportdesk-staff";  //? The cookie's name, so you can find it in the browser's tools.
+                options.LoginPath = "/Account/SignIn";  //? Where a visitor who is not signed in is sent.
+                options.ExpireTimeSpan = TimeSpan.FromHours(10);  //? Signs people out after 10 hours, about one working day.
+            });  //? Closes the block, and the brackets opened above it.
+
+        // Every page needs sign-in unless it says otherwise.
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads a setting, or uses 10 when there is none. The tests raise it.
+        builder.Services.AddRateLimiter(options =>  //? AddRateLimiter, from ASP.NET Core, counts requests, and turns some away.
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer when somebody tries too often: 429 Too Many Requests.
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? A rule called "sign-in". Only actions marked with that name use it. It counts in fixed windows of time…
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? …separately for each network address…
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? …allowing attempts tries a minute, so guessing passwords is too slow to be useful.
+        });
+    }
+
+    public static ClaimsPrincipal ToPrincipal(this User user) =>  //? Decides what goes in the cookie. An extension method, so the controller can write user.ToPrincipal().
+        new(new ClaimsIdentity(  //? new( makes the ClaimsPrincipal: the signed-in person. ClaimsIdentity holds the claims.
+            [  //? Starts a list.
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),  //? Their ID. ClaimTypes holds the usual names for claims.
+                new Claim(ClaimTypes.Name, user.DisplayName),  //? Their name.
+                new Claim(ClaimTypes.Role, user.Role.ToString()),  //? Their role.
+            ],  //? Ends the list.
+            CookieAuthenticationDefaults.AuthenticationScheme));  //? Says that the claims came from a cookie sign-in.
+}
+```
+
+</Box>
+
+</details>
+
+**Check:** the new test passes. Some older tests now fail, because they read pages without signing in. You fix them in part 4.
+
+### 3. Keep the public parts public
+
+**What you need:** three exceptions: the CSS, the error page and a page for "not allowed".
+
+**Why:** the sign-in page needs its styling, and an error must be shown to anyone.
+
+**1. Let anyone load the CSS.** In `Program.cs`, change the `MapStaticAssets` line:
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="change `app.MapStaticAssets();`">
+
+```csharp
+app.MapStaticAssets().AllowAnonymous();  //? Serves the CSS and other files, to anyone, so the sign-in page has its styles.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Program.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Program.cs" note="replace everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
+using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets this file use the ticket classes, such as TicketRepository and TicketFilter.
+using SupportDesk.Staff.Extensions;  //? Lets the file use AddSignIn.
+
+var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
+builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.AddSignIn();  //? Sets up sign-in, with the method in SignInExtensions.
+builder.Services.AddControllersWithViews(options =>  //? Adds controllers and views, with an option…
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));  //? …that checks the antiforgery token on every form that is sent.
+
+var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+
+if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+{
+    app.UseExceptionHandler("/Error");  //? Sends errors to your own error page.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
+    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+}
+
+app.UseRouting();  //? Works out which controller and action each address belongs to.
+
+app.UseRateLimiter();  //? Turns on the rate limit for each request.
+app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks who may open each page, after the cookie is read.
+
+app.MapStaticAssets().AllowAnonymous();
+
+app.MapControllerRoute(  //? Turns an address into a controller and an action.
+    name: "default",  //? The route's name.
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? / on its own goes to TicketsController.Index. {id?} is an optional value at the end.
+    .WithStaticAssets();  //? Lets views find the static files by their versioned names.
+
+app.Run();  //? Starts the app, and waits for requests.
+```
+
+</Box>
+
+</details>
+
+**2. Let anyone see the error page.** In `ErrorController`, add `[AllowAnonymous]` above the class:
+
+<Box copy open="SupportDesk.Staff/Controllers/ErrorController.cs" note="add above `public class ErrorController`">
+
+```csharp
+[AllowAnonymous]  //? Anyone may use this, without signing in.
+```
+
+</Box>
+
+**3. Add the `using` line** at the top of the same file:
+
+<Box copy open="SupportDesk.Staff/Controllers/ErrorController.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using Microsoft.AspNetCore.Authorization;
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>ErrorController.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Controllers/ErrorController.cs" note="replace everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+
+[AllowAnonymous]
+public class ErrorController : Controller  //? The controller for the error page.
+{
+    [ResponseCache(NoStore = true)]  //? Tells the browser not to keep the page, so an old error is never shown again.
+    public IActionResult Index() => View("Error");  //? Shows Views/Shared/Error.cshtml.
+}
+```
+
+</Box>
+
+</details>
+
+**4. Add a page for "not allowed".** This is for somebody who *is* signed in, but may not open a page, such as an agent on a page for managers. Add an action to the end of `AccountController`:
+
+<Box copy open="SupportDesk.Staff/Controllers/AccountController.cs" note="add inside the class, below `SignOut`">
+
+```csharp
+
+    [HttpGet]  //? Answers when the browser asks for the page.
+    public IActionResult NotAllowed() => View();  //? The page for someone who is signed in, but may not open a page.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>AccountController.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Controllers/AccountController.cs" note="replace everything in the file">
+
+```csharp
+using Microsoft.AspNetCore.Authentication;  //? Lets the file use SignInAsync and SignOutAsync.
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;  //? Lets the file use [EnableRateLimiting].
+using SupportDesk.Core.Accounts;
+using SupportDesk.Staff.Extensions;
+using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
+
+namespace SupportDesk.Staff.Controllers;
+
+[AllowAnonymous]
+public class AccountController(AccountService accounts) : Controller  //? The sign-in controller. It asks for the AccountService.
+{
+    [HttpGet]
+    public IActionResult SignIn(string? returnUrl) => View(new SignInForm { ReturnUrl = returnUrl });  //? Shows the form. It keeps the page the person wanted, so they can go back afterwards.
+
+    [HttpPost, EnableRateLimiting(SignInExtensions.RateLimit)]  //? Receives the form, with the rate limit from step 27.
+    public async Task<IActionResult> SignIn(SignInForm form, CancellationToken ct)  //? The same name, with different parameters: overloading.
+    {
+        if (!ModelState.IsValid)  //? ModelState.IsValid, from MVC, is false if a rule such as [Required] was broken…
+        {
+            return View(form);  //? …so show the page again, with the messages.
+        }
+
+        var user = await accounts.CheckPasswordAsync(form.Email, form.Password, ct);  //? The user, or null if the email or password is wrong.
+        if (user is null or { Role: UserRole.Customer })  //? Pattern matching: true when there is no user, or the user is a customer. Customers cannot use the staff app.
+        {
+            ModelState.AddModelError("", "The email or password is not right.");  //? A message for the whole form. The same for every failure.
+            return View(form);
+        }
+
+        await HttpContext.SignInAsync(user.ToPrincipal());  //? Creates the cookie, from the claims that ToPrincipal made.
+        return Url.IsLocalUrl(form.ReturnUrl)  //? If the page they wanted is on this site…
+            ? LocalRedirect(form.ReturnUrl)  //? …go there. Any other address could be a fake site: an open redirect.
+            : RedirectToAction("Index", "Tickets");  //? Otherwise, go to the tickets.
+    }
+
+    [HttpPost]  //? Receives a form.
+    public new async Task<IActionResult> SignOut()  //? A POST, so another website cannot sign people out with a link. new hides Controller's own SignOut.
+    {
+        await HttpContext.SignOutAsync();  //? Deletes the cookie.
+        return RedirectToAction(nameof(SignIn));  //? Goes to the sign-in page. nameof(SignIn) is "SignIn", and follows if you rename it.
+    }
+
+    [HttpGet]
+    public IActionResult NotAllowed() => View();
+}
+```
+
+</Box>
+
+</details>
+
+**5. Create its view:**
+
+<Box copy create="SupportDesk.Staff/Views/Account/NotAllowed.cshtml">
+
+```html
+@{  //? Opens a block of C# in the view.
+    ViewData["Title"] = "Not allowed";  //? The title in the browser tab.
+}
+
+<h1>You do not have access to this page</h1>  //? The heading.
+<p>If you think you should, please ask a manager.</p>  //? What to do next.
+```
+
+</Box>
+
+**6. Send people there.** In `AddSignIn`, add this below the line that sets `LoginPath`:
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add below the line that sets `LoginPath`">
+
+```csharp
+                options.AccessDeniedPath = "/Account/NotAllowed";  //? Where the cookie sends someone who is signed in, but not allowed.
+```
+
+</Box>
+
+`AccessDeniedPath` is where the cookie sends somebody who is signed in, but not allowed.
+
+<details>
+<summary><strong>Show the full <code>SignInExtensions.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="replace everything in the file">
 
 ```csharp
 using System.Security.Claims;
@@ -156,138 +489,9 @@ public static class SignInExtensions
 
 </details>
 
-**Check:** the new test passes. Some older tests now fail, because they read pages without signing in. You fix them in part 4.
-
-### 3. Keep the public parts public
-
-**What you need:** three exceptions: the CSS, the error page and a page for "not allowed".
-
-**Why:** the sign-in page needs its styling, and an error must be shown to anyone.
-
-**1. Let anyone load the CSS.** In `Program.cs`, change the `MapStaticAssets` line:
-
-<Box copy open="SupportDesk.Staff/Program.cs" note="change `app.MapStaticAssets();`">
-
-```csharp
-app.MapStaticAssets().AllowAnonymous();
-```
-
-</Box>
-
-**2. Let anyone see the error page.** In `ErrorController`, add `[AllowAnonymous]` above the class:
-
-<Box copy open="SupportDesk.Staff/Controllers/ErrorController.cs" note="add above `public class ErrorController`">
-
-```csharp
-[AllowAnonymous]
-```
-
-</Box>
-
-**3. Add the `using` line** at the top of the same file:
-
-<Box copy open="SupportDesk.Staff/Controllers/ErrorController.cs" note="add at the top, with the other `using` lines">
-
-```csharp
-using Microsoft.AspNetCore.Authorization;
-```
-
-</Box>
-
-**4. Add a page for "not allowed".** This is for somebody who *is* signed in, but may not open a page, such as an agent on a page for managers. Add an action to the end of `AccountController`:
-
-<Box copy open="SupportDesk.Staff/Controllers/AccountController.cs" note="add inside the class, below `SignOut`">
-
-```csharp
-
-    [HttpGet]
-    public IActionResult NotAllowed() => View();
-```
-
-</Box>
-
-**5. Create its view:**
-
-<Box copy create="SupportDesk.Staff/Views/Account/NotAllowed.cshtml">
-
-```html
-@{
-    ViewData["Title"] = "Not allowed";
-}
-
-<h1>You do not have access to this page</h1>
-<p>If you think you should, please ask a manager.</p>
-```
-
-</Box>
-
-**6. Send people there.** In `AddSignIn`, add this below the line that sets `LoginPath`:
-
-<Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add below the line that sets `LoginPath`">
-
-```csharp
-                options.AccessDeniedPath = "/Account/NotAllowed";
-```
-
-</Box>
-
-`AccessDeniedPath` is where the cookie sends somebody who is signed in, but not allowed.
-
 <Principle name="Authentication and authorisation">
 two different questions. **Authentication** asks "who are you?", and is answered when somebody signs in. **Authorisation** asks "are you allowed to do this?", and is answered on every request, for example by checking the role. A person can be signed in, so authenticated, and still not be allowed to manage categories. Then the app answers 403, and not 401.
 </Principle>
-
-<details>
-<summary><strong>Compare: the finished <code>Program.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using Microsoft.AspNetCore.Mvc;
-using SupportDesk.Core.Categories;
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Tickets;
-using SupportDesk.Staff.Extensions;
-
-var builder = WebApplication.CreateBuilder(args);
-
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
-
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
-builder.Services.AddScoped<TicketRepository>();
-builder.Services.AddScoped<CategoryRepository>();
-builder.AddSignIn();
-builder.Services.AddControllersWithViews(options =>
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-
-var app = builder.Build();
-
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Error");
-    app.UseHsts();
-    app.UseHttpsRedirection();
-}
-
-app.UseRouting();
-app.UseRateLimiter();
-app.UseAuthentication();
-app.UseAuthorization();
-
-app.MapStaticAssets().AllowAnonymous();
-
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Tickets}/{action=Index}/{id?}")
-    .WithStaticAssets();
-
-app.Run();
-```
-
-</Box>
-
-</details>
 
 **Check:** the styles and the error page load without signing in, and a missing permission has its own page.
 
@@ -301,49 +505,173 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 **1. Sign in first in the first test of `TicketListTests`.** Change the line that asks for the page:
 
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, change the line with `GetStringAsync`">
+<Box copy open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, change the line with `GetStringAsync`">
 
 ```csharp
-        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Printer on fire");
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Printer on fire");  //? Signs in as staff first, then asks for the page with that browser's cookie.
 ```
 
 </Box>
 
-**What this code does:** `await TestBrowser.SignedInAsync(fixture)` creates a member of staff and signs them in. The brackets around it let you call `ReadAsync` on the browser that it returns, which asks for the page with that browser's cookie.
+The brackets around `await TestBrowser.SignedInAsync(fixture)` let you call `ReadAsync` on the browser that it returns.
 
 **2. Do the same in the second test:**
 
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the second test, change the line with `GetStringAsync`">
+<Box copy open="SupportDesk.Tests/TicketListTests.cs" note="in the second test, change the line with `GetStringAsync`">
 
 ```csharp
-        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Nobody owns");
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Nobody owns");  //? Signs in first, then asks for the page.
 ```
 
 </Box>
 
 **3. And in the third test:**
 
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the third test, change the line with `GetStringAsync`">
+<Box copy open="SupportDesk.Tests/TicketListTests.cs" note="in the third test, change the line with `GetStringAsync`">
 
 ```csharp
-        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=alert(1)");
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=alert(1)");  //? Signs in first, then asks for the page.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>TicketListTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/TicketListTests.cs" note="replace everything in the file">
+
+```csharp
+namespace SupportDesk.Tests;
+
+public sealed class TicketListTests(SupportDeskFixture fixture)  //? The class for the ticket list tests.
+{
+    [Fact]
+    public async Task The_list_shows_tickets_with_names_and_not_ids()  //? The first test: names, not IDs.
+    {
+        var customer = await fixture.AddUserAsync("Nadia Customer");  //? Adds a customer.
+        var agent = await fixture.AddUserAsync("Oscar Agent", "Agent");  //? Adds a member of staff. The second value is the role.
+        await fixture.AddTicketAsync("Printer on fire", customer, assignedToId: agent);  //? Adds a ticket from the customer, owned by the agent. No var, because the test does not need the ID.
+
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Printer on fire");
+
+        Assert.Contains("Nadia Customer", html);  //? The customer's name, not her ID.
+        Assert.Contains("Oscar Agent", html);  //? The owner's name, not his ID.
+    }
+
+    [Fact]
+    public async Task Unassigned_tickets_are_listed_too()  //? The second test: a ticket nobody owns still appears.
+    {
+        await fixture.AddTicketAsync("Nobody owns this yet");  //? Adds a ticket with no owner.
+
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=Nobody owns");
+
+        Assert.Contains("Nobody owns this yet", html);  //? Checks that it is on the page.
+    }
+
+    [Fact]
+    public async Task A_script_in_a_subject_is_shown_as_text()  //? The third test: a script in a subject must never run.
+    {
+        await fixture.AddTicketAsync("<script>alert(1)</script>");  //? Adds a ticket whose subject is a piece of JavaScript.
+
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=alert(1)");
+
+        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", html);  //? Checks that the subject is on the page as safe text, with < and > written as &lt; and &gt;.
+        Assert.DoesNotContain("<script>alert(1)</script>", html);  //? Assert.DoesNotContain fails if the text is there. As real HTML, the script would run.
+    }
+}
+```
+
+</Box>
+
+</details>
 
 **4. Sign in first in the last test of `TicketFilterTests`:**
 
-<Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="in `The_page_keeps_the_filters_that_were_chosen`, change the line with `GetStringAsync`">
+<Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="in `The_page_keeps_the_filters_that_were_chosen`, change the line with `GetStringAsync`">
 
 ```csharp
-        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=purple&priority=Normal");
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=purple&priority=Normal");  //? Signs in first, then asks for the page with a search and a priority.
 ```
 
 </Box>
 
+<details>
+<summary><strong>Show the full <code>TicketFilterTests.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="replace everything in the file">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? The class for the filter tests from step 20.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
+
+    [Fact]
+    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? Checks that the search looks in three places.
+    {
+        var customer = await fixture.AddUserAsync("Zebedee Quill");  //? Adds a customer with an unusual name, so the search finds only this test's ticket.
+        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);  //? Adds a ticket from that customer, and keeps its ID.
+
+        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })  //? Tries three searches: part of the subject in capitals, the reference, and the customer's name.
+        {
+            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);  //? Searches for one of them.
+
+            Assert.Equal(ticketId, Assert.Single(found.Items).TicketId);  //? Checks that exactly one ticket was found on the page, and that it is the right one.
+        }
+    }
+
+    [Fact]
+    public async Task A_percent_sign_is_an_ordinary_character()  //? Checks that % in a search is not treated as a wildcard.
+    {
+        await fixture.AddTicketAsync("Discount of 15% missing");  //? Adds a ticket with a % in its subject.
+
+        Assert.Single((await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default)).Items);  //? Searching for "15% miss" finds exactly one ticket. The brackets around await let you read .Items from the result.
+        Assert.Empty((await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default)).Items);  //? Here % is an ordinary character, not a wildcard, so nothing matches.
+    }
+
+    [Fact]
+    public async Task Filters_are_combined()  //? Checks that every filter applies at once.
+    {
+        var category = await fixture.AddCategoryAsync();  //? Adds a new category, so the test can look only at its own tickets.
+        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");  //? The one ticket that should be found.
+        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");  //? Right priority, wrong status.
+        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");  //? Right status, wrong priority.
+
+        var found = await _tickets.SearchAsync(new TicketFilter  //? Searches with all three filters, on the lines below.
+        {
+            CategoryId = category,  //? Only this test's category.
+            Status = TicketStatus.Waiting,  //? Only Waiting tickets.
+            Priority = TicketPriority.High,  //? Only High tickets.
+        }, default);  //? Closes the filter. default means no cancellation.
+
+        Assert.Equal("Match", Assert.Single(found.Items).Subject);  //? Only the ticket that passes every filter is found.
+    }
+
+    [Fact]
+    public async Task The_page_keeps_the_filters_that_were_chosen()  //? The new test: after a search, the page keeps the choices in the form.
+    {
+        await fixture.AddTicketAsync("Purple stapler");  //? A ticket to search for.
+
+        var html = await (await TestBrowser.SignedInAsync(fixture)).ReadAsync("/Tickets?search=purple&priority=Normal");
+
+        Assert.Contains("Purple stapler", html);  //? The matching ticket is listed.
+        Assert.Contains("value=\"purple\"", html);  //? The search box shows what was typed. \" is a " inside C# text.
+        Assert.Contains("selected=\"selected\" value=\"Normal\"", html);  //? The priority list shows what was chosen.
+    }
+}
+```
+
+</Box>
+
+</details>
+
 **5. Sign in in the page-two link test.** In `Following_the_next_link_keeps_all_filters`, three lines change. First, make the browser sign in. Change the line that creates `browser`:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="in `Following_the_next_link_keeps_all_filters`, change the line `var browser = fixture.Staff.CreateClient();`">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="in `Following_the_next_link_keeps_all_filters`, change the line `var browser = fixture.Staff.CreateClient();`">
 
 ```csharp
         var browser = await TestBrowser.SignedInAsync(fixture);
@@ -355,10 +683,10 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 **6. Read page 1 through the signed-in browser.** Change the line that starts with `var html`:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="change the line `var html = await browser.GetStringAsync(`">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="change the line `var html = await browser.GetStringAsync(`">
 
 ```csharp
-        var html = await browser.ReadAsync(
+        var html = await browser.ReadAsync(  //? Reads page 1 through the signed-in browser.
 ```
 
 </Box>
@@ -367,48 +695,130 @@ The address on the line below it stays the same.
 
 **7. Read page 2 the same way.** Change the line that starts with `var pageTwo`:
 
-<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="change the line `var pageTwo = await browser.GetStringAsync(pageTwoUrl);`">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="change the line `var pageTwo = await browser.GetStringAsync(pageTwoUrl);`">
 
 ```csharp
-        var pageTwo = await browser.ReadAsync(pageTwoUrl);
+        var pageTwo = await browser.ReadAsync(pageTwoUrl);  //? Follows the Next link, with the same browser.
 ```
 
 </Box>
 
 <details>
-<summary><strong>Compare: the finished test</strong></summary>
+<summary><strong>Show the full <code>TicketPagingTests.cs</code></strong></summary>
 
-<Box read note="how `Following_the_next_link_keeps_all_filters` looks at the end of this step">
+<Box copy open="SupportDesk.Tests/TicketPagingTests.cs" note="replace everything in the file">
 
 ```csharp
+using System.Net;
+using System.Text.RegularExpressions;  //? Lets the file use Regex.
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? The class for the paging tests. xUnit passes in the shared fixture, which holds the test database.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
     [Fact]
-    public async Task Following_the_next_link_keeps_all_filters()
+    public async Task Pages_do_not_overlap_and_the_total_is_right()  //? The first test. Its name says what it checks.
+    {
+        var category = await fixture.AddCategoryAsync();
+        var sameMoment = DateTime.UtcNow;  //? Keeps one time, so that every ticket gets exactly the same one.
+        for (var i = 0; i < 30; i++)  //? Runs the block 30 times. i starts at 0, goes up by one each time (i++), and the loop stops before 30.
+        {
+            await fixture.AddTicketAsync($"Ticket {i}", categoryId: category, createdAt: sameMoment);  //? Adds a ticket called "Ticket 0", "Ticket 1" and so on, all at the same moment, to prove that the order never changes between pages.
+        }
+
+        var first = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 1 }, default);  //? Reads page 1 of this test's category. Page is new on TicketFilter, in part 3.
+        var second = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 2 }, default);  //? Reads page 2.
+
+        Assert.Equal(30, first.TotalCount);  //? TotalCount is how many tickets matched, on every page.
+        Assert.Equal(2, first.PageCount);  //? 30 tickets at 25 to a page make two pages.
+        Assert.Equal(25, first.Items.Count);  //? Items is the tickets on this page. The first page is full.
+        Assert.Equal(5, second.Items.Count);  //? The second page has the last five.
+        Assert.Equal(30, first.Items.Concat(second.Items).Select(t => t.TicketId).Distinct().Count());  //? Joins both pages (Concat), keeps the IDs (Select), removes repeats (Distinct) and counts them. A ticket on both pages would make it fewer than 30.
+    }
+
+    [Fact]
+    public async Task Priority_sorts_by_importance_and_not_by_letter()  //? The second test: priority sorts from Low to Urgent.
+    {
+        var category = await fixture.AddCategoryAsync();
+        foreach (var priority in new[] { "High", "Low", "Urgent", "Normal" })  //? Runs the block once for each priority, in a muddled order.
+        {
+            await fixture.AddTicketAsync(priority, categoryId: category, priority: priority);  //? Adds a ticket whose subject is its priority, so the order can be compared as text.
+        }
+
+        var result = await _tickets.SearchAsync(  //? Searches, with the filter on the next line.
+            new TicketFilter { CategoryId = category, SortBy = TicketSort.Priority, Descending = false }, default);  //? This category, sorted by priority, least important first. SortBy, TicketSort and Descending are new in part 3.
+
+        Assert.Equal(["Low", "Normal", "High", "Urgent"], result.Items.Select(t => t.Subject));  //? The expected order, compared with the subjects of the tickets on the page.
+    }
+
+    [Theory]  //? Tells xUnit to run the test once for each [InlineData] line below.
+    [InlineData(0, 1)]  //? 0 tickets still make one page, so the page never says "page 1 of 0".
+    [InlineData(1, 1)]  //? 1 ticket makes one page.
+    [InlineData(25, 1)]  //? Exactly one full page.
+    [InlineData(26, 2)]  //? One more ticket needs a second page. Mistakes hide at edges like this.
+    public void Page_count_rounds_up(int total, int pages) =>  //? Takes the two values from each [InlineData] line. It needs no database, so it is not async.
+        Assert.Equal(pages, new PagedResult<string>([], 1, 25, total).PageCount);  //? Makes an empty page with that total, and checks the number of pages.
+
+    [Fact]
+    public async Task A_page_past_the_end_shows_the_last_page()  //? The fourth test: asking for a page that does not exist gives the last page.
+    {
+        var category = await fixture.AddCategoryAsync();
+        for (var i = 0; i < 26; i++)  //? Runs the block 26 times, which makes two pages.
+        {
+            await fixture.AddTicketAsync($"Row {i}", categoryId: category);  //? Adds a ticket called "Row 0", "Row 1" and so on.
+        }
+
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = category, Page = 9 }, default);  //? Asks for page 9, which does not exist.
+
+        Assert.Equal(26, result.TotalCount);  //? All 26 tickets matched.
+        Assert.Equal(2, result.PageCount);  //? They make two pages.
+        Assert.Equal(2, result.Page);  //? Page 2, the last page, came back instead of page 9.
+        Assert.Single(result.Items);  //? It holds the one ticket that did not fit on page 1.
+    }
+
+    [Fact]
+    public async Task No_matches_on_a_later_page_still_returns_no_matches()  //? The fifth test: a search with no matches stays on page 1.
+    {
+        var result = await _tickets.SearchAsync(new TicketFilter { CategoryId = -1, Page = 9 }, default);  //? No category has the ID -1, so nothing matches.
+
+        Assert.Equal(0, result.TotalCount);  //? Nothing matched.
+        Assert.Equal(1, result.Page);  //? There is no last page to go to, so the result is page 1.
+        Assert.Empty(result.Items);  //? And it is empty.
+    }
+
+    [Fact]
+    public async Task Following_the_next_link_keeps_all_filters()  //? The new test: following the Next link keeps every filter and the sort.
     {
         var category = await fixture.AddCategoryAsync();
         for (var i = 0; i < 26; i++)
         {
-            await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);
+            await fixture.AddTicketAsync($"Printer {i:D2}", categoryId: category);  //? Adds "Printer 00" to "Printer 25". {i:D2} writes two digits, so the subjects sort the same as text and as numbers.
         }
 
         var browser = await TestBrowser.SignedInAsync(fixture);
         var html = await browser.ReadAsync(
-            $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");
-        var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");
+            $"/Tickets?search=Printer&status=New&priority=Normal&categoryId={category}&sortBy=Subject&descending=true");  //? Every filter and a sort, as somebody would choose them with the form and a heading.
+        var next = Regex.Match(html, "<a\\b[^>]*href=\"([^\"]*Page=2[^\"]*)\"[^>]*>Next</a>");  //? Regex.Match, from .NET, finds an <a> whose text is Next and whose href contains Page=2. The round brackets capture the address.
 
-        Assert.True(next.Success, html);
-        var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);
-        Assert.Contains("Search=Printer", pageTwoUrl);
-        Assert.Contains("Status=New", pageTwoUrl);
-        Assert.Contains("Priority=Normal", pageTwoUrl);
-        Assert.Contains($"CategoryId={category}", pageTwoUrl);
-        Assert.Contains("SortBy=Subject", pageTwoUrl);
-        Assert.Contains("Descending=True", pageTwoUrl);
-        Assert.Contains("Page=2", pageTwoUrl);
+        Assert.True(next.Success, html);  //? Fails if no Next link was found, and shows the page's HTML so you can see why.
+        var pageTwoUrl = WebUtility.HtmlDecode(next.Groups[1].Value);  //? Reads the captured address, and turns &amp; back into &, as a browser would.
+        Assert.Contains("Search=Printer", pageTwoUrl);  //? The link keeps the search…
+        Assert.Contains("Status=New", pageTwoUrl);  //? …the status…
+        Assert.Contains("Priority=Normal", pageTwoUrl);  //? …the priority…
+        Assert.Contains($"CategoryId={category}", pageTwoUrl);  //? …the category…
+        Assert.Contains("SortBy=Subject", pageTwoUrl);  //? …the sort column…
+        Assert.Contains("Descending=True", pageTwoUrl);  //? …and the direction. If one were forgotten, its line would fail and name it.
+        Assert.Contains("Page=2", pageTwoUrl);  //? And it goes to page 2.
 
         var pageTwo = await browser.ReadAsync(pageTwoUrl);
-        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);
-        Assert.Contains("Printer 00", pageTwo);
+        Assert.Contains("Page 2 of 2 (26 tickets)", pageTwo);  //? Page 2 of the same search.
+        Assert.Contains("Printer 00", pageTwo);  //? The sort is Z to A, so page 2 holds the lowest subject.
     }
+}
 ```
 
 </Box>
@@ -455,7 +865,7 @@ If it finds a real problem, fix it, and run the tests again.
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>

@@ -1,8 +1,7 @@
 ---
 title: "Show the conversation"
 stage: 7
-goal: "Customers can read the conversation on a ticket, and reply. You change the `TicketView` page to show the comments and a reply form, with tests."
-why: "the list links to a page that is still empty."
+goal: "Update the Vue customer app so that customers can read the conversation on a ticket, and reply."
 webstorm: true
 apps: ["staff", "api", "customer"]
 ---
@@ -28,9 +27,62 @@ The app has a shared loader, and the ticket page is still a placeholder. In this
 
 **1. Add them** to the end of the file:
 
-<Box type open="customer-app/src/api/types.ts" note="add to the end">
+<Box copy open="customer-app/src/api/types.ts" note="add to the end">
 
 ```ts
+
+export interface Message {  //? One message in the conversation.
+  id: number  //? The ID.
+  author: string  //? Who wrote it.
+  body: string  //? The text.
+  createdAt: string  //? When it was raised. JSON has no date type, so it is text.
+}  //? Closes the block opened by the matching {.
+
+export interface Ticket extends TicketListItem {  //? A whole ticket. extends: everything in TicketListItem, and more.
+  description: string  //? What happened.
+  priority: TicketPriority  //? How urgent it is.
+  messages: Message[]  //? Its public conversation.
+}
+```
+
+</Box>
+
+`extends` means that a `Ticket` has everything in a `TicketListItem`, and more.
+
+<details>
+<summary><strong>Show the full <code>types.ts</code></strong></summary>
+
+<Box copy open="customer-app/src/api/types.ts" note="replace everything in the file">
+
+```ts
+export interface Customer {  //? The shape of what the API sends. It matches CustomerResponse.
+  displayName: string  //? The only field that the API sends.
+}
+
+export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'  //? A union type: one of these four. It works like an enum.
+
+export type TicketPriority = 'Low' | 'Normal' | 'High' | 'Urgent'  //? The priorities.
+
+export interface Category {  //? A category, as the API sends it.
+  id: number
+  name: string  //? The name.
+}
+
+export interface TicketListItem {  //? A ticket on the list. It matches TicketListItem in C#.
+  id: number
+  reference: string  //? Such as SD-000007.
+  subject: string  //? The subject.
+  status: TicketStatus  //? One of the four statuses.
+  category: string  //? The category's name.
+  createdAt: string
+}
+
+export interface NewTicket {  //? What the form sends to raise a ticket.
+  subject: string
+  description: string
+  categoryId: number  //? The category chosen.
+  priority: TicketPriority
+}
 
 export interface Message {
   id: number
@@ -48,7 +100,7 @@ export interface Ticket extends TicketListItem {
 
 </Box>
 
-`extends` means that a `Ticket` has everything in a `TicketListItem`, and more.
+</details>
 
 **Check:** `types.ts` has no red underlines.
 
@@ -58,173 +110,76 @@ export interface Ticket extends TicketListItem {
 
 **Why:** the page has a trap. Going from one ticket to another keeps the same component, and changes its props. The page must notice.
 
-**1. How can you tell which ticket the view requested?** Create a sample ticket whose subject contains its ID. The mock takes the last digit of the address, which is enough for IDs 1 and 2.
+**1. Create the test file,** in a new folder, `src/views/__tests__`:
 
-<Box type create="customer-app/src/views/__tests__/TicketView.spec.ts" newFolder>
+<Box copy create="customer-app/src/views/__tests__/TicketView.spec.ts" newFolder>
 
 ```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { api } from '@/api/client'
-import type { Ticket } from '@/api/types'
-import TicketView from '../TicketView.vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'  //? The parts of Vitest that the tests use.
+import { flushPromises, mount } from '@vue/test-utils'  //? From Vue Test Utils.
+import { api } from '@/api/client'  //? The client.
+import type { Ticket } from '@/api/types'  //? The ticket type.
+import TicketView from '../TicketView.vue'  //? The page under test.
 
-function ticket(id: number): Ticket {
-  return {
-    id,
-    reference: `SD-00000${id}`,
-    subject: `Ticket number ${id}`,
-    description: 'It fell over.',
-    status: 'New',
-    priority: 'Normal',
-    category: 'Technical',
-    createdAt: '2027-01-13T10:00:00Z',
-    messages: [{ id: 1, author: 'Sam', body: 'On it', createdAt: '2027-01-13T11:00:00Z' }],
+function ticket(id: number): Ticket {  //? A sample ticket whose subject contains its ID.
+  return {  //? Returns…
+    id,  //? The ID given.
+    reference: `SD-00000${id}`,  //? A reference with the ID in it.
+    subject: `Ticket number ${id}`,  //? The subject shows which ticket was asked for.
+    description: 'It fell over.',  //? Its description.
+    status: 'New',  //? Its status.
+    priority: 'Normal',  //? Its priority.
+    category: 'Technical',  //? Its category.
+    createdAt: '2027-01-13T10:00:00Z',  //? When it was raised.
+    messages: [{ id: 1, author: 'Sam', body: 'On it', createdAt: '2027-01-13T11:00:00Z' }],  //? One reply.
   }
 }
 
-beforeEach(() => {
-  vi.restoreAllMocks()
-  vi.spyOn(api, 'get').mockImplementation(async (path: string) => ticket(Number(path.at(-1))))
-})
+beforeEach(() => {  //? Before every test…
+  vi.restoreAllMocks()  //? …put the real fetch back.
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => ticket(Number(path.at(-1))))  //? api.get answers with the ticket whose ID is the last digit of the address.
+})  //? Ends the list.
 
-describe('TicketView', () => {
-})
-```
+describe('TicketView', () => {  //? The tests for the ticket page.
+  it('shows the conversation', async () => {  //? The ticket and its replies appear.
+    const page = mount(TicketView, { props: { id: 1 } })  //? Opens ticket 1.
+    await flushPromises()  //? flushPromises waits for the pretend answers.
 
-</Box>
-
-**2. What should appear when you open a ticket?** Mount the page with ID 1. Wait for the response before checking the subject and the first reply.
-
-<Box type open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('shows the conversation', async () => {
-    const page = mount(TicketView, { props: { id: 1 } })
-    await flushPromises()
-
-    expect(page.text()).toContain('Ticket number 1')
-    expect(page.text()).toContain('On it')
-  })
-```
-
-</Box>
-
-`flushPromises` waits for the pretend answers.
-
-**3. What if the router reuses the view?** Change the ID on the mounted component. A page that fetches only on first display will still show ticket 1.
-
-<Box type open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('loads the new ticket when the address changes', async () => {
-    const page = mount(TicketView, { props: { id: 1 } })
-    await flushPromises()
-
-    await page.setProps({ id: 2 })
-    await flushPromises()
-
-    expect(page.text()).toContain('Ticket number 2')
-  })
-```
-
-</Box>
-
-`setProps({ id: 2 })` acts like the router when somebody goes from one ticket to another.
-
-**4. How do you know the reply was saved and the view refreshed?** Inspect the submitted text, the empty box and the number of requests. Expect one read on opening and another after sending.
-
-<Box type open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('sends a reply, clears the box and loads the ticket again', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
-    const page = mount(TicketView, { props: { id: 1 } })
-    await flushPromises()
-
-    await page.get('textarea').setValue('Thank you!')
-    await page.get('form').trigger('submit')
-    await flushPromises()
-
-    expect(post).toHaveBeenCalledWith('/api/tickets/1/replies', { body: 'Thank you!' })
-    expect(page.get('textarea').element.value).toBe('')
-    expect(api.get).toHaveBeenCalledTimes(2)
-  })
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>TicketView.spec.ts</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { api } from '@/api/client'
-import type { Ticket } from '@/api/types'
-import TicketView from '../TicketView.vue'
-
-function ticket(id: number): Ticket {
-  return {
-    id,
-    reference: `SD-00000${id}`,
-    subject: `Ticket number ${id}`,
-    description: 'It fell over.',
-    status: 'New',
-    priority: 'Normal',
-    category: 'Technical',
-    createdAt: '2027-01-13T10:00:00Z',
-    messages: [{ id: 1, author: 'Sam', body: 'On it', createdAt: '2027-01-13T11:00:00Z' }],
-  }
-}
-
-beforeEach(() => {
-  vi.restoreAllMocks()
-  vi.spyOn(api, 'get').mockImplementation(async (path: string) => ticket(Number(path.at(-1))))
-})
-
-describe('TicketView', () => {
-  it('shows the conversation', async () => {
-    const page = mount(TicketView, { props: { id: 1 } })
-    await flushPromises()
-
-    expect(page.text()).toContain('Ticket number 1')
-    expect(page.text()).toContain('On it')
+    expect(page.text()).toContain('Ticket number 1')  //? Ticket 1 is shown.
+    expect(page.text()).toContain('On it')  //? The reply is shown.
   })
 
-  it('loads the new ticket when the address changes', async () => {
+  it('loads the new ticket when the address changes', async () => {  //? The same page, a new ID: it must load again.
     const page = mount(TicketView, { props: { id: 1 } })
     await flushPromises()
 
-    await page.setProps({ id: 2 })
+    await page.setProps({ id: 2 })  //? Changes the ID, as the router does between two tickets.
     await flushPromises()
 
-    expect(page.text()).toContain('Ticket number 2')
+    expect(page.text()).toContain('Ticket number 2')  //? Ticket 2 is shown now.
   })
 
-  it('sends a reply, clears the box and loads the ticket again', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+  it('sends a reply, clears the box and loads the ticket again', async () => {  //? Replying works, and the page updates.
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)  //? api.post succeeds, with nothing back.
     const page = mount(TicketView, { props: { id: 1 } })
     await flushPromises()
 
-    await page.get('textarea').setValue('Thank you!')
-    await page.get('form').trigger('submit')
+    await page.get('textarea').setValue('Thank you!')  //? Types a reply.
+    await page.get('form').trigger('submit')  //? Sends the form.
     await flushPromises()
 
-    expect(post).toHaveBeenCalledWith('/api/tickets/1/replies', { body: 'Thank you!' })
-    expect(page.get('textarea').element.value).toBe('')
-    expect(api.get).toHaveBeenCalledTimes(2)
+    expect(post).toHaveBeenCalledWith('/api/tickets/1/replies', { body: 'Thank you!' })  //? The reply went to the right address.
+    expect(page.get('textarea').element.value).toBe('')  //? The box is empty again.
+    expect(api.get).toHaveBeenCalledTimes(2)  //? Read once on opening, and once after the reply.
   })
 })
 ```
 
 </Box>
 
-</details>
+Each sample ticket's subject contains its ID, and the pretend `api.get` takes the last digit of the address, which is enough for IDs 1 and 2. So the text on the page shows which ticket the view asked for. `flushPromises` waits for the pretend answers. `setProps({ id: 2 })` acts like the router when somebody goes from one ticket to another. The last test expects two reads: one on opening, and one after sending the reply.
 
-**5. Run the Vue tests:**
+**2. Run the Vue tests:**
 
 <ItShouldFail vue />
 
@@ -236,219 +191,95 @@ describe('TicketView', () => {
 
 **Why:** the router can keep this view open while the ticket ID changes. Fetch the conversation whenever the ID changes.
 
-**1. Which ticket should the page open?** Replace the placeholder with a script. The route from step 58 gives you the ticket ID as a prop.
+**1. Replace the placeholder.** The route from step 58 gives the page the ticket ID as a prop:
 
-<Box type open="customer-app/src/views/TicketView.vue" note="replace everything in the file">
+<Box copy open="customer-app/src/views/TicketView.vue" note="replace everything in the file">
 
 ```vue
-<script setup lang="ts">
-import { ref, watch } from 'vue'
-import { api, messageFrom } from '@/api/client'
+<script setup lang="ts">  //? The component's TypeScript.
+import { ref, watch } from 'vue'  //? From Vue.
+import { api, messageFrom } from '@/api/client'  //? From the client.
 import type { Ticket } from '@/api/types'
-import StatusBadge from '@/components/StatusBadge.vue'
-import { useLoader } from '@/composables/useLoader'
-import { formatTime } from '@/format'
+import StatusBadge from '@/components/StatusBadge.vue'  //? The badge.
+import { useLoader } from '@/composables/useLoader'  //? The loader from this step.
+import { formatTime } from '@/format'  //? The time helper.
 
-const props = defineProps<{ id: number }>()
-</script>
-```
+const props = defineProps<{ id: number }>()  //? The ticket's ID, from the route.
 
-</Box>
+const {  //? Takes from what useLoader returns…
+  data: ticket,  //? …data, named ticket…
+  loading,  //? …loading…
+  error,  //? …the error…
+  load,  //? …and load…
+} = useLoader(() => api.get<Ticket>(`/api/tickets/${props.id}`))  //? …from a loader that asks for this ticket.
+watch(() => props.id, load, { immediate: true })  //? Loads now, and again whenever the ID changes. () => lets Vue read the ID again.
 
-**2. What if the address changes without a new page mounting?** Use the loader from step 60. Watch the ID and ask Vue to run the same function on the first visit.
+const reply = ref('')  //? What is typed in the reply box.
+const replyError = ref('')  //? An error from sending the reply.
+const busy = ref(false)  //? True while the form is being sent.
 
-<Box type open="customer-app/src/views/TicketView.vue" note="inside the script, above `</script>`">
-
-```vue
-const {
-  data: ticket,
-  loading,
-  error,
-  load,
-} = useLoader(() => api.get<Ticket>(`/api/tickets/${props.id}`))
-watch(() => props.id, load, { immediate: true })
-```
-
-</Box>
-
-- `watch` runs `load` every time the ID changes, and `immediate` runs it at the start too. Going from one ticket to another **keeps the same component and changes its props**, so `onMounted` would run only once.
-- `() => props.id` is a function, so that Vue can read the value again. `props.id` alone would never change.
-
-**Check:** trace the second test. Changing `id` from 1 to 2 should make the next request go to `/api/tickets/2`.
-
-**3. When can you clear the reply?** Keep the typed text until the API accepts the message. Then clear it and read the ticket again. A failed post should leave the draft intact.
-
-<Box type open="customer-app/src/views/TicketView.vue" note="inside the script, above `</script>`">
-
-```vue
-const reply = ref('')
-const replyError = ref('')
-const busy = ref(false)
-
-async function send() {
-  busy.value = true
-  replyError.value = ''
-  try {
-    await api.post(`/api/tickets/${props.id}/replies`, { body: reply.value })
-    reply.value = ''
-    await load()
-  } catch (problem) {
-    replyError.value = messageFrom(problem)
-  } finally {
-    busy.value = false
+async function send() {  //? Sends the reply.
+  busy.value = true  //? Disables the button…
+  replyError.value = ''  //? Clears the last error.
+  try {  //? Tries…
+    await api.post(`/api/tickets/${props.id}/replies`, { body: reply.value })  //? Sends the reply to the API.
+    reply.value = ''  //? Clears the box only after the API accepts the reply.
+    await load()  //? Runs it.
+  } catch (problem) {  //? If it fails…
+    replyError.value = messageFrom(problem)  //? Shows why it failed. The draft stays.
+  } finally {  //? Whether it worked or not:
+    busy.value = false  //? The button comes back.
   }
 }
-```
+</script>  //? Ends the script.
 
-</Box>
+<template>  //? The component's HTML.
+  <p v-if="error" class="error" role="alert">{{ error }}</p>  //? The error, if there is one. role="alert" makes a screen reader say it.
+  <p v-else-if="loading && !ticket">Loading…</p>  //? Loading, only before the first answer, so a reload keeps the conversation on screen.
+  <template v-else-if="ticket">  //? Once there is a ticket:
+    <h1>{{ ticket.subject }}</h1>  //? The subject, as plain text.
+    <p class="muted">  //? A quieter line…
+      {{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}  //? The reference, category and time.
+      <StatusBadge :status="ticket.status" />  //? The status, in words.
+    </p>  //? Ends the paragraph.
+    <p class="text">{{ ticket.description }}</p>  //? The description.
 
-After a reply, `load()` fetches the ticket again, so the new message appears.
+    <article v-for="message in ticket.messages" :key="message.id">  //? One block for each public message.
+      <p class="muted">{{ message.author }}, {{ formatTime(message.createdAt) }}</p>  //? Who wrote it, and when, in UK time.
+      <p class="text">{{ message.body }}</p>  //? The message.
+    </article>  //? Ends the comment.
 
-**4. What stays visible while the ticket reloads?** Show the loading message only when you have no ticket. Render the conversation in order and give the reply form its own error message.
-
-<Box type open="customer-app/src/views/TicketView.vue" note="below `</script>`">
-
-```vue
-<template>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <p v-else-if="loading && !ticket">Loading…</p>
-  <template v-else-if="ticket">
-    <h1>{{ ticket.subject }}</h1>
-    <p class="muted">
-      {{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}
-      <StatusBadge :status="ticket.status" />
-    </p>
-    <p class="text">{{ ticket.description }}</p>
-
-    <article v-for="message in ticket.messages" :key="message.id">
-      <p class="muted">{{ message.author }}, {{ formatTime(message.createdAt) }}</p>
-      <p class="text">{{ message.body }}</p>
-    </article>
-
-    <form @submit.prevent="send">
-      <label class="field">
-        Reply
-        <textarea v-model="reply" rows="4" required maxlength="10000"></textarea>
-      </label>
-      <p v-if="replyError" class="error" role="alert">{{ replyError }}</p>
-      <button type="submit" :disabled="busy">Send</button>
-    </form>
-  </template>
-</template>
-```
-
-</Box>
-
-`loading && !ticket` shows "Loading…" only the first time.
-
-**Check:** the form calls `send`, the text area writes to `reply` and the button reads `busy`. The final test checks the request and the cleared text, then checks that the page asked for the updated ticket.
-
-**5. How do you keep the author’s line breaks?** Apply `white-space: pre-line` to plain text. Keep this style local to the page.
-
-<Box type open="customer-app/src/views/TicketView.vue" note="after the outer `</template>`">
-
-```vue
-<style scoped>
-article {
-  border-top: 1px solid var(--border);
-}
-
-.text {
-  white-space: pre-line;
-}
-</style>
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>TicketView.vue</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```vue
-<script setup lang="ts">
-import { ref, watch } from 'vue'
-import { api, messageFrom } from '@/api/client'
-import type { Ticket } from '@/api/types'
-import StatusBadge from '@/components/StatusBadge.vue'
-import { useLoader } from '@/composables/useLoader'
-import { formatTime } from '@/format'
-
-const props = defineProps<{ id: number }>()
-
-const {
-  data: ticket,
-  loading,
-  error,
-  load,
-} = useLoader(() => api.get<Ticket>(`/api/tickets/${props.id}`))
-watch(() => props.id, load, { immediate: true })
-
-const reply = ref('')
-const replyError = ref('')
-const busy = ref(false)
-
-async function send() {
-  busy.value = true
-  replyError.value = ''
-  try {
-    await api.post(`/api/tickets/${props.id}/replies`, { body: reply.value })
-    reply.value = ''
-    await load()
-  } catch (problem) {
-    replyError.value = messageFrom(problem)
-  } finally {
-    busy.value = false
-  }
-}
-</script>
-
-<template>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <p v-else-if="loading && !ticket">Loading…</p>
-  <template v-else-if="ticket">
-    <h1>{{ ticket.subject }}</h1>
-    <p class="muted">
-      {{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}
-      <StatusBadge :status="ticket.status" />
-    </p>
-    <p class="text">{{ ticket.description }}</p>
-
-    <article v-for="message in ticket.messages" :key="message.id">
-      <p class="muted">{{ message.author }}, {{ formatTime(message.createdAt) }}</p>
-      <p class="text">{{ message.body }}</p>
-    </article>
-
-    <form @submit.prevent="send">
-      <label class="field">
-        Reply
-        <textarea v-model="reply" rows="4" required maxlength="10000"></textarea>
-      </label>
-      <p v-if="replyError" class="error" role="alert">{{ replyError }}</p>
-      <button type="submit" :disabled="busy">Send</button>
-    </form>
-  </template>
+    <form @submit.prevent="send">  //? The reply form.
+      <label class="field">  //? A label with its box inside, so the two are joined.
+        Reply  //? The label's text.
+        <textarea v-model="reply" rows="4" required maxlength="10000"></textarea>  //? The reply, kept up to date with reply.
+      </label>  //? Ends the label, and the box inside it.
+      <p v-if="replyError" class="error" role="alert">{{ replyError }}</p>  //? The reply's own error.
+      <button type="submit" :disabled="busy">Send</button>  //? Sends the form. Disabled while busy, so it is not sent twice.
+    </form>  //? Closes the form.
+  </template>  //? Ends the HTML.
 </template>
 
-<style scoped>
-article {
-  border-top: 1px solid var(--border);
+<style scoped>  //? Styles for this component only.
+article {  //? Each message…
+  border-top: 1px solid var(--border);  //? …has a line above it.
 }
 
-.text {
-  white-space: pre-line;
+.text {  //? Plain text from people…
+  white-space: pre-line;  //? …shows the line breaks that people type.
 }
-</style>
+</style>  //? Ends the styles.
 ```
 
 </Box>
 
-</details>
+`watch` runs `load` every time the ID changes, and `immediate` runs it at the start too. Going from one ticket to another **keeps the same component and changes its props**, so `onMounted` would run only once. `() => props.id` is a function, so that Vue can read the value again: `props.id` alone would never change.
+
+`send` keeps the typed text until the API accepts it, then clears the box and loads the ticket again, so the new message appears. A failed reply keeps the draft. `loading && !ticket` shows "Loading…" only the first time, so the conversation stays on the screen while it reloads. `white-space: pre-line` keeps the author's line breaks.
 
 **Why type this yourself:** `watch`, props and async code together cause most Vue bugs.
 
-**6. Run the Vue tests:**
+**2. Run the Vue tests:**
 
 <ItShouldPass vue />
 
@@ -459,7 +290,7 @@ article {
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run
+dotnet run  //? Builds and starts the staff app.
 ```
 
 </Box>
@@ -467,7 +298,7 @@ dotnet run
 <Box run in="customer-app">
 
 ```bash
-npm run dev
+npm run dev  //? Starts the app with Vite, and reloads it each time you save.
 ```
 
 </Box>

@@ -1,8 +1,7 @@
 ---
 title: "Build a field that you can reuse"
 stage: 7
-goal: "A form field that every form can reuse. You create `BaseField.vue`, a component with a label and an input, with tests."
-why: "every form needs a label and a box, joined correctly. Write it once."
+goal: "Add a Vue form field component that every form can reuse."
 webstorm: true
 ---
 
@@ -23,100 +22,43 @@ The session store can sign a customer in and out. The sign-in and register pages
 
 **Why:** say what the component should do first: join the label to the box, pass on what is typed, and show a hint only when there is one.
 
-**1. What would a form need from a field?** Start a group of tests for one label and one input. The component import will resolve when you create it below.
+**1. Create the test file,** in a new folder, `src/components/__tests__`:
 
-<Box type create="customer-app/src/components/__tests__/BaseField.spec.ts" newFolder>
-
-```ts
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
-import BaseField from '../BaseField.vue'
-
-describe('BaseField', () => {
-})
-```
-
-</Box>
-
-**2. Does the label point to this input?** Mount a field, type an address and check the label’s target and the value sent to the parent.
-
-<Box type open="customer-app/src/components/__tests__/BaseField.spec.ts" note="add inside `describe`, above its final `})`">
+<Box copy create="customer-app/src/components/__tests__/BaseField.spec.ts" newFolder>
 
 ```ts
-  it('connects the label to the box and passes on what the user types', async () => {
-    const field = mount(BaseField, { props: { label: 'Email', modelValue: '' } })
+import { describe, expect, it } from 'vitest'  //? The parts of Vitest that the tests use.
+import { mount } from '@vue/test-utils'  //? mount, from Vue Test Utils, draws a component without a browser.
+import BaseField from '../BaseField.vue'  //? The component under test.
 
-    await field.get('input').setValue('nadia@example.test')
+describe('BaseField', () => {  //? The tests for the field.
+  it('connects the label to the box and passes on what the user types', async () => {  //? The label belongs to the box, and typing reaches the parent.
+    const field = mount(BaseField, { props: { label: 'Email', modelValue: '' } })  //? Draws a field, with a label and an empty value.
 
-    expect(field.get('label').attributes('for')).toBe(field.get('input').attributes('id'))
-    expect(field.emitted('update:modelValue')).toEqual([['nadia@example.test']])
-  })
-```
+    await field.get('input').setValue('nadia@example.test')  //? Types into the box.
 
-</Box>
+    expect(field.get('label').attributes('for')).toBe(field.get('input').attributes('id'))  //? The label's for matches the box's id.
+    expect(field.emitted('update:modelValue')).toEqual([['nadia@example.test']])  //? The component told its parent what was typed.
+  })  //? Ends the list.
 
-- `mount`, from Vue Test Utils, Vue's own library for testing components, draws the component without a browser.
-- `setValue` types into the box. `emitted('update:modelValue')` lists what the component sent to its parent.
-
-**3. What happens without help text?** Compare a field with a hint to one without. Only one should include a `small` element.
-
-<Box type open="customer-app/src/components/__tests__/BaseField.spec.ts" note="add inside `describe`, above its final `})`">
-
-```ts
-  it('shows a hint only when there is one', () => {
-    const plain = mount(BaseField, { props: { label: 'Name', modelValue: '' } })
-    const helpful = mount(BaseField, {
-      props: { label: 'Password', modelValue: '' },
-      slots: { hint: 'At least 12 characters' },
+  it('shows a hint only when there is one', () => {  //? The hint appears only when given.
+    const plain = mount(BaseField, { props: { label: 'Name', modelValue: '' } })  //? A field with no hint…
+    const helpful = mount(BaseField, {  //? …and one with a hint.
+      props: { label: 'Password', modelValue: '' },  //? Its props.
+      slots: { hint: 'At least 12 characters' },  //? Fills the hint slot.
     })
 
-    expect(plain.find('small').exists()).toBe(false)
-    expect(helpful.get('small').text()).toBe('At least 12 characters')
-  })
-```
-
-</Box>
-
-`slots: { hint: … }` fills the component's `hint` slot, which you write below.
-
-<details>
-<summary><strong>Compare: the finished <code>BaseField.spec.ts</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```ts
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
-import BaseField from '../BaseField.vue'
-
-describe('BaseField', () => {
-  it('connects the label to the box and passes on what the user types', async () => {
-    const field = mount(BaseField, { props: { label: 'Email', modelValue: '' } })
-
-    await field.get('input').setValue('nadia@example.test')
-
-    expect(field.get('label').attributes('for')).toBe(field.get('input').attributes('id'))
-    expect(field.emitted('update:modelValue')).toEqual([['nadia@example.test']])
-  })
-
-  it('shows a hint only when there is one', () => {
-    const plain = mount(BaseField, { props: { label: 'Name', modelValue: '' } })
-    const helpful = mount(BaseField, {
-      props: { label: 'Password', modelValue: '' },
-      slots: { hint: 'At least 12 characters' },
-    })
-
-    expect(plain.find('small').exists()).toBe(false)
-    expect(helpful.get('small').text()).toBe('At least 12 characters')
+    expect(plain.find('small').exists()).toBe(false)  //? No hint, no small element.
+    expect(helpful.get('small').text()).toBe('At least 12 characters')  //? The hint is shown.
   })
 })
 ```
 
 </Box>
 
-</details>
+`mount`, from Vue Test Utils, Vue's own library for testing components, draws the component without a browser. `setValue` types into the box, and `emitted('update:modelValue')` lists what the component sent to its parent. `slots: { hint: … }` fills the component's `hint` slot, which you write below.
 
-**4. Run the Vue tests:**
+**2. Run the Vue tests:**
 
 <ItShouldFail vue />
 
@@ -130,38 +72,31 @@ describe('BaseField', () => {
 
 **1. Create it** in `src/components`:
 
-<Box type create="customer-app/src/components/BaseField.vue">
+<Box copy create="customer-app/src/components/BaseField.vue">
 
 ```vue
-<script setup lang="ts">
-import { useId } from 'vue'
+<script setup lang="ts">  //? The component's TypeScript.
+import { useId } from 'vue'  //? useId, from Vue.
 
-defineOptions({ inheritAttrs: false })
-defineProps<{ label: string }>()
-const value = defineModel<string>({ required: true })
+defineOptions({ inheritAttrs: false })  //? Do not put the parent's extra attributes on the outer div…
+defineProps<{ label: string }>()  //? The data the parent passes in: the label. A component never changes its props.
+const value = defineModel<string>({ required: true })  //? Lets the parent write v-model, which works in both directions.
 
-const id = useId()
-</script>
+const id = useId()  //? A unique ID, so two fields on one form never share one.
+</script>  //? Ends the script.
 
-<template>
-  <div class="field">
-    <label :for="id">{{ label }}</label>
-    <input :id="id" v-model="value" required v-bind="$attrs" />
-    <small v-if="$slots.hint"><slot name="hint" /></small>
-  </div>
-</template>
+<template>  //? The component's HTML.
+  <div class="field">  //? Holds the field.
+    <label :for="id">{{ label }}</label>  //? The label, joined to the box. The colon means that the value is code.
+    <input :id="id" v-model="value" required v-bind="$attrs" />  //? The box. $attrs puts the parent's extras here, such as type="password".
+    <small v-if="$slots.hint"><slot name="hint" /></small>  //? A slot is a gap the parent fills. v-if shows it only when there is a hint.
+  </div>  //? Closes the div opened above.
+</template>  //? Ends the HTML.
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `defineProps` lists the data that the parent passes in. **A component never changes its own props.**
-- `defineModel` lets a parent write `v-model="email"`, which works in both directions.
-- `useId` creates a unique ID, which joins the label to its box.
-- `:for="id"` sets an attribute from code. The colon means that the value is code.
-- A **slot** is a gap that the parent fills. Here, `#hint` shows help below the box. `v-if` shows it only when there is one.
-- `$attrs` holds anything else that the parent wrote, such as `type="password"`. `inheritAttrs: false` puts them on the `<input>`, and not on the outer `<div>`.
+`defineProps` lists the data that the parent passes in. **A component never changes its own props.** `defineModel` lets a parent write `v-model="email"`, which works in both directions. A **slot** is a gap that the parent fills.
 
 **2. Run the Vue tests:**
 

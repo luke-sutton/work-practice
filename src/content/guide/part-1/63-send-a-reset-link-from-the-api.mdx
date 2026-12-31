@@ -1,8 +1,7 @@
 ---
 title: "Send a reset link from the API"
 stage: 7
-goal: "The API emails a reset link, and changes the password when the link is used. You create `PasswordResetService`, a class in `SupportDesk.Core` that does both, and two API addresses, `/api/auth/forgot-password` and `/api/auth/reset-password`, that call it."
-why: "the database can store links. Now the API must create them, send them and check them."
+goal: "Update the minimal API so that it emails a reset link, and changes the password when the link is used."
 leaveOutOfGit: "`sent-emails`, which the app creates. You add it to `.gitignore` in this step."
 ---
 
@@ -40,321 +39,98 @@ The tests at the top call the HTTP endpoints, so they cannot all pass until the 
 
 **Why:** nearly every line in the table of attacks gets a test.
 
-**1. Create the test class.** Give the old and new passwords different values so you can tell which one the API accepts.
+**1. Create the test class.** The old and new passwords differ, so you can tell which one the API accepts:
 
-<Box type create="SupportDesk.Tests/PasswordResetTests.cs">
+<Box copy create="SupportDesk.Tests/PasswordResetTests.cs">
 
 ```csharp
-using System.Net;
-using System.Net.Http.Json;
-using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Data;
+using System.Net;  //? Lets the file use HttpStatusCode.
+using System.Net.Http.Json;  //? Lets the file send and read JSON.
+using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
 
-namespace SupportDesk.Tests;
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
 
-public sealed class PasswordResetTests(SupportDeskFixture fixture)
-{
-    private const string OldPassword = "correct horse battery";
-    private const string NewPassword = "a much better password";
+public sealed class PasswordResetTests(SupportDeskFixture fixture)  //? The tests for the reset.
+{  //? Opens a block. The matching } closes it.
+    private const string OldPassword = "correct horse battery";  //? The old password. They differ, so you can tell which one works.
+    private const string NewPassword = "a much better password";  //? The new password.
+
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task The_link_in_the_email_changes_the_password()  //? The whole reset works.
+    {
+        var email = await AddCustomerAsync();  //? A customer.
+        var token = await RequestTokenAsync(email);  //? Reads the link from the email.
+
+        var reset = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });  //? Uses the link.
+
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);  //? The reset worked.
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(email, OldPassword));  //? The old one does not.
+        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, NewPassword));  //? The new password works.
+    }  //? Closes the block opened by the matching {.
+
+    [Fact]
+    public async Task A_link_works_only_once()  //? A link cannot be used twice.
+    {
+        var token = await RequestTokenAsync(await AddCustomerAsync());  //? A customer, and their link.
+        var client = fixture.Api.CreateClient();  //? A client for the API. It keeps its cookie between requests.
+        await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });  //? Uses the link once.
+
+        var second = await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });  //? Uses it again.
+
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);  //? The second is refused with 400.
+    }
+
+    [Fact]
+    public async Task An_old_link_does_not_work()  //? An expired link is refused.
+    {
+        var users = new UserRepository(new SqlConnectionFactory(fixture.ConnectionString));  //? A repository for the test database.
+        var email = await AddCustomerAsync();
+        var (token, hash) = ResetToken.Create();  //? A new token and its hash, taken from the tuple.
+        await users.CreatePasswordResetAsync(email, hash, DateTime.UtcNow.AddMinutes(-1), default);  //? Stores a reset that ran out a minute ago.
+
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });  //? Tries the old link.
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? 400 Bad Request is the answer when the token is missing.
+        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, OldPassword));  //? The old password still works.
+    }
+
+    [Fact]
+    public async Task An_unknown_email_gets_the_same_answer_and_no_email()  //? Nobody learns which emails have accounts.
+    {
+        var unknown = $"{Guid.NewGuid():N}@example.test";  //? An address with no account.
+
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email = unknown });  //? Asks for a link for it.
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);  //? The same 204 as for a real customer.
+        Assert.DoesNotContain(fixture.Emails.Sent, sent => sent.To == unknown);  //? No email went to the unknown address.
+    }
+
+    private async Task<string> AddCustomerAsync()  //? Adds a customer, and returns their email.
+    {
+        var email = $"{Guid.NewGuid():N}@example.test";  //? An address no other test uses.
+        await fixture.AddUserAsync("Nadia", "Customer", email, OldPassword);  //? Adds a customer with the old password.
+        return email;  //? Returns the address.
+    }
+
+    private async Task<string> RequestTokenAsync(string email)  //? Asks for a link, and reads the token from the email, as a customer would.
+    {
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email });  //? Asks the API to send a link.
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var body = fixture.Emails.Sent.Single(sent => sent.To == email).Body;  //? The one email for this customer. Other tests send emails too.
+        Assert.Contains("http://localhost:5173/reset-password#", body);  //? The link goes to the customer app, with the token after #.
+        return body.Split('#')[1].Split('\n')[0].Trim();  //? The text after the #, up to the end of the line.
+    }
+
+    private async Task<HttpStatusCode> SignInAsync(string email, string password) =>  //? Tries a password through the sign-in endpoint.
+        (await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode;  //? Signs in with a fresh client, and returns the status.
 }
 ```
 
 </Box>
 
-**2. What proves a reset worked?** Request a link, use it, and try both passwords. Start the test with a customer and their link:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    [Fact]
-    public async Task The_link_in_the_email_changes_the_password()
-    {
-        var email = await AddCustomerAsync();
-        var token = await RequestTokenAsync(email);
-    }
-```
-
-</Box>
-
-`AddCustomerAsync` and `RequestTokenAsync` are helpers that you add below, so they are red for now. The first adds a customer, and the second reads the token from their email.
-
-**3. Use the link.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add below the `var token` line">
-
-```csharp
-
-        var reset = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-```
-
-</Box>
-
-**4. Check the answer, and both passwords.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add below the `var reset` line">
-
-```csharp
-
-        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(email, OldPassword));
-        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, NewPassword));
-```
-
-</Box>
-
-A success answer alone would miss a password that never changed. So the test also signs in: the old password must fail, and the new one must work. `SignInAsync` is a third helper, which returns the status code of a sign-in.
-
-**5. Can a link work twice?** Use one token for two requests. Start the test, and use the link once:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    [Fact]
-    public async Task A_link_works_only_once()
-    {
-        var token = await RequestTokenAsync(await AddCustomerAsync());
-        var client = fixture.Api.CreateClient();
-        await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-    }
-```
-
-</Box>
-
-**6. Use it again, and expect a refusal.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add below the `PostAsJsonAsync` line in `A_link_works_only_once`">
-
-```csharp
-
-        var second = await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-
-        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
-```
-
-</Box>
-
-The second request sends exactly the same data, and must fail with 400.
-
-**7. How can you test expiry without waiting?** Store a reset that ran out a minute ago, through the repository. Start the test:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    [Fact]
-    public async Task An_old_link_does_not_work()
-    {
-        var users = new UserRepository(new SqlConnectionFactory(fixture.ConnectionString));
-        var email = await AddCustomerAsync();
-        var (token, hash) = ResetToken.Create();
-        await users.CreatePasswordResetAsync(email, hash, DateTime.UtcNow.AddMinutes(-1), default);
-    }
-```
-
-</Box>
-
-- `ResetToken.Create` makes a token and its hash. You write it in part 4.
-- `CreatePasswordResetAsync` stores the hash, with an expiry time. `DateTime.UtcNow.AddMinutes(-1)` is a minute ago, so the link has already run out.
-
-**8. Use the old link.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add below the `CreatePasswordResetAsync` line">
-
-```csharp
-
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, OldPassword));
-```
-
-</Box>
-
-The answer must be 400, and the old password must still work.
-
-**9. What if the email address is unknown?** Generate an unused address, and ask for a link:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    [Fact]
-    public async Task An_unknown_email_gets_the_same_answer_and_no_email()
-    {
-        var unknown = $"{Guid.NewGuid():N}@example.test";
-
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email = unknown });
-    }
-```
-
-</Box>
-
-**10. Check the answer, and that no email was sent.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add below the `var response` line in `An_unknown_email_gets_the_same_answer_and_no_email`">
-
-```csharp
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.DoesNotContain(fixture.Emails.Sent, sent => sent.To == unknown);
-```
-
-</Box>
-
-- The answer is the same 204 as for a real customer, so a stranger cannot learn which emails have accounts.
-- `fixture.Emails.Sent` is the list of emails that the API sent during the tests. You add it in part 2. No email may go to the unknown address.
-
-**Check:** the four cases cover a valid link, reuse, expiry and an unknown address. The helper methods below set up the customer and read the result.
-
-**11. Give each test a customer.** Return the address so each test can find its own email in the shared fixture.
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    private async Task<string> AddCustomerAsync()
-    {
-        var email = $"{Guid.NewGuid():N}@example.test";
-        await fixture.AddUserAsync("Nadia", "Customer", email, OldPassword);
-        return email;
-    }
-```
-
-</Box>
-
-**12. Read the link as the customer would.** Ask the API to send a message. Start the helper:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    private async Task<string> RequestTokenAsync(string email)
-    {
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email });
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-    }
-```
-
-</Box>
-
-**13. Find the email, and take the token from its link.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add below the `HttpStatusCode.NoContent` line in `RequestTokenAsync`">
-
-```csharp
-
-        var body = fixture.Emails.Sent.Single(sent => sent.To == email).Body;
-        Assert.Contains("http://localhost:5173/reset-password#", body);
-        return body.Split('#')[1].Split('\n')[0].Trim();
-```
-
-</Box>
-
-- `Single(sent => sent.To == email)` finds the one email for this customer. Other tests send emails too, so the address tells them apart.
-- The link puts the token after `#`. `Split('#')[1]` takes the text after it, and `Split('\n')[0]` stops at the end of the line.
-
-**14. Check a password through the sign-in endpoint.** Use a fresh client on each attempt so a previous sign-in cannot affect the result.
-
-<Box type open="SupportDesk.Tests/PasswordResetTests.cs" note="add inside the class, above its final `}`">
-
-```csharp
-    private async Task<HttpStatusCode> SignInAsync(string email, string password) =>
-        (await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode;
-```
-
-</Box>
-
-The test helpers are in place. The missing pieces now belong to the fixture, the token class and the repository.
-
-<details>
-<summary><strong>Compare: the finished <code>PasswordResetTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
-
-```csharp
-using System.Net;
-using System.Net.Http.Json;
-using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Data;
-
-namespace SupportDesk.Tests;
-
-public sealed class PasswordResetTests(SupportDeskFixture fixture)
-{
-    private const string OldPassword = "correct horse battery";
-    private const string NewPassword = "a much better password";
-
-    [Fact]
-    public async Task The_link_in_the_email_changes_the_password()
-    {
-        var email = await AddCustomerAsync();
-        var token = await RequestTokenAsync(email);
-
-        var reset = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-
-        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(email, OldPassword));
-        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, NewPassword));
-    }
-
-    [Fact]
-    public async Task A_link_works_only_once()
-    {
-        var token = await RequestTokenAsync(await AddCustomerAsync());
-        var client = fixture.Api.CreateClient();
-        await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-
-        var second = await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-
-        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
-    }
-
-    [Fact]
-    public async Task An_old_link_does_not_work()
-    {
-        var users = new UserRepository(new SqlConnectionFactory(fixture.ConnectionString));
-        var email = await AddCustomerAsync();
-        var (token, hash) = ResetToken.Create();
-        await users.CreatePasswordResetAsync(email, hash, DateTime.UtcNow.AddMinutes(-1), default);
-
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, OldPassword));
-    }
-
-    [Fact]
-    public async Task An_unknown_email_gets_the_same_answer_and_no_email()
-    {
-        var unknown = $"{Guid.NewGuid():N}@example.test";
-
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email = unknown });
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.DoesNotContain(fixture.Emails.Sent, sent => sent.To == unknown);
-    }
-
-    private async Task<string> AddCustomerAsync()
-    {
-        var email = $"{Guid.NewGuid():N}@example.test";
-        await fixture.AddUserAsync("Nadia", "Customer", email, OldPassword);
-        return email;
-    }
-
-    private async Task<string> RequestTokenAsync(string email)
-    {
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/forgot-password", new { email });
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-
-        var body = fixture.Emails.Sent.Single(sent => sent.To == email).Body;
-        Assert.Contains("http://localhost:5173/reset-password#", body);
-        return body.Split('#')[1].Split('\n')[0].Trim();
-    }
-
-    private async Task<HttpStatusCode> SignInAsync(string email, string password) =>
-        (await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode;
-}
-```
-
-</Box>
-
-</details>
+The tests read the link as a customer would: `RequestTokenAsync` asks the API to send an email, finds the one for this customer in `fixture.Emails.Sent`, and takes the token after the `#`. `fixture.Emails` is a stand-in for email, which you add in part 2. To test an expired link without waiting, one test stores a reset that ran out a minute ago, with `ResetToken.Create`, which you write in part 4. An unknown email gets the same 204 as a real customer, so a stranger cannot learn which emails have accounts. Each password check uses a fresh client, so an earlier sign-in cannot affect it.
 
 ### 2. Catch the emails in the tests
 
@@ -364,22 +140,22 @@ public sealed class PasswordResetTests(SupportDeskFixture fixture)
 
 **1. Create the stand-in.** It uses `IEmailSender`, which you write in part 3:
 
-<Box type create="SupportDesk.Tests/RecordingEmailSender.cs">
+<Box copy create="SupportDesk.Tests/RecordingEmailSender.cs">
 
 ```csharp
-using System.Collections.Concurrent;
-using SupportDesk.Core.Email;
+using System.Collections.Concurrent;  //? Lets the file use ConcurrentBag.
+using SupportDesk.Core.Email;  //? Lets the file use the email types.
 
 namespace SupportDesk.Tests;
 
-public sealed class RecordingEmailSender : IEmailSender
+public sealed class RecordingEmailSender : IEmailSender  //? A stand-in for the tests: it keeps the emails in a list.
 {
-    public ConcurrentBag<EmailMessage> Sent { get; } = [];
+    public ConcurrentBag<EmailMessage> Sent { get; } = [];  //? The emails sent. ConcurrentBag is safe when tests add to it at once.
 
-    public Task SendAsync(EmailMessage message, CancellationToken ct)
+    public Task SendAsync(EmailMessage message, CancellationToken ct)  //? Keeps each email in the list.
     {
-        Sent.Add(message);
-        return Task.CompletedTask;
+        Sent.Add(message);  //? Keeps the email, instead of sending it.
+        return Task.CompletedTask;  //? A task that is already finished, because there is nothing to wait for.
     }
 }
 ```
@@ -390,21 +166,21 @@ It keeps each email in a list. `ConcurrentBag` is a list that several tests can 
 
 **2. Give the fixture an `Emails` property:**
 
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Api` property">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Api` property">
 
 ```csharp
-    public RecordingEmailSender Emails { get; } = new();
+    public RecordingEmailSender Emails { get; } = new();  //? The stand-in, so tests can read what was sent.
 ```
 
 </Box>
 
 **3. Make the API use it.** Change the line that creates `Api`:
 
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="change the line that creates `Api`">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="change the line that creates `Api`">
 
 ```csharp
-        Api = Configure(new WebApplicationFactory<RegisterRequest>()).WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails)));
+        Api = Configure(new WebApplicationFactory<RegisterRequest>()).WithWebHostBuilder(builder =>  //? Makes the API as before…
+            builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails)));  //? …but with the stand-in in place of the real email sender.
 ```
 
 </Box>
@@ -413,124 +189,124 @@ It keeps each email in a list. `ConcurrentBag` is a list that several tests can 
 
 **4. Add the `using` lines** at the top of the file:
 
-<Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.TestHost;  //? Lets the fixture use ConfigureTestServices.
+using Microsoft.Extensions.DependencyInjection;  //? Lets the fixture use AddSingleton.
 using SupportDesk.Core.Email;
 ```
 
 </Box>
 
 <details>
-<summary><strong>Compare: the finished <code>SupportDeskFixture.cs</code></strong></summary>
+<summary><strong>Show the full <code>SupportDeskFixture.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything in the file">
 
 ```csharp
-using Dapper;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
+using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting.
+using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory.
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
 using Microsoft.Extensions.DependencyInjection;
-using SupportDesk.Api.Accounts;
+using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
 using SupportDesk.Core.Accounts;
 using SupportDesk.Core.Email;
-using SupportDesk.Database;
-using SupportDesk.Staff.Controllers;
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from step 6.
+using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, to find the staff app.
 
-[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? An attribute on the whole project, which .NET calls an assembly. It tells xUnit to create one SupportDeskFixture for the whole run.
 
 namespace SupportDesk.Tests;
 
-public sealed class SupportDeskFixture : IAsyncLifetime
+public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, from xUnit, is an interface: a list of methods that the class promises to have, here InitializeAsync and DisposeAsync.
 {
-    private const string LocalServer =
-        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";
+    private const string LocalServer =  //? const is a value fixed when the code is built. This is the local SQL Server's address.
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The same server and sign-in as in step 6, without a database.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? The server for the tests: GitHub's, from TEST_SQL, or else the local one. It is worked out once, when the tests start.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone. $"…{Server}…" puts the server's name in the text.
 
-    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. WebApplicationFactory, from Mvc.Testing, finds the app through one of its classes. = null! promises that it is set before use.
 
-    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;
+    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;  //? The API, running inside the tests. RegisterRequest is a class from it, to say which app.
 
     public RecordingEmailSender Emails { get; } = new();
 
-    public async ValueTask InitializeAsync()
+    public async ValueTask InitializeAsync()  //? Runs before the first test. ValueTask is how xUnit 3 asks for an async method.
     {
-        await using (var server = new SqlConnection($"{Server};Database=master"))
+        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to master, which every SQL Server has, because you cannot delete a database while connected to it. The connection closes at the closing brace.
         {
-            await server.ExecuteAsync("drop database if exists SupportDeskTests");
-            await server.ExecuteAsync("create database SupportDeskTests");
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? ExecuteAsync, from Dapper, runs SQL that returns no rows. This deletes the old test database, if there is one.
+            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates it again, empty.
         }
 
-        DatabaseMigrator.Migrate(ConnectionString);
+        DatabaseMigrator.Migrate(ConnectionString);  //? Adds your tables and procedures to the new database, using step 6's class.
 
-        Staff = Configure(new WebApplicationFactory<TicketsController>());
+        Staff = Configure(new WebApplicationFactory<TicketsController>());  //? Makes the staff app, with the shared settings.
         Api = Configure(new WebApplicationFactory<RegisterRequest>()).WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails)));
-        Staff.StartServer(); // now, because the tests will all ask for it at once
-        Api.StartServer();
+        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the app now. Otherwise several tests asking at once could each try to start it. // starts a comment.
+        Api.StartServer();  //? Starts the API on a real port.
     }
 
-    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>
-        factory.WithWebHostBuilder(builder =>
+    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>  //? Works for either app. TApp is the class that names it, and must be a class.
+        factory.WithWebHostBuilder(builder =>  //? Gives the app these settings:
         {
-            builder.UseEnvironment("Testing");
-            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);
-            builder.UseSetting("SignInAttemptsPerMinute", "10000");
-            builder.UseSetting("CustomerAppUrl", "http://localhost:5173");
-        });
+            builder.UseEnvironment("Testing");  //? Tells the app it is running in a test.
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Points the app at the test database, not at yours.
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the limit for the tests, which sign in very often.
+            builder.UseSetting("CustomerAppUrl", "http://localhost:5173");  //? The customer app's address, for the API in the tests.
+        });  //? Closes the block, and the brackets opened above it.
 
-    public Task<int> AddUserAsync(
-        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>
-        InsertAsync(
-            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",
-            new
+    public Task<int> AddUserAsync(  //? Adds a user for a test, and returns their ID.
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? Two new optional values come last, so every test that calls it still works.
+        InsertAsync(  //? Calls the shared method at the bottom of the class.
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? Inserts the user, with a hash.
+            new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
             {
-                email = email ?? $"{Guid.NewGuid():N}@example.test",
-                name,
-                role,
-                hash = password is null ? null : PasswordHasher.Hash(password),
+                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email given, or a new unique one.
+                name,  //? The name, sent as @name.
+                role,  //? The role, sent as @role.
+                hash = password is null ? null : PasswordHasher.Hash(password),  //? Stores a hash only when there is a password.
             });
 
-    public Task<int> AddCategoryAsync() =>
-        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });
+    public Task<int> AddCategoryAsync() =>  //? Adds a category and returns its ID.
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? A category with a name that is different every time.
 
-    public async Task<int> AddTicketAsync(
-        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,
-        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>
-        await InsertAsync(
-            """
-            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)
-            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,
-                dateadd(day, 2, @createdAt))
-            """,
+    public async Task<int> AddTicketAsync(  //? Adds a ticket and returns its ID.
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? subject has no default, so every test must give one. int? is an int that may be null: here null means "the test did not say".
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More values with defaults, for the tests that care.
+        await InsertAsync(  //? Calls the shared method.
+            """  //? Starts or ends a raw string, which can cover several lines.
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Every insert must now give a DueAt…
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? …so the values…
+                dateadd(day, 2, @createdAt))  //? …end with two days after it was created.
+            """,  //? Ends the raw string. The comma means another value follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),
-                categoryId = categoryId ?? await AddCategoryAsync(),
-                assignedToId,
-                subject,
-                status,
-                priority,
-                createdAt = createdAt ?? DateTime.UtcNow,
+                customerId = customerId ?? await AddUserAsync(),  //? The test's customer, or a new one if it gave none. This is why the method is async.
+                categoryId = categoryId ?? await AddCategoryAsync(),  //? The test's category, or a new one.
+                assignedToId,  //? The owner, or null.
+                subject,  //? The subject.
+                status,  //? The status.
+                priority,  //? The priority.
+                createdAt = createdAt ?? DateTime.UtcNow,  //? The test's time, or now, in UTC. The database stores UTC.
             });
 
-    public async ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()  //? Runs after the last test.
     {
-        if (Staff is not null) await Staff.DisposeAsync();
-        if (Api is not null) await Api.DisposeAsync();
+        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the app, if it was started. If the database could not be created, it never was.
+        if (Api is not null) await Api.DisposeAsync();  //? Stops the API.
     }
 
-    private async Task<int> InsertAsync(string sql, object values)
+    private async Task<int> InsertAsync(string sql, object values)  //? The lines that every helper shares. object accepts any values.
     {
-        await using var connection = new SqlConnection(ConnectionString);
-        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);
+        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database.
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the ID that SQL Server gave the new row.
     }
 }
 ```
@@ -553,16 +329,16 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 **1. Create the interface,** in a new folder, `Email`:
 
-<Box type create="SupportDesk.Core/Email/IEmailSender.cs" newFolder>
+<Box copy create="SupportDesk.Core/Email/IEmailSender.cs" newFolder>
 
 ```csharp
-namespace SupportDesk.Core.Email;
+namespace SupportDesk.Core.Email;  //? Matches the folder.
 
-public sealed record EmailMessage(string To, string Subject, string Body);
+public sealed record EmailMessage(string To, string Subject, string Body);  //? One email.
 
-public interface IEmailSender
+public interface IEmailSender  //? An interface: what can send an email, and not how.
 {
-    Task SendAsync(EmailMessage message, CancellationToken ct);
+    Task SendAsync(EmailMessage message, CancellationToken ct);  //? The one thing it can do: send an email.
 }
 ```
 
@@ -570,31 +346,26 @@ public interface IEmailSender
 
 **2. Create a version that writes each email to a file:**
 
-<Box type create="SupportDesk.Core/Email/FileEmailSender.cs">
+<Box copy create="SupportDesk.Core/Email/FileEmailSender.cs">
 
 ```csharp
 namespace SupportDesk.Core.Email;
 
-/// <summary>Writes each email to a file, so you can read it while developing.</summary>
-public sealed class FileEmailSender(string folder) : IEmailSender
+/// <summary>Writes each email to a file, so you can read it while developing.</summary>  //? A comment that Rider shows when you point at the class.
+public sealed class FileEmailSender(string folder) : IEmailSender  //? An email sender that writes files. : IEmailSender promises it has SendAsync.
 {
-    public async Task SendAsync(EmailMessage message, CancellationToken ct)
+    public async Task SendAsync(EmailMessage message, CancellationToken ct)  //? Writes the email to a file.
     {
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.txt");
-        await File.WriteAllTextAsync(path, $"To: {message.To}\nSubject: {message.Subject}\n\n{message.Body}\n", ct);
+        Directory.CreateDirectory(folder);  //? Makes the folder if it is missing.
+        var path = Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.txt");  //? A file name that starts with the time and ends with a GUID, so names never clash.
+        await File.WriteAllTextAsync(path, $"To: {message.To}\nSubject: {message.Subject}\n\n{message.Body}\n", ct);  //? Writes the email as plain text. \n starts a new line.
     }
 }
 ```
 
 </Box>
 
-**What this code does, line by line**
-
-- `: IEmailSender` promises that the class has the interface's `SendAsync` method.
-- `Directory.CreateDirectory` makes the folder if it is missing, and does nothing if it is there.
-- `Path.Combine` joins the folder and a file name. The name starts with the time, so the files sort in order, and ends with a GUID, so two emails never share a name.
-- `File.WriteAllTextAsync` writes the email as plain text. `\n` starts a new line.
+The file name starts with the time, so the files sort in order, and ends with a GUID, so two emails never share a name.
 
 <Principle name="Interfaces, and the I in SOLID">
 an **interface** says what something can do, and not how it does it. `IEmailSender` says "this can send an email". Here, on your Mac, the app uses a class that writes each email to a file. The tests use one that keeps a list. A live site would use a real email service. The code that sends a reset link only knows the interface, so it works with all three. The **interface segregation principle** says to keep interfaces small, so that a class never has to provide methods that it does not need. This one has a single method.
@@ -614,53 +385,30 @@ An adapter makes something fit an interface that you chose. `FileEmailSender` ma
 
 **Why:** the link needs a token that nobody can guess, and the database needs only its hash.
 
-**1. Create the class, with a method that makes a token.**
+**1. Create the class:**
 
-<Box type create="SupportDesk.Core/Accounts/ResetToken.cs">
+<Box copy create="SupportDesk.Core/Accounts/ResetToken.cs">
 
 ```csharp
-namespace SupportDesk.Core.Accounts;
+using System.Security.Cryptography;  //? Lets the file use RandomNumberGenerator and SHA256.
 
-public static class ResetToken
+namespace SupportDesk.Core.Accounts;  //? Matches the folder.
+
+public static class ResetToken  //? Makes reset tokens.
 {
-    public static (string Token, byte[] Hash) Create()
+    public static (string Token, byte[] Hash) Create()  //? Makes a token, and its hash, as a tuple.
     {
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        return (token, Hash(token));
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));  //? 32 random bytes, made for secrets, as letters and digits. Never use Random for secrets.
+        return (token, Hash(token));  //? The token for the email, and its hash for the database.
     }
+
+    public static byte[] Hash(string token) => SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token));  //? Turns the text into bytes, and hashes them with SHA-256. Fast is safe here, because nobody can guess the token.
 }
 ```
 
 </Box>
 
-- `RandomNumberGenerator.GetBytes(32)` gives 32 random bytes. `RandomNumberGenerator` is made for secrets. Never use `Random` for them, because its numbers can be predicted.
-- `Convert.ToHexString` turns the bytes into letters and digits, which can go in a link.
-- It returns a tuple: the token for the email, and its hash for the database. `Hash` is red until the next instruction.
-
-**2. Add the method that hashes a token.** Add this below `Create`, after an empty line:
-
-<Box type open="SupportDesk.Core/Accounts/ResetToken.cs" note="add below the `Create` method">
-
-```csharp
-
-    public static byte[] Hash(string token) => SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token));
-```
-
-</Box>
-
-- `Encoding.UTF8.GetBytes` turns the text into bytes, and `SHA256.HashData` hashes them.
-- **SHA-256** is a fast hash. That is safe here, because nobody can guess 32 random bytes. Passwords need a slow one, as in step 25.
-- It is public, because the service hashes the token from the link, to find the stored reset.
-
-**3. Add the `using` line** that Rider underlines, at the top of the file:
-
-<Box type open="SupportDesk.Core/Accounts/ResetToken.cs" note="add at the top of the file">
-
-```csharp
-using System.Security.Cryptography;
-```
-
-</Box>
+`RandomNumberGenerator` is made for secrets. Never use `Random` for them, because its numbers can be predicted. `Create` returns a tuple: the token for the email, and its hash for the database. **SHA-256** is a fast hash. That is safe here, because nobody can guess 32 random bytes, but passwords need a slow one, as in step 25. `Hash` is public, because the service hashes the token from the link, to find the stored reset.
 
 **Check:** `ResetToken` has no red underlines.
 
@@ -670,11 +418,103 @@ using System.Security.Cryptography;
 
 **Why:** as with every other procedure, only the repository calls them.
 
-**1. Add the method that stores a reset** to the end of the class:
+**1. Add the two methods** to the end of the class:
 
-<Box type open="SupportDesk.Core/Accounts/UserRepository.cs" note="add to the end of the class">
+<Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add to the end of the class">
 
 ```csharp
+
+    /// <summary>Returns false if no customer has this email.</summary>  //? A comment that Rider shows when you point at the method.
+    public async Task<bool> CreatePasswordResetAsync(  //? Stores a reset. False if no customer has this email.
+        string email, byte[] tokenHash, DateTime expiresAt, CancellationToken ct)  //? It receives the hash, never the token.
+    {
+        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(  //? Reads the one yes-or-no value that the procedure returns.
+            "dbo.PasswordReset_Create", new { Email = email, TokenHash = tokenHash, ExpiresAt = expiresAt },  //? The procedure from step 62, and its three inputs.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
+    }
+
+    /// <summary>Returns false if the token is unknown, already used or too old.</summary>  //? A comment that Rider shows when you point at the method.
+    public async Task<bool> UsePasswordResetAsync(byte[] tokenHash, string passwordHash, CancellationToken ct)  //? Uses a reset, and changes the password.
+    {
+        await using var connection = db.Create();
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "dbo.PasswordReset_Use", new { TokenHash = tokenHash, PasswordHash = passwordHash },  //? The procedure from step 62, and its two inputs.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>UserRepository.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="replace everything in the file">
+
+```csharp
+using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
+using Dapper;
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time classes.
+
+namespace SupportDesk.Core.Accounts;
+
+public enum UserRole { Customer, Agent, Manager }  //? The three roles. They match the check on the Role column, so Dapper turns "Agent" into UserRole.Agent.
+
+public sealed record User  //? One user, as dbo.User_GetByEmail returns them.
+{
+    public required int UserId { get; init; }  //? required: whoever makes a User must set it.
+    public required string Email { get; init; }  //? Their email address.
+    public required string DisplayName { get; init; }  //? The name shown in the app.
+    public required UserRole Role { get; init; }  //? Customer, Agent or Manager.
+    public string? PasswordHash { get; init; }  //? Not required, and ? means it can be null: a user may have no password yet.
+    public SupportPlan SupportPlan { get; init; }  //? The customer's plan, which decides when an answer is due.
+}
+
+public sealed record StaffMember(int UserId, string DisplayName);  //? Only what the page needs: an ID and a name.
+
+public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, given the factory like TicketRepository.
+{
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? Gives back a User, or null.
+    {
+        await using var connection = db.Create();
+        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(  //? QuerySingleOrDefaultAsync, from Dapper, returns one row, or null if nobody has this email.
+            "dbo.User_GetByEmail", new { Email = email },  //? The procedure, and its parameter @Email.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    public async Task<User> GetAsync(int userId, CancellationToken ct)  //? Reads one user, by ID.
+    {
+        await using var connection = db.Create();
+        return await connection.QuerySingleAsync<User>(new CommandDefinition(  //? Reads the one row the procedure returns: the new user.
+            "dbo.User_GetById", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure from step 49.
+    }
+
+    /// <summary>Returns null if the email is already taken.</summary>  //? A comment that Rider shows when you point at the method.
+    public async Task<User?> RegisterAsync(string email, string displayName, string passwordHash, CancellationToken ct)  //? Adds a customer. It takes the hash, so the repository never sees a password.
+    {
+        await using var connection = db.Create();
+        try  //? Runs the block. If something in it fails, C# looks for a catch below.
+        {
+            return await connection.QuerySingleAsync<User>(new CommandDefinition(
+                "dbo.User_Register", new { Email = email, DisplayName = displayName, PasswordHash = passwordHash },  //? The procedure, and its three inputs.
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }
+        catch (SqlException exception) when (exception.Number is 2601 or 2627)  //? Catches only SQL Server's errors for "this value must be unique": the email is taken.
+        {
+            return null;  //? null means the email is taken.
+        }
+    }
+
+    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)  //? Returns every member of staff.
+    {
+        await using var connection = db.Create();
+        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(  //? Turns each row into a StaffMember.
+            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure.
+
+        return staff.AsList();  //? Returns them as a list.
+    }
 
     /// <summary>Returns false if no customer has this email.</summary>
     public async Task<bool> CreatePasswordResetAsync(
@@ -685,17 +525,6 @@ using System.Security.Cryptography;
             "dbo.PasswordReset_Create", new { Email = email, TokenHash = tokenHash, ExpiresAt = expiresAt },
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
-```
-
-</Box>
-
-`ExecuteScalarAsync<bool>` reads the one value that `dbo.PasswordReset_Create` returns: whether a customer has this email.
-
-**2. Add the method that uses a reset** below it:
-
-<Box type open="SupportDesk.Core/Accounts/UserRepository.cs" note="add to the end of the class, below `CreatePasswordResetAsync`">
-
-```csharp
 
     /// <summary>Returns false if the token is unknown, already used or too old.</summary>
     public async Task<bool> UsePasswordResetAsync(byte[] tokenHash, string passwordHash, CancellationToken ct)
@@ -705,11 +534,14 @@ using System.Security.Cryptography;
             "dbo.PasswordReset_Use", new { TokenHash = tokenHash, PasswordHash = passwordHash },
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
+}
 ```
 
 </Box>
 
-It has the same shape. The procedure checks the link, and changes the password, in one go.
+</details>
+
+`ExecuteScalarAsync<bool>` reads the one value that each procedure returns. `dbo.PasswordReset_Use` checks the link and changes the password in one go.
 
 Both methods receive a *hash*. The real token never reaches the database.
 
@@ -721,141 +553,55 @@ Both methods receive a *hash*. The real token never reaches the database.
 
 **Why:** creating, sending and using a link is the rule. The endpoints only call it.
 
-**1. What does a reset need?** Create the options record and the class. Take the site address from settings and the current time from the clock.
+**1. Create the service:**
 
-<Box type create="SupportDesk.Core/Accounts/PasswordResetService.cs">
-
-```csharp
-using SupportDesk.Core.Email;
-
-namespace SupportDesk.Core.Accounts;
-
-public sealed record PasswordResetOptions(string CustomerAppUrl);
-
-public sealed class PasswordResetService(
-    UserRepository users, IEmailSender email, TimeProvider clock, PasswordResetOptions options)
-{
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
-}
-```
-
-</Box>
-
-`PasswordResetOptions` carries the customer app's address from the settings. The link never uses an address from the request.
-
-**2. When should an email go out?** Only when the address has an account. Start `RequestAsync` by storing the reset:
-
-<Box type open="SupportDesk.Core/Accounts/PasswordResetService.cs" note="inside `PasswordResetService`, above its final `}`">
-
-```csharp
-    /// <summary>Emails a link if the address has an account. Never says whether it does.</summary>
-    public async Task RequestAsync(string address, CancellationToken ct)
-    {
-        var (token, hash) = ResetToken.Create();
-        var to = address.Trim();
-        if (!await users.CreatePasswordResetAsync(to, hash, clock.GetUtcNow().UtcDateTime + Lifetime, ct))
-        {
-            return;
-        }
-    }
-```
-
-</Box>
-
-- `var (token, hash)` takes the two parts of the tuple from `ResetToken.Create`.
-- `Trim` removes spaces that a customer may have typed by mistake.
-- The reset runs out 30 minutes from now: the clock's time plus `Lifetime`.
-- If no customer has this email, the method returns, and sends nothing.
-
-**3. Send the email.** Add this below the `if` block, after an empty line:
-
-<Box type open="SupportDesk.Core/Accounts/PasswordResetService.cs" note="add below the `}` that closes the `if` block in `RequestAsync`">
-
-```csharp
-
-        await email.SendAsync(
-            new EmailMessage(
-                to,
-                "Choose a new password",
-                $"""
-                Use this link within 30 minutes to choose a new password:
-
-                {options.CustomerAppUrl}/reset-password#{token}
-
-                If you did not ask for this, you can ignore this email.
-                """),
-            ct);
-```
-
-</Box>
-
-- `$"""` starts a **raw string**: text over several lines, which ends at `"""`. The `$` lets it hold values in `{ }`.
-- The link puts the token after `#`. Browsers never send the part after `#` to a server, so it does not appear in logs.
-
-`RequestAsync` returns nothing, so the caller cannot reveal whether an email was sent.
-
-**4. How do you apply the new password?** Use the procedure from step 62 through the repository. It decides whether the link is still valid.
-
-<Box type open="SupportDesk.Core/Accounts/PasswordResetService.cs" note="inside `PasswordResetService`, above its final `}`">
-
-```csharp
-    /// <summary>Returns false if the link is unknown, already used or too old.</summary>
-    public Task<bool> ResetAsync(string token, string newPassword, CancellationToken ct) =>
-        users.UsePasswordResetAsync(ResetToken.Hash(token), PasswordHasher.Hash(newPassword), ct);
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>PasswordResetService.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this step">
+<Box copy create="SupportDesk.Core/Accounts/PasswordResetService.cs">
 
 ```csharp
 using SupportDesk.Core.Email;
 
 namespace SupportDesk.Core.Accounts;
 
-public sealed record PasswordResetOptions(string CustomerAppUrl);
+public sealed record PasswordResetOptions(string CustomerAppUrl);  //? The customer app's address, from the settings. Never from the request.
 
-public sealed class PasswordResetService(
-    UserRepository users, IEmailSender email, TimeProvider clock, PasswordResetOptions options)
+public sealed class PasswordResetService(  //? The rules for resetting a password.
+    UserRepository users, IEmailSender email, TimeProvider clock, PasswordResetOptions options)  //? It asks for the users, an email sender, the clock and the settings.
 {
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);  //? A link works for 30 minutes.
 
-    /// <summary>Emails a link if the address has an account. Never says whether it does.</summary>
-    public async Task RequestAsync(string address, CancellationToken ct)
+    /// <summary>Emails a link if the address has an account. Never says whether it does.</summary>  //? A comment that Rider shows when you point at the method.
+    public async Task RequestAsync(string address, CancellationToken ct)  //? Emails a link, if there is an account.
     {
         var (token, hash) = ResetToken.Create();
-        var to = address.Trim();
-        if (!await users.CreatePasswordResetAsync(to, hash, clock.GetUtcNow().UtcDateTime + Lifetime, ct))
+        var to = address.Trim();  //? Removes spaces typed by mistake.
+        if (!await users.CreatePasswordResetAsync(to, hash, clock.GetUtcNow().UtcDateTime + Lifetime, ct))  //? Stores the hash, due to run out in 30 minutes. False if no customer has this email…
         {
-            return;
+            return;  //? …so send nothing.
         }
 
-        await email.SendAsync(
-            new EmailMessage(
-                to,
-                "Choose a new password",
-                $"""
-                Use this link within 30 minutes to choose a new password:
+        await email.SendAsync(  //? Sends the email…
+            new EmailMessage(  //? …with these parts:
+                to,  //? To the customer.
+                "Choose a new password",  //? The subject.
+                $"""  //? A raw string: text over several lines, up to the closing quotes. The $ lets it hold values in { }.
+                Use this link within 30 minutes to choose a new password:  //? The email's text.
 
-                {options.CustomerAppUrl}/reset-password#{token}
+                {options.CustomerAppUrl}/reset-password#{token}  //? The token goes after #, which browsers never send to a server.
 
-                If you did not ask for this, you can ignore this email.
-                """),
-            ct);
+                If you did not ask for this, you can ignore this email.  //? The last line.
+                """),  //? Ends the raw string.
+            ct);  //? …and the cancellation token.
     }
 
-    /// <summary>Returns false if the link is unknown, already used or too old.</summary>
-    public Task<bool> ResetAsync(string token, string newPassword, CancellationToken ct) =>
-        users.UsePasswordResetAsync(ResetToken.Hash(token), PasswordHasher.Hash(newPassword), ct);
+    /// <summary>Returns false if the link is unknown, already used or too old.</summary>  //? A comment that Rider shows when you point at the method.
+    public Task<bool> ResetAsync(string token, string newPassword, CancellationToken ct) =>  //? Uses a link to set a new password.
+        users.UsePasswordResetAsync(ResetToken.Hash(token), PasswordHasher.Hash(newPassword), ct);  //? Hashes the token to find the reset, and the new password to store it.
 }
 ```
 
 </Box>
 
-</details>
+`PasswordResetOptions` carries the customer app's address from the settings, so the link never uses an address from the request. `RequestAsync` stores a reset that runs out in 30 minutes, and sends nothing if no customer has this email. It returns nothing, so the caller cannot reveal whether an email was sent. `$"""` starts a **raw string**: text over several lines, which ends at `"""`. The `$` lets it hold values in `{ }`. The link puts the token after `#`, which browsers never send to a server, so it does not appear in logs.
 
 **Why type this yourself:** anybody who can reset a password can take over the account.
 
@@ -869,28 +615,60 @@ public sealed class PasswordResetService(
 
 **1. Add the requests,** above `CustomerResponse`:
 
-<Box type open="SupportDesk.Api/Accounts/AccountRequests.cs" note="add above `CustomerResponse`">
+<Box copy open="SupportDesk.Api/Accounts/AccountRequests.cs" note="add above `CustomerResponse`">
 
 ```csharp
-public sealed record ForgotPasswordRequest([Required, StringLength(254)] string Email);
+public sealed record ForgotPasswordRequest([Required, StringLength(254)] string Email);  //? What asking for a link may send.
 
-public sealed record ResetPasswordRequest(
-    [Required, StringLength(100)] string Token,
-    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);
+public sealed record ResetPasswordRequest(  //? What using a link may send.
+    [Required, StringLength(100)] string Token,  //? The token from the link.
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);  //? At least 12 characters, and at most 72, the most that bcrypt reads.
 ```
 
 </Box>
 
 The new password has the same rules as at registration.
 
-**2. Map the endpoints,** below the line for `/logout`:
+<details>
+<summary><strong>Show the full <code>AccountRequests.cs</code></strong></summary>
 
-<Box type open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the line for `/logout`">
+<Box copy open="SupportDesk.Api/Accounts/AccountRequests.cs" note="replace everything in the file">
 
 ```csharp
-        auth.MapPost("/forgot-password", ForgotPasswordAsync).AllowAnonymous()
-            .RequireRateLimiting(CustomerSignInExtensions.RateLimit);
-        auth.MapPost("/reset-password", ResetPasswordAsync).AllowAnonymous()
+using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes.
+
+namespace SupportDesk.Api.Accounts;  //? Matches the folder.
+
+public sealed record RegisterRequest(  //? What registration may send, and nothing else.
+    [Required, EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(254)] string Email,  //? An email is needed, and must look like one.
+    [Required(ErrorMessage = "Enter your name."), StringLength(100)] string DisplayName,  //? A name is needed, up to 100 characters.
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);
+
+public sealed record LoginRequest(  //? What sign-in may send.
+    [Required, StringLength(254)] string Email,  //? The email.
+    [Required, StringLength(72)] string Password);  //? The password. 72 is the most that bcrypt reads.
+
+public sealed record ForgotPasswordRequest([Required, StringLength(254)] string Email);
+
+public sealed record ResetPasswordRequest(
+    [Required, StringLength(100)] string Token,
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);
+
+public sealed record CustomerResponse(string DisplayName);  //? What the API sends back: only the name.
+```
+
+</Box>
+
+</details>
+
+**2. Map the endpoints,** below the line for `/logout`:
+
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the line for `/logout`">
+
+```csharp
+        auth.MapPost("/forgot-password", ForgotPasswordAsync).AllowAnonymous()  //? Asks for a link: open to anyone…
+            .RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? …with the sign-in rate limit.
+        auth.MapPost("/reset-password", ResetPasswordAsync).AllowAnonymous()  //? Uses a link: open to anyone…
             .RequireRateLimiting(CustomerSignInExtensions.RateLimit);
 ```
 
@@ -898,15 +676,15 @@ The new password has the same rules as at registration.
 
 **3. Add the method that asks for a link** to the end of the class:
 
-<Box type open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add to the end of the class">
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add to the end of the class">
 
 ```csharp
 
-    private static async Task<NoContent> ForgotPasswordAsync(
-        ForgotPasswordRequest request, PasswordResetService resets, CancellationToken ct)
+    private static async Task<NoContent> ForgotPasswordAsync(  //? Always answers 204, so nobody learns whether the account exists.
+        ForgotPasswordRequest request, PasswordResetService resets, CancellationToken ct)  //? The request, and the service.
     {
-        await resets.RequestAsync(request.Email, ct);
-        return TypedResults.NoContent();
+        await resets.RequestAsync(request.Email, ct);  //? Asks for a link. It sends an email only if there is an account.
+        return TypedResults.NoContent();  //? Answers 204.
     }
 ```
 
@@ -914,17 +692,17 @@ The new password has the same rules as at registration.
 
 **4. Add the method that uses a link** below it:
 
-<Box type open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add to the end of the class, below `ForgotPasswordAsync`">
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add to the end of the class, below `ForgotPasswordAsync`">
 
 ```csharp
 
-    private static async Task<Results<NoContent, ValidationProblem>> ResetPasswordAsync(
-        ResetPasswordRequest request, PasswordResetService resets, CancellationToken ct) =>
-        await resets.ResetAsync(request.Token, request.Password, ct)
-            ? TypedResults.NoContent()
-            : TypedResults.ValidationProblem(new Dictionary<string, string[]>
+    private static async Task<Results<NoContent, ValidationProblem>> ResetPasswordAsync(  //? Uses a link: 204, or 400.
+        ResetPasswordRequest request, PasswordResetService resets, CancellationToken ct) =>  //? The request, and the service.
+        await resets.ResetAsync(request.Token, request.Password, ct)  //? Uses the link…
+            ? TypedResults.NoContent()  //? 204 if the reply was saved…
+            : TypedResults.ValidationProblem(new Dictionary<string, string[]>  //? …or 400, with one message for every kind of bad link.
             {
-                ["Token"] = ["This link has expired or has already been used. Please ask for a new one."],
+                ["Token"] = ["This link has expired or has already been used. Please ask for a new one."],  //? The message, beside the token.
             });
 ```
 
@@ -933,66 +711,66 @@ The new password has the same rules as at registration.
 The first always answers 204. The second gives one message for every kind of bad link.
 
 <details>
-<summary><strong>Compare: the finished <code>AccountEndpoints.cs</code></strong></summary>
+<summary><strong>Show the full <code>AccountEndpoints.cs</code></strong></summary>
 
-<Box read note="how the whole file looks at the end of this step">
+<Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="replace everything in the file">
 
 ```csharp
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http.HttpResults;
+using System.Security.Claims;  //? Lets the file use claims.
+using Microsoft.AspNetCore.Authentication;  //? Lets the file use SignInAsync and SignOutAsync.
+using Microsoft.AspNetCore.Http.HttpResults;  //? Lets the file use Results and Ok.
 using SupportDesk.Core.Accounts;
 
 namespace SupportDesk.Api.Accounts;
 
-public static class AccountEndpoints
+public static class AccountEndpoints  //? The account addresses.
 {
-    public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
+    public static void MapAccountEndpoints(this IEndpointRouteBuilder app)  //? An extension method, so Program.cs can call app.MapAccountEndpoints().
     {
-        var auth = app.MapGroup("/api/auth");
-        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);
-        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);
-        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();
+        var auth = app.MapGroup("/api/auth");  //? Every address in the group starts with /api/auth.
+        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? A POST to /api/auth/register goes to RegisterAsync. Anyone may use it, but only so many times a minute.
+        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? A POST to /api/auth/login: open to anyone, with a limit.
+        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();  //? A POST to /api/auth/logout: open to anyone.
         auth.MapPost("/forgot-password", ForgotPasswordAsync).AllowAnonymous()
             .RequireRateLimiting(CustomerSignInExtensions.RateLimit);
         auth.MapPost("/reset-password", ResetPasswordAsync).AllowAnonymous()
             .RequireRateLimiting(CustomerSignInExtensions.RateLimit);
-        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));
+        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));  //? Answers 200 with the signed-in customer's name, from the cookie.
     }
 
-    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(
-        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
+    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(  //? Registers. It answers 200 with the customer, or 400 with a problem.
+        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)  //? Filled in for you: the request from the JSON, the service by the app, and the request itself.
     {
-        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);
-        if (user is null)
+        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);  //? The new user, or null if the email is taken.
+        if (user is null)  //? The email is taken…
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>  //? …so answer 400, in the same shape as a broken rule.
             {
-                ["Email"] = ["There is already an account with this email."],
+                ["Email"] = ["There is already an account with this email."],  //? The field, and its message.
             });
         }
 
-        await http.SignInAsync(user.ToPrincipal());
-        return TypedResults.Ok(new CustomerResponse(user.DisplayName));
+        await http.SignInAsync(user.ToPrincipal());  //? Creates the cookie, as in the staff app.
+        return TypedResults.Ok(new CustomerResponse(user.DisplayName));  //? Answers 200, with only the name.
     }
 
-    private static async Task<Results<Ok<CustomerResponse>, UnauthorizedHttpResult>> LoginAsync(
-        LoginRequest request, AccountService accounts, HttpContext http, CancellationToken ct)
+    private static async Task<Results<Ok<CustomerResponse>, UnauthorizedHttpResult>> LoginAsync(  //? Signs in. It answers 200 with the customer, or 401.
+        LoginRequest request, AccountService accounts, HttpContext http, CancellationToken ct)  //? Filled in for you: the request from the JSON, the service by the app, and the request itself.
     {
-        var user = await accounts.CheckPasswordAsync(request.Email, request.Password, ct);
-        if (user is not { Role: UserRole.Customer })
+        var user = await accounts.CheckPasswordAsync(request.Email, request.Password, ct);  //? Checks the password, as the staff app does.
+        if (user is not { Role: UserRole.Customer })  //? True when there is no user, or the user is not a customer.
         {
-            return TypedResults.Unauthorized();
+            return TypedResults.Unauthorized();  //? Answers 401.
         }
 
         await http.SignInAsync(user.ToPrincipal());
         return TypedResults.Ok(new CustomerResponse(user.DisplayName));
     }
 
-    private static async Task LogoutAsync(HttpContext http)
+    private static async Task LogoutAsync(HttpContext http)  //? Signs out.
     {
-        await http.SignOutAsync();
-        http.Response.StatusCode = StatusCodes.Status204NoContent;
+        await http.SignOutAsync();  //? Deletes the cookie.
+        http.Response.StatusCode = StatusCodes.Status204NoContent;  //? Answers 204: it worked, with nothing to send back.
     }
 
     private static async Task<NoContent> ForgotPasswordAsync(
@@ -1019,20 +797,20 @@ public static class AccountEndpoints
 
 **5. Register the service** in `Program.cs`, above `AddCors`:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddCors`">
+<Box copy open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddCors`">
 
 ```csharp
-builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));
-builder.Services.AddSingleton<IEmailSender>(
-    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")));
-builder.Services.AddScoped<PasswordResetService>();
+builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));  //? The customer app's address, for the links.
+builder.Services.AddSingleton<IEmailSender>(  //? On your Mac, emails go to files…
+    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")));  //? …in a folder called sent-emails, in the API's folder.
+builder.Services.AddScoped<PasswordResetService>();  //? Lets endpoints ask for the reset service.
 ```
 
 </Box>
 
 **6. Add the `using` lines** at the top of the file:
 
-<Box type open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
+<Box copy open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
 using SupportDesk.Core.Accounts;
@@ -1040,6 +818,75 @@ using SupportDesk.Core.Email;
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>Program.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
+
+```csharp
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
+using SupportDesk.Api.Accounts;
+using SupportDesk.Api.Tickets;  //? Lets Program.cs use MapTicketEndpoints.
+using SupportDesk.Core.Accounts;
+using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Email;
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+
+var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
+builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
+builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
+builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.Services.AddScoped<CustomerTicketService>();  //? Lets endpoints ask for the customer service.
+
+var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address…
+    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");  //? …or stop with a clear message if it is missing.
+builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));
+builder.Services.AddSingleton<IEmailSender>(
+    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")));
+builder.Services.AddScoped<PasswordResetService>();
+
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy  //? AddCors, from ASP.NET Core, sets the CORS policy:
+    .WithOrigins(customerAppUrl)  //? Trusts this one exact origin…
+    .WithMethods("GET", "POST")  //? …for only GET and POST…
+    .WithHeaders("Content-Type")  //? …with only the JSON header…
+    .AllowCredentials()));  //? …and lets the cookie through.
+
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
+builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
+
+var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
+if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+{
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
+    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+}
+
+app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and sign-in.
+app.UseRateLimiter();  //? Turns on the rate limit for each request.
+app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
+
+app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the API does not answer them.
+app.MapTicketEndpoints();  //? Turns the ticket addresses on.
+
+app.Run();  //? Starts the app, and waits for requests.
+```
+
+</Box>
+
+</details>
 
 **7. Run the tests:**
 
@@ -1055,10 +902,10 @@ using SupportDesk.Core.Email;
 
 **1. Add a line to `.gitignore`** in the main folder:
 
-<Box type open=".gitignore" note="add to the end">
+<Box copy open=".gitignore" note="add to the end">
 
 ```ini
-sent-emails/
+sent-emails/  //? The emails hold working links, so keep them out of Git.
 ```
 
 </Box>

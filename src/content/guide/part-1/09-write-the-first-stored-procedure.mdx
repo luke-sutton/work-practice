@@ -1,8 +1,7 @@
 ---
 title: "Write the first stored procedure"
 stage: 2
-goal: "SQL that the apps will call to get tickets. You create `dbo.Ticket_Search`, a stored procedure (a query saved in the database under a name) that returns the newest tickets."
-why: "the page needs this data, and you can check a procedure before any C# exists."
+goal: "Create a SQL Server stored procedure that returns the newest tickets."
 ---
 
 ### Where you are
@@ -27,15 +26,12 @@ In this step you write the first one. It returns the newest tickets, with people
 <Box sql>
 
 ```sql
-select top (10) TicketId, Reference, Subject, Status, CustomerId, AssignedToId
-from dbo.Tickets
-order by CreatedAt desc;
+select top (10) TicketId, Reference, Subject, Status, CustomerId, AssignedToId  //? top (10) returns only the first 10 rows, with these columns.
+from dbo.Tickets  //? Reads the Tickets table.
+order by CreatedAt desc;  //? Newest first. desc means descending.
 ```
 
 </Box>
-
-- `top (10)` returns only the first 10 rows.
-- `order by CreatedAt desc` puts the newest first. `desc` means descending.
 
 It works, but it shows ID numbers where people expect names. The names are in the `Users` table, so the query must join it.
 
@@ -44,20 +40,14 @@ It works, but it shows ID numbers where people expect names. The names are in th
 <Box sql>
 
 ```sql
-select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo
-from dbo.Tickets t
-join dbo.Users c on c.UserId = t.CustomerId
-left join dbo.Users a on a.UserId = t.AssignedToId
-order by t.CreatedAt desc;
+select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo  //? The customer's and the owner's names, instead of their IDs. as names a column in the result.
+from dbo.Tickets t  //? Reads Tickets, and calls it t for short. t is an alias.
+join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer from Users, called c. join keeps only rows that have a match.
+left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
+order by t.CreatedAt desc;  //? Newest first.
 ```
 
 </Box>
-
-**What this code does, line by line**
-
-- `t`, `c` and `a` are **aliases**, or short names. `Users` appears twice, once for the customer and once for the owner.
-- `join` keeps only the rows that have a match.
-- `left join` keeps a ticket even when it has no owner. With a plain `join`, those tickets would silently disappear.
 
 **An example.** Here are two users and two tickets. Both tickets have a customer, but only the first has an agent:
 
@@ -88,7 +78,7 @@ With the `left join`, both rows appear. With a plain `join` for the agent, SD-00
 select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo
 from dbo.Tickets t
 join dbo.Users c on c.UserId = t.CustomerId
-join dbo.Users a on a.UserId = t.AssignedToId
+join dbo.Users a on a.UserId = t.AssignedToId  //? The mistake: a plain join drops every ticket with no owner, without any warning.
 order by t.CreatedAt desc;
 ```
 
@@ -106,47 +96,40 @@ Both queries return ten rows, but the two tickets with no agent have gone. Older
 
 **1. Create a file called `Ticket_Search.sql`** in a new folder, `StoredProcedures`. It is the query from part 1, with a few changes:
 
-<Box type create="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" newFolder>
+<Box copy create="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" newFolder>
 
 ```sql
-create or alter procedure dbo.Ticket_Search
-as
-begin
-    set nocount on;
+create or alter procedure dbo.Ticket_Search  //? Creates the procedure, or replaces it if it is already in the database.
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
+    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
 
-    select top (50)
-        t.TicketId,
-        t.Reference,
-        t.Subject,
-        t.Status,
-        t.Priority,
-        cat.Name        as Category,
-        c.DisplayName   as Customer,
-        a.DisplayName   as AssignedTo,
-        t.CreatedAt
+    select top (50)  //? At most 50 rows. Each column is listed by name: never select *, or a new column would change what every app receives.
+        t.TicketId,  //? The ticket's number, which links on the page will use.
+        t.Reference,  //? The reference that people see, such as SD-000042.
+        t.Subject,  //? The subject line.
+        t.Status,  //? New, InProgress, Waiting or Resolved.
+        t.Priority,  //? Low, Normal, High or Urgent.
+        cat.Name        as Category,  //? The category's name, from Categories.
+        c.DisplayName   as Customer,  //? The customer's name.
+        a.DisplayName   as AssignedTo,  //? The owner's name, or null if nobody owns it.
+        t.CreatedAt  //? When the ticket was raised.
     from dbo.Tickets t
-    join dbo.Categories cat on cat.CategoryId = t.CategoryId
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category, called cat.
     join dbo.Users c on c.UserId = t.CustomerId
     left join dbo.Users a on a.UserId = t.AssignedToId
-    order by t.CreatedAt desc, t.TicketId desc;
-end
+    order by t.CreatedAt desc, t.TicketId desc;  //? Newest first. TicketId settles ties, so the order is always the same.
+end  //? Closes the body of the procedure.
 ```
 
 </Box>
-
-**What this code does, line by line**
-
-- `create or alter` creates the procedure, or replaces it.
-- `set nocount on` goes at the top of every procedure. It stops messages such as "50 rows affected".
-- Never use `select *` here, because a new column would then change what every app receives.
-- `t.TicketId desc` settles ties, so the order is always the same.
 
 **2. Put it in the database.** **Saving the file does not change the database.** The program from step 6 does that. Run it whenever you save a procedure or add a migration. [Step 6 explains what the command does](/part-1/06-create-the-program-that-builds-the-tables/#5-run-it-with-one-command).
 
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Puts the procedure in the database. Saving the file does not.
 ```
 
 </Box>
@@ -156,7 +139,7 @@ make migrate
 <Box sql>
 
 ```sql
-exec dbo.Ticket_Search;
+exec dbo.Ticket_Search;  //? Runs the procedure.
 ```
 
 </Box>

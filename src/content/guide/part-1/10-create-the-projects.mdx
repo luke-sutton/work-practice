@@ -1,8 +1,7 @@
 ---
 title: "Create the projects"
 stage: 2
-goal: "Two new projects, ready for the C# code. You create `SupportDesk.Core`, a class library for the code that both apps will share, and `SupportDesk.Tests`, the project for the tests."
-why: "the next step writes the first test, and a test needs a project to live in."
+goal: "Create the shared C# class library and the xUnit test project."
 leaveOutOfGit: "`bin` and `obj` in each new project. They are already ignored."
 ---
 
@@ -43,19 +42,17 @@ One project holds the code that several apps need, and each app uses it. Here, `
 <Box run in="support-desk">
 
 ```bash
-dotnet new classlib -n SupportDesk.Core
+dotnet new classlib -n SupportDesk.Core  //? Creates a class library called SupportDesk.Core, in a folder of that name, with a .csproj file that describes it.
 ```
 
 </Box>
-
-`-n` gives the project its name. .NET creates a folder with that name, and a `.csproj` file inside it that describes the project.
 
 **2. Add it to the solution.** The solution, from step 6, is the list of projects that Rider and `dotnet` work with together:
 
 <Box run in="support-desk">
 
 ```bash
-dotnet sln add SupportDesk.Core
+dotnet sln add SupportDesk.Core  //? Adds it to the solution.
 ```
 
 </Box>
@@ -65,16 +62,12 @@ dotnet sln add SupportDesk.Core
 <Box run in="support-desk">
 
 ```bash
-dotnet add SupportDesk.Core package Dapper
-dotnet add SupportDesk.Core package Microsoft.Data.SqlClient
-dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography
+dotnet add SupportDesk.Core package Dapper  //? Dapper turns rows from SQL Server into C# objects.
+dotnet add SupportDesk.Core package Microsoft.Data.SqlClient  //? Connects .NET to SQL Server.
+dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography  //? Replaces an unsafe version that SqlClient asks for, as in step 6.
 ```
 
 </Box>
-
-- `Dapper` turns rows into C# objects.
-- `Microsoft.Data.SqlClient` connects .NET to SQL Server.
-- `Microsoft.Bcl.Cryptography` replaces an unsafe version that `SqlClient` asks for, as in step 6.
 
 **Why Dapper:** you write the SQL, or call a procedure, and Dapper turns each row into a C# object. It does almost nothing else, so it is fast, and what runs is exactly what you wrote. Its methods, such as `QueryAsync`, appear on a connection once a file has `using Dapper;`. Entity Framework, the other common choice, writes the SQL for you. This project calls stored procedures, which is where Dapper fits.
 
@@ -83,7 +76,7 @@ dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography
 <Box run in="support-desk">
 
 ```bash
-rm SupportDesk.Core/Class1.cs
+rm SupportDesk.Core/Class1.cs  //? Deletes the template's empty class. rm does not use the Bin.
 ```
 
 </Box>
@@ -101,12 +94,10 @@ rm SupportDesk.Core/Class1.cs
 <Box run in="support-desk">
 
 ```bash
-dotnet new xunit --xunit-version v3 -n SupportDesk.Tests
+dotnet new xunit --xunit-version v3 -n SupportDesk.Tests  //? Creates an xUnit test project. Without --xunit-version v3, .NET creates the older version 2.
 ```
 
 </Box>
-
-Without `--xunit-version v3`, .NET creates the older version 2.
 
 **Why xUnit:** it is the most used test framework for .NET, and Microsoft uses it to test .NET itself. It creates a new object for every test, so one test cannot leave anything behind for the next. NUnit and MSTest, which you may meet at work, work in almost the same way.
 
@@ -115,7 +106,7 @@ Without `--xunit-version v3`, .NET creates the older version 2.
 <Box run in="support-desk">
 
 ```bash
-dotnet sln add SupportDesk.Tests
+dotnet sln add SupportDesk.Tests  //? Adds it to the solution.
 ```
 
 </Box>
@@ -125,7 +116,7 @@ dotnet sln add SupportDesk.Tests
 <Box run in="support-desk">
 
 ```bash
-dotnet add SupportDesk.Tests reference SupportDesk.Core SupportDesk.Database
+dotnet add SupportDesk.Tests reference SupportDesk.Core SupportDesk.Database  //? Lets the tests use the code in Core and Database. A project can only use another's code through a reference.
 ```
 
 </Box>
@@ -137,7 +128,7 @@ The tests use `Core`, which brings Dapper and `SqlClient` with it. They use `Dat
 <Box run in="support-desk">
 
 ```bash
-rm SupportDesk.Tests/UnitTest1.cs
+rm SupportDesk.Tests/UnitTest1.cs  //? Deletes the template's sample test.
 ```
 
 </Box>
@@ -147,10 +138,10 @@ rm SupportDesk.Tests/UnitTest1.cs
 <Box copy create="global.json">
 
 ```json
-{
-  "test": {
-    "runner": "Microsoft.Testing.Platform"
-  }
+{  //? Opens a block. The matching } closes it.
+  "test": {  //? Settings for dotnet test.
+    "runner": "Microsoft.Testing.Platform"  //? Uses xUnit's newer test runner.
+  }  //? Closes the block opened by the matching {.
 }
 ```
 
@@ -167,7 +158,7 @@ rm SupportDesk.Tests/UnitTest1.cs
 <Box run in="support-desk">
 
 ```bash
-dotnet build
+dotnet build  //? Builds every project in the solution.
 ```
 
 </Box>

@@ -1,8 +1,7 @@
 ---
 title: "Save changes from C#"
 stage: 5
-goal: "The C# code can save a change to a ticket. You add `UpdateAsync` to `TicketRepository`. It calls `dbo.Ticket_Update`, and returns `false` when somebody else changed the ticket first."
-why: "the procedure refuses an old version with an error. The rest of the app should see a plain yes or no."
+goal: "Update the shared C# class library so that it can save a change to a ticket."
 ---
 
 You are still on the branch `feat/change-ticket`.
@@ -23,80 +22,44 @@ You are still on the branch `feat/change-ticket`.
 
 **Why:** this is the rule that must never break: the second of two people is refused, and the first person's change is kept.
 
-**1. Create the test class,** with a helper method at the end:
+**1. Create the test class:**
 
-<Box type create="SupportDesk.Tests/TicketChangeTests.cs">
+<Box copy create="SupportDesk.Tests/TicketChangeTests.cs">
 
 ```csharp
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Tickets;
+using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
 
-namespace SupportDesk.Tests;
+namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
 
-public sealed class TicketChangeTests(SupportDeskFixture fixture)
-{
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? The tests for changing a ticket.
+{  //? Opens a block. The matching } closes it.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
 
-    private async Task<TicketDetails> NewTicketAsync() =>
-        (await _tickets.GetAsync(await fixture.AddTicketAsync("Change me"), default))!;
+    [Fact]  //? Tells xUnit that the method below is a test.
+    public async Task The_second_of_two_people_is_refused()  //? The story of Sam and Lena.
+    {
+        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Someone to make the changes.
+        var ticket = await NewTicketAsync();  //? The ticket as both people read it, with its version.
+        var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);  //? What Sam saves. null means no owner.
+        var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);  //? What Lena saves.
+
+        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));  //? The first save, from the version both saw, works.
+        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));  //? The second, from the same old version, is refused.
+
+        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);  //? Reads it again: the first change was kept. ! says it is not null.
+    }  //? Closes the block opened by the matching {.
+
+    private async Task<TicketDetails> NewTicketAsync() =>  //? A helper that every test needs…
+        (await _tickets.GetAsync(await fixture.AddTicketAsync("Change me"), default))!;  //? …adds a ticket, and reads it back with its version.
 }
 ```
 
 </Box>
 
-`NewTicketAsync` adds a ticket and reads it back, with its version. Every test in the class needs one.
+Both saves pass `ticket.RowVersion`, the version that both people saw, as Sam and Lena would. `UpdateAsync` will return `true` when it saves, and `false` when somebody changed the ticket first. `TicketChange` holds what a person chose: a status, a priority, and an owner. You create it in part 2.
 
-**2. Start the test, and set up two changes.** Put it above the helper:
-
-<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the `NewTicketAsync` method, at the end of the class">
-
-```csharp
-    [Fact]
-    public async Task The_second_of_two_people_is_refused()
-    {
-        var agent = await fixture.AddUserAsync("Agent", "Agent");
-        var ticket = await NewTicketAsync();
-        var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);
-        var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);
-    }
-
-```
-
-</Box>
-
-- `ticket` is the ticket as both people read it, with its version.
-- `TicketChange` holds what a person chose: a status, a priority, and an owner. `null` means "nobody". You create it in part 2.
-- `resolved` is what Sam saves, and `urgent` is what Lena saves.
-
-**3. Save both changes, with the same version.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below the `var urgent` line">
-
-```csharp
-
-        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));
-        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));
-```
-
-</Box>
-
-- Both saves pass `ticket.RowVersion`, the version that both people saw, as Sam and Lena would.
-- `UpdateAsync` will return `true` when it saves, and `false` when somebody changed the ticket first. So the first must be `true`, and the second `false`.
-
-**4. Check that the first change was kept.** Add this below, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add below the second `UpdateAsync` line">
-
-```csharp
-
-        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);
-```
-
-</Box>
-
-It reads the ticket again. `!` tells C# that the ticket is not null here, because the test added it a moment ago.
-
-**5. Run the tests, and see it fail:**
+**2. Run the tests, and see it fail:**
 
 <ItShouldFail />
 
@@ -110,37 +73,111 @@ It reads the ticket again. `!` tells C# that the ticket is not null here, becaus
 
 **1. Add `TicketChange`** below `TicketComment`, in `TicketDetails.cs`:
 
-<Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `TicketComment` record">
+<Box copy open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `TicketComment` record">
 
 ```csharp
 
-public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);
+public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);  //? What a person chose: a status, a priority, and an owner or null.
 ```
 
 </Box>
 
 **2. Add the version** above `Comments`, in `TicketDetails`:
 
-<Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add above the `Comments` line">
+<Box copy open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add above the `Comments` line">
 
 ```csharp
-    public required byte[] RowVersion { get; init; }
+    public required byte[] RowVersion { get; init; }  //? The ticket's version. A rowversion is eight bytes, and byte[] holds them.
 ```
 
 </Box>
 
 A `rowversion` is eight bytes. `byte[]` holds them in C#.
 
-**3. Return the version** from `Ticket_GetById`, so that the page can send it back with a change. Add it after `t.CreatedAt`, with a comma:
+<details>
+<summary><strong>Show the full <code>TicketDetails.cs</code></strong></summary>
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `t.CreatedAt` into these two">
+<Box copy open="SupportDesk.Core/Tickets/TicketDetails.cs" note="replace everything in the file">
 
-```sql
-        t.CreatedAt,
-        t.RowVersion
+```csharp
+namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? One comment. A positional record: its values go in brackets after the name, which is shorter when there are few.
+
+public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);
+
+public sealed record TicketDetails  //? Everything about one ticket: more than TicketSummary holds.
+{
+    public required int TicketId { get; init; }  //? The ticket's ID.
+    public required string Reference { get; init; }  //? Its reference, such as SD-000042.
+    public required string Subject { get; init; }  //? Its subject.
+    public required string Description { get; init; }  //? What the customer wrote.
+    public required TicketStatus Status { get; init; }  //? Its status.
+    public required TicketPriority Priority { get; init; }  //? Its priority.
+    public required string Category { get; init; }  //? The category's name.
+    public required int CustomerId { get; init; }  //? The customer's ID.
+    public required string Customer { get; init; }  //? The customer's name.
+    public int? AssignedToId { get; init; }  //? The owner's ID, or null.
+    public string? AssignedTo { get; init; }  //? The owner's name, or null.
+    public required DateTime CreatedAt { get; init; }  //? When it was raised, in UTC.
+    public required byte[] RowVersion { get; init; }
+    public IReadOnlyList<TicketComment> Comments { get; init; } = [];  //? The conversation. = [] starts it empty.
+}
 ```
 
 </Box>
+
+</details>
+
+**3. Return the version** from `Ticket_GetById`, so that the page can send it back with a change. Add it after `t.CreatedAt`, with a comma:
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `t.CreatedAt` into these two">
+
+```sql
+        t.CreatedAt,  //? When it was raised, now with a comma.
+        t.RowVersion  //? The version, so the page can send it back with a change.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Ticket_GetById.sql</code></strong></summary>
+
+<Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Ticket_GetById  //? Returns one ticket and its comments: two results in one call.
+    @TicketId int  //? The ticket to read.
+as  //? The body of the procedure follows.
+begin  //? Opens the body.
+    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+
+    select  //? Starts the list of columns to return.
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? The ticket's own columns.
+        cat.Name        as Category,  //? The category's name, from Categories.
+        t.CustomerId,  //? The customer's ID, as well as their name.
+        c.DisplayName   as Customer,  //? The customer's name.
+        t.AssignedToId,  //? The owner's ID, as well as their name.
+        a.DisplayName   as AssignedTo,  //? The owner's name, or null if nobody owns it.
+        t.CreatedAt,
+        t.RowVersion
+    from dbo.Tickets t  //? Reads Tickets, and calls it t for short. t is an alias.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category, called cat.
+    join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer from Users, called c. join keeps only rows that have a match.
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
+    where t.TicketId = @TicketId;  //? Only this ticket. The first result.
+
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the comments, with the author's name.
+    from dbo.TicketComments tc  //? Reads the comments, called tc.
+    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the author.
+    where tc.TicketId = @TicketId  //? Only this ticket's comments…
+    order by tc.CreatedAt, tc.CommentId;  //? …oldest first.
+end  //? Closes the body of the procedure.
+```
+
+</Box>
+
+</details>
 
 **Check:** `TicketChange` and `RowVersion` in the test are no longer red.
 
@@ -152,41 +189,146 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
 
 **1. Name the error number.** Add a constant as the first line inside the class:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add as the first line inside the class">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add as the first line inside the class">
 
 ```csharp
-    // Matches the number that dbo.Ticket_Update throws.
-    private const int ChangedBySomebodyElse = 50001;
+    // Matches the number that dbo.Ticket_Update throws.  //? A comment.
+    private const int ChangedBySomebodyElse = 50001;  //? The error number, with a name.
 
 ```
 
 </Box>
 
-**2. Start `UpdateAsync`.** Add this to the end of the class:
+**2. Add `UpdateAsync`** to the end of the class:
 
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
 ```csharp
+
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>  //? A comment that Rider shows when you point at the method.
+    public async Task<bool> UpdateAsync(  //? Gives back true or false.
+        int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)  //? The ticket, the change, who made it, and the version the person saw.
+    {
+        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
+        try  //? Runs the block. If something in it fails, C# looks for a catch below.
+        {
+            await connection.ExecuteAsync(new CommandDefinition(  //? ExecuteAsync, from Dapper, runs SQL that returns no rows.
+                "dbo.Ticket_Update",  //? The procedure from step 33.
+                new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+                {
+                    TicketId = ticketId,  //? The ticket.
+                    Status = change.Status.ToString(),  //? The status, as text.
+                    Priority = change.Priority.ToString(),  //? The priority, as text.
+                    change.AssignedToId,  //? The owner, or null.
+                    ChangedById = changedById,  //? Who made the change, for the history.
+                    RowVersion = rowVersion,  //? The version the person saw.
+                },  //? Closes the anonymous object.
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
+            return true;  //? Runs only if the procedure did not throw: the change was saved.
+        }
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)  //? Catches only this one SQL Server error. Any other error still stops the app.
+        {
+            return false;  //? Someone else changed the ticket first.
+        }
+    }
+```
+
+</Box>
+
+`try { … }` runs the code inside it. If something in it fails, C# looks for a `catch` below it. `when (…)` catches **only** this one error, number 50001, which `dbo.Ticket_Update` throws when the version is old. Any other error still stops the app, and you see it. Never write a `catch` that hides errors you did not expect.
+
+**3. Add the `using` line** at the top of the file:
+
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using Microsoft.Data.SqlClient;  //? Lets the file use SqlException.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>TicketRepository.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace everything in the file">
+
+```csharp
+using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
+using Dapper;  //? Lets this file use Dapper's methods, such as QueryAsync and AsList.
+using Microsoft.Data.SqlClient;
+using SupportDesk.Core.Data;
+
+namespace SupportDesk.Core.Tickets;
+
+public sealed class TicketRepository(SqlConnectionFactory db)  //? The class that reads tickets. It is given the factory that opens connections.
+{
+    // Matches the number that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;
+
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The method now returns one page of tickets, with the total, instead of a plain list.
+    {
+        var page = Math.Max(1, filter.Page);  //? Somebody can type ?page=0 into the address. This makes the page at least 1 before it reaches SQL.
+
+        await using var connection = db.Create();
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(  //? QueryAsync, from Dapper, reads a TicketSummary and an int from each row, and keeps them together as a tuple: two values without a class.
+            new CommandDefinition(  //? Describes the command to run: its name, its parameters and its options.
+                "dbo.Ticket_Search",  //? The stored procedure to call.
+                new
+                {
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty, and otherwise the words without spaces at either end.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, or null if none was chosen.
+                    Priority = filter.Priority?.ToString(),  //? Sends the priority as text, or null.
+                    filter.CategoryId,  //? Sends the category. The property name is used as the parameter name.
+                    SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name, such as "Priority".
+                    SortDescending = filter.Descending,  //? Sends the direction. true becomes 1 in SQL.
+                    Page = page,  //? Sends the page, which is at least 1.
+                    TicketFilter.PageSize,  //? Sends the page size, 25.
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),  //? Says that the command is a stored procedure, and lets the caller cancel it.
+            (ticket, totalCount) => (ticket, totalCount),  //? A lambda that puts the two values from each row into the tuple.
+            splitOn: "TotalCount");  //? Says where the second thing starts: the columns before TotalCount fill the ticket, and TotalCount fills the int.
+
+        var list = rows.AsList();  //? AsList, from Dapper, gives the rows as a list, so the code can count them and read the first.
+        if (list.Count == 0 && page > 1)  //? True when a later page came back empty, which means it is past the end. && means "and".
+        {
+            var first = await SearchAsync(filter with { Page = 1 }, ct);  //? filter with { Page = 1 } is a copy of the filter on page 1. The method calls itself, to learn the total and the number of pages.
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);  //? If there is only one page, return it. Otherwise ask for the last page.
+        }
+
+        return new PagedResult<TicketSummary>(  //? Makes the page from part 2, with its four values in order.
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);  //? The tickets from each tuple in a new list, the page number, the page size, and the total from the first row, or 0 if there are no rows.
+    }
+
+    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)  //? Gives back the ticket, or null if there is none with that ID.
+    {
+        await using var connection = db.Create();
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(  //? QueryMultipleAsync, from Dapper, runs the procedure, ready to read its results in order. await using closes them at the end.
+            "dbo.Ticket_GetById", new { TicketId = ticketId },  //? The procedure, and its parameter.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();  //? Reads the first result: exactly one row, or null.
+        if (ticket is null)  //? If there is no ticket…
+        {
+            return null;  //? …return null, and do not read the comments.
+        }
+
+        return ticket with { Comments = (await results.ReadAsync<TicketComment>()).AsList() };  //? Reads the second result, and returns a copy of the ticket with its comments. with is how you change one value of a record.
+    }
+
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)  //? Task on its own: it returns nothing, but can be awaited.
+    {
+        await using var connection = db.Create();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "dbo.TicketComment_Add",  //? The procedure from step 30.
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },  //? One name for each of its parameters. Trim removes spaces at the start and the end.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
 
     /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>
     public async Task<bool> UpdateAsync(
         int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)
     {
         await using var connection = db.Create();
-    }
-```
-
-</Box>
-
-- `Task<bool>` means that it gives back `true` or `false`.
-- `changedById` is who made the change, for the history.
-- `byte[] rowVersion` is the version that the person saw. A row version is a few bytes, and not a number.
-
-**3. Try to save the change.** Add this below the connection line:
-
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the connection line in `UpdateAsync`">
-
-```csharp
         try
         {
             await connection.ExecuteAsync(new CommandDefinition(
@@ -203,54 +345,29 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
                 commandType: CommandType.StoredProcedure, cancellationToken: ct));
             return true;
         }
-```
-
-</Box>
-
-- `try { … }` runs the code inside it. If something in it fails, C# looks for a `catch` below it, which you add next.
-- The parameters match `dbo.Ticket_Update`, from step 33. `ToString()` sends the status and the priority as text.
-- `return true` runs only if the procedure did not throw, so the change was saved.
-
-**4. Catch a clash.** Add this below the closing brace of `try`:
-
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add below the `}` that closes the `try` block">
-
-```csharp
         catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)
         {
             return false;
         }
+    }
+}
 ```
 
 </Box>
 
-- `catch (SqlException exception)` runs if SQL Server reported an error.
-- `when (…)` catches **only** this one error, number 50001, which `dbo.Ticket_Update` throws when the version is old. Any other error still stops the app, and you see it. Never write a `catch` that hides errors you did not expect.
-- The rest of the app sees `true` or `false`, and not an error number.
+</details>
 
-**5. Add the `using` line** at the top of the file:
-
-<Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add at the top, with the other `using` lines">
-
-```csharp
-using Microsoft.Data.SqlClient;
-```
-
-</Box>
-
-**Why type this yourself:** losing somebody's work without telling them is serious, and hard to notice.
-
-**6. Put the procedure change in the database:**
+**4. Put the procedure change in the database:**
 
 <Box run in="support-desk">
 
 ```bash
-make migrate
+make migrate  //? Puts the procedure in the database. It does not change your data.
 ```
 
 </Box>
 
-**7. Run the tests:**
+**5. Run the tests:**
 
 <ItShouldPass />
 
