@@ -397,7 +397,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </Box>
 
-**Check:** the older tests compile again with the new parameter. The new test still fails, because there is no `TicketService` yet.
+**Check:** the tests now pass a due time to `UpdateAsync`. The solution still does not build, because the staff app calls `UpdateAsync` without one, and there is no `TicketService` yet. Parts 3 and 4 add them.
 
 ### 3. Write the service
 
@@ -516,19 +516,7 @@ public sealed class TicketService(TicketRepository tickets)
 
 </details>
 
-**5. Check this layer on its own,** before you connect it to MVC. This runs only `TicketServiceTests`, which use the real test database and procedure, but not a browser or a controller:
-
-<Box run in="support-desk">
-
-```bash
-dotnet test --project SupportDesk.Tests --filter-class "*TicketServiceTests"
-```
-
-</Box>
-
-If this fails, fix the service or what it sends to the database before you go on. The full suite runs at the end, once the staff app uses the service.
-
-**Check:** `TicketServiceTests` pass. The staff app does not use the service until part 4.
+**Check:** the service is written, but nothing builds yet. The staff app still calls `UpdateAsync` without a due time, so the solution does not compile and the tests cannot run. Part 4 changes the staff app to use the service, and then all the tests run.
 
 ### 4. Use the service in the staff app
 

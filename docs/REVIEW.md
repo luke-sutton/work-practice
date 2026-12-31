@@ -58,3 +58,4 @@ Follow `CLAUDE.md`. Use one commit for each subject.
 | December 2026 | The guide was finished | |
 | December 2026 | Built the whole of Part 1 on .NET 11 | Fixed steps 16 and 66, which failed to build, and wording in several steps |
 | December 2026 | Tried every Part 2 task, the five bugs, the warm-up answers and the tests in section 84, including Playwright, on the finished project | Fixed the boxes of C# 3 and Vue 2, which did not say exactly what to replace |
+| December 2026 | Built all 67 steps of Part 1 again, from an empty folder, after the steps were split, with `make check` at the end | Step 39 no longer runs a test before the solution builds. Clarified a note in step 22 and one in step 66. Updated the stale Compare folds in steps 48, 50, 57 and 63, and Check lines in steps 25 and 62 |

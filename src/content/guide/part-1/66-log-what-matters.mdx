@@ -84,7 +84,7 @@ public sealed class CustomerTicketService(
 
 **5. Log each new ticket.** Change the `return` line in `CreateAsync`:
 
-<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the `return` line in `CreateAsync`">
+<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the `return await tickets.CreateAsync(` statement in `CreateAsync`, both of its lines">
 
 ```csharp
         var id = await tickets.CreateAsync(

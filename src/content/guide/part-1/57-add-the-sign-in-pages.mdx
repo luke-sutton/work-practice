@@ -124,7 +124,7 @@ async function submit() {
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, messageFrom } from '@/api/client'
 import BaseField from '@/components/BaseField.vue'
@@ -134,6 +134,7 @@ const session = useSessionStore()
 const router = useRouter()
 const route = useRoute()
 
+const sessionUnavailable = computed(() => route.query.session === 'unavailable')
 const email = ref('')
 const password = ref('')
 const error = ref('')
@@ -158,6 +159,9 @@ async function submit() {
 
 <template>
   <h1>Sign in</h1>
+  <p v-if="sessionUnavailable" class="error" role="alert">
+    Could not check whether you are signed in. Check your connection and try again.
+  </p>
   <form @submit.prevent="submit">
     <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
     <BaseField
@@ -580,12 +584,21 @@ const router = createRouter({
 // This only decides what to show. The API is what protects the data.
 router.beforeEach(async (to) => {
   const session = useSessionStore()
-  await session.load()
+
+  try {
+    await session.load()
+  } catch {
+    if (to.name === 'sign-in' && to.query.session === 'unavailable') return
+    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }
+  }
 
   if (!to.meta.public && !session.isSignedIn) {
     return { name: 'sign-in', query: { next: to.fullPath } }
   }
   if (to.meta.public && session.isSignedIn) return { name: 'tickets' }
+  if (to.name === 'sign-in' && to.query.session === 'unavailable') {
+    return { name: 'sign-in', query: { next: to.query.next } }
+  }
 })
 
 whenSignedOut(() => {

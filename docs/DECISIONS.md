@@ -60,7 +60,6 @@ These were settled while the guide was written. Change one only if the owner ask
 
 Written carefully from the documentation, but nobody has confirmed them. If the owner says that one works, remove it from this list.
 
-- Steps 27, 28, 47 and 48 as they are now. The whole of Part 1 was built on .NET 11 in December 2026, and then steps 27 and 47 were each split in two. The split moved code between steps, and has not been compiled.
 - The packages `System.Security.Cryptography.Pkcs` and `Microsoft.Bcl.Cryptography`, which replace versions with known problems.
 - The GitHub Actions file, and the steps on GitHub.
 - The names of some menus in Rider, WebStorm and Air, which came from the JetBrains help pages.

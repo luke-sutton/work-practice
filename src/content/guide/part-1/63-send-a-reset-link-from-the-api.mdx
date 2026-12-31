@@ -473,7 +473,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
         Staff = Configure(new WebApplicationFactory<TicketsController>());
         Api = Configure(new WebApplicationFactory<RegisterRequest>()).WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails)));
-        Staff.StartServer();
+        Staff.StartServer(); // now, because the tests will all ask for it at once
         Api.StartServer();
     }
 
