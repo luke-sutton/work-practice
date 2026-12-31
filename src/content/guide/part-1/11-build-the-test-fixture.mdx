@@ -11,6 +11,11 @@ Start with the first database test. It needs to add a ticket, read it back and c
 
 The tests share `SupportDeskTests`. Each run starts with an empty database, but rows added by one test can still be there when another test runs. Each test should look for its own rows.
 
+There are two different timings to keep in mind:
+
+- **Once per test run:** xUnit creates `SupportDeskFixture`, which rebuilds `SupportDeskTests` and runs the migrations before the first test. It does not rebuild the database before every test.
+- **Once per test:** the test adds the rows it needs, keeps the IDs returned by the helpers, and checks its own result. Tests can run in any order, so do not depend on another test's rows or a fixed ID.
+
 The tests need:
 
 - **A database of their own,** so that they never damage your data. It should be empty and up to date at the start of every run.
@@ -473,6 +478,8 @@ This change is called a **refactor**: the code does the same as before, but is e
 - A later test can skip to the values it cares about by naming them: `AddTicketAsync("Late", priority: "High")`.
 
 **Check:** the test file has no red underlines left.
+
+This check only says that C# can find the fixture and its methods. The final test run is the first check that the database setup and the insert/read round trip work together.
 
 <details>
 <summary><strong>Compare: the finished <code>SupportDeskFixture.cs</code></strong></summary>

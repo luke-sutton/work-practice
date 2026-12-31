@@ -9,6 +9,8 @@ You are still on the branch `feat/search-and-filter`.
 
 Follow one filter from the address to the database. Where does the text from the browser become a SQL parameter?
 
+Step 19 checked the procedure by calling it directly. Here you connect it to the staff request: the address becomes a `TicketFilter`, the controller passes it to the repository, and Dapper sends matching parameter names to SQL. The focused tests below exercise that path without relying on fixed IDs from the sample data; the old page test from step 19 only checked that an unfiltered request still worked.
+
 <Box read>
 
 ```text
@@ -27,7 +29,7 @@ dbo.Ticket_Search                receives @Status = Waiting
 
 **What you build:** a test class called `TicketFilterTests`, with three tests that call the repository directly.
 
-**Why:** calling the repository lets you check the SQL parameters before there is a form to send them.
+**Why:** calling the repository lets you check the SQL parameters before there is a form to send them. The tests cover text in the subject, reference and customer name, a literal `%`, and filters that must all match together.
 
 **1. Create the test class:**
 
@@ -279,7 +281,7 @@ When you change what a method needs, every caller must change, and that includes
 
 <ItShouldPass />
 
-**Try it:** start the staff app with `dotnet run`, in the `SupportDesk.Staff` folder, and open [http://localhost:5100/Tickets?status=Waiting](http://localhost:5100/Tickets?status=Waiting). Only waiting tickets are listed. Press **Control+C** to stop it.
+**Try it:** start the staff app with `dotnet run`, in the `SupportDesk.Staff` folder, and open [http://localhost:5100/Tickets?status=Waiting](http://localhost:5100/Tickets?status=Waiting). Only waiting tickets are listed. This confirms the address-to-controller-to-repository handoff; step 21 adds a form so staff do not need to type the address themselves. Press **Control+C** to stop it.
 
 <Rider commit="feat: pass filters to the ticket search" />
 

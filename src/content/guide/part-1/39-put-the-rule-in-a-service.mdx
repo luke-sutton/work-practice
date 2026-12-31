@@ -31,32 +31,54 @@ dbo.Ticket_Update       checks the version and saves the change
 
 **Why:** raising the priority must bring the due time forward.
 
-**1. Add the test** above the first one:
+The fixture makes a Standard customer by default. This test changes its own customer to Premium so it can prove that the service reads the plan from the ticket.
+
+**1. Add these `using` lines** at the top of `TicketServiceTests.cs`, with the other imports:
+
+<Box type open="SupportDesk.Tests/TicketServiceTests.cs" note="add with the other using lines">
+
+```csharp
+using Dapper;
+using Microsoft.Data.SqlClient;
+```
+
+</Box>
+
+**2. Add the test** above the first one:
 
 <Box type open="SupportDesk.Tests/TicketServiceTests.cs" note="add inside the class, above the first test">
 
 ```csharp
     [Fact]
-    public async Task Changing_the_priority_changes_the_due_time()
+    public async Task Changing_the_priority_uses_the_customers_support_plan()
     {
         var created = new DateTime(2027, 1, 13, 10, 0, 0);
+        var customer = await fixture.AddUserAsync("Premium Customer");
+        await using (var connection = new SqlConnection(fixture.ConnectionString))
+        {
+            await connection.ExecuteAsync(
+                "update dbo.Users set SupportPlan = 'Premium' where UserId = @customerId",
+                new { customerId = customer });
+        }
+
         var agent = await fixture.AddUserAsync("Agent", "Agent");
-        var ticket = (await _tickets.GetAsync(await fixture.AddTicketAsync("Due", createdAt: created), default))!;
+        var ticketId = await fixture.AddTicketAsync("Due", customerId: customer, createdAt: created);
+        var ticket = (await _tickets.GetAsync(ticketId, default))!;
 
         var result = await new TicketService(_tickets).ChangeAsync(
             ticket.TicketId, new TicketChange(TicketStatus.New, TicketPriority.Urgent, null), agent, ticket.RowVersion, default);
 
         Assert.Equal(ChangeResult.Saved, result);
-        Assert.Equal(
-            ResponsePolicies.For(SupportPlan.Standard).DueAt(created, TicketPriority.Urgent),
-            (await _tickets.GetAsync(ticket.TicketId, default))!.DueAt);
+        var expected = ResponsePolicies.For(SupportPlan.Premium).DueAt(created, TicketPriority.Urgent);
+        Assert.Equal(new DateTime(2027, 1, 13, 11, 0, 0), expected);
+        Assert.Equal(expected, (await _tickets.GetAsync(ticket.TicketId, default))!.DueAt);
     }
 
 ```
 
 </Box>
 
-The expected time comes from the policy itself, which its own tests already check.
+The expected time is 11:00: the ticket was created at 10:00 on a Wednesday, and step 37 says Premium Urgent tickets are due one hour later. A Standard ticket would be due at 14:00, so this test would catch the service accidentally using the default plan.
 
 <ItShouldFail />
 
@@ -361,6 +383,18 @@ public sealed class TicketService(TicketRepository tickets)
 
 - `ChangeResult` has three answers, so an enum replaces true and false.
 - If the priority changed, the customer's plan decides the new time. The service never asks *which* plan it is.
+
+Before wiring the service into MVC, check this layer on its own. This focused test uses the real test database and procedure, but not a browser or controller:
+
+<Box run in="support-desk">
+
+```bash
+dotnet test --project SupportDesk.Tests --filter-class "*TicketServiceTests"
+```
+
+</Box>
+
+If this fails, fix the service or its database hand-off before adding the controller wiring. The full suite still runs at the end, after the staff app uses the service.
 
 ### Use the service in the staff app
 

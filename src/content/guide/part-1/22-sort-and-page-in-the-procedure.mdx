@@ -7,6 +7,18 @@ why: "searching, sorting and paging go together in most business apps. Like the 
 
 This step, and the next two, build **sorting and paging**. They share one branch, which joins `main` at the end of step 24.
 
+So far, step 19's procedure filters tickets and returns up to 50. This step changes the SQL result into a predictable pipeline:
+
+<Box read>
+
+```text
+filters → matching tickets → count the matches → sort → take one page
+```
+
+</Box>
+
+Filtering decides **which** tickets qualify. `TotalCount` tells how many qualify before paging. Sorting decides their order; paging returns only the requested slice of that ordered list. A filter can change the total, while changing the sort or page should not change which tickets qualify. The CTE called `Matches` will name the filtered set so the outer query can count, sort and page it.
+
 <Rider branch="feat/sort-and-page" />
 
 ### Add the parameters

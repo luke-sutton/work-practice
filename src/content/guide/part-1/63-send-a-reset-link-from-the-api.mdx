@@ -19,6 +19,8 @@ This step builds the API's half of the reset. You will create these, in this ord
 | `PasswordResetService` | Creates the link and sends it, and uses a link |
 | Two endpoints | `/api/auth/forgot-password` and `/api/auth/reset-password` |
 
+The tests at the top call the HTTP endpoints, so they cannot all pass until the last layer is connected. Use `dotnet build` for the middle checkpoints: it tells you whether the types fit, while the HTTP tests can still fail because the routes are not there yet.
+
 ### Write the tests
 
 **What you build:** a test class called `PasswordResetTests`.
@@ -513,6 +515,8 @@ An adapter makes something fit an interface that you chose. `FileEmailSender` ma
 
 > **Good place to pause.** The test sender and the file sender now share an interface. The tests still need the token and repository methods. Resume at **Create a token**.
 
+**Checkpoint:** `dotnet build` should now get past the missing `IEmailSender` error. The reset tests are not expected to pass yet: the API still has no reset routes. If the build is red, fix that compile error before adding more layers.
+
 ### Create a token
 
 **What you build:** a class called `ResetToken`.
@@ -581,6 +585,8 @@ public static class ResetToken
 </Box>
 
 Both methods receive a *hash*. The real token never reaches the database.
+
+**Checkpoint:** after `ResetToken` and these repository methods are in place, `dotnet build` should still succeed. This confirms that the token and database-call code fit together; it does not yet prove the HTTP workflow, which still has no reset endpoints.
 
 ### Put it together in a service
 
@@ -710,6 +716,8 @@ public sealed class PasswordResetService(
 **Why type this yourself:** anybody who can reset a password can take over the account.
 
 > **Good place to pause.** The service can now create and use links. The HTTP tests still need routes that call it. Resume at **Add the endpoints**.
+
+**Checkpoint:** build once more before adding the endpoints. The service and repository should compile, but the HTTP tests remain incomplete until the endpoints are mapped and the service and email sender are registered in `Program.cs`.
 
 ### Add the endpoints
 

@@ -8,11 +8,13 @@ apps: ["staff"]
 
 You are still on the branch `feat/search-and-filter`.
 
+The filtering already works through the address from step 20. This step adds a GET form that builds that address for staff and keeps their choices visible after the page reloads. It does not change the SQL filtering itself: the repository tests in step 20 check that behavior, while the page test here checks that the result and selected values are shown.
+
 ### Write the test
 
 **What you build:** one more test in `TicketFilterTests`, which asks for the page.
 
-**Why:** after a search, the form must still show what was chosen. Otherwise the person cannot tell what they are looking at.
+**Why:** after a search, the page must show the matching ticket and keep the chosen values in the form. Otherwise the person cannot tell what they are looking at or repeat the search.
 
 **1. Add this test** to the end of the class:
 

@@ -13,6 +13,8 @@ Step 12 wrote the C# that reads the tickets. This step shows them on a page in t
 | `TicketsController` | A controller | Answers the request for `/Tickets` |
 | `Index.cshtml` | A view | Turns the list into HTML |
 
+ASP.NET Core creates the controller for each request and supplies its `TicketRepository`. The registrations in `Program.cs` tell it how to build the repository and its `SqlConnectionFactory`; the controller does not create those objects itself.
+
 When it is finished, this is what happens when a browser asks for `/Tickets`:
 
 1. ASP.NET Core finds `TicketsController`, and runs its `Index` action.
@@ -20,6 +22,8 @@ When it is finished, this is what happens when a browser asks for `/Tickets`:
 3. The repository opens a connection with `SqlConnectionFactory`, and calls `dbo.Ticket_Search`.
 4. Dapper turns each row into a `TicketSummary`.
 5. `Index` hands the list to `Index.cshtml`, which turns it into HTML.
+
+The data comes back up that path: SQL rows become `TicketSummary` objects, the controller gives them to the view, and the view's HTML goes back to the browser. The repository returns data; it does not make the page.
 
 ### Remove the template's sample pages
 
@@ -194,6 +198,8 @@ using SupportDesk.Staff.Controllers;
 - `UseEnvironment("Testing")` tells the app that it is running in a test, and not on your Mac for real.
 - `UseSetting` points the app at the test database, and not at yours.
 - `// …` is a **comment**. C# ignores it. It explains *why*, for the next person.
+
+The test starts the same staff app and uses the same dependency-injection registrations as `dotnet run`. It overrides only `ConnectionStrings:SupportDesk`: here it is `SupportDeskTests`, while the local app uses `SupportDesk`. That is how the page test exercises the real controller, repository and procedure without touching your sample database.
 
 **4. Stop the app after the last test.** Replace `DisposeAsync`:
 

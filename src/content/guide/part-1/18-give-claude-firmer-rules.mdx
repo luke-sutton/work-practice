@@ -109,6 +109,10 @@ fi
 - `git cat-file -e "main:$relative"` checks whether the file is already on `main`.
 - `exit 2` blocks the edit, and sends the message to Claude.
 
+**A blocked edit:** if Claude tries to change `SupportDesk.Database/Migrations/0001_create_tables.sql` and that file is already on `main`, the hook stops the write and prints the instruction to add a new numbered script. No file is changed by that attempt.
+
+This is a guardrail, not a complete security boundary. The hook runs for Claude's `Edit` and `Write` tools and only checks that migration path; it does not prevent a shell command, another tool or a person from changing a file. The command permissions also govern Claude's tool use, not every possible way to make a change. Still read the diff and run `make check` before you trust or merge work.
+
 **2. Check everything, and push:**
 
 <Box run in="support-desk">

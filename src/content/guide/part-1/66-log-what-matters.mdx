@@ -267,6 +267,16 @@ builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
 
 **Check:** read the three logging calls together. A failed sign-in records an ID, a new ticket records the customer ID, ticket ID and priority and a sent email records its subject. The password, reset link and email body should never appear in a log message.
 
+### See the logs while the app runs
+
+The tests above prove that the changes did not break the apps, but they do not show you a log entry. The default development logger writes to the API's terminal, so leave that terminal open while you try the customer app:
+
+1. Start `SupportDesk.Api` with `dotnet run`, then start `customer-app` with `npm run dev` in a second terminal.
+2. Open [http://localhost:5173](http://localhost:5173). Try signing in with a sample customer's email and a deliberately wrong password. Look in the API terminal for `Sign-in failed for user`.
+3. Sign in with the right password, raise a ticket with a subject you can recognise, and look for `Customer … raised ticket … with priority …` in the same API terminal.
+
+The IDs vary. The visible message should identify the event and its structured values, but should not contain the password, email address, reset token or email body. If you have not reached the customer ticket form yet, return to this check after step 59.
+
 <Rider commit="feat: log sign-ins, tickets and emails" />
 
 <Rider tag="step-66" />
@@ -274,5 +284,4 @@ builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
 ### Remember
 
 - Log what happened with IDs, and never with secrets or personal details.
-
 

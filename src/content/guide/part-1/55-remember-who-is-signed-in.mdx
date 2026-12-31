@@ -34,7 +34,7 @@ An `interface` describes the shape of an object. It matches `CustomerResponse` i
 
 **What you build:** a test file for a **store** called `session`.
 
-**Why:** the store has four promises: start signed out, remember who signed in, ask the API only once, and forget on sign-out.
+**Why:** the store has five promises: start signed out, remember who signed in, share one session request, distinguish an unavailable API from a signed-out customer, and forget on sign-out.
 
 **1. How can each test start signed out?** Create a fresh Pinia before every case. Leave the `describe` block empty for the tests below.
 
@@ -92,7 +92,7 @@ describe('session store', () => {
 - `vi.spyOn(api, 'post')` replaces one method of your own client, so no server is needed.
 - `mockResolvedValue`, from Vitest, makes it answer with that value. `mockRejectedValue` makes it fail.
 
-**4. What if two pages ask at once?** Call `load` twice before either call finishes. A 401 should leave the store signed out and the API should receive one request.
+**4. What if two pages ask at once?** Call `load` twice before either call finishes. A 401 means there is no valid sign-in, so the store stays signed out and the API should receive one request.
 
 <Box type open="customer-app/src/stores/__tests__/session.spec.ts" note="add inside `describe`, above its final `})`">
 
@@ -112,7 +112,28 @@ describe('session store', () => {
 
 `Promise.all` runs two calls at once, as two pages might.
 
-**5. What should sign-out clear?** Sign in first so the test would fail if the store kept the previous customer.
+**5. What if the API is unavailable?** A 500 response is not proof that the customer is signed out. Check that the store reports the failure and can try again instead of caching that failed request:
+
+<Box type open="customer-app/src/stores/__tests__/session.spec.ts" note="add inside `describe`, above its final `})`">
+
+```ts
+  it('keeps an API failure different from being signed out', async () => {
+    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(500, 'The API is unavailable.'))
+    const session = useSessionStore()
+
+    await expect(session.load()).rejects.toThrow('The API is unavailable.')
+    expect(session.isSignedIn).toBe(false)
+
+    await expect(session.load()).rejects.toThrow('The API is unavailable.')
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+```
+
+</Box>
+
+The 401 test above resolves as signed out. This one rejects: the store could not check the cookie, and a later call can retry. Both cases can have no customer in memory, but they do not mean the same thing.
+
+**6. What should sign-out clear?** Sign in first so the test would fail if the store kept the previous customer.
 
 <Box type open="customer-app/src/stores/__tests__/session.spec.ts" note="add inside `describe`, above its final `})`">
 
@@ -171,6 +192,17 @@ describe('session store', () => {
     expect(session.isSignedIn).toBe(false)
   })
 
+  it('keeps an API failure different from being signed out', async () => {
+    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(500, 'The API is unavailable.'))
+    const session = useSessionStore()
+
+    await expect(session.load()).rejects.toThrow('The API is unavailable.')
+    expect(session.isSignedIn).toBe(false)
+
+    await expect(session.load()).rejects.toThrow('The API is unavailable.')
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
   it('forgets the customer after signing out', async () => {
     vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })
     const session = useSessionStore()
@@ -206,7 +238,7 @@ It fails, because there is no `session` store yet.
 ```ts
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import type { Customer } from '@/api/types'
 
 export const useSessionStore = defineStore('session', () => {
@@ -245,8 +277,14 @@ export const useSessionStore = defineStore('session', () => {
       .then((found) => {
         customer.value = found
       })
-      .catch(() => {
-        customer.value = null
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
+          customer.value = null
+          return
+        }
+
+        loading = null
+        throw error
       })
     return loading
   }
@@ -256,6 +294,8 @@ export const useSessionStore = defineStore('session', () => {
 
 - `loading ??= …` sets `loading` only if it is still null. So the second call reuses the first one's request.
 - Reloading the page empties the store, but the cookie is still there. `load` asks the API who it belongs to.
+- A `401` means the API checked and found no valid session. A network error or `500` means it could not check, so the promise rejects instead of sending the customer to sign-in as if the cookie were invalid.
+- `loading = null` lets the next call retry after a temporary failure. Otherwise the store would keep returning the same rejected promise.
 
 **Check:** find where `loading` is set. A second call to `load()` should skip the request. WebStorm may still flag the test calls until you return the actions in instruction 7 below.
 
@@ -324,7 +364,7 @@ export const useSessionStore = defineStore('session', () => {
 ```ts
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import type { Customer } from '@/api/types'
 
 export const useSessionStore = defineStore('session', () => {
@@ -340,8 +380,14 @@ export const useSessionStore = defineStore('session', () => {
       .then((found) => {
         customer.value = found
       })
-      .catch(() => {
-        customer.value = null
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
+          customer.value = null
+          return
+        }
+
+        loading = null
+        throw error
       })
     return loading
   }

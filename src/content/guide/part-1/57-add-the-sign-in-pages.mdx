@@ -21,7 +21,7 @@ You are still on the branch `feat/customer-app-sign-in`.
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, messageFrom } from '@/api/client'
 import BaseField from '@/components/BaseField.vue'
@@ -31,6 +31,7 @@ const session = useSessionStore()
 const router = useRouter()
 const route = useRoute()
 
+const sessionUnavailable = computed(() => route.query.session === 'unavailable')
 const email = ref('')
 const password = ref('')
 const error = ref('')
@@ -41,6 +42,8 @@ const busy = ref(false)
 </Box>
 
 `useRouter`, from Vue Router, moves to another page. `useRoute` reads the current address, such as `?next=…`.
+
+`sessionUnavailable` follows the guard's `session=unavailable` query value. It is separate from `error`, which the form uses when a sign-in attempt itself fails.
 
 **2. Where should the customer go after signing in?** Use `next` from the address if it is a string. Otherwise go to the ticket list. A failed sign-in should leave the form usable.
 
@@ -75,6 +78,9 @@ async function submit() {
 ```vue
 <template>
   <h1>Sign in</h1>
+  <p v-if="sessionUnavailable" class="error" role="alert">
+    Could not check whether you are signed in. Check your connection and try again.
+  </p>
   <form @submit.prevent="submit">
     <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
     <BaseField
@@ -237,19 +243,28 @@ This tells TypeScript that a route's `meta` may have `public`.
 // This only decides what to show. The API is what protects the data.
 router.beforeEach(async (to) => {
   const session = useSessionStore()
-  await session.load()
+
+  try {
+    await session.load()
+  } catch {
+    if (to.name === 'sign-in' && to.query.session === 'unavailable') return
+    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }
+  }
 
   if (!to.meta.public && !session.isSignedIn) {
     return { name: 'sign-in', query: { next: to.fullPath } }
   }
   if (to.meta.public && session.isSignedIn) return { name: 'tickets' }
+  if (to.name === 'sign-in' && to.query.session === 'unavailable') {
+    return { name: 'sign-in', query: { next: to.query.next } }
+  }
 })
 
 ```
 
 </Box>
 
-`beforeEach` runs before every change of page. Returning an address goes there instead.
+`beforeEach` runs before every change of page. Returning an address goes there instead. A 401 resolves normally and leads to sign-in as a signed-out customer. A network or server error instead leads to a different message, so it is not reported as a bad password or an expired session. If the API later responds, the guard removes that message and continues with the normal session check.
 
 **Check:** WebStorm shows no red underlines in `src/router/index.ts`, apart from the two views that do not exist yet: `RegisterView.vue` and `TicketsView.vue`. The next part creates them.
 
@@ -706,6 +721,7 @@ npm run dev
 3. Reload the page. You are still signed in, because the store asks the API who you are.
 4. Open [http://localhost:5173/sign-in](http://localhost:5173/sign-in). The guard sends you back to the tickets page, because you are signed in already.
 5. Press **Sign out**. You are back at the sign-in page.
+6. Stop the API and reload `/`. The sign-in page says it could not check the session; it does not say the password is wrong. Start the API again and reload to retry the check.
 
 If one of them does not happen, open the browser's developer tools, and look at the **Network** tab for the request to `/api/auth/me`.
 
