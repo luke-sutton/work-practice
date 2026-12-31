@@ -1,7 +1,7 @@
 ---
 title: "Pass the filters through C#"
 stage: 3
-goal: "`TicketRepository.SearchAsync` takes a filter, and passes it to the procedure."
+goal: "The C# code can ask the database for filtered tickets. You create `TicketFilter`, a class in `SupportDesk.Core` that holds what the user is searching for. You change `TicketRepository.SearchAsync`, the method that fetches tickets, so that it takes a `TicketFilter` and sends its values to `dbo.Ticket_Search`. The ticket list's `Index` action in `TicketsController` passes the filter on."
 why: "the procedure can filter now, but nothing in C# can ask it to."
 ---
 

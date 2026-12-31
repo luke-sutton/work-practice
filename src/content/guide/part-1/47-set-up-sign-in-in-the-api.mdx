@@ -1,7 +1,7 @@
 ---
 title: "Set up sign-in in the API"
 stage: 6
-goal: "the API has a sign-in cookie that answers with status codes, and limits sign-in attempts."
+goal: "The API can remember which customer has signed in. You create `CustomerSignInExtensions`, whose `AddCustomerSignIn` method sets up a sign-in cookie that answers with status codes instead of pages, and limits sign-in attempts. `Program.cs` calls it."
 why: "everything that a customer sees is private, so the API must know who is asking."
 apps: ["api"]
 ---

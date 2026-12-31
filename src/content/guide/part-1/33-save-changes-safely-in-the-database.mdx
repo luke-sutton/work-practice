@@ -1,7 +1,7 @@
 ---
 title: "Save changes safely in the database"
 stage: 5
-goal: "a procedure that changes a ticket, records each change, and refuses a change based on an old copy."
+goal: "The database can change a ticket safely. You create the `TicketHistory` table, which records each change, and `dbo.Ticket_Update`, which changes a ticket, and refuses if someone else changed it first."
 why: "staff can answer a ticket, and now need to move it towards \"resolved\". Two people may try at once."
 ---
 

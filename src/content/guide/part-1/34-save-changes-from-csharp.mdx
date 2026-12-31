@@ -1,7 +1,7 @@
 ---
 title: "Save changes from C#"
 stage: 5
-goal: "`TicketRepository.UpdateAsync` saves a change, and returns false when somebody else got there first."
+goal: "The C# code can save a change to a ticket. You add `UpdateAsync` to `TicketRepository`. It calls `dbo.Ticket_Update`, and returns `false` when somebody else changed the ticket first."
 why: "the procedure refuses an old version with an error. The rest of the app should see a plain yes or no."
 ---
 

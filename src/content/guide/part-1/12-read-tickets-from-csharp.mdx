@@ -1,7 +1,7 @@
 ---
 title: "Read tickets from C#"
 stage: 2
-goal: "a class in `SupportDesk.Core` that calls the procedure and gives back the tickets as C# objects, with a test that checks it."
+goal: "C# code that reads tickets from the database. You create `TicketRepository`, a class in `SupportDesk.Core` that talks to the database. Its method `SearchAsync` calls `dbo.Ticket_Search`, and returns each ticket as a `TicketSummary` object."
 why: "the procedure from step 9 returns the tickets as rows. The apps need them as C# objects, and both apps will read tickets, so this code goes in the shared library."
 ---
 

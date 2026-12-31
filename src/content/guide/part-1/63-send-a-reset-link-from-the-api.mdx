@@ -1,7 +1,7 @@
 ---
 title: "Send a reset link from the API"
 stage: 7
-goal: "the API emails a reset link, and changes the password when the link is used."
+goal: "The API emails a reset link, and changes the password when the link is used. You create `PasswordResetService`, a class in `SupportDesk.Core` that does both, and two API addresses, `/api/auth/forgot-password` and `/api/auth/reset-password`, that call it."
 why: "the database can store links. Now the API must create them, send them and check them."
 leaveOutOfGit: "`sent-emails`, which the app creates. You add it to `.gitignore` in this step."
 ---

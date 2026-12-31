@@ -1,7 +1,7 @@
 ---
 title: "Store when a ticket is due"
 stage: 5
-goal: "every ticket stores when it is due, and when staff first answered it."
+goal: "Every ticket knows when it is due, and when staff first answered it. You add a `SupportPlan` column to `Users`, and `DueAt` and `FirstResponseAt` columns to `Tickets`. You change `dbo.TicketComment_Add` to record the first answer."
 why: "the rules can work out a time. The database must keep it, so that pages can sort and filter by it."
 ---
 

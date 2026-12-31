@@ -1,7 +1,7 @@
 ---
 title: "Put the rule in a service"
 stage: 5
-goal: "changing a ticket's priority works out a new due time, using the customer's plan."
+goal: "Changing a ticket's priority works out a new due time. You create `TicketService`, a class in `SupportDesk.Core` whose `ChangeAsync` method works out the due time from the customer's plan, and then saves the change. `TicketsController.Change` now calls it."
 why: "when the priority changes, somebody must work out the new time. It is a rule, so it does not belong in the repository or the controller."
 ---
 

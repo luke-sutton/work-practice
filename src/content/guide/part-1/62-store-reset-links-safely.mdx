@@ -1,7 +1,7 @@
 ---
 title: "Store reset links safely"
 stage: 7
-goal: "a table and two stored procedures that create and use password reset links."
+goal: "The database can create and use password reset links. You create the `PasswordResets` table, and two procedures: `dbo.PasswordReset_Create`, which stores a new link, and `dbo.PasswordReset_Use`, which checks a link and changes the password."
 why: "both ends of the app work, so you can build one feature through every layer, as in most tasks at work. The database comes first."
 ---
 

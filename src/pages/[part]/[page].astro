@@ -31,7 +31,7 @@ const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
     {isStep && (
       <Fragment>
         <BeforeYouStart before={data.before} webstorm={data.webstorm} createsVueApp={page.id.endsWith('create-the-vue-app')} />
-        <p><strong>Goal:</strong> <Fragment set:html={inline(data.goal)} /></p>
+        <div class="goal"><span class="label">Goal</span><p><Fragment set:html={inline(data.goal)} /></p></div>
         <p><strong>Why now:</strong> <Fragment set:html={inline(data.why)} /></p>
         {data.leaveOutOfGit && <p><strong>Leave out of Git:</strong> <Fragment set:html={inline(data.leaveOutOfGit)} /></p>}
       </Fragment>
