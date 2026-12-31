@@ -79,9 +79,21 @@ where (@Status is null or Status = @Status);
 
 </Box>
 
-With `null`, the condition lets every status through, though `top (5)` still shows only five rows. Change `null` to `'Waiting'` and run it again: the rows shown are all waiting tickets.
+With `null`, the condition lets every status through, though `top (5)` still shows only five rows.
 
-**2. Add that one condition** above `order by` in `Ticket_Search.sql`:
+**2. Change `null` to `'Waiting'`** in the first line, and run it again:
+
+<Box sql>
+
+```sql
+declare @Status nvarchar(20) = 'Waiting';
+```
+
+</Box>
+
+The rows shown are all waiting tickets.
+
+**3. Add that one condition** above `order by` in `Ticket_Search.sql`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above `order by`">
 
@@ -94,7 +106,7 @@ With `null`, the condition lets every status through, though `top (5)` still sho
 - `@Status is null` means the caller did not choose a status, so this condition is true for every row.
 - When `@Status` has a value, only rows whose `t.Status` equals it pass.
 
-**3. Put this version in the database.** Saving the `.sql` file changes only the file on your Mac. `make migrate`, from [step 6](/part-1/06-create-the-program-that-builds-the-tables/#5-run-it-with-one-command), updates the database's copy of the procedure. It does not change your data.
+**4. Put this version in the database.** Saving the `.sql` file changes only the file on your Mac. `make migrate`, from [step 6](/part-1/06-create-the-program-that-builds-the-tables/#5-run-it-with-one-command), updates the database's copy of the procedure. It does not change your data.
 
 <Box run in="support-desk">
 
@@ -104,7 +116,7 @@ make migrate
 
 </Box>
 
-**4. Compare a call without a status and one with:**
+**5. Compare a call without a status and one with:**
 
 <Box sql>
 
@@ -236,7 +248,7 @@ The first call finds tickets with "charged" in the subject. The second searches 
 
 **1. Add `option (recompile)`** below the `order by` line, and move the semicolon to it:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="the last two lines of the query">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line `order by t.CreatedAt desc, t.TicketId desc;` into these two">
 
 ```sql
     order by t.CreatedAt desc, t.TicketId desc

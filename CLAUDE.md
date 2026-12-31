@@ -29,6 +29,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 
   Headings are numbered, so their links include the number, such as `#3-send-the-filter-to-the-procedure`. If you rename a heading, fix the links to it.
 - **Change a file the way a developer would.** When a template or an earlier step made the file, say what to delete, and then add or change only the lines needed, each with its own box. Show the whole file afterwards in **Compare: the finished file**. Replace a whole file only when almost nothing of it is kept.
+- **Every change to code goes in a box,** including deletions, a new comma, and a value changed in a query that the reader runs again. Never describe a change only in a sentence. To delete lines, show them in a `delete` box. When a deletion sits next to lines that change, a `type` box that replaces the whole block also works.
 - **Every `using` or `import` line gets its own instruction and box,** such as "Add the `using` line at the top of the file:". Never put one in a sentence after a box, where it is easy to miss.
 - **The reader is a beginner, so show how a developer gets there.** Build each file in small pieces, in the order that a developer would write them. Start each piece with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a piece with a **Check:** the reader can see, such as a red underline going away. Detail that helps a beginner understand how the code is written is not padding.
 - **Build C# in small pieces.** Create the file with its namespace and an empty class. Then add each method, statement or block in its own box, with a note such as "add below the `var found` line", and explain it below its box. Build tests the same way: the setup, the action, then the checks. End with a folded **Compare: the finished `X.cs`**. A plain record, or a method of one line, can stay as one box.
@@ -101,6 +102,7 @@ The first word says what the reader does:
 | `claude` | Claude writes this | The same. Not used: the reader copies this code instead. |
 | `solution` | Solution, in Part 2 | The same |
 | `read` | Just read | `file`, if it shows a real file |
+| `delete` | Delete it | `open`, with the path of the file. The box shows the lines to delete, and `note` says where they are. It has no copy button. |
 | `run` | Run in Terminal | `in="support-desk"`, the folder |
 | `sql` | Run in query console | |
 | `ask` | Ask Claude | `session="new"`, `"second"` or `"same"` |

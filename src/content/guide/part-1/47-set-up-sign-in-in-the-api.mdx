@@ -261,7 +261,15 @@ the first time you write something, write it. The second time, repeating it is f
 
 **Why:** the template only says "Hello World!". The API needs the database and the cookie.
 
-**1. Delete the line** `app.MapGet("/", () => "Hello World!");`.
+**1. Delete the template's only endpoint:**
+
+<Box delete open="SupportDesk.Api/Program.cs" fromTemplate note="the line near the end of the file">
+
+```csharp
+app.MapGet("/", () => "Hello World!");
+```
+
+</Box>
 
 **2. Add the `using` lines** at the top:
 

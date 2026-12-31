@@ -23,9 +23,37 @@ The API project exists, but it does nothing yet. Before it can register customer
 
 **Why:** both apps need them. Two copies would drift apart.
 
-**1. Delete `ToPrincipal` and `GetUserId`** from `SignInExtensions.cs` in the staff app, along with `using System.Security.Claims;`.
+**1. Delete the two methods** from `SignInExtensions.cs` in the staff app:
 
-**2. Create a class called `UserClaims`** in `Core`:
+<Box delete open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="the last two methods of the class, above its final `}`">
+
+```csharp
+    public static ClaimsPrincipal ToPrincipal(this User user) =>
+        new(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                new Claim(ClaimTypes.Name, user.DisplayName),
+                new Claim(ClaimTypes.Role, user.Role.ToString()),
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme));
+
+    public static int GetUserId(this ClaimsPrincipal user) =>
+        int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+```
+
+</Box>
+
+**2. Delete the `using` line** that only they needed:
+
+<Box delete open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="at the top of the file">
+
+```csharp
+using System.Security.Claims;
+```
+
+</Box>
+
+**3. Create a class called `UserClaims`** in `Core`:
 
 <Box type create="SupportDesk.Core/Accounts/UserClaims.cs">
 
@@ -54,15 +82,23 @@ public static class UserClaims
 
 `Core` does not use ASP.NET Core, so the code changes slightly. `FindFirst(…)!.Value` replaces `FindFirstValue`, and `"password"` replaces `CookieAuthenticationDefaults`.
 
-**3. Tidy the `using` lines.** `AccountController` and `TicketsController` already have `using SupportDesk.Core.Accounts;`, so they find the methods in their new place. In `TicketsController`, Rider now greys out `using SupportDesk.Staff.Extensions;`, because nothing there uses it. Delete that line.
+**4. Tidy the `using` lines.** `AccountController` and `TicketsController` already have `using SupportDesk.Core.Accounts;`, so they find the methods in their new place. In `TicketsController`, Rider now greys out one line, because nothing there uses it any more. Delete it:
 
-**4. Run the tests.** You only moved code, so they should still pass:
+<Box delete open="SupportDesk.Staff/Controllers/TicketsController.cs" note="at the top of the file">
+
+```csharp
+using SupportDesk.Staff.Extensions;
+```
+
+</Box>
+
+**5. Run the tests.** You only moved code, so they should still pass:
 
 <ItShouldPass />
 
 This is [Don't repeat yourself](/part-1/24-add-sort-and-page-links/#don-t-repeat-yourself-dry) again, from step 24. With two copies, somebody would change one and forget the other. Share code when both copies must always change together.
 
-**5. Commit this now,** before you add anything. A refactor in a commit of its own lets a reviewer see that nothing else changed:
+**6. Commit this now,** before you add anything. A refactor in a commit of its own lets a reviewer see that nothing else changed:
 
 <Rider commit="refactor: share user claims between the apps" />
 

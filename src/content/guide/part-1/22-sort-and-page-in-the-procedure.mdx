@@ -33,7 +33,7 @@ Filtering decides **which** tickets qualify. `TotalCount` says how many qualify.
 2. **Add the parameters** for the sort and the page.
 3. **Find the matches first**, as a named set of rows.
 4. **Sort and page the matches**, and count them.
-5. **Trace a tiny example**, to see how it works.
+5. **Try the sort and the paging on five rows**, to see how they work.
 6. **Try it** in the query console.
 7. **Make the list tests find their own tickets**, now that a page holds fewer.
 
@@ -47,11 +47,15 @@ Filtering decides **which** tickets qualify. `TotalCount` says how many qualify.
 
 **Why defaults:** each has one, so a caller that passes nothing still gets the newest tickets first, as before.
 
-**1. Add a comma** at the end of the `@CategoryId` line, and then **add the new parameters** below it:
+**1. Add the new parameters** below the old ones. Replace the four parameter lines with these eight:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below the `@CategoryId` parameter">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the four parameter lines, from `@Search` down to `@CategoryId`">
 
 ```sql
+    @Search         nvarchar(100) = null,
+    @Status         nvarchar(20)  = null,
+    @Priority       nvarchar(20)  = null,
+    @CategoryId     int           = null,
     @SortBy         nvarchar(20)  = 'CreatedAt',
     @SortDescending bit           = 1,
     @Page           int           = 1,
@@ -60,7 +64,8 @@ Filtering decides **which** tickets qualify. `TotalCount` says how many qualify.
 
 </Box>
 
-The new names are longer, so line up the four old parameters with them. Spaces make no difference to SQL Server, but the list is easier to read.
+- The `@CategoryId` line now ends with a comma, because more parameters follow it.
+- The new names are longer, so the old ones are lined up with them. Spaces make no difference to SQL Server, but the list is easier to read.
 
 **Check:** the procedure has eight parameters. The new ones do nothing yet.
 
@@ -102,9 +107,7 @@ fetch next 5 rows only;
 
 This returns rows 6 to 10. Page 2, with 5 to a page, skips `(2 - 1) * 5` rows.
 
-**2. Keep the filters, and remove the old limit and order.** In `Ticket_Search.sql`, change `select top (50)` to `select`. Delete the final `order by` and `option (recompile);` lines. Keep the `end` that closes the procedure. The outer query, in part 4, will do the sorting instead.
-
-**3. Wrap the filtered query in a CTE.** The outline below shows which lines belong inside `Matches`. The dots stand for your existing SQL:
+**2. See which lines go inside the CTE.** The CTE holds the query that you already have, with its filters. The dots stand for your existing SQL:
 
 <Box read>
 
@@ -119,20 +122,23 @@ This returns rows 6 to 10. Page 2, with 5 to a page, skips `(2 - 1) * 5` rows.
 
 </Box>
 
-**4. Open the CTE.** Add these lines above the `select` that you changed:
+The old query also has `top (50)`, `order by` and `option (recompile)`. These go, because the outer query, in part 4, will sort and page the matches instead.
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="immediately above the filtered `select`">
+**3. Open the CTE.** Change the `select top (50)` line into these three lines:
+
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line `select top (50)`">
 
 ```sql
     with Matches as
     (
+        select
 ```
 
 </Box>
 
-**5. Close the CTE** after the last filter:
+**4. Close the CTE.** Replace the last two lines of the query with the closing bracket. Keep the `end` that closes the procedure:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="below `or c.DisplayName like @Pattern)` and above `end`">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace the two lines `order by t.CreatedAt desc, t.TicketId desc` and `option (recompile);`, above `end`">
 
 ```sql
     )
@@ -140,19 +146,21 @@ This returns rows 6 to 10. Page 2, with 5 to a page, skips `(2 - 1) * 5` rows.
 
 </Box>
 
-Indent the query between the brackets one level. It still needs the outer query, in part 4, before you can run it.
+**5. Indent the query inside the brackets.** Select the lines from `t.TicketId,` down to `or c.DisplayName like @Pattern)`, and press **Tab**. Rider moves them one level to the right. The finished file, at the end of part 4, shows how it should look.
 
-**6. Add a column for sorting by priority** at the end of the `select` list, after `t.CreatedAt`. Add a comma after `t.CreatedAt` first:
+**6. Add a column for sorting by priority** at the end of the `select` list. Change the `t.CreatedAt` line into these two lines:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `t.CreatedAt,`">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line `t.CreatedAt`, the last line of the `select` list">
 
 ```sql
+            t.CreatedAt,
             case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder
 ```
 
 </Box>
 
-Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` turns each one into a number, in the right order.
+- `t.CreatedAt` now ends with a comma, because another column follows it.
+- Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` turns each one into a number, in the right order.
 
 **Check:** the procedure is not finished: it needs the outer query in part 4 before it can run.
 
@@ -268,23 +276,66 @@ end
 
 **Check:** the procedure is complete. You put it in the database, and try it, in part 6.
 
-### 5. Trace a tiny example
+### 5. Try the sort and the paging on five rows
 
-Suppose the filters have left these five rows in `Matches`. They are made up, to keep it small:
+**What you need:** a small query that sorts and pages five made-up rows, in the same way as the procedure.
 
-| `TicketId` | `Priority` | `PriorityOrder` |
-|---:|---|---:|
-| 4 | Low | 1 |
-| 8 | High | 3 |
-| 6 | Normal | 2 |
-| 12 | Urgent | 4 |
-| 9 | High | 3 |
+**Why:** with 300 tickets, it is hard to see which rows a page should hold. With five, you can check each one by eye. The procedure is not in the database yet, so this query makes its own rows.
 
-With `@SortBy = 'Priority'` and `@SortDescending = 1`, SQL Server orders them as ticket IDs 12, 9, 8, 6, 4. Ticket 9 comes before 8 because both are High, and the tie-breaker is `TicketId desc`.
+**1. Run this in the query console.** `values` makes the five rows, in place of the matching tickets:
 
-`count(*) over ()` adds `TotalCount = 5` to every row before paging. With `@PageSize = 2`, page 1 gets tickets 12 and 9. Page 2 skips those two, and gets 8 and 6. The total is still 5 on page 2: sorting and paging change which rows you see, not how many matched.
+<Box sql>
 
-If you ask for page 4, there are no rows, so there is no `TotalCount` to read. [Step 23](/part-1/23-return-one-page-of-results/#4-read-the-page-and-the-total) handles that case.
+```sql
+declare @SortDescending bit = 1, @Page int = 1, @PageSize int = 2;
+
+with Matches as
+(
+    select *
+    from (values (4, 'Low', 1), (8, 'High', 3), (6, 'Normal', 2), (12, 'Urgent', 4), (9, 'High', 3))
+        as m (TicketId, Priority, PriorityOrder)
+)
+select TicketId, Priority, count(*) over () as TotalCount
+from Matches
+order by
+    case when @SortDescending = 0 then PriorityOrder end,
+    case when @SortDescending = 1 then PriorityOrder end desc,
+    TicketId desc
+offset (@Page - 1) * @PageSize rows
+fetch next @PageSize rows only;
+```
+
+</Box>
+
+- `declare` makes variables that stand in for the procedure's parameters.
+- `values` lists rows by hand, and `as m (TicketId, Priority, PriorityOrder)` names their columns.
+- The rest is the procedure's outer query, with only the priority sort.
+
+**Check:** you see tickets 12 and 9, each with `TotalCount` 5. Sorted from the highest priority, all five are 12, 9, 8, 6, 4. Tickets 9 and 8 are both High, and `TicketId desc` puts 9 first.
+
+**2. Change `@Page int = 1` to `@Page int = 2`** in the first line, and run it again:
+
+<Box sql>
+
+```sql
+declare @SortDescending bit = 1, @Page int = 2, @PageSize int = 2;
+```
+
+</Box>
+
+**Check:** you see tickets 8 and 6. `TotalCount` is still 5: paging changes which rows you see, not how many matched.
+
+**3. Change it to `@Page int = 4`,** and run it again:
+
+<Box sql>
+
+```sql
+declare @SortDescending bit = 1, @Page int = 4, @PageSize int = 2;
+```
+
+</Box>
+
+**Check:** there are no rows, so there is no `TotalCount` to read. [Step 23](/part-1/23-return-one-page-of-results/#4-read-the-page-and-the-total) handles that case. Close the query without saving it.
 
 ### 6. Try it
 
@@ -320,15 +371,17 @@ exec dbo.Ticket_Search @SortBy = 'Subject', @SortDescending = 0, @Page = 2, @Pag
 
 **1. Search for the ticket in the first test:**
 
-<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, change the `GetStringAsync` line">
+<Box type open="SupportDesk.Tests/TicketListTests.cs" note="in the first test, replace everything from the `GetStringAsync` line down to `Assert.Contains(&quot;Nadia Customer&quot;, html);`">
 
 ```csharp
         var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=Printer on fire");
+
+        Assert.Contains("Nadia Customer", html);
 ```
 
 </Box>
 
-Delete the line `Assert.Contains("Printer on fire", html);` below it. The search box now holds those words, so the check would always pass.
+The line `Assert.Contains("Printer on fire", html);` has gone. The search box now holds those words, so that check would always pass.
 
 **2. And in the second test:**
 

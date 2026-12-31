@@ -4,7 +4,7 @@ import { inline } from '../lib/guide'
 
 interface Props {
   type?: boolean; copy?: boolean; claude?: boolean; solution?: boolean; read?: boolean
-  run?: boolean; sql?: boolean; ask?: boolean
+  delete?: boolean; run?: boolean; sql?: boolean; ask?: boolean
   create?: string; open?: string; file?: string   // the path of the file
   newFolder?: boolean; fromTemplate?: boolean
   sameFile?: boolean                              // the box before it opened the same file, so the name is left out
@@ -15,7 +15,7 @@ interface Props {
 const { create, open, file, newFolder, fromTemplate, sameFile, in: runIn, session, note } = Astro.props
 
 const labels = {
-  type: 'Type it', copy: 'Copy it', claude: 'Claude writes this', solution: 'Solution', read: 'Just read',
+  type: 'Type it', copy: 'Copy it', claude: 'Claude writes this', solution: 'Solution', read: 'Just read', delete: 'Delete it',
   run: 'Run in Terminal', sql: 'Run in query console', ask: 'Ask Claude',
 }
 const kind = (Object.keys(labels) as (keyof typeof labels)[]).find((name) => Astro.props[name])
@@ -26,7 +26,7 @@ const name = path?.split('/').at(-1), folder = path?.split('/').slice(0, -1).joi
 const verb = kind === 'claude' ? (create ? 'Claude creates' : 'Claude changes') : create ? 'Create' : open ? 'Open' : ''
 
 const code = await Astro.slots.render('default')
-const canCopy = !(kind === 'read' && code.includes('language-text'))
+const canCopy = kind !== 'delete' && !(kind === 'read' && code.includes('language-text'))
 const words = [
   runIn && `in \`${runIn}\`${note ? `, ${note}` : ''}`,
   kind === 'sql' && 'in Rider',

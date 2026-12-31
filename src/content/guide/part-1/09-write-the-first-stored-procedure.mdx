@@ -80,7 +80,21 @@ The query turns them into this:
 
 With the `left join`, both rows appear. With a plain `join` for the agent, SD-000102 has no matching agent, so the whole ticket disappears. The customer uses a plain `join`, because every ticket must have a customer. The agent is optional.
 
-**3. See the most common mistake in SQL for yourself.** Change `left join` to `join`, and run it again. Both queries return ten rows. Note the references of the two rows with `NULL` in `AssignedTo` in the first result. The second query replaces those tickets with older ones. Change it back.
+**3. See the most common mistake in SQL for yourself.** Note the references of the two rows with `NULL` in `AssignedTo`. Then change `left join` to `join`, and run it again:
+
+<Box sql>
+
+```sql
+select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo
+from dbo.Tickets t
+join dbo.Users c on c.UserId = t.CustomerId
+join dbo.Users a on a.UserId = t.AssignedToId
+order by t.CreatedAt desc;
+```
+
+</Box>
+
+Both queries return ten rows, but the two tickets with no agent have gone. Older tickets have taken their places. Change it back to `left join`.
 
 **Check:** you have a query that returns the newest tickets with names, and you have seen a plain `join` lose the tickets that have no agent.
 
