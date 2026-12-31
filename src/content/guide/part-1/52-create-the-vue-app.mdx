@@ -70,6 +70,20 @@ A funding notice is informational. Review any package warnings separately.
 
 Git already leaves out `node_modules`. **Do commit `package-lock.json`.** It records the exact version of every package.
 
+The template also made the settings files that every Vue project has. You rarely edit them:
+
+| File | What it is for |
+|---|---|
+| `package.json` | The packages, and scripts such as `npm run dev`. It does the job of a `.csproj`. |
+| `vite.config.ts` | How Vite serves and builds the app |
+| `vitest.config.ts` | How Vitest runs the tests |
+| `tsconfig.json`, and the `tsconfig.*.json` files | How TypeScript checks the app, the tests and the build tools |
+| `eslint.config.ts` | The ESLint rules, which find likely mistakes |
+| `.oxlintrc.json` | The rules for Oxlint, a faster linter that catches the simple mistakes before ESLint runs |
+| `.prettierrc.json` | Prettier's layout rules, such as single quotes and no semicolons |
+| `.editorconfig` | Indents and line endings, for WebStorm, as the one in the main folder does for C# |
+| `env.d.ts` | Tells TypeScript about Vite's own types |
+
 **4. Open the `customer-app` folder in WebStorm,** and keep the solution open in Rider. **Go on using Rider for Git.** Its **Commit** window lists the changes in `customer-app` too.
 
 **Let WebStorm format the code for you.** Open **Settings**, then **Languages & Frameworks**, **JavaScript**, **Prettier**. Choose **Automatic Prettier configuration**, and tick **Run on save**. Each file is then laid out the way Prettier wants whenever you save it, so the format check in step 53 rarely fails.

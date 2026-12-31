@@ -693,7 +693,7 @@ somebody saves a script as ordinary text, and it runs in another person's browse
 
 **Why:** `Program.cs` stops at once without it. The tests give the app their own, but `dotnet run` needs yours.
 
-**1. Add the connection string** to the settings for your Mac:
+**1. Add the connection string** to the settings for your Mac. The app reads `appsettings.json` first. When it runs on your Mac, it then reads `appsettings.Development.json`, and any setting there replaces the one before. Settings that only your Mac needs go in this second file:
 
 <Box type open="SupportDesk.Staff/appsettings.Development.json" fromTemplate note="add inside the outer `{ }`, with a comma after the section before it">
 

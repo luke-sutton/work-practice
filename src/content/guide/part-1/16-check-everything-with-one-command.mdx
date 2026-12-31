@@ -27,7 +27,8 @@ check: test
 </Box>
 
 - `check: test` means that `check` runs `test` first.
-- `dotnet format --verify-no-changes` fails if any file is not formatted to the rules. It changes nothing.
+- `dotnet format` comes with the .NET SDK. It lays out the code to the rules in `.editorconfig`, which you write below.
+- `--verify-no-changes` makes it change nothing, and fail if any file breaks the rules. That makes it a check that you, and later GitHub, can run.
 
 **2. Add them to the first `.PHONY` line:**
 

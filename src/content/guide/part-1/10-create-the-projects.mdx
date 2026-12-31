@@ -128,7 +128,9 @@ rm SupportDesk.Tests/UnitTest1.cs
 
 </Box>
 
-**5. Tell `dotnet test` to use xUnit's newer test runner.** Create this file in the main folder. If it already exists, make it say the same:
+**5. Tell `dotnet test` to use xUnit's newer test runner.** `global.json` holds settings for the .NET SDK, the tools that build and test the code, for everything in its folder. Teams often use it to fix which SDK version builds the project. Here, it says which test runner `dotnet test` uses.
+
+Create this file in the main folder. If it already exists, make it say the same:
 
 <Box copy create="global.json">
 

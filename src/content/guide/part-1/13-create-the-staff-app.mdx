@@ -68,7 +68,7 @@ SupportDesk.Api (later) ──┘
 
 **Why:** the template chooses a random port. A fixed one means that the address matches this guide, and stays the same every time.
 
-**1. Change the port, and stop the browser opening by itself.** Open the settings that `dotnet run` uses, and change two lines in the `http` section:
+**1. Change the port, and stop the browser opening by itself.** `launchSettings.json`, from the template, says how `dotnet run` and Rider start the app on your Mac: its address, and whether to open a browser. A live server does not use it. Change two lines in its `http` section:
 
 <Box type open="SupportDesk.Staff/Properties/launchSettings.json" fromTemplate note="in the `http` section, change these two lines">
 
