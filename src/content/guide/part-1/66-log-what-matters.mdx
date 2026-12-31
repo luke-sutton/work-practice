@@ -5,13 +5,29 @@ goal: "The apps record what matters: failed sign-ins, new tickets and emails. Yo
 why: "so far you have watched every request yourself. On a live system, nobody does."
 ---
 
-This step, and the next, make sure that **you know when something is wrong**. They share one branch, which joins `main` at the end of step 67.
+### Where you are
+
+Every feature works, and the slow query is fast. But once the apps are running for real, how would you know that something has gone wrong? This step and the next make sure that **you know when something is wrong**:
+
+1. **This step:** the apps write a log of what matters.
+2. **Step 67:** each app says whether it is healthy.
+
+They share one branch, which joins `main` at the end of step 67.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Record what matters**, in the services.
+3. **Watch the emails**, with a wrapper.
+4. **See the logs while the app runs.**
+
+### 1. Start a branch
 
 <Rider branch="feat/observability" />
 
-### Record what matters
+### 2. Record what matters
 
-**What you build:** log lines in `AccountService` and `CustomerTicketService`.
+**What you need:** log lines in `AccountService` and `CustomerTicketService`.
 
 **Why:** a **log** is a diary that the app writes. Failed sign-ins are worth recording, because a sudden rush of them may be an attack.
 
@@ -43,7 +59,9 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 
 </Box>
 
-Add the `using` line at the top of the file:
+This records a failed sign-in with the user's ID. The email address is left out on purpose.
+
+**3. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Core/Accounts/AccountService.cs" note="add at the top of the file, above the `namespace` line">
 
@@ -53,9 +71,7 @@ using Microsoft.Extensions.Logging;
 
 </Box>
 
-This records a failed sign-in with the user's ID. The email address is left out on purpose.
-
-**3. Give `CustomerTicketService` a logger** in the same way:
+**4. Give `CustomerTicketService` a logger** in the same way:
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="replace the class line">
 
@@ -66,7 +82,7 @@ public sealed class CustomerTicketService(
 
 </Box>
 
-**4. Log each new ticket.** Replace the `return` in `CreateAsync`:
+**5. Log each new ticket.** Replace the `return` in `CreateAsync`:
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="replace the `return` in `CreateAsync`">
 
@@ -81,7 +97,7 @@ public sealed class CustomerTicketService(
 
 </Box>
 
-Add the `using` line at the top of the file:
+**6. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add at the top, with the other `using` lines">
 
@@ -155,13 +171,15 @@ public sealed class CustomerTicketService(
 
 **Never log** passwords, tokens or personal details. An ID is enough to look somebody up.
 
+**7. Run the tests:**
+
 <ItShouldPass />
 
 The tests still pass, because the apps already give every class a logger.
 
-### Watch the emails
+### 3. Watch the emails
 
-**What you build:** a class called `LoggingEmailSender`, which wraps another sender.
+**What you need:** a class called `LoggingEmailSender`, which wraps another sender.
 
 **Why:** you also want to know when an email fails. Put the logging in a class that wraps *any* sender, so that a real one gets it too.
 
@@ -210,11 +228,13 @@ public sealed class LoggingEmailSenderTests
 - `NullLogger` is a logger that throws everything away. The tests do not check the log.
 - `Assert.ThrowsAsync<IOException>`, from xUnit, passes only if the code throws that exception.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 It fails, because there is no `LoggingEmailSender` yet.
 
-**2. Write the class:**
+**3. Write the class:**
 
 <Box type create="SupportDesk.Core/Email/LoggingEmailSender.cs">
 
@@ -249,7 +269,7 @@ public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailS
 A decorator has the same interface as the thing it wraps, and adds something before or after. The password reset does not know that this sender also writes a log. **Use it when** you want to add logging, caching or retries without touching a class that works.
 </Pattern>
 
-**3. Use it in the API.** Replace the lines that add `IEmailSender`:
+**4. Use it in the API.** Replace the lines that add `IEmailSender`:
 
 <Box type open="SupportDesk.Api/Program.cs" note="replace the lines that add `IEmailSender`">
 
@@ -263,11 +283,13 @@ builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
 
 `services => …` builds the sender when it is first needed, so it can ask for a logger.
 
+**5. Run the tests:**
+
 <ItShouldPass />
 
 **Check:** read the three logging calls together. A failed sign-in records an ID, a new ticket records the customer ID, ticket ID and priority and a sent email records its subject. The password, reset link and email body should never appear in a log message.
 
-### See the logs while the app runs
+### 4. See the logs while the app runs
 
 The tests above prove that the changes did not break the apps, but they do not show you a log entry. The default development logger writes to the API's terminal, so leave that terminal open while you try the customer app:
 
@@ -277,6 +299,8 @@ The tests above prove that the changes did not break the apps, but they do not s
 
 The IDs vary. The visible message should identify the event and its structured values, but should not contain the password, email address, reset token or email body. If you have not reached the customer ticket form yet, return to this check after step 59.
 
+### Save your work
+
 <Rider commit="feat: log sign-ins, tickets and emails" />
 
 <Rider tag="step-66" />
@@ -284,4 +308,3 @@ The IDs vary. The visible message should identify the event and its structured v
 ### Remember
 
 - Log what happened with IDs, and never with secrets or personal details.
-

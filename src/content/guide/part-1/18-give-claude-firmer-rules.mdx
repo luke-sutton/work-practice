@@ -5,9 +5,20 @@ goal: "Firmer rules for Claude Code. You add rules to `CLAUDE.md`, and create `.
 why: "`CLAUDE.md` is advice. Permissions and hooks are enforced. You need both before the code grows."
 ---
 
-### Add rules to CLAUDE.md
+### Where you are
 
-**What you build:** more rules in `CLAUDE.md`, about commands, tests, code and the database.
+From the next step, you will often ask Claude Code to review your work. `CLAUDE.md`, from step 2, has a few general rules. In this step you add rules that match how the project is now built, and two limits that Claude cannot get around. Then you change how work reaches `main`: from step 19, through pull requests.
+
+### The plan for this step
+
+1. **Add rules to `CLAUDE.md`** about commands, tests, code and the database.
+2. **Say what Claude may run**, in a settings file.
+3. **Protect migrations that have already run**, with a small script.
+4. **Switch to pull requests:** the routine that every later step follows.
+
+### 1. Add rules to CLAUDE.md
+
+**What you need:** more rules in `CLAUDE.md`, about commands, tests, code and the database.
 
 **Why:** Claude follows the patterns that it is told about. These rules match the way that you have built the project so far.
 
@@ -39,9 +50,9 @@ why: "`CLAUDE.md` is advice. Permissions and hooks are enforced. You need both b
 
 </Box>
 
-### Say what Claude may run
+### 2. Say what Claude may run
 
-**What you build:** a file called `settings.json`, in a new folder, `.claude`. Claude Code reads it in this project. It goes in Git, so the same limits apply to anyone on the team who uses Claude Code.
+**What you need:** a file called `settings.json`, in a new folder, `.claude`. Claude Code reads it in this project. It goes in Git, so the same limits apply to anyone on the team who uses Claude Code.
 
 **Why:** a rule in `CLAUDE.md` can be forgotten. A permission cannot.
 
@@ -77,9 +88,9 @@ why: "`CLAUDE.md` is advice. Permissions and hooks are enforced. You need both b
 - `ask` lists those that always need your approval, such as a commit or a command that deletes data.
 - `hooks` runs a script of yours before Claude edits or writes a file. You write the script next.
 
-### Protect migrations that have already run
+### 3. Protect migrations that have already run
 
-**What you build:** a **hook**, a small script that Claude Code runs before every edit.
+**What you need:** a **hook**, a small script that Claude Code runs before every edit.
 
 **Why:** editing a migration that has already run is the one database mistake that you cannot undo by running it again. The hook stops it.
 
@@ -109,11 +120,11 @@ fi
 - `git cat-file -e "main:$relative"` checks whether the file is already on `main`.
 - `exit 2` blocks the edit, and sends the message to Claude.
 
-**A blocked edit:** if Claude tries to change `SupportDesk.Database/Migrations/0001_create_tables.sql` and that file is already on `main`, the hook stops the write and prints the instruction to add a new numbered script. No file is changed by that attempt.
+**A blocked edit:** if Claude tries to change `SupportDesk.Database/Migrations/0001_create_tables.sql` and that file is already on `main`, the hook stops the write and prints the instruction to add a new numbered script. No file is changed.
 
-This is a guardrail, not a complete security boundary. The hook runs for Claude's `Edit` and `Write` tools and only checks that migration path; it does not prevent a shell command, another tool or a person from changing a file. The command permissions also govern Claude's tool use, not every possible way to make a change. Still read the diff and run `make check` before you trust or merge work.
+This is a guardrail, not a complete security boundary. The hook runs for Claude's `Edit` and `Write` tools, and only checks that one folder. It does not stop a shell command, another tool or a person from changing a file. So still read the changes, and run `make check`, before you trust or merge work.
 
-**2. Check everything, and push:**
+**2. Check everything:**
 
 <Box run in="support-desk">
 
@@ -123,19 +134,23 @@ make check
 
 </Box>
 
+**3. Commit, tag and push:**
+
 <Rider commit="chore: add AI guardrails" />
 
 <Rider tag="step-18" />
 
 **If Claude Code is open, type `/exit` to close it.** It reads the new rules the next time that you start it.
 
-### Switch to pull requests
+### 4. Switch to pull requests
 
-`main` must always work. From step 19, give each **feature** a branch. A branch keeps your commits separate from `main` until you merge them through a **pull request**. If your GitHub plan allows it, protect `main` in the repository settings.
+**What you need:** a routine for getting work into `main`, from step 19 on.
 
-For example, start `feat/search-and-filter` in step 19. Commit, push and tag steps 19 and 20 on that same branch. Open the pull request at the end of step 21, when the form works.
+**Why:** `main` must always work. From step 19, each **feature** gets its own branch. A branch keeps your commits separate from `main` until you merge them through a **pull request**: a page on GitHub that shows the changes, runs the checks, and lets you merge them. If your GitHub plan allows it, protect `main` in the repository settings.
 
-Follow this routine in Rider for each feature.
+For example, you start `feat/search-and-filter` in step 19. You commit, push and tag steps 19 and 20 on that same branch. You open the pull request at the end of step 21, when the form works.
+
+Follow this routine in Rider for each feature. Each step reminds you when to do each part.
 
 1. **Start a branch.** Click the branch name at the top, choose **New Branch**, and type the name.
 2. **Commit** each small piece when it works.

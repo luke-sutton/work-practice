@@ -10,7 +10,9 @@ apps: ["api", "customer"]
 
 You are still on the branch `feat/reset-password`.
 
-Follow the two visits separately. The first ends with an email. The second begins when the customer opens the link.
+### Where you are
+
+The API can email a reset link and use it once. In this step the customer app gets the two pages that a customer uses: one to ask for a link, and one to choose a new password. Follow the two visits separately. The first ends with an email. The second begins when the customer opens the link:
 
 <Box read>
 
@@ -30,9 +32,16 @@ Sign-in page           accepts the new password
 
 </Box>
 
-### Write the test for the reset page
+### The plan for this step
 
-**What you build:** a test file for a view called `ResetPasswordView`.
+1. **Write the test** for the reset page.
+2. **Build the pages**, their routes and a link to them.
+3. **Try the complete reset.**
+4. **Get a second opinion**, and finish the branch.
+
+### 1. Write the test for the reset page
+
+**What you need:** a test file for a view called `ResetPasswordView`.
 
 **Why:** someone may open a valid link, an expired link or an address with no token. Each case needs a different response from the page.
 
@@ -186,13 +195,15 @@ describe('ResetPasswordView', () => {
 
 </details>
 
+**5. Run the Vue tests:**
+
 <ItShouldFail vue />
 
 It fails, because there is no `ResetPasswordView` yet.
 
-### Build the pages
+### 2. Build the pages
 
-**What you build:** two pages: one that asks for a link, and one that uses it.
+**What you need:** two pages: one that asks for a link, and one that uses it.
 
 **Why:** a customer who has forgotten their password must be able to reach both pages while signed out.
 
@@ -323,7 +334,7 @@ async function submit() {
 
 `useRoute().hash` is the part of the address after `#`, and `slice(1)` removes the `#`.
 
-**3. Add the routes,** above the last route:
+**3. Add the routes,** above the last route. Both are public:
 
 <Box copy open="customer-app/src/router/index.ts" note="add above the last route">
 
@@ -356,9 +367,13 @@ async function submit() {
 
 </Box>
 
+**5. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-Start the API and the customer app, each in a terminal of its own:
+### 3. Try the complete reset
+
+**1. Start the API and the customer app,** each in a terminal of its own:
 
 <Box run in="SupportDesk.Api">
 
@@ -378,7 +393,7 @@ npm run dev
 
 <SampleAccounts customer />
 
-**Try the complete reset.**
+**2. Reset Alex's password:**
 
 1. Open [http://localhost:5173](http://localhost:5173). Sign out if you are still signed in.
 2. Choose **Forgotten your password?** and ask for a link for `alex@example.test`.
@@ -387,7 +402,11 @@ npm run dev
 
 **Check:** you should see Alex’s tickets. In Rider, check that `sent-emails` is absent from the **Commit** window. The database reset at the end of step 65 will restore the original sample password and remove local changes.
 
-### Get a second opinion
+### 4. Get a second opinion, and finish the branch
+
+**What you need:** a security review of the whole reset feature.
+
+**1. Ask Claude,** in a new session in plan mode:
 
 <Box ask session="new" note="in plan mode, so it cannot edit anything">
 

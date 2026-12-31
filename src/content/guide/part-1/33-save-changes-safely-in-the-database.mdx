@@ -5,23 +5,43 @@ goal: "The database can change a ticket safely. You create the `TicketHistory` t
 why: "staff can answer a ticket, and now need to move it towards \"resolved\". Two people may try at once."
 ---
 
-This step, and the next three, let staff **change a ticket safely**. They share one branch, which joins `main` at the end of step 36.
+### Where you are
+
+Staff can read and reply to tickets. Next, they need to change one: its status, its priority and who owns it. That sounds simple, but two people can change the same ticket at the same time. This step and the next three build **change a ticket safely**:
+
+1. **This step:** the database changes a ticket, records each change, and refuses a change made from an old copy.
+2. **Step 34:** the C# calls it, and reports a clash.
+3. **Step 35:** the ticket page shows the changes alongside the comments.
+4. **Step 36:** staff change a ticket from its page.
+
+They share one branch, which joins `main` at the end of step 36.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Think about two people at once**, and the answer: a version number.
+3. **Add a version and a history** to the database.
+4. **Try the version check by hand.**
+5. **Write the procedure** that changes a ticket, only from the latest version.
+6. **Try it.**
+
+### 1. Start a branch
 
 <Rider branch="feat/change-ticket" />
 
-### Think about two people at once
+### 2. Think about two people at once
 
 Sam and Lena open the same ticket. Lena sets it to "Resolved". A minute later, Sam changes the priority, but his page still says "In progress". Saving it would undo Lena's work. This is a **lost update**.
 
-The answer is a version number. If the ticket has a newer version than the one you opened, your save is refused.
+The answer is a version number. Each save gives the ticket a new version. If the ticket has a newer version than the one you opened, your save is refused, and you are told.
 
 <Pattern name="Optimistic lock">
 Everybody can work, and clashes are caught when they save. **Use it when** clashes are rare and trying again is easy.
 </Pattern>
 
-### Add a version and a history
+### 3. Add a version and a history
 
-**What you build:** the fourth migration. It adds a version and a resolved time to `Tickets`, and a table called `TicketHistory`.
+**What you need:** the fourth migration. It adds a version and a resolved time to `Tickets`, and a table called `TicketHistory`.
 
 **Why:** the version catches clashes. The history answers "who changed this, and when?", which is called an **audit trail**.
 
@@ -76,7 +96,7 @@ make db-reset
 
 </Box>
 
-### Try the version check by hand
+### 4. Try the version check by hand
 
 The whole procedure rests on one question: **how does SQL Server refuse a save from an old version?** Put the version in the `where`. An old version matches no row, so nothing changes. It is quicker to see that by hand than inside a procedure.
 
@@ -103,9 +123,9 @@ rollback;
 
 **Check:** `FirstSave` is 1 and `SecondSave` is 0. The first save gave the row a new version, so the second one matched nothing. `@@rowcount` is the number of rows that the last statement changed.
 
-### Change a ticket, only from the latest version
+### 5. Change a ticket, only from the latest version
 
-**What you build:** a procedure called `dbo.Ticket_Update`, in three pieces: check the version, save the change, and record it.
+**What you need:** a procedure called `dbo.Ticket_Update`, in three pieces: check the version, save the change, and record it.
 
 **Why:** the check and the change must happen together, in one transaction. Otherwise somebody could save in between. A save that matches nothing should not pass quietly, either. The user must be told.
 
@@ -249,7 +269,7 @@ end
 if you check first and save later, somebody can slip in between. Here, the check and the change are in one transaction, so there is no gap.
 </Principle>
 
-### Try it
+### 6. Try it
 
 **1. Put it in the database:**
 
@@ -261,7 +281,7 @@ make migrate
 
 </Box>
 
-**2. Change a ticket twice, from the same version.** Run this all at once:
+**2. Change a ticket twice, from the same version.** This is Sam and Lena, in SQL. Run it all at once:
 
 <Box sql>
 
@@ -278,7 +298,11 @@ exec dbo.Ticket_Update @Id, 'New', 'Urgent', @Sam, @Sam, @Version;
 
 **Check:** the first works. The second says "This ticket was changed by somebody else." In `TicketHistory`, the first one recorded three rows: the status, the priority and the owner.
 
+**3. Run the tests,** to check that nothing broke:
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: record ticket changes in the database" />
 

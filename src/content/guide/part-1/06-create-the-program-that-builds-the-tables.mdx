@@ -6,13 +6,27 @@ why: "you will write your tables as SQL files. The same files must run on your d
 leaveOutOfGit: "`bin` and `obj`, which the build creates. They are already ignored."
 ---
 
-A small program does this for you. It uses **DbUp**, a package that remembers which files each database has already had, and runs only the new ones.
+### Where you are
+
+You have an empty `SupportDesk` database. Next it needs tables. You could create them by typing SQL into the query console. But then the tests, a colleague's Mac and a live server would each need someone to type the same SQL by hand.
+
+Instead, you keep each change as a SQL file in the repository, and a small program runs the files for you. It uses **DbUp**, a package that remembers which files each database has already had, and runs only the new ones.
 
 **Why DbUp:** you write each change as an ordinary SQL file, which suits a project whose SQL is written by hand, in stored procedures. Entity Framework, the other common choice, writes the SQL for you from C# classes. That suits a project that does not use procedures.
 
-### Create the solution and the project
+In this step you build that program. It has no SQL files to run yet: step 7 writes the first one.
 
-**What you build:** a **solution** called `SupportDesk`, and a **project** called `SupportDesk.Database`.
+### The plan for this step
+
+1. **Create the solution and the project** that will hold the program.
+2. **Pack the SQL files into the program**, so that it can always find them.
+3. **Write the class that runs the files**, using DbUp.
+4. **Start the program** from `Program.cs`, with the database's address.
+5. **Run it with one command**, `make migrate`.
+
+### 1. Create the solution and the project
+
+**What you need:** a **solution** called `SupportDesk`, and a **project** called `SupportDesk.Database`.
 
 **Why:** a solution is a list of projects, so that they open and build together. The web apps join it later. This first project is a `console` app, the simplest kind of program: it starts, does its job and stops.
 
@@ -39,7 +53,10 @@ dotnet sln add SupportDesk.Database
 
 </Box>
 
-**3. Add DbUp:**
+- `dotnet new console` makes the project from a template. `-n` gives it its name, and a folder with that name.
+- `dotnet sln add` puts it in the solution's list.
+
+**3. Add DbUp to the project.** Packages are code that other people wrote. `dotnet add … package` downloads one, and records it in the project:
 
 <Box run in="support-desk">
 
@@ -54,13 +71,13 @@ The second line adds a newer version of a package that DbUp uses, because the on
 
 **4. Open `SupportDesk.slnx` in Rider.** To see files outside the projects, such as `docs`, change the panel on the left from **Solution** to **File System**.
 
-### Pack the SQL files into the program
+### 2. Pack the SQL files into the program
 
-**What you build:** a setting in the project file that includes your SQL files.
+**What you need:** a setting in the project file that includes your SQL files in the program.
 
 **Why:** the program must carry the SQL files with it, so that it can run them wherever it runs.
 
-**1. Add this to the project file,** above the last line, `</Project>`:
+**1. Add this to the project file,** above the last line, `</Project>`. The project file, `SupportDesk.Database.csproj`, describes the project: its .NET version, its packages and its files.
 
 <Box copy open="SupportDesk.Database/SupportDesk.Database.csproj" fromTemplate note="add above the last line, `</Project>`">
 
@@ -75,13 +92,13 @@ The second line adds a newer version of a package that DbUp uses, because the on
 - `EmbeddedResource` packs files into the program.
 - `Migrations` will hold the files that change tables. `StoredProcedures` will hold the procedures.
 
-### Write the class that runs the files
+### 3. Write the class that runs the files
 
-**What you build:** a class called `DatabaseMigrator`, with a method called `Migrate`.
+**What you need:** a class called `DatabaseMigrator`, with a method called `Migrate`, that runs every SQL file packed into the program.
 
-**Why:** the tests will need to build their own database too. A class, and not code in `Program.cs`, lets them call it.
+**Why a class:** the tests will need to build their own database too. A class, and not code in `Program.cs`, lets them call it.
 
-**1. Create a class called `DatabaseMigrator`:**
+**1. Create a class called `DatabaseMigrator`.** You copy this one, because it is mostly DbUp's own settings:
 
 <Box copy create="SupportDesk.Database/DatabaseMigrator.cs">
 
@@ -145,11 +162,11 @@ public static class DatabaseMigrator
 `NullJournal` is a journal that does nothing. DbUp can use it like any other, so it needs no special case for "no journal".
 </Pattern>
 
-### Start the program
+### 4. Start the program
 
-**What you build:** a `Program.cs` that reads the connection string, and calls `Migrate`.
+**What you need:** a `Program.cs` that finds out where the database is, and calls `Migrate`.
 
-**Why:** the program needs to know where the database is. A **connection string** says where it is, and how to sign in.
+**Why:** the program needs to know where the database is. A **connection string** says where it is, and how to sign in. The program reads it from a setting, so that the same program works with any database.
 
 **1. Delete the template's code.** `Program.cs` holds one line, which prints "Hello, World!". Delete it.
 
@@ -175,9 +192,9 @@ DatabaseMigrator.Migrate(connectionString);
 if the setting is missing, the program stops at once and says so. That is much easier to fix than a strange error later.
 </Principle>
 
-### Run it with one command
+### 5. Run it with one command
 
-**What you build:** a `make migrate` command, which gives the program the connection string and runs it.
+**What you need:** a `make migrate` command, which gives the program the connection string and runs it.
 
 **Why:** you will run it often, and the connection string is long.
 
@@ -228,9 +245,11 @@ make migrate
 
 It should say that no new scripts need to be executed. That is right, because you have not written any yet. It proves that the program connected to the database and checked its SQL files.
 
-When you run `make migrate`, the `Makefile` starts `SupportDesk.Database` with `dotnet run --project SupportDesk.Database`. The program reads the connection string and asks DbUp to check the SQL files packed into it. DbUp records successful `Migrations` scripts, so it skips them on later runs; it runs every `StoredProcedures` script each time, where `create or alter` updates a procedure that already exists.
+**What happens when you run it:** the `Makefile` starts `SupportDesk.Database` with `dotnet run --project SupportDesk.Database`. The program reads the connection string and asks DbUp to check the SQL files packed into it. DbUp records successful `Migrations` scripts, so it skips them on later runs. It runs every `StoredProcedures` script each time, where `create or alter` updates a procedure that already exists.
 
-`make migrate` does not seed or reset the database. It runs the SQL scripts in the program, and a new script can still deliberately change data, so read what a migration does before running it.
+`make migrate` does not seed or reset the database. A new script can still change data on purpose, so read what a migration does before running it.
+
+### Save your work
 
 <Rider commit="feat: add a program for database changes" />
 

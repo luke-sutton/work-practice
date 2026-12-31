@@ -7,9 +7,20 @@ why: "the procedures protect the data. The API needs C# that calls them, and not
 
 You are still on the branch `feat/customer-tickets`.
 
-### Read the customer's plan
+### Where you are
 
-**What you build:** a `SupportPlan` on `User`, and a method called `GetAsync` on `UserRepository`.
+The database procedures only ever return a customer's own tickets. In this step you write the C# that calls them, in `SupportDesk.Core`. Customers get a service of their own, `CustomerTicketService`, so that the API can never reach what only staff may do.
+
+### The plan for this step
+
+1. **Read the customer's plan.**
+2. **Read a ticket as a customer.**
+3. **List and raise tickets**, in the repository.
+4. **Write the service.**
+
+### 1. Read the customer's plan
+
+**What you need:** a `SupportPlan` on `User`, and a method called `GetAsync` on `UserRepository`.
 
 **Why:** when a customer raises a ticket, their plan decides when it is due.
 
@@ -24,7 +35,7 @@ You are still on the branch `feat/customer-tickets`.
 
 </Box>
 
-Add the `using` line at the top of the file:
+**2. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Core/Accounts/UserRepository.cs" note="add at the top, with the other `using` lines">
 
@@ -34,7 +45,7 @@ using SupportDesk.Core.ResponseTimes;
 
 </Box>
 
-**2. Add `GetAsync`,** above `RegisterAsync` and its `/// <summary>` comment:
+**3. Add `GetAsync`,** above `RegisterAsync` and its `/// <summary>` comment:
 
 <Box type open="SupportDesk.Core/Accounts/UserRepository.cs" note="add above the `/// <summary>` comment of `RegisterAsync`">
 
@@ -127,9 +138,9 @@ public sealed class UserRepository(SqlConnectionFactory db)
 
 </details>
 
-### Read a ticket as a customer
+### 2. Read a ticket as a customer
 
-**What you build:** a method called `GetForCustomerAsync` on `TicketRepository`.
+**What you need:** a method called `GetForCustomerAsync` on `TicketRepository`.
 
 **Why:** two methods are safer than one with an optional customer, because nobody can forget to pass it.
 
@@ -163,9 +174,9 @@ Staff and customers get a method each, and both use the private `ReadAsync`.
 
 **Check:** trace the two calls to `ReadAsync`. The staff version passes null for the customer, while the customer version passes an ID. Both should still read the same result sets.
 
-### List and raise tickets
+### 3. List and raise tickets
 
-**What you build:** a record called `NewTicket`, and two more methods: `ListForCustomerAsync` and `CreateAsync`.
+**What you need:** a record called `NewTicket`, and two more methods: `ListForCustomerAsync` and `CreateAsync`.
 
 **Why:** the list is like the staff list. Raising a ticket needs everything that the customer chose, in one object.
 
@@ -376,12 +387,11 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
+> **Good place to pause.** The repository knows how to read and create tickets. The next class decides when to use those methods. When you return, continue with **4. Write the service**.
 
-> **Good place to pause.** The repository knows how to read and create tickets. The next class decides when to use those methods. Resume at **Write the service**.
+### 4. Write the service
 
-### Write the service
-
-**What you build:** a class called `CustomerTicketService`, in the file that holds `NewTicket`.
+**What you need:** a class called `CustomerTicketService`, in the file that holds `NewTicket`.
 
 **Why:** a service that only customers use cannot offer them anything that only staff may do.
 
@@ -443,7 +453,7 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 
 </Box>
 
-Add the `using` lines at the top of the file:
+**4. Add the `using` lines** at the top of the file:
 
 <Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add at the top of the file, above the `namespace` line">
 
@@ -518,9 +528,13 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 
 **Why type this yourself:** it decides who may see what.
 
-There is no new test yet. In step 51, the tests call the API as a customer, and that tests this service.
+**5. Run the tests:**
 
 <ItShouldPass />
+
+There is no new test yet. In step 51, the tests call the API as a customer, and that tests this service.
+
+### Save your work
 
 <Rider commit="feat: add the customer ticket service" />
 

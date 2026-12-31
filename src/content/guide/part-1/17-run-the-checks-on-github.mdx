@@ -5,9 +5,20 @@ goal: "GitHub checks every change on a clean machine. You create `ci.yaml`, a Gi
 why: "your Mac may have something that a fresh machine does not. Testing every change on a clean machine is called **continuous integration (CI)**."
 ---
 
-### Write the workflow
+### Where you are
 
-**What you build:** a **workflow**, a file that tells GitHub Actions what to run.
+`make check` runs every check on your Mac. But your Mac may have something that a fresh machine does not, such as a setting or a file that Git ignores. In this step, GitHub starts running the same checks on a clean machine, every time you push.
+
+Testing every change on a clean machine is called **continuous integration**, or **CI**.
+
+### The plan for this step
+
+1. **Write the workflow:** a file that tells GitHub what to run.
+2. **Watch it run** on GitHub.
+
+### 1. Write the workflow
+
+**What you need:** a **workflow**, a file that tells GitHub Actions what to run.
 
 **Why:** GitHub Actions runs it on a fresh machine every time. If it passes there, it does not depend on anything that only your Mac has.
 
@@ -86,13 +97,13 @@ jobs:
 - `uses` runs an action that someone else wrote. `checkout` gets your code, and `setup-dotnet` installs .NET.
 - Each `run` is a command. The last one lists packages with known security problems.
 
-### Watch it run
+### 2. Watch it run
 
-**What you build:** the first run on GitHub.
+**What you need:** the first run on GitHub.
 
 **Why:** a workflow that has never run is not yet known to work.
 
-**1. Commit it, tag it and push it:**
+**1. Commit it, tag it and push it.** The push starts the workflow:
 
 <Rider commit="ci: run the checks on GitHub" />
 

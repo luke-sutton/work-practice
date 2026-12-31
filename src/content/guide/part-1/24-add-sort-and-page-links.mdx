@@ -8,13 +8,36 @@ apps: ["staff"]
 
 You are still on the branch `feat/sort-and-page`.
 
-### Write the test
+### Where you are
 
-**What you build:** a test in `TicketPagingTests` that follows the actual page-two link.
+Since step 23, the C# can ask for any sort and any page. But the page has no way to ask: there are no links to sort by a column, and none to move to the next page. In this step you add them. Every link must keep the person's search and filters, or moving to page 2 would lose them.
+
+### The plan for this step
+
+1. **Write the test:** following the **Next** link keeps every filter.
+2. **Build the links in one place**, on `TicketListPage`.
+3. **Move the table into its own file**, because it is about to grow.
+4. **Add the links** to the column headings and below the table.
+5. **Try it**, and finish the branch.
+
+### 1. Write the test
+
+**What you need:** a test in `TicketPagingTests` that follows the real page-two link.
 
 **Why:** a common bug is moving to page 2 and losing the filters. This test catches it.
 
-**1. Add the test** to the end of the class:
+**1. Add the `using` lines** that the test needs, at the top of `TicketPagingTests.cs`:
+
+<Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add at the top of the file, with the other `using` lines">
+
+```csharp
+using System.Net;
+using System.Text.RegularExpressions;
+```
+
+</Box>
+
+**2. Add the test** to the end of the class. It adds 26 tickets, asks for page 1 with a search, a category and a sort, finds the **Next** link in the HTML, and follows it:
 
 <Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
 
@@ -52,15 +75,17 @@ You are still on the branch `feat/sort-and-page`.
 
 </Box>
 
-Add `using System.Net;` and `using System.Text.RegularExpressions;` at the top of the test file. The test extracts the **Next** link from the rendered page, checks that this same link carries every filter and sort choice, and follows it. Because the sort is descending, page 2 contains the remaining lowest subject, `Printer 00`.
+The test checks that the link carries every filter and sort choice. Because the sort is descending, page 2 holds the remaining lowest subject, `Printer 00`.
+
+**3. Run the tests, and see the new one fail:**
 
 <ItShouldFail />
 
 It fails, because the page has no links to sort or to change page yet.
 
-### Build the links in one place
+### 2. Build the links in one place
 
-**What you build:** two methods on `TicketListPage`: `LinkToSort` and `LinkToPage`.
+**What you need:** two methods on `TicketListPage`: `LinkToSort` and `LinkToPage`.
 
 **Why:** every link on the page needs the current filters, with one thing changed. One private method lists the filters, so none is forgotten.
 
@@ -87,7 +112,7 @@ CSS for the page links to `site.css`.
 
 </details>
 
-**1. Open the record's body.** `TicketListPage` ends with `;`. Replace the `;` with braces:
+**1. Open the record's body.** `TicketListPage` ends with `;`. Replace the `;` with braces, so that you can add methods inside:
 
 <Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="replace the `;` at the end of the record">
 
@@ -120,7 +145,7 @@ CSS for the page links to `site.css`.
 - A `Dictionary` holds pairs of a name and a value. A link turns each pair into `Name=value` in the address.
 - `nameof(filter.Search)` gives the text `"Search"`, and follows if you rename the property.
 
-**3. Add `LinkToPage`** above the `RouteFor` method:
+**3. Add `LinkToPage`** above the `RouteFor` method. It is the current filter, with a different page:
 
 <Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add above the `RouteFor` method">
 
@@ -133,7 +158,7 @@ CSS for the page links to `site.css`.
 
 `Filter with { Page = page }` makes a copy of the filter, with one value changed.
 
-**4. Add `LinkToSort`** below `LinkToPage`:
+**4. Add `LinkToSort`** below `LinkToPage`. It is the current filter, with a different sort:
 
 <Box copy open="SupportDesk.Staff/Models/TicketListPage.cs" note="add below `LinkToPage`">
 
@@ -197,9 +222,9 @@ public sealed record TicketListPage(
 
 </details>
 
-### Move the table into its own file
+### 3. Move the table into its own file
 
-**What you build:** a **partial view** called `_TicketTable.cshtml`, which holds the table.
+**What you need:** a **partial view** called `_TicketTable.cshtml`, which holds the table.
 
 **Why:** the table is about to grow, with links and page numbers. A file of its own keeps `Index.cshtml` short. A name that starts with `_` is a piece of a page, and not a page.
 
@@ -226,9 +251,11 @@ public sealed record TicketListPage(
 
 </Box>
 
-### Add the links
+**Check:** the build succeeds, and the page looks the same as before.
 
-**What you build:** links on three column headings, and links to the other pages.
+### 4. Add the links
+
+**What you need:** links on three column headings, and links to the other pages.
 
 **Why:** `LinkToSort` and `LinkToPage` are ready. The table must use them.
 
@@ -358,9 +385,13 @@ Then the `Created` heading:
 
 </Box>
 
+**4. Run the tests:**
+
 <ItShouldPass />
 
-Start the staff app:
+### 5. Try it, and finish the branch
+
+**1. Start the staff app:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -370,7 +401,7 @@ dotnet run
 
 </Box>
 
-**Try it:** open [http://localhost:5100](http://localhost:5100). Choose **Billing**, sort by priority and move to page 2.
+**2. Open [http://localhost:5100](http://localhost:5100).** Choose **Billing**, sort by priority and move to page 2.
 
 **Check:** Billing should still be selected. The address should keep the category and sort order as the page number changes.
 

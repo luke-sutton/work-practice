@@ -5,11 +5,27 @@ goal: "A customer's tickets load quickly, however many tickets there are. You cr
 why: "with 300 rows, every query looks fast."
 ---
 
+### Where you are
+
+Every feature is built. With the sample data, every page is quick. But at work a table can have millions of rows, and a query that was quick becomes slow. In this step you fill the database with many tickets, measure one slow query, make it fast with an index, and prove it with numbers.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Create a realistic amount of data.**
+3. **Measure before you change anything.**
+4. **Add the index**, and measure again.
+5. **Keep your queries able to use an index.**
+6. **Know what an index cannot do.**
+7. **Put your data back**, and finish the branch.
+
+### 1. Start a branch
+
 <Rider branch="perf/customer-tickets" />
 
-### Create a realistic amount of data
+### 2. Create a realistic amount of data
 
-**What you build:** a script that adds 200,000 tickets, and a `make db-load` command to run it.
+**What you need:** a script that adds 200,000 tickets, and a `make db-load` command to run it.
 
 **Why:** a slow query only shows itself on a table with many rows.
 
@@ -107,9 +123,9 @@ make db-load
 
 </Box>
 
-### Measure before you change anything
+### 3. Measure before you change anything
 
-**What you build:** two numbers to compare: the logical reads, and the execution plan.
+**What you need:** two numbers to compare: the logical reads, and the execution plan.
 
 **Why:** without a number from before, you cannot prove that a change helped.
 
@@ -136,11 +152,11 @@ In the **Output** tab, find the line about `Tickets` and write down its **logica
 | **Seek** | It went straight to the right place, like using the index at the back |
 | **Key lookup** | It found the row in an index, then fetched the other columns from the table |
 
-You should see a scan. SQL Server read 200,000 tickets to find 200.
+**Check:** you should see a scan. SQL Server read 200,000 tickets to find 200.
 
-### Add the index
+### 4. Add the index, and measure again
 
-**What you build:** a migration that adds an index on `CustomerId` and `CreatedAt`.
+**What you need:** a migration that adds an index on `CustomerId` and `CreatedAt`.
 
 **Why:** the plan shows a scan. An index lets SQL Server go straight to one customer's tickets.
 
@@ -168,9 +184,11 @@ make migrate
 
 </Box>
 
-**3. Run the measurement again.** **Check:** the logical reads drop to a few hundred, about a tenth of before, and the plan shows a **seek** and a **key lookup**. The lookups fetch the other columns for each of the 200 tickets. Write both numbers in your pull request.
+**3. Run the measurement again.**
 
-### Keep your queries able to use an index
+**Check:** the logical reads drop to a few hundred, about a tenth of before, and the plan shows a **seek** and a **key lookup**. The lookups fetch the other columns for each of the 200 tickets. Write both numbers in your pull request.
+
+### 5. Keep your queries able to use an index
 
 An index on `CreatedAt` helps only one of these queries, although they ask for the same thing:
 
@@ -188,7 +206,7 @@ where CreatedAt >= '2026-12-01' and CreatedAt < '2027-01-01'
 
 **Leave the column alone, and change the other side.** A condition that can use an index is called **sargable**.
 
-### Know what an index cannot do
+### 6. Know what an index cannot do
 
 - **`like '%chair%'` cannot use an ordinary index,** because the text could be anywhere. If the staff search becomes too slow, look at SQL Server's full-text search. The Azure container does not have it on an Apple chip yet.
 - **Every index makes writes slower.** Add one only for a query that you have measured.
@@ -197,9 +215,13 @@ where CreatedAt >= '2026-12-01' and CreatedAt < '2027-01-01'
 people are bad at guessing which part of a program is slow. Measure, change one thing, and measure again.
 </Principle>
 
+### 7. Put your data back, and finish the branch
+
+**1. Run the tests:**
+
 <ItShouldPass />
 
-**Put your ordinary data back:**
+**2. Put your ordinary data back:**
 
 > **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
 

@@ -5,11 +5,31 @@ goal: "Tests that run against a real, fresh database. You create `SupportDeskFix
 why: "the first ticket test will insert real rows. It needs a database separate from your sample tickets."
 ---
 
-### Decide what the tests need
+### Where you are
+
+You have an empty test project. Almost every test in this guide reads or writes the database. Before you write those tests, they need a safe database of their own, and quick ways to add users, categories and tickets.
+
+In this step you build that: a **test fixture**, a class that prepares what the tests share. You write one small test first, and build the fixture until it passes.
+
+### The plan for this step
+
+1. **Decide what the tests need**, and so what the fixture must do.
+2. **Write the first test**, as if the fixture already existed. It fails.
+3. **Create the fixture class**, empty, so the test can find it.
+4. **Choose the server and the database** that the tests use.
+5. **Create a fresh database** before the tests run.
+6. **Add a way to create a user.**
+7. **Add a way to create a category**, without repeating code.
+8. **Add a way to create a ticket.**
+9. **Run the test**, and see it pass.
+
+This is the longest step so far. There is a good place to pause halfway.
+
+### 1. Decide what the tests need
 
 Start with the first database test. It needs to add a ticket, read it back and check its subject. What can you prepare once and share with later tests?
 
-The tests share `SupportDeskTests`. Each run starts with an empty database, but rows added by one test can still be there when another test runs. Each test should look for its own rows.
+The tests share one database, `SupportDeskTests`. Each run starts with an empty database, but rows added by one test can still be there when another test runs. So each test should look for its own rows.
 
 There are two different timings to keep in mind:
 
@@ -20,9 +40,9 @@ The tests need:
 
 - **A database of their own,** so that they never damage your data. It should be empty and up to date at the start of every run.
 - **One way to reach it,** shared by every test, so that the database is built only once.
-- **Short ways to add a user, a category and a ticket.** A ticket needs a customer and a category, so a test that does not care about them should get them for free.
+- **Short ways to add a user, a category and a ticket.** A ticket needs a customer and a category. A test that does not care about them should get them for free.
 
-The class that provides these is called a **test fixture**. You will call it `SupportDeskFixture`. Each line of the list becomes a part of it:
+The class that provides these is the **test fixture**. You will call it `SupportDeskFixture`. Each line of the list becomes a part of it:
 
 <Box read>
 
@@ -81,11 +101,11 @@ Each helper inserts a row with Dapper and returns its ID.
 
 </details>
 
-### Write the first test
+### 2. Write the first test
 
-**What you build:** a test class called `TestDatabaseTests`, with one test.
+**What you need:** a test class called `TestDatabaseTests`, with one test.
 
-**Why:** a developer starts with the test, because it forces one question: **what is the most useful thing the fixture must do?** Here, it is to add a ticket when a test gives it nothing but a subject. You write the test as if the fixture already existed.
+**Why start with the test:** it makes you answer one question: **what is the most useful thing the fixture must do?** Here, it must add a ticket when a test gives it nothing but a subject. You write the test as if the fixture already existed.
 
 **1. Create a class called `TestDatabaseTests`.** It asks xUnit for the fixture:
 
@@ -111,7 +131,7 @@ public sealed class TestDatabaseTests(SupportDeskFixture fixture)
 - `(SupportDeskFixture fixture)` is a **primary constructor**. It says "to create this class, I need a `SupportDeskFixture`". xUnit sees that, and passes one in.
 - `sealed` means that no other class can build on this one.
 
-**2. Add a test that adds a ticket, and reads it back.** It does three things: it adds a ticket with only a subject, reads that ticket's subject straight from the database, and checks that it is the same. Put it inside the braces of the class:
+**2. Add a test that adds a ticket, and reads it back.** It does three things. It adds a ticket with only a subject. It reads that ticket's subject straight from the database. And it checks that the two are the same. Put it inside the braces of the class:
 
 <Box type open="SupportDesk.Tests/TestDatabaseTests.cs" note="add inside the class">
 
@@ -160,11 +180,11 @@ The test does not compile, because `SupportDeskFixture` does not exist yet. That
 
 In Rider, the test file has red underlines where it uses things that do not exist yet: `SupportDeskFixture`, `AddTicketAsync` and `ConnectionString`. **They are your to-do list.** The parts below remove them, one at a time.
 
-### Create the fixture class
+### 3. Create the fixture class
 
-**What you build:** an empty class called `SupportDeskFixture`, which xUnit creates once for the whole test run.
+**What you need:** an empty class called `SupportDeskFixture`, which xUnit creates once for the whole test run.
 
-**Why:** the xUnit page that you searched for, "Shared Context between Tests", says what an assembly fixture needs: an `AssemblyFixture` attribute on the project, and two methods, one that runs before the first test and one after the last.
+**Where the answer comes from:** the xUnit page that you searched for, "Shared Context between Tests", says what an assembly fixture needs. It needs an `AssemblyFixture` attribute on the project, and two methods: one that runs before the first test, and one that runs after the last.
 
 This is what happens when you run `dotnet test`:
 
@@ -203,9 +223,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 **Check:** the red underline under `SupportDeskFixture` in the test has gone. `AddTicketAsync` and `ConnectionString` are still red.
 
-### Choose the server and the database
+### 4. Choose the server and the database
 
-**What you build:** a connection string for the test database.
+**What you need:** a connection string for the test database.
 
 **Why:** the tests run on your Mac, and later on GitHub, which has its own SQL Server. So the server comes from an **environment variable** when there is one, and from the same address as in step 6 when there is not.
 
@@ -239,7 +259,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 - A value that belongs to a class, such as `Server`, is called a **field**.
 - `GetEnvironmentVariable` returns null when the variable is not set, as on your Mac, so `??` uses `LocalServer`.
 
-**3. Add a property with the connection string for the test database.** Add this below the `Server` field:
+**3. Add a property with the connection string for the test database.** This is what the test reads as `fixture.ConnectionString`. Add it below the `Server` field:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Server` field">
 
@@ -256,11 +276,11 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 **Check:** `fixture.ConnectionString` is no longer red in the test.
 
-> **Good place to pause.** Save both files. The test still needs `AddTicketAsync`, so a build failure is expected. When you return, run `make up` and continue with **Create a fresh database before the tests**.
+> **Good place to pause.** Save both files. The test still needs `AddTicketAsync`, so a build failure is expected. When you return, run `make up` and continue with **5. Create a fresh database before the tests**.
 
-### Create a fresh database before the tests
+### 5. Create a fresh database before the tests
 
-**What you build:** the code in `InitializeAsync` that deletes the test database, creates it again, and adds your tables.
+**What you need:** code in `InitializeAsync` that deletes the test database, creates it again, and adds your tables.
 
 **Why:** every run must start from the same, known state. Otherwise a test could pass or fail because of rows left behind by an earlier run.
 
@@ -317,9 +337,11 @@ using SupportDesk.Database;
 
 </Box>
 
-### Add a way to create a user
+**Check:** `InitializeAsync` has no red underlines.
 
-**What you build:** a method called `AddUserAsync`, which adds a user and returns the new ID.
+### 6. Add a way to create a user
+
+**What you need:** a method called `AddUserAsync`, which adds a user and returns the new ID.
 
 **Why:** a ticket needs a customer, so the fixture must be able to create one. Later tests also need agents and managers.
 
@@ -369,9 +391,9 @@ You see one number: the ID that SQL Server gave the new row. `scope_identity()` 
 - `new { email = …, name, role }` creates an object on the spot, with three values. `name` on its own is short for `name = name`.
 - `Guid.NewGuid()` makes a value that is different every time, so no two test users share an email. The column must be unique. `:N` writes it without dashes.
 
-### Add a way to create a category, without repeating yourself
+### 7. Add a way to create a category, without repeating yourself
 
-**What you build:** a method called `AddCategoryAsync`, and a private method called `InsertAsync` that both helpers share.
+**What you need:** a method called `AddCategoryAsync`, and a private method called `InsertAsync` that both helpers share.
 
 **Why:** a category needs the same lines again. Copying them works once, but a ticket would need them a third time, and a fix would then need making in three places.
 
@@ -435,9 +457,9 @@ The helpers no longer need `async` and `await`, because they return `InsertAsync
 
 This change is called a **refactor**: the code does the same as before, but is easier to change. Each helper now holds only its own `insert` and values. If the shared lines ever need a fix, you make it once, in `InsertAsync`.
 
-### Add a way to create a ticket
+### 8. Add a way to create a ticket
 
-**What you build:** a method called `AddTicketAsync`, which the test calls.
+**What you need:** a method called `AddTicketAsync`, which the test calls.
 
 **Why:** the test calls `AddTicketAsync("Printer on fire")`, with no customer and no category. So the method must create them when they are missing, and use the test's own when it gives them. Later tests also choose the owner, the status, the priority and the created time, so those get defaults too.
 
@@ -477,9 +499,7 @@ This change is called a **refactor**: the code does the same as before, but is e
 - `DateTime.UtcNow` is the time now, in UTC. The database stores UTC, and the pages convert it to UK time.
 - A later test can skip to the values it cares about by naming them: `AddTicketAsync("Late", priority: "High")`.
 
-**Check:** the test file has no red underlines left.
-
-This check only says that C# can find the fixture and its methods. The final test run is the first check that the database setup and the insert/read round trip work together.
+**Check:** the test file has no red underlines left. That only says that C# can find the fixture and its methods. Running the test, next, is the first check that the database and the helpers really work together.
 
 <details>
 <summary><strong>Compare: the finished <code>SupportDeskFixture.cs</code></strong></summary>
@@ -556,13 +576,15 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </details>
 
-### Run the test
+### 9. Run the test
 
 **1. Run it:**
 
 <ItShouldPass />
 
 **2. Look at what it made.** Refresh the **Database** window, and open `SupportDeskTests`. Its `Tickets` table has one row, "Printer on fire", with a customer and a category of its own. Each run deletes the database and builds it again, so you never need to tidy it.
+
+### Save your work
 
 <Rider commit="test: add a database for the tests" />
 

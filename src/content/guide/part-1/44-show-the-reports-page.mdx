@@ -8,9 +8,19 @@ apps: ["staff"]
 
 You are still on the branch `feat/reports`.
 
-### Write the test
+### Where you are
 
-**What you build:** a test that only managers can open the reports page.
+The reports work in SQL and in C#, and their numbers are tested. In this step you add the reports page, for managers only. This is the last feature of the staff app.
+
+### The plan for this step
+
+1. **Write the test:** only managers can open the page.
+2. **Build the page:** a view model, a controller and a view.
+3. **Try the finished staff app**, and finish the branch.
+
+### 1. Write the test
+
+**What you need:** a test that only managers can open the reports page.
 
 **Why:** the numbers are tested already. What matters now is who may see them.
 
@@ -33,13 +43,15 @@ You are still on the branch `feat/reports`.
 
 </Box>
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 It fails, because there is no reports page yet.
 
-### Build the page
+### 2. Build the page
 
-**What you build:** a view model, a controller and a view.
+**What you need:** a view model, a controller and a view.
 
 **Why:** the page needs the two reports and the dates, in one object, as the ticket list does.
 
@@ -75,7 +87,7 @@ builder.Services.AddScoped<ReportRepository>();
 
 </Box>
 
-Add the `using` line at the top of the file:
+**2. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -85,7 +97,7 @@ using SupportDesk.Core.Reports;
 
 </Box>
 
-**2. Create a record called `ReportPage`:**
+**3. Create a record called `ReportPage`.** It holds the dates and both reports:
 
 <Box copy create="SupportDesk.Staff/Models/ReportPage.cs">
 
@@ -102,7 +114,7 @@ public sealed record ReportPage(
 
 `DateOnly` is a date with no time, which is what a date box sends.
 
-**3. Create a controller called `ReportsController`:**
+**4. Create a controller called `ReportsController`:**
 
 <Box copy create="SupportDesk.Staff/Controllers/ReportsController.cs">
 
@@ -139,7 +151,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 - People think that "to 31 March" includes that day, so the controller asks for midnight *after* it.
 - `TimeProvider clock` is supplied by the app, as in the ticket table.
 
-**4. Create the view,** in a new folder, `Views/Reports`:
+**5. Create the view,** in a new folder, `Views/Reports`:
 
 <Box copy create="SupportDesk.Staff/Views/Reports/Index.cshtml" newFolder>
 
@@ -217,7 +229,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 - `type="date"` shows a date picker. Its value must be written as `yyyy-MM-dd`.
 - `"0.0"` shows one decimal place. `"+0;-0;0"` shows a plus sign for an increase.
 
-**5. Add a link** for managers, in `_Layout.cshtml`:
+**6. Add a link** for managers, in `_Layout.cshtml`:
 
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note='add below the "Categories" link'>
 
@@ -227,9 +239,15 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 </Box>
 
+**7. Run the tests:**
+
 <ItShouldPass />
 
-**The staff app is complete.** Start it and look around:
+### 3. Try the finished staff app, and finish the branch
+
+**The staff app is complete.**
+
+**1. Start it:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -241,9 +259,9 @@ dotnet run
 
 <SampleAccounts staff />
 
-Open [http://localhost:5100](http://localhost:5100), and sign in as `maya@supportdesk.test`, who is a manager. The password is `password1234`.
+**2. Open [http://localhost:5100](http://localhost:5100),** and sign in as `maya@supportdesk.test`, who is a manager. The password is `password1234`.
 
-**Check:** open **Reports**. You should see **Tickets by category** and **Tickets by month**. Use a date range that covers the sample data and compare the totals with step 43.
+**Check:** open **Reports**. You should see **Tickets by category** and **Tickets by month**. Use a date range that covers the sample data, and compare the totals with step 43.
 
 <FinishTheBranch step={44} branch="feat/reports" message="feat: add reports for managers" description="Closes #5" />
 

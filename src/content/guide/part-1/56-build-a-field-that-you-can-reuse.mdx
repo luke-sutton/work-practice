@@ -8,9 +8,18 @@ webstorm: true
 
 You are still on the branch `feat/customer-app-sign-in`.
 
-### Write the tests
+### Where you are
 
-**What you build:** a test file for a component called `BaseField`.
+The session store can sign a customer in and out. The sign-in and register pages are next, and both need form fields: a label, a box and sometimes a hint. In this step you build that field once, as a component, so that every form can reuse it.
+
+### The plan for this step
+
+1. **Write the tests** for the field.
+2. **Write the component.**
+
+### 1. Write the tests
+
+**What you need:** a test file for a component called `BaseField`.
 
 **Why:** say what the component should do first: join the label to the box, pass on what is typed, and show a hint only when there is one.
 
@@ -107,13 +116,15 @@ describe('BaseField', () => {
 
 </details>
 
+**4. Run the Vue tests:**
+
 <ItShouldFail vue />
 
 It fails, because there is no `BaseField.vue` yet.
 
-### Write the component
+### 2. Write the component
 
-**What you build:** a component called `BaseField.vue`.
+**What you need:** a component called `BaseField.vue`.
 
 **Why:** the email and password inputs need different IDs even when they appear on the same form. Let Vue generate one for each field.
 
@@ -152,9 +163,13 @@ const id = useId()
 - A **slot** is a gap that the parent fills. Here, `#hint` shows help below the box. `v-if` shows it only when there is one.
 - `$attrs` holds anything else that the parent wrote, such as `type="password"`. `inheritAttrs: false` puts them on the `<input>`, and not on the outer `<div>`.
 
+**2. Run the Vue tests:**
+
 <ItShouldPass vue />
 
 **Check:** both field tests should pass. If the label test fails, compare the label’s `for` with the input’s `id`. They should use the same value from `useId()`.
+
+### Save your work
 
 <Rider commit="feat: add a reusable field" />
 

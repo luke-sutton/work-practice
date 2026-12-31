@@ -3,6 +3,7 @@
 import { render } from 'astro:content'
 import { components } from '../../components'
 import BeforeYouStart from '../../components/BeforeYouStart.astro'
+import FilesInThisStep from '../../components/FilesInThisStep.astro'
 import WhenYouFinish from '../../components/WhenYouFinish.astro'
 import Site from '../../layouts/Site.astro'
 import { getPages, inline, neighbours, parts, stages } from '../../lib/guide'
@@ -31,6 +32,7 @@ const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
     {isStep && (
       <Fragment>
         <BeforeYouStart before={data.before} webstorm={data.webstorm} createsVueApp={page.id.endsWith('create-the-vue-app')} />
+        <FilesInThisStep body={page.body} />
         <div class="goal"><span class="label">Goal</span><p><Fragment set:html={inline(data.goal)} /></p></div>
         <p><strong>Why now:</strong> <Fragment set:html={inline(data.why)} /></p>
         {data.leaveOutOfGit && <p><strong>Leave out of Git:</strong> <Fragment set:html={inline(data.leaveOutOfGit)} /></p>}

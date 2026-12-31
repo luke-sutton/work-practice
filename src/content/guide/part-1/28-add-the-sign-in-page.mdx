@@ -7,7 +7,11 @@ why: "the cookie is ready. The staff app now needs a page that asks for the pass
 
 You are still on the branch `feat/staff-sign-in`.
 
-Trace a successful sign-in. The browser sends the cookie back on later requests.
+### Where you are
+
+The staff app has a sign-in cookie, and `AccountService` can check a password. What is missing is the page where staff type their email and password, and the controller that receives it. In this step you add both.
+
+This is what happens when someone signs in successfully:
 
 <Box read>
 
@@ -25,13 +29,20 @@ Browser                  requests the ticket list
 
 </Box>
 
-### Write the tests
+### The plan for this step
 
-**What you build:** a test class called `StaffSignInTests`, with three tests.
+1. **Write the tests** for sign-in.
+2. **Add a browser for the tests**, which can fill in forms and keep cookies.
+3. **Receive the form**, in a new `AccountController`.
+4. **Show the form**: the page, its styles, and a "Sign out" button.
+
+### 1. Write the tests
+
+**What you need:** a test class called `StaffSignInTests`, with three tests.
 
 **Why:** the tests say what sign-in must do: let staff in, keep everyone else out with the same message, and refuse a form from another website.
 
-**1. Create the test class,** with the first test:
+**1. Create the test class,** with the first test. It signs in as a member of staff, and checks that they see the tickets:
 
 <Box type create="SupportDesk.Tests/StaffSignInTests.cs">
 
@@ -54,7 +65,7 @@ public sealed class StaffSignInTests(SupportDeskFixture fixture)
 
 </Box>
 
-`TestBrowser` is a small browser for the tests, which can sign in. You add it below.
+`TestBrowser` is a small browser for the tests, which can sign in. You add it in part 2.
 
 **2. Test that every failure looks the same:**
 
@@ -113,11 +124,11 @@ public sealed class StaffSignInTests(SupportDeskFixture fixture)
 
 This is the attack that the antiforgery token stops. The note on cross-site request forgery, in [step 27](/part-1/27-set-up-the-sign-in-cookie/#cross-site-request-forgery-csrf), explains it.
 
-### Add a browser for the tests
+### 2. Add a browser for the tests
 
-**What you build:** a class called `TestBrowser`, which keeps cookies and sends forms.
+**What you need:** a class called `TestBrowser`, which keeps cookies and sends forms.
 
-**Why:** a form needs a secret token from its page, and a signed-in user needs a cookie. Every test that signs in needs both.
+**Why:** a form needs a secret token from its page, and a signed-in user needs a cookie. Every test that signs in needs both, so one class handles them.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -150,7 +161,7 @@ The sign-in page does not exist yet, so the tests will fail. Do not create it.
 
 </details>
 
-**1. Create a class called `TestBrowser`:**
+**1. Create a class called `TestBrowser`.** You copy this one, because it is test plumbing:
 
 <Box copy create="SupportDesk.Tests/TestBrowser.cs">
 
@@ -204,13 +215,15 @@ public sealed partial class TestBrowser(HttpClient client, int userId, string em
 - `SignedInAsync` adds a user with a known password, and signs in as them.
 - `[GeneratedRegex(…)]` lets .NET build the regular expression when it compiles. `partial` lets it add the code.
 
+**2. Run the tests, and see the new ones fail:**
+
 <ItShouldFail />
 
 They fail, because there is no sign-in page yet.
 
-### Receive the form
+### 3. Receive the form
 
-**What you build:** a class called `SignInForm`, and a controller called `AccountController`.
+**What you need:** a class called `SignInForm`, and a controller called `AccountController`.
 
 **Why:** the form class lists what the form may contain. The controller shows the form, and checks what was sent.
 
@@ -240,7 +253,7 @@ public sealed class SignInForm
 - `[Required, EmailAddress]` are **attributes** that set rules. MVC checks them for you.
 - `ReturnUrl` is the page that the person wanted to see.
 
-**2. Create a class called `AccountController`:**
+**2. Create a class called `AccountController`.** It shows the form, checks what was sent, and creates the cookie:
 
 <Box copy create="SupportDesk.Staff/Controllers/AccountController.cs">
 
@@ -303,9 +316,9 @@ public class AccountController(AccountService accounts) : Controller
 - `Url.IsLocalUrl` refuses to send people to another website. Without it, a link to your sign-in page could end on a fake one. This is an **open redirect**.
 - `new` on `SignOut` hides a method of the same name that `Controller` already has.
 
-### Show the form
+### 4. Show the form
 
-**What you build:** the sign-in page, its styles, and a "Sign out" button in the header.
+**What you need:** the sign-in page, its styles, and a "Sign out" button in the header.
 
 **Why:** the controller can receive a form, but there is no page that shows one yet.
 
@@ -404,7 +417,11 @@ public class AccountController(AccountService accounts) : Controller
 
 "Sign out" is a button in a form, because it changes something.
 
+**4. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: add the staff sign-in page" />
 

@@ -9,13 +9,26 @@ apps: ["staff"]
 
 You are still on the branch `feat/staff-sign-in`.
 
-### Write the test
+### Where you are
 
-**What you build:** one more test in `StaffSignInTests`.
+Staff can sign in and out. But a visitor who never signs in can still open `/Tickets` and see everything. In this step you lock every page, so that sign-in is needed unless a page says otherwise. Then you get a security review from Claude, and finish the sign-in feature.
+
+### The plan for this step
+
+1. **Write the test:** nobody sees tickets without signing in.
+2. **Protect every page**, with one rule.
+3. **Keep the public parts public:** the CSS, the error page and a "not allowed" page.
+4. **Sign in, in the older tests**, which now meet the sign-in page.
+5. **Get a second opinion** from Claude.
+6. **Try it**, and finish the branch.
+
+### 1. Write the test
+
+**What you need:** one more test in `StaffSignInTests`.
 
 **Why:** this is the rule that matters most: nobody sees tickets without signing in.
 
-**1. Add this test** at the top of the class:
+**1. Add this test** at the top of the class. It asks for `/Tickets` without signing in, and expects to end up on the sign-in page:
 
 <Box type open="SupportDesk.Tests/StaffSignInTests.cs" note="add inside the class, above the first test">
 
@@ -34,13 +47,15 @@ You are still on the branch `feat/staff-sign-in`.
 
 The app sends a visitor to the sign-in page. `RequestUri` is where the response finally came from.
 
+**2. Run the tests, and see it fail:**
+
 <ItShouldFail />
 
 It fails, because every page is still open to anyone.
 
-### Protect every page
+### 2. Protect every page
 
-**What you build:** a **fallback policy**, which needs sign-in on every page that does not say otherwise.
+**What you need:** a **fallback policy**, which needs sign-in on every page that does not say otherwise.
 
 **Why:** marking each page private is easy to forget. Marking the few public pages is not.
 
@@ -64,7 +79,7 @@ With the policy, this is what happens when somebody who has not signed in opens 
 
 </Box>
 
-Add the `using` line at the top of the file:
+**2. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add at the top, with the other `using` lines">
 
@@ -139,9 +154,9 @@ public static class SignInExtensions
 
 </details>
 
-### Keep the public parts public
+### 3. Keep the public parts public
 
-**What you build:** three exceptions: the CSS, the error page and a page for "not allowed".
+**What you need:** three exceptions: the CSS, the error page and a page for "not allowed".
 
 **Why:** the sign-in page needs its styling, and an error must be shown to anyone.
 
@@ -165,7 +180,7 @@ app.MapStaticAssets().AllowAnonymous();
 
 </Box>
 
-Add the `using` line at the top of the file:
+**3. Add the `using` line** at the top of the same file:
 
 <Box copy open="SupportDesk.Staff/Controllers/ErrorController.cs" note="add at the top, with the other `using` lines">
 
@@ -175,7 +190,7 @@ using Microsoft.AspNetCore.Authorization;
 
 </Box>
 
-**3. Add a page for "not allowed".** This is for somebody who *is* signed in, but may not open a page. Add an action to the end of `AccountController`:
+**4. Add a page for "not allowed".** This is for somebody who *is* signed in, but may not open a page, such as an agent on a page for managers. Add an action to the end of `AccountController`:
 
 <Box copy open="SupportDesk.Staff/Controllers/AccountController.cs" note="add inside the class, below `SignOut`">
 
@@ -186,6 +201,8 @@ using Microsoft.AspNetCore.Authorization;
 ```
 
 </Box>
+
+**5. Create its view:**
 
 <Box copy create="SupportDesk.Staff/Views/Account/NotAllowed.cshtml">
 
@@ -200,7 +217,7 @@ using Microsoft.AspNetCore.Authorization;
 
 </Box>
 
-**4. Send people here.** In `AddSignIn`, add this below the line that sets `LoginPath`:
+**6. Send people there.** In `AddSignIn`, add this below the line that sets `LoginPath`:
 
 <Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="add below the line that sets `LoginPath`">
 
@@ -268,11 +285,11 @@ app.Run();
 
 </details>
 
-### Sign in, in the older tests
+### 4. Sign in, in the older tests
 
-**What you build:** one change in each older test that asks for a page.
+**What you need:** one change in each older test that asks for a page.
 
-**Why:** run the tests now, and the old page tests fail. They are sent to the sign-in page, which is what you wanted.
+**Why:** run the tests now, and the old page tests fail. They are sent to the sign-in page, which is exactly what you wanted. So each one must sign in first.
 
 Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)`. Each one now signs in with `TestBrowser` first, and keeps the address that it already uses.
 
@@ -355,13 +372,21 @@ Five tests ask for a page with `fixture.Staff.CreateClient().GetStringAsync(…)
 
 </Box>
 
+**6. Run the tests:**
+
 <ItShouldPass />
+
+**7. Commit,** before Claude looks at it, so that you can tell its changes from yours:
 
 <Rider commit="feat: lock every page of the staff app" />
 
-### Get a second opinion
+### 5. Get a second opinion
 
-Ask Claude to review your work. Start a new session, and press **Shift+Tab** until it shows **plan mode**. Claude then reads, and changes nothing:
+**What you need:** a security review of the whole sign-in feature.
+
+**Why use Claude here:** a reviewer questions things that you take for granted. At work, a second session reviews what the first one wrote.
+
+**1. Ask Claude to review your work.** Start a new session, and press **Shift+Tab** until it shows **plan mode**. Claude then reads, and changes nothing:
 
 <Box ask session="new" note="in plan mode, so it cannot edit anything">
 
@@ -374,11 +399,11 @@ affect correctness or security, and say so if there are none.
 
 </Box>
 
-**Why use Claude here:** a reviewer questions things that you take for granted. At work, a second session reviews what the first one wrote.
-
 If it finds a real problem, fix it, and run the tests again.
 
-Start the staff app:
+### 6. Try it, and finish the branch
+
+**1. Start the staff app:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -390,7 +415,7 @@ dotnet run
 
 <SampleAccounts staff />
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test` with the password `password1234`.
+**2. Open [http://localhost:5100](http://localhost:5100),** and sign in as `sam@supportdesk.test` with the password `password1234`.
 
 **Check:** Sam’s name appears in the header. Sign out and open `/Tickets` directly. You should be sent back to the sign-in page.
 

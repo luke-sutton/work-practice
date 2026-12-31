@@ -7,9 +7,20 @@ why: "the rules can work out a time. The database must keep it, so that pages ca
 
 You are still on the branch `feat/response-times`.
 
-### Add the columns
+### Where you are
 
-**What you build:** the fifth migration. It adds a support plan to `Users`, and two times to `Tickets`.
+The response time rule works in C#, with tests. But the database knows nothing about it. In this step you store, for each ticket, when it is due and when staff first answered it. You also store each customer's plan.
+
+### The plan for this step
+
+1. **Add the columns** to the database.
+2. **Give new tickets a due time**, in the tests and the sample data.
+3. **Record the first answer** when staff reply.
+4. **Return the times in the list**, and decide what "overdue" means.
+
+### 1. Add the columns
+
+**What you need:** the fifth migration. It adds a support plan to `Users`, and two times to `Tickets`.
 
 **Why:** `DueAt` is when staff must answer. `FirstResponseAt` is when they did.
 
@@ -44,9 +55,9 @@ alter table dbo.Tickets alter column DueAt datetime2(0) not null;
 - This is the safe way to add a required column to a table in use: **add it, fill it in, then require it**.
 - `go` is needed, because SQL Server checks a whole **batch**, everything up to the next `go`, before it runs it, and `DueAt` would not exist yet.
 
-### Give new tickets a due time
+### 2. Give new tickets a due time
 
-**What you build:** a due time in the test fixture and in the sample data.
+**What you need:** a due time in the test fixture and in the sample data.
 
 **Why:** `DueAt` is now required, so every `insert` into `Tickets` must give one. Without these changes, every test that adds a ticket fails.
 
@@ -200,13 +211,15 @@ make db-reset
 
 </Box>
 
+**5. Run the tests:**
+
 <ItShouldPass />
 
-> **Good place to pause.** The local data now has due times and the tests should pass. You can skip the database reset when you return. Resume at **Record the first answer**.
+> **Good place to pause.** The local data now has due times and the tests should pass. You can skip the database reset when you return. Continue with **3. Record the first answer**.
 
-### Record the first answer
+### 3. Record the first answer
 
-**What you build:** a test, and a change to `dbo.TicketComment_Add`.
+**What you need:** a test, and a change to `dbo.TicketComment_Add`.
 
 **Why:** only a public reply from staff counts as an answer. A customer's message, or a private note, does not.
 
@@ -246,11 +259,13 @@ public sealed class TicketServiceTests(SupportDeskFixture fixture)
 
 It adds three comments, and only the last one counts as an answer.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 It does not compile, because `TicketDetails` has no `FirstResponseAt` yet.
 
-**2. Read the new values.** Add these to `TicketDetails`, below `CreatedAt`:
+**3. Read the new values.** Add these to `TicketDetails`, below `CreatedAt`:
 
 <Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `CreatedAt` property">
 
@@ -262,7 +277,7 @@ It does not compile, because `TicketDetails` has no `FirstResponseAt` yet.
 
 </Box>
 
-Add the `using` line at the top of the file:
+**4. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add at the top of the file, above the `namespace` line">
 
@@ -272,7 +287,7 @@ using SupportDesk.Core.ResponseTimes;
 
 </Box>
 
-**3. Return them from `Ticket_GetById`,** with the customer's plan:
+**5. Return them from `Ticket_GetById`,** with the customer's plan:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the line `t.CreatedAt,` with these four">
 
@@ -285,7 +300,7 @@ using SupportDesk.Core.ResponseTimes;
 
 </Box>
 
-**4. Record the first answer** in `TicketComment_Add`:
+**6. Record the first answer** in `TicketComment_Add`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/TicketComment_Add.sql" note="replace the `update` statement">
 
@@ -306,7 +321,7 @@ using SupportDesk.Core.ResponseTimes;
 - `update t … from dbo.Tickets t join …` lets an update look at a second table: here, the author's role.
 - The `case` fills in `FirstResponseAt` only once, and keeps it after that.
 
-**5. Put the procedures in the database:**
+**7. Put the procedures in the database:**
 
 <Box run in="support-desk">
 
@@ -316,13 +331,15 @@ make migrate
 
 </Box>
 
+**8. Run the tests:**
+
 <ItShouldPass />
 
-### Show the times in the list
+### 4. Return the times in the list
 
-**What you build:** the two times in `Ticket_Search`, and a method called `IsOverdue` on `TicketSummary`.
+**What you need:** the two times in `Ticket_Search`, and a method called `IsOverdue` on `TicketSummary`.
 
-**Why:** the list will mark late tickets. What "late" means should be written once.
+**Why:** the list will mark late tickets in step 40. What "late" means should be written once.
 
 **1. Return the times** from the inner `select` of `Ticket_Search`:
 
@@ -368,6 +385,8 @@ make migrate
 what "overdue" means is written once, on the ticket.
 </Principle>
 
+**4. Put the procedure in the database:**
+
 <Box run in="support-desk">
 
 ```bash
@@ -376,7 +395,11 @@ make migrate
 
 </Box>
 
+**5. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: record when a ticket is first answered" />
 

@@ -5,7 +5,11 @@ goal: "A page in the staff app that lists the newest tickets. You create `Ticket
 why: "the repository from step 12 already returns the tickets. This step carries them to a page that people can see."
 ---
 
-Step 12 wrote the C# that reads the tickets. This step shows them on a page in the staff app. You will create these, in this order:
+### Where you are
+
+`TicketRepository` can read tickets, and the staff app runs, but it only shows the template's sample page. In this step you put the tickets on a page in the staff app.
+
+You create three things, in this order:
 
 | Part | What it is | Its job |
 |---|---|---|
@@ -13,21 +17,35 @@ Step 12 wrote the C# that reads the tickets. This step shows them on a page in t
 | `TicketsController` | A controller | Answers the request for `/Tickets` |
 | `Index.cshtml` | A view | Turns the list into HTML |
 
-ASP.NET Core creates the controller for each request and supplies its `TicketRepository`. The registrations in `Program.cs` tell it how to build the repository and its `SqlConnectionFactory`; the controller does not create those objects itself.
-
 When it is finished, this is what happens when a browser asks for `/Tickets`:
 
 1. ASP.NET Core finds `TicketsController`, and runs its `Index` action.
 2. `Index` asks `TicketRepository` for the tickets.
 3. The repository opens a connection with `SqlConnectionFactory`, and calls `dbo.Ticket_Search`.
 4. Dapper turns each row into a `TicketSummary`.
-5. `Index` hands the list to `Index.cshtml`, which turns it into HTML.
+5. `Index` hands the list to `Index.cshtml`, which turns it into HTML for the browser.
 
-The data comes back up that path: SQL rows become `TicketSummary` objects, the controller gives them to the view, and the view's HTML goes back to the browser. The repository returns data; it does not make the page.
+The controller never creates the repository itself. ASP.NET Core creates it, and hands it over. You tell it how, in `Program.cs`.
 
-### Remove the template's sample pages
+### The plan for this step
 
-The samples would get in the way, and they use Bootstrap, which this project does not. You will write ordinary CSS in step 15.
+1. **Remove the template's sample pages**, which would get in the way.
+2. **Let the tests start the staff app**, so that they can ask it for a page.
+3. **Write the tests** for the list.
+4. **Start the app inside the tests**, from the fixture.
+5. **Write the controller** that answers the request.
+6. **Tell the app how to make each part**, in `Program.cs`.
+7. **Add a page for errors.**
+8. **Write the views:** the list, the frame around every page, and the error page.
+9. **Connect the app to your database**, and see it work.
+
+This is a long step. There is a good place to pause after part 4.
+
+### 1. Remove the template's sample pages
+
+**What you need:** the template's sample pages gone.
+
+**Why:** they would get in the way, and they use Bootstrap, which this project does not. You write ordinary CSS in step 15.
 
 **1. Delete the sample controller, model and pages.** `rm` does not use the Bin, so check the names first:
 
@@ -40,11 +58,11 @@ rm -r Views/Home Views/Shared/_ValidationScriptsPartial.cshtml Views/Shared/_Lay
 
 </Box>
 
-`wwwroot/lib` is Bootstrap and jQuery. The app does not build again until you have replaced its views, near the end of this step.
+`wwwroot/lib` is Bootstrap and jQuery. The app does not build again until you have replaced its views, near the end of this step. That is expected.
 
-### Let the tests start the staff app
+### 2. Let the tests start the staff app
 
-**What you build:** a reference from the tests to the staff app, and the package that runs a web app inside a test.
+**What you need:** a reference from the tests to the staff app, and the package that runs a web app inside a test.
 
 **Why:** the tests will ask the app for a real page, as a browser would. To do that, they must be able to start it.
 
@@ -61,9 +79,9 @@ dotnet add SupportDesk.Tests package Microsoft.AspNetCore.Mvc.Testing
 
 `Mvc.Testing` runs your web app inside the tests, without a real web server. It is Microsoft's own package for this, so the app runs exactly as it does for a browser, only quicker.
 
-### Write the tests
+### 3. Write the tests
 
-**What you build:** a test class called `TicketListTests`, with three tests.
+**What you need:** a test class called `TicketListTests`, with three tests.
 
 **Why:** before writing the page, decide what "working" means. The list must show names, and not ID numbers. It must include tickets that nobody owns yet. And a subject that contains a script must not run as one.
 
@@ -96,7 +114,7 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 
 **What this code does, line by line**
 
-- `fixture.Staff` is the staff app, running inside the tests. You add it to the fixture below.
+- `fixture.Staff` is the staff app, running inside the tests. You add it to the fixture in part 4.
 - `CreateClient()`, from `Mvc.Testing`, gives you an `HttpClient`, which sends requests as a browser would.
 - `GetStringAsync("/Tickets")` asks for the page, and returns its HTML as text.
 - `Assert.Contains(text, html)` fails if the text is not somewhere in the HTML.
@@ -120,7 +138,7 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 
 </Box>
 
-**3. Add a test for a subject that contains a script:**
+**3. Add a test for a subject that contains a script.** If a customer types a script as a subject, the page must show it as text, and never run it:
 
 <Box type open="SupportDesk.Tests/TicketListTests.cs" note="add inside the class, below the second test">
 
@@ -139,13 +157,13 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 
 </Box>
 
-`Assert.DoesNotContain` fails if the text *is* there. A safe page shows the subject as harmless text, which looks different in the HTML. The note on cross-site scripting below explains why.
+`Assert.DoesNotContain` fails if the text *is* there. A safe page shows the subject as harmless text, which looks different in the HTML. The note on cross-site scripting in part 8 explains why.
 
-### Start the app inside the tests
+### 4. Start the app inside the tests
 
-**What you build:** a property called `Staff` on the fixture, which starts the staff app once for all the tests.
+**What you need:** a property called `Staff` on the fixture, which starts the staff app once for all the tests.
 
-**Why:** starting an app takes a moment. Doing it once, in the fixture, keeps the tests fast.
+**Why in the fixture:** starting an app takes a moment. Doing it once, in the fixture, keeps the tests fast.
 
 **How would you know how to do this?** Search Microsoft's documentation for "integration tests in ASP.NET Core". It shows `WebApplicationFactory`, which starts an app inside the tests.
 
@@ -172,11 +190,11 @@ using SupportDesk.Staff.Controllers;
 
 </Box>
 
-- `WebApplicationFactory<TicketsController>`, from `Mvc.Testing`, starts the app that contains `TicketsController`. It needs a type from the app to find it, and you write that controller below.
+- `WebApplicationFactory<TicketsController>`, from `Mvc.Testing`, starts the app that contains `TicketsController`. It needs a type from the app to find it, and you write that controller in part 5.
 - `private set` means that only the fixture can give it a value.
 - `= null!` tells C# "this is empty now, but it will be set before anyone uses it". `InitializeAsync` sets it.
 
-**Check:** `fixture.Staff` in `TicketListTests` is no longer red. `TicketsController` stays red until you write it, below.
+**Check:** `fixture.Staff` in `TicketListTests` is no longer red. `TicketsController` stays red until you write it.
 
 **3. Start the app at the end of `InitializeAsync`,** after the database is ready:
 
@@ -199,7 +217,7 @@ using SupportDesk.Staff.Controllers;
 - `UseSetting` points the app at the test database, and not at yours.
 - `// …` is a **comment**. C# ignores it. It explains *why*, for the next person.
 
-The test starts the same staff app and uses the same dependency-injection registrations as `dotnet run`. It overrides only `ConnectionStrings:SupportDesk`: here it is `SupportDeskTests`, while the local app uses `SupportDesk`. That is how the page test exercises the real controller, repository and procedure without touching your sample database.
+The test starts the same staff app as `dotnet run`. It changes only the connection string: here it is `SupportDeskTests`, while the app on your Mac uses `SupportDesk`. So the test checks the real controller, repository and procedure, without touching your sample data.
 
 **4. Stop the app after the last test.** Replace `DisposeAsync`:
 
@@ -306,7 +324,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </details>
 
-### See the tests fail
+**5. Run the tests, and see them fail:**
 
 <Box run in="support-desk">
 
@@ -318,11 +336,11 @@ dotnet test
 
 The tests do not compile, because the staff app no longer builds: its views still use the sample classes that you deleted. That counts as failing. The rest of this step makes them pass.
 
-> **Good place to pause.** You have the tests and their web server. The build still needs the controller and views. Save your files, then resume at **Answer the request for the page** after starting SQL Server.
+> **Good place to pause.** You have the tests, and the fixture starts the app. The build still needs the controller and views. Save your files. When you return, run `make up`, and continue with **5. Answer the request for the page**.
 
-### Answer the request for the page
+### 5. Answer the request for the page
 
-**What you build:** a **controller** called `TicketsController`, with an **action** called `Index`.
+**What you need:** a **controller** called `TicketsController`, with an **action** called `Index`.
 
 **Why:** when a browser asks for `/Tickets`, ASP.NET Core looks for a controller called `Tickets` and runs its `Index` method. A method that answers a request is called an **action**.
 
@@ -363,9 +381,9 @@ The **controller** handles the request, the **model** holds the data, and the **
 The controller asks for a `TicketRepository` in its constructor, and ASP.NET Core supplies one. The controller does not know how it is made. **Use it when** a class needs a database, a clock, email or anything else outside itself.
 </Pattern>
 
-### Tell the app how to make each part
+### 6. Tell the app how to make each part
 
-**What you build:** a few changes to the template's `Program.cs`, which sets up the app when it starts.
+**What you need:** a few changes to the template's `Program.cs`, which sets up the app when it starts.
 
 **Why:** ASP.NET Core can only supply a `TicketRepository` if you tell it how to make one. `Program.cs` is where an app lists what it can supply, and how it handles each request. The template's version is nearly right, so you change only what this app needs.
 
@@ -510,9 +528,9 @@ Everybody shares one object. Here, it is the `SqlConnectionFactory`. **Use it wh
 A request passes through each `app.Use…` line in turn, and each one can handle it or pass it on. This is called **middleware**, and the order matters. **Use it when** several steps apply to every request.
 </Pattern>
 
-### Add a page for errors
+### 7. Add a page for errors
 
-**What you build:** a controller called `ErrorController`, for the address that `UseExceptionHandler` uses.
+**What you need:** a controller called `ErrorController`, for the address that `UseExceptionHandler` uses.
 
 **Why:** when something goes wrong, the visitor should see an apology, and not the details of your code.
 
@@ -536,9 +554,9 @@ public class ErrorController : Controller
 
 `ResponseCache(NoStore = true)` tells the browser not to keep the page, so an old error is never shown again.
 
-### Write the views
+### 8. Write the views
 
-**What you build:** the HTML for the list, the frame around every page, and the error page. In MVC, these are **views**, in files that end in `.cshtml`. They are written in **Razor**: HTML, with C# after an `@`.
+**What you need:** the HTML for the list, the frame around every page, and the error page. In MVC, these are **views**, in files that end in `.cshtml`. They are written in **Razor**: HTML, with C# after an `@`.
 
 **Why:** the controller hands over a list. A view turns it into HTML.
 
@@ -577,7 +595,7 @@ namespace to `_ViewImports.cshtml`. Make `TicketListTests` pass without changing
 
 `@addTagHelper` turns on **tag helpers**, such as `asp-controller` below, which write links for you.
 
-**2. Replace the frame around every page.** `_Layout.cshtml` is the frame. Each view appears where `@RenderBody()` is:
+**2. Replace the frame around every page.** `_Layout.cshtml` is the frame: the header and the parts that every page shares. Each view appears where `@RenderBody()` is:
 
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" fromTemplate note="replace everything in the file">
 
@@ -626,7 +644,7 @@ namespace to `_ViewImports.cshtml`. Make `TicketListTests` pass without changing
 
 It apologises, and gives no details. An error message can tell an attacker about your code.
 
-**4. Create the view for the list,** in a new folder, `Views/Tickets`:
+**4. Create the view for the list,** in a new folder, `Views/Tickets`. This is the page that `TicketsController.Index` shows:
 
 <Box copy create="SupportDesk.Staff/Views/Tickets/Index.cshtml" newFolder>
 
@@ -693,9 +711,9 @@ somebody saves a script as ordinary text, and it runs in another person's browse
 
 **Check:** the red underlines in the `Views` folder have gone. In Rider, **Build** now succeeds again.
 
-### Connect the app to your database
+### 9. Connect the app to your database, and see it work
 
-**What you build:** the connection string that the app reads when it runs on your Mac.
+**What you need:** the connection string that the app reads when it runs on your Mac.
 
 **Why:** `Program.cs` stops at once without it. The tests give the app their own, but `dotnet run` needs yours.
 
@@ -713,15 +731,13 @@ somebody saves a script as ordinary text, and it runs in another person's browse
 
 It is safe in Git, because it is only the practice password. For a real one, use `dotnet user-secrets`, which keeps it outside the project.
 
-### See it work
-
-**1. Run the tests:**
+**2. Run the tests:**
 
 <ItShouldPass />
 
 All five tests pass: the ones from steps 11 and 12, and the three new ones.
 
-**2. Start the app:**
+**3. Start the app:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -731,7 +747,11 @@ dotnet run
 
 </Box>
 
-**3. Open [http://localhost:5100](http://localhost:5100).** You should see a table of 50 tickets. It looks plain, because step 15 adds the CSS. You can ignore the warning about HTTPS. Stop the app with **Control+C**.
+**4. Open [http://localhost:5100](http://localhost:5100).** You should see a table of 50 tickets. It looks plain, because step 15 adds the CSS. You can ignore the warning about HTTPS.
+
+**5. Stop the app** with **Control+C**.
+
+### Save your work
 
 <Rider commit="feat: list the newest tickets" />
 

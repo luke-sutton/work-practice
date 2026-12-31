@@ -1,0 +1,47 @@
+---
+// The folded list of files that a step creates or changes.
+// It is read from the step's own boxes, so it never needs updating by hand.
+const { body = '' } = Astro.props
+
+type File = { path: string; isNew: boolean; fromTemplate: boolean }
+const files = new Map<string, File>()
+
+for (const line of body.split('\n')) {
+  if (!line.startsWith('<Box ')) continue
+  const match = line.match(/\s(create|open)="([^"]+)"/)
+  if (!match) continue
+  const [, kind, path] = match
+  const file = files.get(path) ?? { path, isNew: false, fromTemplate: false }
+  if (kind === 'create') file.isNew = true
+  if (/\sfromTemplate\b/.test(line)) file.fromTemplate = true
+  files.set(path, file)
+}
+
+const created = [...files.values()].filter((file) => file.isNew)
+const changed = [...files.values()].filter((file) => !file.isNew)
+---
+
+{files.size > 0 && (
+  <details id="files-in-this-step">
+    <summary><strong>Files in this step</strong></summary>
+    {created.length > 0 && (
+      <Fragment>
+        <p><strong>You create:</strong></p>
+        <ul>{created.map((file) => <li><code>{file.path}</code></li>)}</ul>
+      </Fragment>
+    )}
+    {changed.length > 0 && (
+      <Fragment>
+        <p><strong>You change:</strong></p>
+        <ul>
+          {changed.map((file) => (
+            <li><code>{file.path}</code>{file.fromTemplate && ' (made by a template)'}</li>
+          ))}
+        </ul>
+      </Fragment>
+    )}
+    {changed.length > 0 && (
+      <p>A file marked "made by a template" comes from a command such as <code>dotnet new</code>, which may be in this step. Every other file that you change should already be in your project. If one is missing, find the step that creates it before you go on.</p>
+    )}
+  </details>
+)}

@@ -5,25 +5,39 @@ goal: "The database can search and filter tickets. You change `dbo.Ticket_Search
 why: "a list of 50 tickets is easy to read. A list of 5,000 is not. The filtering belongs in SQL, where the data is."
 ---
 
-This step, and the next two, build one feature: **search and filter**. They share one branch, which joins `main` at the end of step 21.
+### Where you are
 
-The work follows the data, one layer at a time:
+The staff app lists the 50 newest tickets. Staff need to find a particular ticket: by some text, or by status, priority or category. This step and the next two build that feature, **search and filter**, one layer at a time:
 
-1. **Here:** teach `dbo.Ticket_Search` to accept filters and check that SQL works by itself.
+1. **This step:** teach `dbo.Ticket_Search` to accept filters, and check that the SQL works by itself.
 2. **Step 20:** pass the chosen values from the address, through C#, to the procedure.
 3. **Step 21:** give staff a form that puts those values in the address.
 
-At the end of this step, the database understands filters, but the staff page does not send any yet. That is expected; the next two steps connect the pieces.
+At the end of this step, the database understands filters, but the staff page does not send any yet. That is expected. The next two steps connect the pieces.
+
+### The plan for this step
+
+1. **Start a branch** for the feature.
+2. **Add the parameters** that the procedure will accept.
+3. **Start with one filter**, status, to see how an optional filter works.
+4. **Combine the simple filters:** priority and category too.
+5. **Search for text anywhere** in the subject, reference or customer's name.
+6. **Make a fresh plan each time**, so that SQL Server stays quick for every kind of search.
+7. **Try it**, with several calls, and run the tests.
+
+### 1. Start a branch
+
+**What you need:** a branch for this feature. The three steps share it, and it joins `main` at the end of step 21.
+
+**1. Click the branch name at the top of Rider, choose New Branch, and paste the name:**
 
 <Rider branch="feat/search-and-filter" />
 
-Click the branch name at the top of Rider, choose **New Branch**, and paste the name.
-
 **Check:** Rider shows `feat/search-and-filter`. Keep it checked out through step 21.
 
-### Add the parameters
+### 2. Add the parameters
 
-**What you build:** four optional **parameters** on `dbo.Ticket_Search`.
+**What you need:** four optional **parameters** on `dbo.Ticket_Search`.
 
 **Why:** a parameter is a value that the caller passes in. Each filter is optional, so each has a default of `null`, which means "no filter".
 
@@ -43,13 +57,13 @@ Click the branch name at the top of Rider, choose **New Branch**, and paste the 
 - A parameter starts with `@`. Its type matches the column that it filters.
 - `= null` is the default, so a caller can leave it out.
 
-### Start with one filter
+### 3. Start with one filter
 
-**What you build:** the status filter, first in a small query and then in the procedure.
+**What you need:** the status filter, first in a small query and then in the procedure.
 
-**Why:** it is easier to understand one condition before combining several. `where` keeps only matching rows; when no status was chosen, the condition must let every row through.
+**Why one first:** it is easier to understand one condition before combining several. `where` keeps only matching rows. When no status was chosen, the condition must let every row through.
 
-**1. Try it by hand first.** Run this in a query console. `declare` makes a variable, like a parameter:
+**1. Try it by hand first.** Run this in a query console. `declare` makes a variable, which works like a parameter:
 
 <Box sql>
 
@@ -63,7 +77,7 @@ where (@Status is null or Status = @Status);
 
 </Box>
 
-With `null`, the condition allows every status through, though `top (5)` still shows only five rows. Change `null` to `'Waiting'` and run it again: the rows shown are all waiting tickets.
+With `null`, the condition lets every status through, though `top (5)` still shows only five rows. Change `null` to `'Waiting'` and run it again: the rows shown are all waiting tickets.
 
 **2. Add that one condition** above `order by` in `Ticket_Search.sql`:
 
@@ -78,7 +92,7 @@ With `null`, the condition allows every status through, though `top (5)` still s
 - `@Status is null` means the caller did not choose a status, so this condition is true for every row.
 - When `@Status` has a value, only rows whose `t.Status` equals it pass.
 
-**3. Put this version in the database and compare both calls:**
+**3. Put this version in the database.** Saving the `.sql` file changes only the file on your Mac. `make migrate`, from [step 6](/part-1/06-create-the-program-that-builds-the-tables/#5-run-it-with-one-command), updates the database's copy of the procedure. It does not change your data.
 
 <Box run in="support-desk">
 
@@ -88,7 +102,7 @@ make migrate
 
 </Box>
 
-Saving the `.sql` file changes only the file on your computer. `make migrate` runs the database program from [step 6](/part-1/06-create-the-program-that-builds-the-tables/#run-it-with-one-command): it connects to the configured database, checks for new migrations, then runs the stored-procedure scripts. Those procedure scripts run every time, so `create or alter` updates the database's copy of `dbo.Ticket_Search`. The command does not seed or reset your local data.
+**4. Compare a call without a status and one with:**
 
 <Box sql>
 
@@ -99,13 +113,13 @@ exec dbo.Ticket_Search @Status = 'Waiting';
 
 </Box>
 
-The first call still returns up to 50 newest tickets; the second returns up to 50 waiting tickets. `top (50)` is a limit, not another filter.
+The first call still returns up to 50 newest tickets. The second returns up to 50 waiting tickets. `top (50)` is a limit, not another filter.
 
-### Combine the simple filters
+### 4. Combine the simple filters
 
-**What you build:** optional conditions for priority and category, alongside status.
+**What you need:** optional conditions for priority and category, alongside status.
 
-**Why:** `and` means a row must pass every filter that has a value. A null parameter skips just that condition.
+**How it works:** `and` means a row must pass every filter that has a value. A null parameter skips just that condition.
 
 **1. Add the two conditions** to the `where` clause:
 
@@ -119,7 +133,7 @@ The first call still returns up to 50 newest tickets; the second returns up to 5
 
 </Box>
 
-**2. Migrate and try all three together.** The sample data from step 8 includes a `Billing` category. Look up its ID instead of assuming a particular number:
+**2. Put it in the database:**
 
 <Box run in="support-desk">
 
@@ -128,6 +142,8 @@ make migrate
 ```
 
 </Box>
+
+**3. Try all three together.** The sample data from step 8 includes a `Billing` category. Look up its ID, instead of guessing a number:
 
 <Box sql>
 
@@ -142,17 +158,15 @@ exec dbo.Ticket_Search
 
 </Box>
 
-Each returned ticket must be waiting, high priority and in Billing. The result is still limited to 50 rows.
+**Check:** each ticket returned is waiting, high priority and in Billing.
 
-### Search for text anywhere
+### 5. Search for text anywhere
 
-**What you build:** a search pattern and a condition that checks the subject, reference or customer's name.
+**What you need:** a search that checks the subject, the reference and the customer's name.
 
-**Why:** `like '%fire%'` finds "fire" anywhere in the text because `%` means "any characters". But people may type `%`, `_` or `[` and mean those exact characters, not SQL pattern instructions.
+**How it works:** `like '%fire%'` finds "fire" anywhere in the text, because `%` means "any characters". But people may type `%`, `_` or `[` and mean those exact characters, not SQL instructions. So the procedure first turns what they typed into a safe **pattern**.
 
-First, the search checks three useful places: the ticket subject, its reference and the customer's name. The brackets group those `or` conditions so the status, priority and category conditions still have to match too.
-
-**1. Add the variable** below `set nocount on;`, and add the search condition after the category condition. Make both edits before migrating:
+**1. Build the pattern.** Add this variable below `set nocount on;`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `set nocount on;`">
 
@@ -164,11 +178,11 @@ First, the search checks three useful places: the ticket subject, its reference 
 
 </Box>
 
-- The `%` at each end lets the search match text anywhere. The replacements turn typed `%`, `_` and `[` into literal characters in the `like` pattern.
+- The `%` at each end lets the search match text anywhere. The replacements turn typed `%`, `_` and `[` into ordinary characters.
 - `[` is replaced first, so the brackets added for the other replacements are not changed again.
-- When `@Search` is null, `@Pattern` is null too; the `@Search is null` part means the search condition lets every row through.
+- When `@Search` is null, `@Pattern` is null too, and the condition in the next box lets every row through.
 
-Add this after the category condition in the `where` clause:
+**2. Add the search condition** after the category condition in the `where` clause. The brackets group the three `or` parts, so the other filters still have to match too:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add after the category condition">
 
@@ -181,7 +195,7 @@ Add this after the category condition in the `where` clause:
 
 </Box>
 
-**2. Migrate and check the sample data:**
+**3. Put it in the database:**
 
 <Box run in="support-desk">
 
@@ -190,6 +204,8 @@ make migrate
 ```
 
 </Box>
+
+**4. Try a search:**
 
 <Box sql>
 
@@ -204,13 +220,13 @@ exec dbo.Ticket_Search @Search = @ReferenceFragment;
 
 </Box>
 
-With the step 8 sample data, the first finds tickets with “charged” in the subject. The second searches for part of a reference taken from a real ticket, so it does not depend on a particular identity value. Both results are subject to the procedure's 50-row limit.
+The first call finds tickets with "charged" in the subject. The second searches for part of a real ticket's reference, so it does not depend on a particular ID.
 
-### Make a fresh plan each time
+### 6. Make a fresh plan each time
 
-**What you build:** one query option at the end of the procedure.
+**What you need:** one line at the end of the procedure's query.
 
-**Why:** SQL Server chooses a **plan**—its strategy for finding and sorting the rows. This procedure can be called with no filters, or with filters that match only a few tickets. A plan that works well for one call may be less efficient for another.
+**Why:** SQL Server chooses a **plan**: its strategy for finding and sorting the rows. This procedure can be called with no filters, or with filters that match only a few tickets. A plan that suits one call may be slow for another.
 
 **1. Add `option (recompile)`** below the `order by` line, and move the semicolon to it:
 
@@ -224,7 +240,7 @@ With the step 8 sample data, the first finds tickets with “charged” in the s
 </Box>
 
 <Principle name="Parameter sniffing">
-Parameter sniffing is SQL Server using the current parameter values when it compiles a plan, then often reusing that plan for later calls. `option (recompile)` tells it to make a fresh plan for this `select` each time, using the current filter values. This may help when calls need different plans, but compiling each time costs CPU and time. It does not change which rows match, and the filters work without it. We keep it in the later paging example to show where the hint goes; this small sample does not prove it makes the query faster, so measure with representative data before choosing it in real work.
+the first time a procedure runs, SQL Server makes a plan that suits that call's values, and then reuses it. A plan made for "no filters" can be slow for "one customer", and the other way round. `option (recompile)` makes a fresh plan for every call. It never changes which rows match, but it costs a little time on each call. The sample data is too small to show a difference, so at work, measure with real data before you add it.
 </Principle>
 
 <details>
@@ -276,9 +292,9 @@ end
 
 </details>
 
-### Try it
+### 7. Try it
 
-A mistake is much easier to find in SQL alone than through a web page.
+**Why try it here:** a mistake is much easier to find in SQL alone than through a web page.
 
 **1. Put the final procedure in the database:**
 
@@ -302,7 +318,7 @@ exec dbo.Ticket_Search @Search = 'charged';
 
 </Box>
 
-**3. Prove that `%` is literal with a temporary ticket.** This uses an existing customer and category from step 8, looks up their IDs, and rolls back the insert after the procedure returns it. Run the whole batch in one query console. It does not leave sample data behind.
+**3. Prove that `%` is an ordinary character,** with a ticket that has `%` in its subject. This adds a ticket for an existing customer, searches for it, and then removes it again. Run the whole thing at once, in one query console:
 
 <Box sql>
 
@@ -333,11 +349,13 @@ end catch;
 
 </Box>
 
-The result should include `Step 19 check: 100% safe`. The insert is inside a transaction, and the batch rolls it back on success or error. This example needs the step 8 sample data; do not run `make db-seed` just for this test unless you are happy to replace your local data.
+**Check:** the result includes `Step 19 check: 100% safe`. The ticket is added inside a **transaction**, and `rollback` undoes it, so nothing is left behind.
 
-**4. Run the tests.** The existing page still calls the procedure with no parameters, so it should keep working. These tests are a regression check for the old page, not yet tests of the new filters; step 20 adds focused filter tests.
+**4. Run the tests.** The staff page still calls the procedure with no parameters, so it should keep working. Step 20 adds tests for the filters themselves.
 
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: add filters to the ticket search procedure" />
 

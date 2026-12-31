@@ -5,13 +5,31 @@ goal: "SQL and C# that produce two reports. You create two procedures, `dbo.Repo
 why: "there is enough data to learn from, and reports are the best way to practise SQL."
 ---
 
-This step, and the next, build **reports for managers**. They share one branch, which joins `main` at the end of step 44.
+### Where you are
+
+Managers can manage categories. They also want to know how the desk is doing: how many tickets each category gets, how many were answered late, and whether the number is going up. This step and the next build **reports for managers**:
+
+1. **This step:** the report queries in SQL, and the C# that runs them, with tests.
+2. **Step 44:** the reports page.
+
+They share one branch, which joins `main` at the end of step 44.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Build the query in small steps**, by hand.
+3. **Write the report by category.**
+4. **Write the report by month.**
+5. **Test the reports.**
+6. **Run the reports from C#.**
+
+### 1. Start a branch
 
 <Rider branch="feat/reports" />
 
-### Build the query in small steps
+### 2. Build the query in small steps
 
-**What you build:** a query that counts tickets for each category, built up in a query console.
+**What you need:** a query that counts tickets for each category, built up in a query console.
 
 **Why:** report queries are easy to get subtly wrong. Building them a piece at a time shows each mistake as it happens.
 
@@ -53,9 +71,9 @@ For example, if `Feature request` has no tickets, the join still produces a plac
 
 That row is why `count(*)` returns 1 for the empty category: it counts the placeholder too. `count(t.TicketId)` returns 0 because the ticket ID is null. For a category with two real tickets, both counts return 2.
 
-### Write the report by category
+### 3. Write the report by category
 
-**What you build:** a procedure called `dbo.Report_TicketsByCategory`.
+**What you need:** a procedure called `dbo.Report_TicketsByCategory`.
 
 **Why:** managers want more than a count: how many are still open, how many were answered late, and how long they took.
 
@@ -97,9 +115,9 @@ end
 - The dates are in the `on` part. In a `where`, they would throw the empty categories away again. **This is an easy mistake with a `left join`.**
 - `>= @From and < @To` works for any dates. Avoid `between` for dates and times.
 
-### Write the report by month
+### 4. Write the report by month
 
-**What you build:** a procedure called `dbo.Report_TicketsByMonth`, with a running total.
+**What you need:** a procedure called `dbo.Report_TicketsByMonth`, with a running total.
 
 **Why:** managers also want to see whether the number of tickets is going up or down.
 
@@ -150,7 +168,7 @@ Here is what those columns mean when the period contains tickets in January, Feb
 
 The query groups only months that have tickets, so March has no row. `lag` compares April with the previous **returned row**, February: 1 minus 3 is -2. It does not treat the missing March as zero. If the report needs every calendar month and a true month-to-month comparison, first create a row for each month, filling missing months with zero, then calculate the running total and `lag`.
 
-**2. Put them in the database, and try them:**
+**2. Put them in the database:**
 
 <Box run in="support-desk">
 
@@ -159,6 +177,8 @@ make migrate
 ```
 
 </Box>
+
+**3. Try them both:**
 
 <Box sql>
 
@@ -171,11 +191,11 @@ exec dbo.Report_TicketsByMonth @From = '2026-01-01', @To = '2100-01-01';
 
 **Check:** there is one row per category, including any you added in step 42. With the sample tickets, Account, Billing and Technical have 100 tickets each. An empty category has 0 tickets and `NULL` for the average. The second has one row for each of the last three or four months, and its running total ends at 300.
 
-> **Good place to pause.** Both procedures are in the local database. Save your two queries to compare their results with the tests. Resume at **Test the reports**.
+> **Good place to pause.** Both procedures are in the local database. Save your two queries to compare their results with the tests. When you return, continue with **5. Test the reports**.
 
-### Test the reports
+### 5. Test the reports
 
-**What you build:** a test class called `ReportTests`, with two tests.
+**What you need:** a test class called `ReportTests`, with two tests.
 
 **Why:** the edges matter: an empty category, and a ticket just outside the period.
 
@@ -234,13 +254,15 @@ public sealed class ReportTests(SupportDeskFixture fixture)
 - One ticket falls just outside the period, to check the edge.
 - `(r.Total, r.StillOpen)` makes a tuple, so one `Assert` can check both numbers.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 They do not compile, because there is no `ReportRepository` yet.
 
-### Run the reports from C#
+### 6. Run the reports from C#
 
-**What you build:** a class called `ReportRepository`, with a record for each kind of row.
+**What you need:** a class called `ReportRepository`, with a record for each kind of row.
 
 **Why:** the page needs the rows as C# objects, as with tickets.
 
@@ -297,7 +319,11 @@ public sealed class ReportRepository(SqlConnectionFactory db)
 - Both reports take the same two dates, so one **generic** method runs either. `<TRow>` is the type of row.
 - `decimal?` and `int?` may be null: a category with no resolved tickets has no average.
 
+**2. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: run the reports" />
 

@@ -9,9 +9,20 @@ apps: ["staff", "api", "customer"]
 
 You are still on the branch `feat/customer-app-conversation`.
 
-### Describe the whole ticket
+### Where you are
 
-**What you build:** two more types, in `types.ts`.
+The app has a shared loader, and the ticket page is still a placeholder. In this step you build the real ticket page: it shows the conversation, and lets the customer reply. Then the customer app is complete, and the branch joins `main`.
+
+### The plan for this step
+
+1. **Describe the whole ticket** in TypeScript.
+2. **Write the tests** for the page.
+3. **Build the page.**
+4. **Try it with staff**, and finish the branch.
+
+### 1. Describe the whole ticket
+
+**What you need:** two more types, in `types.ts`.
 
 **Why:** the ticket page shows the conversation, which the list does not have.
 
@@ -39,9 +50,9 @@ export interface Ticket extends TicketListItem {
 
 `extends` means that a `Ticket` has everything in a `TicketListItem`, and more.
 
-### Write the tests
+### 2. Write the tests
 
-**What you build:** a test file for the view `TicketView`.
+**What you need:** a test file for the view `TicketView`.
 
 **Why:** the page has a trap. Going from one ticket to another keeps the same component, and changes its props. The page must notice.
 
@@ -211,15 +222,17 @@ describe('TicketView', () => {
 
 </details>
 
+**5. Run the Vue tests:**
+
 <ItShouldFail vue />
 
 It fails, because `TicketView.vue` is still the placeholder.
 
-> **Good place to pause.** All three view tests should fail against the placeholder. Save the tests so they are ready to guide the next change. Resume at **Build the page**.
+> **Good place to pause.** All three view tests should fail against the placeholder. Save the tests so they are ready to guide the next change. When you return, continue with **3. Build the page**.
 
-### Build the page
+### 3. Build the page
 
-**What you build:** the real `TicketView.vue`, in place of the placeholder.
+**What you need:** the real `TicketView.vue`, in place of the placeholder.
 
 **Why:** the router can keep this view open while the ticket ID changes. Fetch the conversation whenever the ID changes.
 
@@ -435,9 +448,13 @@ article {
 
 **Why type this yourself:** `watch`, props and async code together cause most Vue bugs.
 
+**6. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-Start the API, the customer app and the staff app, each in a terminal of its own:
+### 4. Try it with staff, and finish the branch
+
+**1. Start the API, the customer app and the staff app,** each in a terminal of its own:
 
 <Box run in="SupportDesk.Api">
 
@@ -465,7 +482,11 @@ dotnet run
 
 <SampleAccounts staff customer />
 
-**Try it:** sign in to the customer app at [http://localhost:5173](http://localhost:5173) as `alex@example.test`, and to the staff app at [http://localhost:5100](http://localhost:5100) as `sam@supportdesk.test`. Open the same ticket of Alex's in both. Add a private note and a normal reply as Sam, then reload the customer's page. Only the reply is there.
+**2. Sign in to both apps:** to the customer app at [http://localhost:5173](http://localhost:5173) as `alex@example.test`, and to the staff app at [http://localhost:5100](http://localhost:5100) as `sam@supportdesk.test`. Open the same ticket of Alex's in both.
+
+**3. Answer as Sam.** Add a private note and a normal reply, then reload the customer's page.
+
+**Check:** only the reply is there.
 
 <FinishTheBranch step={61} branch="feat/customer-app-conversation" message="feat: follow and answer a ticket" description="Closes #7" />
 

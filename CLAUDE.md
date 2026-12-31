@@ -19,7 +19,15 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - Plain, simple British English, in short sentences. Say "you". No jokes, no hype, and no "simply" or "just".
 - Say why before how. `**Why now:**` takes one or two sentences.
 - **The `goal` of a step is short, plain and clear.** The page shows it in a coloured box. Its first sentence says what the reader will have, in everyday words. Then say what they create or change, and what each piece is for, naming each class, method, page, procedure or file once with a few words on what it is. For example: "The C# code can ask the database for filtered tickets. You create `TicketFilter`, a class in `SupportDesk.Core` that holds what the user is searching for. You change `TicketRepository.SearchAsync`, the method that fetches tickets, so that it takes a `TicketFilter`…" If a later edit renames something that a goal names, update the goal too.
-- **Keep steps small.** Each step builds one thing, and ends with its tests passing. Use `###` headings and include `**What you build:**` and `**Why:**` where they explain a decision. Avoid repeating the heading for simple actions. Use numbered instructions such as "**1. Create a class called `X`.**" or "**2. Add a method called `Y` that…**", each followed by its own box of code.
+- **Keep steps small.** Each step builds one thing, and ends with its tests passing.
+- **Every Part 1 step has the same shape,** so that the reader always knows what they are doing and why before they do it:
+  1. `### Where you are`: what the last steps built, what is still missing, and what this step adds. The first step of a branch also lists the steps that share it, and says where it joins `main`. Add a diagram if it helps.
+  2. `### The plan for this step`: a short numbered list.
+  3. A numbered section for each item in the plan, such as `### 1. Start a branch` or `### 3. Send the filter to the procedure`. Each starts with `**What you need:**`, then `**Why:**` or `**How it works:**`. Then come numbered instructions such as "**1. Create a class called `X`.**", each with its own box, and an explanation after the box. End a section with a `**Check:**` that says what works now, and what still fails and why. Running a test or an app is a numbered instruction too: start it, open the page, then the **Check:**.
+  4. `### Save your work`, with the commit and the tag. The last step of a branch ends with a numbered section that holds `<FinishTheBranch>` instead.
+  5. `### Remember`: one or two lines.
+
+  Headings are numbered, so their links include the number, such as `#3-send-the-filter-to-the-procedure`. If you rename a heading, fix the links to it. A pause marker names the section to come back to, such as "continue with **4. Write the store**".
 - **Change a file the way a developer would.** When a template or an earlier step made the file, say what to delete, and then add or change only the lines needed, each with its own box. Show the whole file afterwards in **Compare: the finished file**. Replace a whole file only when almost nothing of it is kept.
 - **Every `using` or `import` line gets its own instruction and box,** such as "Add the `using` line at the top of the file:". Never put one in a sentence after a box, where it is easy to miss.
 - **The reader is a beginner, so show how a developer gets there.** Build each file in small pieces, in the order that a developer would write them. Start each piece with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a piece with a **Check:** the reader can see, such as a red underline going away. Detail that helps a beginner understand how the code is written is not padding.
@@ -67,7 +75,7 @@ Do not commit or push unless you are asked. The owner reviews and pushes in the 
 
 Pages are Markdown, with a few components. No page needs to import them.
 
-The top of each file has its settings. `src/content.config.ts` explains them all. In Part 1, the page adds the folded "Starting a session" at the top and "Ending a session" at the bottom by itself, from these settings:
+The top of each file has its settings. `src/content.config.ts` explains them all. In Part 1, the page adds the folded "Starting a session" at the top and "Ending a session" at the bottom by itself, from these settings. Below "Starting a session", it also adds a folded "Files in this step", which it reads from the `create` and `open` paths of the step's boxes, so keep those paths exact:
 
 - `webstorm`: the step uses WebStorm.
 - `claude`: the step asks Claude for something.
@@ -114,7 +122,7 @@ The first word says what the reader does:
 
 A folded part is ordinary HTML: `<details>`, then `<summary><strong>Show the solution</strong></summary>`, an empty line, the text, and `</details>`.
 
-Links start from the root: `[step 4](/part-1/04-start-sql-server/#describe-the-container)`. In ordinary text, write `{` and `<` inside backticks, because MDX reads them as code.
+Links start from the root: `[step 4](/part-1/04-start-sql-server/#1-describe-the-container)`. In ordinary text, write `{` and `<` inside backticks, because MDX reads them as code.
 
 ### Things to keep in step
 

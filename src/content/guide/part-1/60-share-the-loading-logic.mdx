@@ -6,19 +6,36 @@ why: "you are about to write `loading`, `error`, `try` and `catch` for the third
 webstorm: true
 ---
 
-This step, and the next, let customers **follow a ticket**. They share one branch, which joins `main` at the end of step 61.
+### Where you are
+
+Customers can list and raise tickets, but the ticket page is still a placeholder. This step and the next let customers **follow a ticket**:
+
+1. **This step:** share the loading logic, which the ticket page will need.
+2. **Step 61:** show the conversation, and let the customer reply.
+
+They share one branch, which joins `main` at the end of step 61.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Notice the repetition**, and the trap in it.
+3. **Write the tests** for a shared loader.
+4. **Write the composable.**
+5. **Use it on the tickets page.**
+
+### 1. Start a branch
 
 <Rider branch="feat/customer-app-conversation" />
 
-### Notice the repetition
+### 2. Notice the repetition
 
-Share the loading logic before you write it a third time. In Vue, shared logic goes in a **composable**, a function whose name starts with `use`.
+The tickets page and the new-ticket page both set a loading flag, catch an error, and turn the flag off at the end. The ticket page would be the third copy. Share the loading logic before you write it a third time. In Vue, shared logic goes in a **composable**, a function whose name starts with `use`.
 
 There is a trap here. A customer opens ticket 1, which is slow, and then ticket 2, which is fast. When the answer for ticket 1 arrives, it must not replace ticket 2. The third test below checks that.
 
-### Write the tests
+### 3. Write the tests
 
-**What you build:** a test file for a composable called `useLoader`.
+**What you need:** a test file for a composable called `useLoader`.
 
 **Why:** the tests say what the composable must do: show that it is loading, keep the reason for a failure, and ignore an old answer.
 
@@ -152,13 +169,15 @@ describe('useLoader', () => {
 
 </details>
 
+**5. Run the Vue tests:**
+
 <ItShouldFail vue />
 
 It fails, because there is no `useLoader` yet.
 
-### Write the composable
+### 4. Write the composable
 
-**What you build:** a function called `useLoader`.
+**What you need:** a function called `useLoader`.
 
 **Why:** every page needs its own loading state. The same function can create a fresh set of values each time a page calls it.
 
@@ -254,11 +273,13 @@ export function useLoader<T>(fetchData: () => Promise<T>) {
 
 </details>
 
+**4. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-### Use it on the tickets page
+### 5. Use it on the tickets page
 
-**What you build:** a shorter `TicketsView.vue`, which does the same as before.
+**What you need:** a shorter `TicketsView.vue`, which does the same as before.
 
 **Why:** the tickets page has its own loading code. Using `useLoader` there removes it, and shows that the composable works in a real page.
 
@@ -301,7 +322,11 @@ onMounted(load)
 changing how code is written, without changing what it does. The tests still pass, which proves it. Give it a commit of its own.
 </Principle>
 
+**2. Run the Vue tests.** They pass as before, which shows that the page still works:
+
 <ItShouldPass vue />
+
+### Save your work
 
 <Rider commit="refactor: share loading logic" />
 

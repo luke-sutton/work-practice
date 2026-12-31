@@ -5,13 +5,22 @@ goal: "SQL that the apps will call to get tickets. You create `dbo.Ticket_Search
 why: "the page needs this data, and you can check a procedure before any C# exists."
 ---
 
-A **stored procedure** is a named piece of SQL that lives in the database. Apps call it by name.
+### Where you are
 
-### Write the query first
+The database has tables full of sample tickets. Soon, a web page will show them. But the apps in this project never read the tables directly: they call **stored procedures**. A stored procedure is a named piece of SQL that lives in the database. Apps call it by name.
 
-**What you build:** a query that returns the newest tickets, with names and not IDs.
+In this step you write the first one. It returns the newest tickets, with people's names instead of their ID numbers.
 
-**Why:** a developer starts with an ordinary query, because it is easy to run and change. Only when it is right does it become a procedure.
+### The plan for this step
+
+1. **Write the query first**, in the query console, until it returns the right rows.
+2. **Turn it into a procedure**, save it in the database, and call it.
+
+### 1. Write the query first
+
+**What you need:** a query that returns the newest tickets, with names and not IDs.
+
+**Why first:** a developer starts with an ordinary query, because it is easy to run and change. Only when it is right does it become a procedure.
 
 **1. Get the newest tickets.** Run this in a query console:
 
@@ -28,9 +37,9 @@ order by CreatedAt desc;
 - `top (10)` returns only the first 10 rows.
 - `order by CreatedAt desc` puts the newest first. `desc` means descending.
 
-It shows IDs where people expect names.
+It works, but it shows ID numbers where people expect names. The names are in the `Users` table, so the query must join it.
 
-**2. Join the other tables, to show names:**
+**2. Join the `Users` table, to show names:**
 
 <Box sql>
 
@@ -50,7 +59,7 @@ order by t.CreatedAt desc;
 - `join` keeps only the rows that have a match.
 - `left join` keeps a ticket even when it has no owner. With a plain `join`, those tickets would silently disappear.
 
-Here are two illustrative `Users` rows and two tickets. Their customer exists in `Users`, but only the first ticket has an assigned agent:
+**An example.** Here are two users and two tickets. Both tickets have a customer, but only the first has an agent:
 
 | `UserId` | `DisplayName` | `Role` |
 |---:|---|---|
@@ -62,22 +71,24 @@ Here are two illustrative `Users` rows and two tickets. Their customer exists in
 | SD-000101 | Login help | 17 | 23 |
 | SD-000102 | Invoice question | 17 | `NULL` |
 
+The query turns them into this:
+
 | `Reference` | `Subject` | `Customer` | `AssignedTo` |
 |---|---|---|---|
 | SD-000101 | Login help | Maya Chen | Ravi Patel |
 | SD-000102 | Invoice question | Maya Chen | `NULL` |
 
-With the `left join`, both rows appear. If you change only the join for `a` to a plain `join`, SD-000102 has no matching user for `AssignedToId`, so that whole ticket row disappears. The customer uses a plain `join` because every ticket must have a customer; the agent is optional. These example rows are for understanding the join—the query-console check below uses the project's sample data.
+With the `left join`, both rows appear. With a plain `join` for the agent, SD-000102 has no matching agent, so the whole ticket disappears. The customer uses a plain `join`, because every ticket must have a customer. The agent is optional.
 
-**3. See the most common mistake in SQL.** Change `left join` to `join`, and run it again. Both queries return ten rows. Note the references of the two rows with `NULL` in `AssignedTo` in the first result. The second query replaces those tickets with older ones. Change it back.
+**3. See the most common mistake in SQL for yourself.** Change `left join` to `join`, and run it again. Both queries return ten rows. Note the references of the two rows with `NULL` in `AssignedTo` in the first result. The second query replaces those tickets with older ones. Change it back.
 
-### Turn it into a procedure
+### 2. Turn it into a procedure
 
-**What you build:** a stored procedure called `dbo.Ticket_Search`.
+**What you need:** a stored procedure called `dbo.Ticket_Search`, saved as a file in the repository.
 
 **Why:** the app will call the procedure by name, and never see the tables. Each column that the page needs is listed by name.
 
-**1. Create a file called `Ticket_Search.sql`** in a new folder, `StoredProcedures`:
+**1. Create a file called `Ticket_Search.sql`** in a new folder, `StoredProcedures`. It is the query from part 1, with a few changes:
 
 <Box type create="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" newFolder>
 
@@ -114,7 +125,7 @@ end
 - Never use `select *` here, because a new column would then change what every app receives.
 - `t.TicketId desc` settles ties, so the order is always the same.
 
-**2. Put it in the database.** **Saving the file does not change the database.** Run this after adding a new migration or saving a procedure-file change. DbUp runs a successful migration only once, so add a new migration for a later table change rather than editing one that has already run. Procedure scripts run every time. [Step 6 explains what the command does](/part-1/06-create-the-program-that-builds-the-tables/#run-it-with-one-command).
+**2. Put it in the database.** **Saving the file does not change the database.** The program from step 6 does that. Run it whenever you save a procedure or add a migration. [Step 6 explains what the command does](/part-1/06-create-the-program-that-builds-the-tables/#5-run-it-with-one-command).
 
 <Box run in="support-desk">
 
@@ -124,7 +135,7 @@ make migrate
 
 </Box>
 
-**3. Call it:**
+**3. Call it** in the query console:
 
 <Box sql>
 
@@ -134,7 +145,7 @@ exec dbo.Ticket_Search;
 
 </Box>
 
-You see 50 tickets, newest first, with names.
+**Check:** you see 50 tickets, newest first, with names.
 
 <Principle name="Encapsulation">
 the procedure hides how the data is stored. You can change the tables, and the apps will not notice if the columns that come back stay the same.
@@ -143,6 +154,8 @@ the procedure hides how the data is stored. You can change the tables, and the a
 <Principle name="Least privilege">
 a live app can be allowed to run procedures, and not to read the tables. Somebody who breaks in can then only do what the procedures do.
 </Principle>
+
+### Save your work
 
 <Rider commit="feat: add ticket search procedure" />
 

@@ -5,11 +5,32 @@ goal: "Rules that work out when a ticket must be answered. You create `ResponseP
 why: "the priority can now change, and the time to answer depends on it. This rule needs no database and no web page, so it is the best place to practise writing tests first."
 ---
 
-This step, and the next three, add **response times**. They share one branch, which joins `main` at the end of step 40.
+### Where you are
+
+Staff can change a ticket safely. But nothing says how soon a ticket must be answered. Customers on the Premium plan are promised faster replies. This step and the next three add **response times**:
+
+1. **This step:** the rule, in plain C# classes, with tests.
+2. **Step 38:** the database stores when each ticket is due, and when it was first answered.
+3. **Step 39:** a service uses the rule when a ticket's priority changes.
+4. **Step 40:** the list of tickets shows when each one is due.
+
+They share one branch, which joins `main` at the end of step 40.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Write the rule in plain words**, before any code.
+3. **Round 1: Premium**, because it is simpler.
+4. **Round 2: Standard**, one case at a time.
+5. **Choose the right policy** for a plan.
+
+### 1. Start a branch
 
 <Rider branch="feat/response-times" />
 
-### Write the rule in plain words
+### 2. Write the rule in plain words
+
+**Why first:** you cannot test a rule that you have not written down. This table is the rule:
 
 | Priority | Standard plan | Premium plan |
 |---|---|---|
@@ -34,9 +55,11 @@ ResponsePolicies.For(plan)     returns the right one for a plan
 
 </Box>
 
-### Round 1: Premium, because it is simpler
+The rule needs no database and no web page, so its tests are fast and simple.
 
-**What you build:** a test class called `ResponsePolicyTests`, a base class called `ResponsePolicy`, and a class called `PremiumResponsePolicy`.
+### 3. Round 1: Premium, because it is simpler
+
+**What you need:** a test class called `ResponsePolicyTests`, a base class called `ResponsePolicy`, and a class called `PremiumResponsePolicy`.
 
 **Why:** Premium time never stops, so it is the simpler of the two. Start with the simple case, and get it passing.
 
@@ -68,11 +91,13 @@ public sealed class ResponsePolicyTests
 
 **What this code does:** starts at 4 pm on a Friday. If Premium time stopped for the weekend, these would fail.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 It does not compile. In Rider, `SupportDesk.Core.ResponseTimes` and `PremiumResponsePolicy` are red: your to-do list.
 
-**2. Write the base class.** Both plans turn a priority into hours, and add them to a time. What they share goes in a base class, in a new folder, `ResponseTimes`:
+**3. Write the base class.** Both plans turn a priority into hours, and add them to a time. What they share goes in a base class, in a new folder, `ResponseTimes`:
 
 <Box type create="SupportDesk.Core/ResponseTimes/ResponsePolicy.cs" newFolder>
 
@@ -101,7 +126,7 @@ public abstract class ResponsePolicy
 
 **Check:** the `using SupportDesk.Core.ResponseTimes;` line in the test is no longer red. `PremiumResponsePolicy` still is.
 
-**3. Write the Premium policy:**
+**4. Write the Premium policy:**
 
 <Box type create="SupportDesk.Core/ResponseTimes/PremiumResponsePolicy.cs">
 
@@ -131,13 +156,15 @@ public sealed class PremiumResponsePolicy : ResponsePolicy
 `DueAt` has the steps, and the children fill in the parts that differ. **Use it when** several versions follow the same steps.
 </Pattern>
 
+**5. Run the tests:**
+
 <ItShouldPass />
 
-> **Good place to pause.** The four Premium cases should pass. Save the test and the two policy classes. Resume at **Round 2: Standard, one case at a time**.
+> **Good place to pause.** The four Premium cases should pass. Save the test and the two policy classes. When you return, continue with **4. Round 2: Standard, one case at a time**.
 
-### Round 2: Standard, one case at a time
+### 4. Round 2: Standard, one case at a time
 
-**What you build:** seven more test cases, and a class called `StandardResponsePolicy`.
+**What you need:** seven more test cases, and a class called `StandardResponsePolicy`.
 
 **Why:** working hours have many edges: the end of the day, the weekend, before opening. Each case is one line, so it is easy to see which edge failed.
 
@@ -166,9 +193,11 @@ public sealed class PremiumResponsePolicy : ResponsePolicy
 
 **Check:** before you go on, work out one more case by hand, and compare it with its line.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
-**2. Write the Standard policy.** It moves the start to the next working moment. Then, while the hours left do not fit before 17:00, it uses up the rest of that day, and moves to the next working morning:
+**3. Write the Standard policy.** It moves the start to the next working moment. Then, while the hours left do not fit before 17:00, it uses up the rest of that day, and moves to the next working morning:
 
 <Box type create="SupportDesk.Core/ResponseTimes/StandardResponsePolicy.cs">
 
@@ -218,21 +247,23 @@ public sealed class StandardResponsePolicy : ResponsePolicy
 - `NextWorkingMoment` moves a time forward until the desk is open.
 - The loop uses up each day in turn, until the remaining time fits.
 
-**3. Refactor.** Read it again while the tests pass. If you can improve a name, do it now.
+**Why type this yourself:** the value is in the thinking. You cannot check a rule that you have not thought through.
+
+**4. Run the tests:**
 
 <ItShouldPass />
 
 If a case fails, its comment says which edge to look at. Follow that case through the loop on paper.
 
-**Why type this yourself:** the value is in the thinking. You cannot check a rule that you have not thought through.
+**5. Refactor.** Read it again while the tests pass. If you can improve a name, do it now.
 
 <Principle name="Liskov substitution (the L in SOLID)">
 any `ResponsePolicy` can take the place of another, and the code that uses it still works.
 </Principle>
 
-### Choose the right policy
+### 5. Choose the right policy
 
-**What you build:** an enum called `SupportPlan`, and a class called `ResponsePolicies` that returns the policy for a plan.
+**What you need:** an enum called `SupportPlan`, and a class called `ResponsePolicies` that returns the policy for a plan.
 
 **Why:** the code that uses a policy should never have to ask which plan it is.
 
@@ -267,6 +298,11 @@ There are several ways to do one job, and the right one is chosen while the prog
 code should be open to additions, and closed to edits. A new plan needs one new class and one new line here, and nothing that works has to change.
 </Principle>
 
+**2. Run the tests,** to check that it builds:
+
+<ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: add response time policies" />
 

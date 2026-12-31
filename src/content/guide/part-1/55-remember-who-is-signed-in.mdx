@@ -6,13 +6,30 @@ why: "every page needs to know who the customer is. Shared data like this belong
 webstorm: true
 ---
 
-This step, and the next two, let customers **sign in from the browser**. They share one branch, which joins `main` at the end of step 57.
+### Where you are
+
+The customer app can reach the API, but it has no sign-in form, and nothing remembers who is signed in. This step and the next two let customers **sign in from the browser**:
+
+1. **This step:** a store that remembers who is signed in, which every page can use.
+2. **Step 56:** a form field that every form can reuse.
+3. **Step 57:** the register and sign-in pages.
+
+They share one branch, which joins `main` at the end of step 57.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Describe a customer** in TypeScript.
+3. **Write the tests** for the store.
+4. **Write the store.**
+
+### 1. Start a branch
 
 <Rider branch="feat/customer-app-sign-in" />
 
-### Describe a customer
+### 2. Describe a customer
 
-**What you build:** a file called `types.ts`, with the shape of what the API sends.
+**What you need:** a file called `types.ts`, with the shape of what the API sends.
 
 **Why:** TypeScript can check every use of a customer only if it knows its shape.
 
@@ -30,11 +47,11 @@ export interface Customer {
 
 An `interface` describes the shape of an object. It matches `CustomerResponse` in the API.
 
-### Write the tests
+### 3. Write the tests
 
-**What you build:** a test file for a **store** called `session`.
+**What you need:** a test file for a **store** called `session`.
 
-**Why:** the store has five promises: start signed out, remember who signed in, share one session request, distinguish an unavailable API from a signed-out customer, and forget on sign-out.
+**Why:** the store has five promises: start signed out, remember who signed in, share one session request, tell an unavailable API apart from a signed-out customer, and forget on sign-out.
 
 **1. How can each test start signed out?** Create a fresh Pinia before every case. Leave the `describe` block empty for the tests below.
 
@@ -219,15 +236,17 @@ describe('session store', () => {
 
 </details>
 
+**7. Run the Vue tests:**
+
 <ItShouldFail vue />
 
 It fails, because there is no `session` store yet.
 
-> **Good place to pause.** The tests describe the four behaviours. The store import is expected to fail until you create the file. Resume at **Write the store**.
+> **Good place to pause.** The tests describe the five behaviours. The store import is expected to fail until you create the file. When you return, continue with **4. Write the store**.
 
-### Write the store
+### 4. Write the store
 
-**What you build:** a Pinia store called `useSessionStore`.
+**What you need:** a Pinia store called `useSessionStore`.
 
 **Why:** both the router and the header need to know who signed in. A single store keeps them in agreement.
 
@@ -427,7 +446,11 @@ Pages *watch* the store, and Vue tells them when something changes. The store do
 
 **Why type this yourself:** every store and most components follow this pattern.
 
+**8. Run the Vue tests:**
+
 <ItShouldPass vue />
+
+### Save your work
 
 <Rider commit="feat: add the session store" />
 

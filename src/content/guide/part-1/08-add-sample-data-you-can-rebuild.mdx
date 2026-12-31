@@ -5,9 +5,20 @@ goal: "Realistic sample data, and one command that rebuilds your local database 
 why: "empty tables are hard to build pages for. And while you learn, you will often want to throw the database away and start again."
 ---
 
-### Make the database easy to rebuild
+### Where you are
 
-**What you build:** two SQL files that create and delete your local database.
+The database has tables, but they are empty. In this step you fill them with realistic sample data. You also make it easy to throw the local database away and rebuild it, because while you learn, you will break it sometimes.
+
+### The plan for this step
+
+1. **Make the database easy to rebuild:** two SQL files that create it and delete it.
+2. **Write the sample data:** people, categories and 300 tickets.
+3. **Give the commands short names**, ending with one command, `make db-reset`, that rebuilds everything.
+4. **Write down how to run it** in a README.
+
+### 1. Make the database easy to rebuild
+
+**What you need:** two SQL files, one that creates your local database and one that deletes it.
 
 **Why:** they go in a folder called `Local`, because they are only for your own Mac. A live database is never deleted.
 
@@ -24,7 +35,7 @@ go
 
 `go` tells the tool to run everything above it, before it carries on.
 
-**2. Create a file called `teardown-database.sql`:**
+**2. Create a file called `teardown-database.sql`.** It does the opposite:
 
 <Box copy create="SupportDesk.Database/Local/teardown-database.sql">
 
@@ -39,13 +50,13 @@ go
 
 `--` starts a comment, which SQL Server ignores.
 
-### Write the sample data
+### 2. Write the sample data
 
-**What you build:** a file called `seed-data.sql`, with seven people, four categories and 300 tickets.
+**What you need:** a file called `seed-data.sql`, with seven people, four categories and 300 tickets.
 
 **Why:** realistic data shows problems that three rows would hide, such as a slow page or a long name.
 
-**1. Create a file called `seed-data.sql`:**
+**1. Create a file called `seed-data.sql`.** You copy this one, because what matters here is the data, not how it is written:
 
 <Box copy create="SupportDesk.Database/Local/seed-data.sql">
 
@@ -106,11 +117,11 @@ go
 - `N % 4` and `choose` spread the tickets evenly between customers.
 - No ticket uses "Feature request". An empty category is a good test for a report later.
 
-### Give the commands short names
+### 3. Give the commands short names
 
-**What you build:** four more `make` commands, and one that runs them all: `make db-reset`.
+**What you need:** four more `make` commands, and one that runs them all: `make db-reset`.
 
-**Why:** rebuilding takes four commands, in the right order. One command keeps those steps in order.
+**Why:** rebuilding takes four commands, in the right order: delete the database, create it, add the tables, add the data. One command keeps those steps in order.
 
 **1. Add these to the end of the `Makefile`:**
 
@@ -141,7 +152,7 @@ db-reset: db-teardown db-create migrate db-seed
 - `LOCAL` is the folder with the three files.
 - `db-reset: db-teardown db-create migrate db-seed` runs those four targets, in order.
 
-**2. Rebuild the database:**
+**2. Rebuild the database.**
 
 > **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
 
@@ -153,15 +164,15 @@ make db-reset
 
 </Box>
 
-**3. Look at the data.** Refresh the **Database** window in Rider, and open the `Tickets` table. There are 300 rows.
-
 If it says that the database is **in use**, stop any app that is running, disconnect in the **Database** window, and run it again.
 
-### Write down how to run it
+**Check:** refresh the **Database** window in Rider, and open the `Tickets` table. There are 300 rows.
 
-**What you build:** a `README.md`, the first file that anyone opens.
+### 4. Write down how to run it
 
-**Why:** you, or a new colleague, should be able to start the project without reading the guide.
+**What you need:** a `README.md`, the first file that anyone opens in a repository.
+
+**Why:** you, or a new colleague, should be able to start the project without reading this guide.
 
 **1. Create a file called `README.md`** in the main folder:
 
@@ -188,6 +199,8 @@ If it says that the database is **in use**, stop any app that is running, discon
 </Box>
 
 The table is empty for now. Each app gets a line when you build it.
+
+### Save your work
 
 <Rider commit="feat: add sample data and a way to rebuild the database" />
 

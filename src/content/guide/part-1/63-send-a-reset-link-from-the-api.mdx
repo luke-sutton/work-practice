@@ -8,7 +8,9 @@ leaveOutOfGit: "`sent-emails`, which the app creates. You add it to `.gitignore`
 
 You are still on the branch `feat/reset-password`.
 
-This step builds the API's half of the reset. You will create these, in this order:
+### Where you are
+
+The database can store a reset link and use it once. In this step you build the API's half of the reset. You will create these, in this order:
 
 | Part | Its job |
 |---|---|
@@ -21,9 +23,20 @@ This step builds the API's half of the reset. You will create these, in this ord
 
 The tests at the top call the HTTP endpoints, so they cannot all pass until the last layer is connected. Use `dotnet build` for the middle checkpoints: it tells you whether the types fit, while the HTTP tests can still fail because the routes are not there yet.
 
-### Write the tests
+### The plan for this step
 
-**What you build:** a test class called `PasswordResetTests`.
+1. **Write the tests.**
+2. **Catch the emails in the tests.**
+3. **Describe sending an email.**
+4. **Create a token.**
+5. **Call the procedures.**
+6. **Put it together in a service.**
+7. **Add the endpoints.**
+8. **Keep the emails out of Git.**
+
+### 1. Write the tests
+
+**What you need:** a test class called `PasswordResetTests`.
 
 **Why:** nearly every line in the table of attacks gets a test.
 
@@ -272,13 +285,13 @@ public sealed class PasswordResetTests(SupportDeskFixture fixture)
 
 </details>
 
-### Catch the emails in the tests
+### 2. Catch the emails in the tests
 
-**What you build:** a stand-in email sender, and a fixture that uses it.
+**What you need:** a stand-in email sender, and a fixture that uses it.
 
 **Why:** the tests must not send real emails. They need to read what was sent.
 
-**1. Create the stand-in.** It uses `IEmailSender`, which you write below:
+**1. Create the stand-in.** It uses `IEmailSender`, which you write in part 3:
 
 <Box type create="SupportDesk.Tests/RecordingEmailSender.cs">
 
@@ -327,7 +340,7 @@ It keeps each email in a list. `ConcurrentBag` is a list that several tests can 
 
 `ConfigureTestServices`, from `Mvc.Testing`, runs after the app's own registrations, so this `IEmailSender` wins.
 
-Add the `using` lines at the top of the file:
+**4. Add the `using` lines** at the top of the file:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
 
@@ -455,13 +468,15 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </details>
 
+**5. Run the tests:**
+
 <ItShouldFail />
 
 The build fails, because `IEmailSender` does not exist yet.
 
-### Describe sending an email
+### 3. Describe sending an email
 
-**What you build:** an interface called `IEmailSender`, and a version that writes files.
+**What you need:** an interface called `IEmailSender`, and a version that writes files.
 
 **Why:** the tests and your Mac send emails in different ways. An interface lets each one use its own version.
 
@@ -513,13 +528,13 @@ An adapter makes something fit an interface that you chose. `FileEmailSender` ma
 
 **Why is there no `ITicketRepository`?** There is only one, and the tests use it. Add an interface when there is a second version.
 
-> **Good place to pause.** The test sender and the file sender now share an interface. The tests still need the token and repository methods. Resume at **Create a token**.
+**Check:** `dotnet build` should now get past the missing `IEmailSender` error. The reset tests are not expected to pass yet: the API still has no reset routes. If the build is red, fix that compile error before adding more layers.
 
-**Checkpoint:** `dotnet build` should now get past the missing `IEmailSender` error. The reset tests are not expected to pass yet: the API still has no reset routes. If the build is red, fix that compile error before adding more layers.
+> **Good place to pause.** The test sender and the file sender now share an interface. The tests still need the token and repository methods. When you return, continue with **4. Create a token**.
 
-### Create a token
+### 4. Create a token
 
-**What you build:** a class called `ResetToken`.
+**What you need:** a class called `ResetToken`.
 
 **Why:** the link needs a token that nobody can guess, and the database needs only its hash.
 
@@ -551,9 +566,9 @@ public static class ResetToken
 - `RandomNumberGenerator` is made for secrets. Never use `Random` for them, because its numbers can be predicted.
 - **SHA-256** is a fast hash. That is safe here, because nobody can guess 32 random bytes. Passwords need a slow one.
 
-### Call the procedures
+### 5. Call the procedures
 
-**What you build:** two methods in `UserRepository`.
+**What you need:** two methods in `UserRepository`.
 
 **Why:** as with every other procedure, only the repository calls them.
 
@@ -586,11 +601,11 @@ public static class ResetToken
 
 Both methods receive a *hash*. The real token never reaches the database.
 
-**Checkpoint:** after `ResetToken` and these repository methods are in place, `dotnet build` should still succeed. This confirms that the token and database-call code fit together; it does not yet prove the HTTP workflow, which still has no reset endpoints.
+**Check:** after `ResetToken` and these repository methods are in place, `dotnet build` should still succeed. This confirms that the token and database-call code fit together; it does not yet prove the HTTP workflow, which still has no reset endpoints.
 
-### Put it together in a service
+### 6. Put it together in a service
 
-**What you build:** a class called `PasswordResetService`.
+**What you need:** a class called `PasswordResetService`.
 
 **Why:** creating, sending and using a link is the rule. The endpoints only call it.
 
@@ -715,13 +730,13 @@ public sealed class PasswordResetService(
 
 **Why type this yourself:** anybody who can reset a password can take over the account.
 
-> **Good place to pause.** The service can now create and use links. The HTTP tests still need routes that call it. Resume at **Add the endpoints**.
+**Check:** build once more before adding the endpoints. The service and repository should compile, but the HTTP tests remain incomplete until the endpoints are mapped and the service and email sender are registered in `Program.cs`.
 
-**Checkpoint:** build once more before adding the endpoints. The service and repository should compile, but the HTTP tests remain incomplete until the endpoints are mapped and the service and email sender are registered in `Program.cs`.
+> **Good place to pause.** The service can now create and use links. The HTTP tests still need routes that call it. When you return, continue with **7. Add the endpoints**.
 
-### Add the endpoints
+### 7. Add the endpoints
 
-**What you build:** two requests and two endpoints.
+**What you need:** two requests and two endpoints.
 
 **Why:** the customer app needs two addresses: one to ask for a link, and one to use it.
 
@@ -878,7 +893,7 @@ builder.Services.AddScoped<PasswordResetService>();
 
 </Box>
 
-Add the `using` lines at the top of the file:
+**5. Add the `using` lines** at the top of the file:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -889,11 +904,13 @@ using SupportDesk.Core.Email;
 
 </Box>
 
+**6. Run the tests:**
+
 <ItShouldPass />
 
-### Keep the emails out of Git
+### 8. Keep the emails out of Git
 
-**What you build:** one line in `.gitignore`.
+**What you need:** one line in `.gitignore`.
 
 **Why:** the app saves its emails in a folder called `sent-emails`. They contain working links, so **keep them out of Git**.
 
@@ -906,6 +923,8 @@ sent-emails/
 ```
 
 </Box>
+
+### Save your work
 
 <Rider commit="feat: add password reset to the API" />
 

@@ -4,7 +4,7 @@ description: "What it is, older containers, and repairs"
 group: "Problems and setup"
 ---
 
-You set this up in [step 4](/part-1/04-start-sql-server/#describe-the-container). This page explains what it is, and what to do when it misbehaves.
+You set this up in [step 4](/part-1/04-start-sql-server/#1-describe-the-container). This page explains what it is, and what to do when it misbehaves.
 
 ### Four words that are easy to mix up
 
@@ -53,7 +53,7 @@ docker stop old-name
 
 </Box>
 
-Stopping keeps its databases. **Do not delete it until you are sure that you need nothing inside it.** The Azure image cannot restore a SQL Server backup, so you could not simply move them across.
+Stopping keeps its databases. **Do not delete it until you are sure that you need nothing inside it.** The Azure image cannot restore a SQL Server backup, so you could not move them across.
 
 If you made it with a `compose.yaml` in another folder, run `docker compose down` in that folder instead. That keeps its data too.
 

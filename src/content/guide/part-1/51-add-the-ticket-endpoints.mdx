@@ -8,9 +8,20 @@ claude: true
 
 You are still on the branch `feat/customer-tickets`.
 
-### Write the tests
+### Where you are
 
-**What you build:** a test class called `CustomerTicketTests`.
+`CustomerTicketService` can list, read, raise and reply to a customer's own tickets. In this step you add the API addresses that call it, from the table in step 49. The tests try hard to reach somebody else's ticket. Then Claude reviews the branch, and it joins `main`.
+
+### The plan for this step
+
+1. **Write the tests.**
+2. **Describe what the API sends**, and nothing more.
+3. **Write the endpoints.**
+4. **Get a second opinion**, and finish the branch.
+
+### 1. Write the tests
+
+**What you need:** a test class called `CustomerTicketTests`.
 
 **Why:** these are the most important tests in the project. They try to see, and answer, somebody else's ticket.
 
@@ -313,13 +324,15 @@ public sealed class CustomerTicketTests(SupportDeskFixture fixture)
 
 </details>
 
+**9. Run the tests:**
+
 <ItShouldFail />
 
 They fail, because the API has no ticket addresses yet.
 
-### Describe what the API sends
+### 2. Describe what the API sends
 
-**What you build:** the request and response types, in `TicketContracts.cs`.
+**What you need:** the request and response types, in `TicketContracts.cs`.
 
 **Why:** the API should send only what a customer may see, and not the types from `Core`.
 
@@ -466,11 +479,11 @@ internal static class DateTimeExtensions
 This is a class that exists only to be sent. `TicketDetails` holds things that customers should not see. With a DTO, only the fields that you list are sent. **Use it when** data leaves your program.
 </Pattern>
 
-> **Good place to pause.** The request and response types are ready. The ticket tests still need the API routes. Resume at **Write the endpoints**.
+> **Good place to pause.** The request and response types are ready. The ticket tests still need the API routes. When you return, continue with **3. Write the endpoints**.
 
-### Write the endpoints
+### 3. Write the endpoints
 
-**What you build:** a class called `TicketEndpoints`, with five addresses.
+**What you need:** a class called `TicketEndpoints`, with five addresses.
 
 **Why:** the service is ready. Each address needs a method that calls it, and turns the answer into a status code.
 
@@ -571,6 +584,8 @@ public static class TicketEndpoints
 - `{id:int}` only matches a number.
 - `is { } ticket` means "is not null", and names the value.
 
+**Why 404, and not 403?** A 403 would confirm that the ticket exists.
+
 **2. Register the services** below `AddCustomerSignIn`:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add below `AddCustomerSignIn`">
@@ -593,7 +608,7 @@ app.MapTicketEndpoints();
 
 </Box>
 
-Add the `using` lines at the top of the file:
+**4. Add the `using` lines** at the top of the file:
 
 <Box copy open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -658,15 +673,19 @@ app.Run();
 
 </details>
 
+**5. Run the tests:**
+
 <ItShouldPass />
 
-**Why 404, and not 403?** A 403 would confirm that the ticket exists.
+**6. Commit,** before Claude looks at it:
 
 <Rider commit="feat: add ticket endpoints for customers" />
 
-### Get a second opinion
+### 4. Get a second opinion, and finish the branch
 
-Start a new session in plan mode, as in step 29:
+**What you need:** a security review, focused on one customer reaching another's data.
+
+**1. Ask Claude.** Start a new session in plan mode, as in step 29:
 
 <Box ask session="new" note="in plan mode, so it cannot edit anything">
 
@@ -677,6 +696,8 @@ finding give the file, the request that causes it and the fix. Say so if there a
 ```
 
 </Box>
+
+If it finds a real problem, fix it, and run the tests again.
 
 <FinishTheBranch step={51} branch="feat/customer-tickets" message="feat: add ticket endpoints for customers" description="Closes #6" alreadyCommitted />
 

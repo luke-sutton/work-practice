@@ -6,9 +6,20 @@ why: "the apps need data to show, so the database comes first. Running it in Doc
 before: "Open **Rider**. There is nothing to start yet, because this step sets up SQL Server."
 ---
 
-### Describe the container
+### Where you are
 
-**What you build:** a file called `compose.yaml`, which tells Docker how to run SQL Server.
+You have a plan and a repository. The apps will need a database, so that comes first. In this step you run **SQL Server**, Microsoft's database, on your Mac, without installing it.
+
+### The plan for this step
+
+1. **Describe the container:** a file that tells Docker how to run SQL Server.
+2. **Start SQL Server**, and wait until it is ready.
+3. **Give the commands short names**, so that starting and stopping it is one word.
+4. **Commit, tag and push.**
+
+### 1. Describe the container
+
+**What you need:** a file called `compose.yaml`, which tells Docker how to run SQL Server.
 
 **Why:** Docker runs programs in **containers**, which are kept apart from the rest of your Mac. A file that describes the container means that it is the same every time, and on every Mac.
 
@@ -53,9 +64,11 @@ volumes:
 
 > **Do you already have a SQL Server container?** [Stop it first](/reference/83-the-sql-server-container/#if-you-have-an-older-sql-server-container), because both use port 1433.
 
-### Start SQL Server
+### 2. Start SQL Server
 
-Start Docker and the container. The first run downloads the SQL Server image.
+**What you need:** Docker running, and the container from `compose.yaml` started.
+
+**1. Start them.** The first run downloads the SQL Server image, which takes a while:
 
 <Box run in="support-desk">
 
@@ -72,9 +85,9 @@ docker compose up -d --wait
 
 **Check:** wait for `Healthy` before going on. That means SQL Server answered the test query in `compose.yaml`.
 
-### Give the commands short names
+### 3. Give the commands short names
 
-**What you build:** a file called `Makefile`, with two commands: `make up` and `make down`.
+**What you need:** a file called `Makefile`, with two commands: `make up` and `make down`.
 
 **Why:** you will start and stop SQL Server at the beginning and end of every session. Short names are easier to remember than the full commands, and everyone on a team runs them the same way.
 
@@ -103,7 +116,7 @@ down:
 - `make down` stops SQL Server, and keeps your data. It stops Docker too, unless another project is using it.
 - `.PHONY` says that these are commands, and not files.
 
-**2. Try them:**
+**2. Try them.** This stops SQL Server, and starts it again:
 
 <Box run in="support-desk">
 
@@ -116,9 +129,15 @@ make up
 
 If it says "missing separator", copy the file again with the **Copy** button, so that it keeps its tabs.
 
+**Check:** `make up` ends with `Healthy`, as before.
+
+### 4. Commit, tag and push
+
+**1. Commit both files:**
+
 <Rider commit="feat: run SQL Server in Docker" />
 
-Then add the tag, and push the commit and the tag together. **The first time,** tick **Push tags** at the bottom left of the push window, and choose **Current Branch**. Rider remembers it, so from now on each tag goes to GitHub with its commit.
+**2. Add the tag, and push the commit and the tag together.** **The first time,** tick **Push tags** at the bottom left of the push window, and choose **Current Branch**. Rider remembers it, so from now on each tag goes to GitHub with its commit.
 
 <Rider tag="step-04" />
 

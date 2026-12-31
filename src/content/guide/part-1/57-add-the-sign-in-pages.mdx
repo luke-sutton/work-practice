@@ -9,9 +9,22 @@ apps: ["api", "customer"]
 
 You are still on the branch `feat/customer-app-sign-in`.
 
-### Build the sign-in page
+### Where you are
 
-**What you build:** a **view** called `SignInView.vue`.
+The app has a session store and a reusable field, but no pages that use them. In this step you build the sign-in and register pages, give each page an address, and send visitors who are not signed in to the sign-in page. Then customers can sign in from the browser, and the feature joins `main`.
+
+### The plan for this step
+
+1. **Build the sign-in page.**
+2. **Give each page an address**, with a guard for private pages.
+3. **Add the other pages:** register, a placeholder for tickets, and the frame.
+4. **Notice when a session ends.**
+5. **Style the app.**
+6. **Try it**, and finish the branch.
+
+### 1. Build the sign-in page
+
+**What you need:** a **view** called `SignInView.vue`.
 
 **Why:** it is the first page that a customer sees, and it uses the store and the field from the last two steps.
 
@@ -164,9 +177,9 @@ async function submit() {
 
 </details>
 
-### Give each page an address
+### 2. Give each page an address
 
-**What you build:** the routes, and a **navigation guard** that sends visitors to sign in.
+**What you need:** the routes, and a **navigation guard** that sends visitors to sign in.
 
 **Why:** the template's router has no routes yet. Each page needs an address, and private pages need a guard.
 
@@ -264,7 +277,12 @@ router.beforeEach(async (to) => {
 
 </Box>
 
-`beforeEach` runs before every change of page. Returning an address goes there instead. A 401 resolves normally and leads to sign-in as a signed-out customer. A network or server error instead leads to a different message, so it is not reported as a bad password or an expired session. If the API later responds, the guard removes that message and continues with the normal session check.
+`beforeEach` runs before every change of page. If it returns an address, the visitor goes there instead. It handles four cases:
+
+- **The API answers 401.** Nobody is signed in, so the guard sends the visitor to the sign-in page.
+- **A signed-in customer opens a public page,** such as sign-in. The guard sends them to their tickets.
+- **The API cannot be reached, or fails.** The guard sends the visitor to the sign-in page with `session=unavailable`, so the page says that it could not check. It does not pretend that a password was wrong.
+- **The API answers again later.** The guard removes `session=unavailable`, and checks the session as normal.
 
 **Check:** WebStorm shows no red underlines in `src/router/index.ts`, apart from the two views that do not exist yet: `RegisterView.vue` and `TicketsView.vue`. The next part creates them.
 
@@ -272,9 +290,9 @@ router.beforeEach(async (to) => {
 the router runs in the visitor's own browser, so it only decides what to *show*. The API protects the data.
 </Principle>
 
-### Add the other pages
+### 3. Add the other pages
 
-**What you build:** a page for registering, a placeholder for the tickets page, and the frame around every page.
+**What you need:** a page for registering, a placeholder for the tickets page, and the frame around every page.
 
 **Why:** the routes point to the two new views, so they must exist before the app builds. The frame replaces the temporary `App.vue`.
 
@@ -402,11 +420,11 @@ async function signOut() {
 
 This is like `_Layout.cshtml`. `<RouterView />` is where the current page appears.
 
-> **Good place to pause.** All the routes now have views. You still need to handle an expired session before trying the app in the browser. Resume at **Notice when a session ends**.
+> **Good place to pause.** All the routes now have views. You still need to handle an expired session before trying the app in the browser. When you return, continue with **4. Notice when a session ends**.
 
-### Notice when a session ends
+### 4. Notice when a session ends
 
-**What you build:** a way for the API client to say that the session has ended.
+**What you need:** a way for the API client to say that the session has ended.
 
 **Why:** a cookie expires after 8 hours. The next request gets a 401, and the customer should see the sign-in page. The client should not know about pages, so the router gives it a function to call.
 
@@ -513,7 +531,7 @@ whenSignedOut(() => {
 
 </Box>
 
-Add the `import` line at the top of the file:
+**4. Add the `import` line** at the top of the file:
 
 <Box copy open="customer-app/src/router/index.ts" note="add at the top, with the other `import` lines">
 
@@ -582,13 +600,13 @@ export default router
 
 </details>
 
-### Style the app
+### 5. Style the app
 
-**What you build:** a stylesheet that every page shares.
+**What you need:** a stylesheet that every page shares.
 
 **Why:** the pages work, but they have no style. As in the staff app, plain CSS is enough.
 
-**1. Create `main.css`,** in a new folder, `src/assets`:
+**1. Create `main.css`,** in a new folder, `src/assets`. It holds the styles that every page shares, with the colours at the top:
 
 <Box copy create="customer-app/src/assets/main.css" newFolder>
 
@@ -678,8 +696,6 @@ small,
 
 </Box>
 
-Styles that every page shares, with the colours at the top.
-
 **2. Load it** in `main.ts`:
 
 <Box copy open="customer-app/src/main.ts" fromTemplate note="add above `import App`">
@@ -690,9 +706,13 @@ import './assets/main.css'
 
 </Box>
 
+**3. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-Start the API and the customer app, each in a terminal of its own:
+### 6. Try it, and finish the branch
+
+**1. Start the API and the customer app,** each in a terminal of its own:
 
 <Box run in="SupportDesk.Api">
 
@@ -712,7 +732,7 @@ npm run dev
 
 <SampleAccounts customer />
 
-**Try it:** open [http://localhost:5173](http://localhost:5173).
+**2. Open [http://localhost:5173](http://localhost:5173).**
 
 **Check:** each of these should happen:
 

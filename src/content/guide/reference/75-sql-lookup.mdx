@@ -4,7 +4,7 @@ description: "Queries, joins, grouping, procedures, data types and common mistak
 group: "By technology"
 ---
 
-In this project, SQL lives in `SupportDesk.Database`. Changes to tables go in `Migrations`, and each procedure has its own file in `StoredProcedures`. Try a query in a Rider query console first, and turn it into a procedure when it returns the right rows, as in [step 9](/part-1/09-write-the-first-stored-procedure/#write-the-query-first).
+In this project, SQL lives in `SupportDesk.Database`. Changes to tables go in `Migrations`, and each procedure has its own file in `StoredProcedures`. Try a query in a Rider query console first, and turn it into a procedure when it returns the right rows, as in [step 9](/part-1/09-write-the-first-stored-procedure/#1-write-the-query-first).
 
 ### The four basic statements
 
@@ -43,7 +43,7 @@ delete from dbo.TicketComments where TicketId = 42;
 | Sort, then break ties | `order by CreatedAt desc, TicketId desc` |
 | Get one page | `offset (@Page - 1) * @Size rows fetch next @Size rows only` |
 
-**In the project:** optional filters and text search in [step 19](/part-1/19-filter-tickets-in-the-procedure/#search-for-text-anywhere), and sorting and pages in [step 22](/part-1/22-sort-and-page-in-the-procedure/#sort-and-page-the-matches).
+**In the project:** optional filters and text search in [step 19](/part-1/19-filter-tickets-in-the-procedure/#5-search-for-text-anywhere), and sorting and pages in [step 22](/part-1/22-sort-and-page-in-the-procedure/#4-sort-and-page-the-matches).
 
 ### Join tables
 
@@ -54,7 +54,7 @@ delete from dbo.TicketComments where TicketId = 42;
 | Rows on the left with *no* match | `left join … where t.TicketId is null`, or `not exists` |
 | To filter the second table of a `left join` | Put the condition in `on`. In `where`, it removes the rows without a match. |
 
-**In the project:** [step 9](/part-1/09-write-the-first-stored-procedure/#write-the-query-first) uses a `left join`, because a ticket may have no owner.
+**In the project:** [step 9](/part-1/09-write-the-first-stored-procedure/#1-write-the-query-first) uses a `left join`, because a ticket may have no owner.
 
 ### Group and count
 
@@ -71,7 +71,7 @@ delete from dbo.TicketComments where TicketId = 42;
 
 SQL Server does not work in the order that you write. It runs `from` and `join`, then `where`, `group by`, `having`, `select`, and last `order by`. That is why a name you give in `select` works in `order by`, but not in `where`.
 
-**In the project:** both reports in [step 43](/part-1/43-write-the-report-queries/#build-the-query-in-small-steps).
+**In the project:** both reports in [step 43](/part-1/43-write-the-report-queries/#2-build-the-query-in-small-steps).
 
 ### Dates and text
 
@@ -99,7 +99,7 @@ Store times in UTC, and change them to UK time only on the page. The staff app d
 | Refuse with an error of your own | `throw 50001, 'Message', 1;` |
 | Try a change without keeping it | `begin transaction; … rollback transaction;` |
 
-**In the project:** a transaction, `@@rowcount` and `throw` in [step 33](/part-1/33-save-changes-safely-in-the-database/#change-a-ticket-only-from-the-latest-version).
+**In the project:** a transaction, `@@rowcount` and `throw` in [step 33](/part-1/33-save-changes-safely-in-the-database/#5-change-a-ticket-only-from-the-latest-version).
 
 ### The shape of a procedure
 
@@ -143,7 +143,7 @@ Try it in a query console with `exec dbo.Ticket_ListForCustomer @CustomerId = 4;
 
 Never change a migration that has already run. Add a new one, numbered after the last.
 
-**In the project:** the first tables in [step 7](/part-1/07-create-the-first-tables/#create-the-tickets-table), a new column in [step 25](/part-1/25-store-password-hashes/), and an index in [step 65](/part-1/65-make-a-slow-query-fast/#add-the-index).
+**In the project:** the first tables in [step 7](/part-1/07-create-the-first-tables/#4-create-the-tickets-table), a new column in [step 25](/part-1/25-store-password-hashes/), and an index in [step 65](/part-1/65-make-a-slow-query-fast/#4-add-the-index-and-measure-again).
 
 ### Choose a data type
 
@@ -161,12 +161,12 @@ Never change a migration that has already run. Add a new one, numbered after the
 
 1. Run `set statistics io on;` above the query. The **Messages** tab shows the **logical reads**: how many pages SQL Server read.
 2. Compare logical reads and elapsed time with representative data and the same inputs. Fewer logical reads can mean less page-reading work, but it does not guarantee a faster response: compilation, other work and the test conditions matter too.
-3. Right-click the query and choose **Explain Plan**. A **scan** reads many or all rows; a **seek** uses an index to find rows. Neither is automatically bad or good: scanning a small table or a large share of its rows can be efficient, while a seek followed by many lookups can still do a lot of work.
+3. Right-click the query and choose **Explain Plan**. A **scan** reads many or all rows. A **seek** uses an index to go straight to the rows. Neither is always good or bad. Scanning a small table, or most of a large one, can be quick. A seek followed by many lookups can still do a lot of work.
 4. If measurements show a problem, consider an index that supports the query's filters, joins or sort, then measure again with the same workload. Indexes use storage and make inserts, updates and deletes do extra work, so don't add one for every filter without checking the trade-off.
 
-`option (recompile)` is another performance choice, not a filter or a guarantee of speed: it makes SQL Server compile a fresh plan for a query each time it runs. See [step 19](/part-1/19-filter-tickets-in-the-procedure/#make-a-fresh-plan-each-time) for the trade-off.
+`option (recompile)` is another performance choice, not a filter or a guarantee of speed: it makes SQL Server compile a fresh plan for a query each time it runs. See [step 19](/part-1/19-filter-tickets-in-the-procedure/#6-make-a-fresh-plan-each-time) for the trade-off.
 
-[Step 65](/part-1/65-make-a-slow-query-fast/#measure-before-you-change-anything) does this from start to finish.
+[Step 65](/part-1/65-make-a-slow-query-fast/#3-measure-before-you-change-anything) does this from start to finish.
 
 ### Common mistakes
 

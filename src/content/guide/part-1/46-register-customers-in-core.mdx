@@ -7,9 +7,19 @@ why: "the API needs the same sign-in pieces as the staff app, and one new one: r
 
 You are still on the branch `feat/customer-sign-in`.
 
-### Share what both apps need
+### Where you are
 
-**What you build:** a class called `UserClaims` in `Core`, which holds `ToPrincipal` and `GetUserId`.
+The API project exists, but it does nothing yet. Before it can register customers, two things are needed in `SupportDesk.Core`, the library that both apps share. The code that puts a user in a cookie must move there from the staff app. And there must be a way to add a customer.
+
+### The plan for this step
+
+1. **Share what both apps need**, by moving it to `Core`.
+2. **Add a customer**, with a procedure.
+3. **Register from C#.**
+
+### 1. Share what both apps need
+
+**What you need:** a class called `UserClaims` in `Core`, which holds `ToPrincipal` and `GetUserId`.
 
 **Why:** both apps need them. Two copies would drift apart.
 
@@ -46,19 +56,19 @@ public static class UserClaims
 
 **3. Tidy the `using` lines.** `AccountController` and `TicketsController` already have `using SupportDesk.Core.Accounts;`, so they find the methods in their new place. In `TicketsController`, Rider now greys out `using SupportDesk.Staff.Extensions;`, because nothing there uses it. Delete that line.
 
-You only moved code, so the existing tests should still pass.
+**4. Run the tests.** You only moved code, so they should still pass:
 
 <ItShouldPass />
 
 This is [Don't repeat yourself](/part-1/24-add-sort-and-page-links/#don-t-repeat-yourself-dry) again, from step 24. With two copies, somebody would change one and forget the other. Share code when both copies must always change together.
 
-Commit this now, before you add anything. A refactor in a commit of its own lets a reviewer see that nothing else changed.
+**5. Commit this now,** before you add anything. A refactor in a commit of its own lets a reviewer see that nothing else changed:
 
 <Rider commit="refactor: share user claims between the apps" />
 
-### Add a customer
+### 2. Add a customer
 
-**What you build:** a procedure called `dbo.User_Register`.
+**What you need:** a procedure called `dbo.User_Register`.
 
 **Why:** customers create their own accounts. Staff accounts are made by a manager, so only customers register.
 
@@ -90,6 +100,8 @@ It adds the user, then returns it by calling a procedure that you already have.
 the role is fixed as `'Customer'`. If the API accepted a role, somebody would send `"role": "Manager"`. Only accept the fields that a person is allowed to choose.
 </Principle>
 
+**2. Put it in the database:**
+
 <Box run in="support-desk">
 
 ```bash
@@ -100,9 +112,9 @@ make migrate
 
 **Check:** refresh the stored procedures under `SupportDesk` in Rider. Open `dbo.User_Register` and check that its inputs are the email, display name and password hash. The procedure supplies the role itself.
 
-### Register from C#
+### 3. Register from C#
 
-**What you build:** a method called `RegisterAsync` on `UserRepository`, and another on `AccountService`.
+**What you need:** a method called `RegisterAsync` on `UserRepository`, and another on `AccountService`.
 
 **Why:** as with signing in, the repository calls the procedure, and the service holds the rule: hash the password first.
 
@@ -131,7 +143,7 @@ make migrate
 
 </Box>
 
-Add the `using` line at the top of the file:
+**2. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add at the top, with the other `using` lines">
 
@@ -143,7 +155,7 @@ using Microsoft.Data.SqlClient;
 
 The database decides whether the email is free, and only that one error becomes null.
 
-**2. Add it to the service,** which hashes the password first:
+**3. Add it to the service,** which hashes the password first:
 
 <Box copy open="SupportDesk.Core/Accounts/AccountService.cs" note="add to the end of the class">
 
@@ -156,9 +168,13 @@ The database decides whether the email is free, and only that one error becomes 
 
 </Box>
 
-There is no new test yet. In step 48, the tests register customers through the API, and that tests this code.
+**4. Run the tests:**
 
 <ItShouldPass />
+
+There is no new test yet. In step 48, the tests register customers through the API, and that tests this code.
+
+### Save your work
 
 <Rider commit="feat: register customers" />
 

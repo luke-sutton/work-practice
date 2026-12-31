@@ -7,13 +7,33 @@ webstorm: true
 apps: ["api", "customer"]
 ---
 
-This step, and the next, let customers **list and raise tickets**. They share one branch, which joins `main` at the end of step 59.
+### Where you are
+
+Customers can sign in, but the tickets page says only "Your tickets". This step and the next let customers **list and raise tickets**:
+
+1. **This step:** the list of the customer's own tickets, with a search box.
+2. **Step 59:** a form to raise a new ticket.
+
+They share one branch, which joins `main` at the end of step 59.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Describe a ticket in TypeScript**, and follow one across the API.
+3. **Write the tests for the list.**
+4. **Show times in UK time.**
+5. **Show the status in words.**
+6. **Show the list.**
+7. **Give each ticket an address.**
+8. **Fill the page**, and look inside it.
+
+### 1. Start a branch
 
 <Rider branch="feat/customer-app-tickets" />
 
-### Describe a ticket in TypeScript
+### 2. Describe a ticket in TypeScript
 
-**What you build:** the types for tickets and categories, in `types.ts`.
+**What you need:** the types for tickets and categories, in `types.ts`.
 
 **Why:** these types must match the C# ones in `TicketContracts.cs`, so that TypeScript can check every use.
 
@@ -53,9 +73,7 @@ export interface NewTicket {
 
 `'New' | 'InProgress'` is a **union type**, which works like an enum.
 
-### Follow one ticket across the API boundary
-
-The TypeScript type is not created by the browser. In step 51, the API's `TicketListItem.From` maps a C# `TicketSummary` into the fields the customer is allowed to receive. ASP.NET serializes those properties as camel-case JSON, including the status as a string and the UTC time with `Z`:
+**How a ticket crosses from the API to the page:** the browser does not create the TypeScript type. In step 51, the API's `TicketListItem.From` maps a C# `TicketSummary` into the fields the customer is allowed to receive. ASP.NET serializes those properties as camel-case JSON, including the status as a string and the UTC time with `Z`:
 
 ```json
 {
@@ -72,9 +90,9 @@ The customer app calls `api.get<TicketListItem[]>('/api/tickets')`; `TicketsView
 
 The generic `TicketListItem[]` helps TypeScript check how your code uses the response, but `api.get` does not validate data at runtime—it returns `response.json()` and trusts the type you supplied. If the API accidentally omits `subject` or sends an unknown `status`, TypeScript will not catch that network mismatch; a runtime schema validator would be needed for that.
 
-### Write the tests for the list
+### 3. Write the tests for the list
 
-**What you build:** a test file for a component called `TicketList`.
+**What you need:** a test file for a component called `TicketList`.
 
 **Why:** the list must link to each ticket, show the status and time in words people read, and say so when there is nothing.
 
@@ -216,13 +234,15 @@ describe('TicketList', () => {
 
 </details>
 
+**5. Run the Vue tests:**
+
 <ItShouldFail vue />
 
 It fails, because there is no `TicketList` yet. The list needs two smaller pieces, `formatTime` and `StatusBadge`, so you build those first.
 
-### Show times in UK time
+### 4. Show times in UK time
 
-**What you build:** a function called `formatTime`.
+**What you need:** a function called `formatTime`.
 
 **Why:** the API sends times in UTC, and people expect UK time, as in the staff app.
 
@@ -246,9 +266,9 @@ export function formatTime(iso: string): string {
 
 It creates the formatter once, because that is slow. The time zone is fixed, so everybody sees UK time.
 
-### Show the status in words
+### 5. Show the status in words
 
-**What you build:** a component called `StatusBadge`.
+**What you need:** a component called `StatusBadge`.
 
 **Why:** a status such as `InProgress` is a name for code. Customers should read "In progress".
 
@@ -361,9 +381,9 @@ const label = computed(() => labels[props.status])
 
 </details>
 
-### Show the list
+### 6. Show the list
 
-**What you build:** a component called `TicketList`.
+**What you need:** a component called `TicketList`.
 
 **Why:** the two smaller pieces are ready, and the tests are waiting for the list.
 
@@ -484,13 +504,15 @@ defineProps<{ tickets: TicketListItem[] }>()
 
 The component knows nothing about the API. It receives tickets and shows them, which makes it easy to test and reuse.
 
+**4. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-> **Good place to pause.** The list tests should pass. They use a stand-in for the router, so the real ticket links still need an address. Resume at **Give each ticket an address**.
+> **Good place to pause.** The list tests should pass. They use a stand-in for the router, so the real ticket links still need an address. When you return, continue with **7. Give each ticket an address**.
 
-### Give each ticket an address
+### 7. Give each ticket an address
 
-**What you build:** a route for one ticket, with a placeholder page.
+**What you need:** a route for one ticket, with a placeholder page.
 
 **Why:** each item in the list links to its ticket. The link needs a route, even before the page is finished.
 
@@ -527,9 +549,9 @@ defineProps<{ id: number }>()
 
 </Box>
 
-### Fill the page
+### 8. Fill the page, and look inside it
 
-**What you build:** the tickets page, which loads the list and passes it to `TicketList`.
+**What you need:** the tickets page, which loads the list and passes it to `TicketList`.
 
 **Why:** `TicketList` only shows tickets. Loading them from the API is the page's job.
 
@@ -656,13 +678,11 @@ onMounted(async () => {
 
 </details>
 
+**5. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-### See inside the page
-
-**Vue DevTools** shows what each component holds.
-
-Start the API and the customer app, each in a terminal of its own:
+**6. See inside the page.** **Vue DevTools** shows what each component holds. Start the API and the customer app, each in a terminal of its own:
 
 <Box run in="SupportDesk.Api">
 
@@ -682,9 +702,11 @@ npm run dev
 
 <SampleAccounts customer />
 
-Open [http://localhost:5173](http://localhost:5173), and sign in as `alex@example.test`. Then press **Shift+Option+D**.
+**7. Open [http://localhost:5173](http://localhost:5173),** and sign in as `alex@example.test`. Then press **Shift+Option+D**.
 
-Choose **Components**, and then `TicketsView`. Type part of a visible subject in the search box and watch `search` and `found` change. Clear the search and check that the full list returns. If a page shows the wrong thing, look here first.
+**Check:** choose **Components**, and then `TicketsView`. Type part of a visible subject in the search box and watch `search` and `found` change. Clear the search and check that the full list returns. If a page shows the wrong thing, look here first.
+
+### Save your work
 
 <Rider commit="feat: list tickets" />
 

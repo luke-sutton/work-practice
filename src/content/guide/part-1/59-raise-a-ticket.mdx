@@ -9,7 +9,9 @@ apps: ["staff", "api", "customer"]
 
 You are still on the branch `feat/customer-app-tickets`.
 
-Trace a click on **Send**. The form supplies the answers. The page decides where to send them and where to go next.
+### Where you are
+
+Customers can see their tickets. In this step they can raise a new one, from a form. Trace a click on **Send**. The form supplies the answers. The page decides where to send them and where to go next:
 
 <Box read>
 
@@ -31,9 +33,17 @@ dbo.Ticket_Create              returns the new ID
 
 </Box>
 
-### Keep the categories in a store
+### The plan for this step
 
-**What you build:** a store called `useCategoriesStore`.
+1. **Keep the categories in a store.**
+2. **Write the tests for the form.**
+3. **Write the form.**
+4. **Build the page**, its route and a link to it.
+5. **Try it**, and finish the branch.
+
+### 1. Keep the categories in a store
+
+**What you need:** a store called `useCategoriesStore`.
 
 **Why:** several pages may need the categories, and they rarely change.
 
@@ -63,9 +73,9 @@ export const useCategoriesStore = defineStore('categories', () => {
 
 It asks the API only the first time.
 
-### Write the tests for the form
+### 2. Write the tests for the form
 
-**What you build:** a test file for a component called `TicketForm`.
+**What you need:** a test file for a component called `TicketForm`.
 
 **Why:** the form must hand what the customer wrote to its parent, and must not be sent twice.
 
@@ -181,13 +191,15 @@ describe('TicketForm', () => {
 
 </details>
 
+**4. Run the Vue tests:**
+
 <ItShouldFail vue />
 
 It fails, because there is no `TicketForm` yet.
 
-### Write the form
+### 3. Write the form
 
-**What you build:** a component called `TicketForm`.
+**What you need:** a component called `TicketForm`.
 
 **Why:** the form only collects answers. The page that uses it decides what to do with them.
 
@@ -321,13 +333,15 @@ const draft = reactive<NewTicket>({
 
 </details>
 
+**4. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-> **Good place to pause.** The form tests should pass. The next view will send the draft to the API. Resume at **Build the page**.
+> **Good place to pause.** The form tests should pass. The next view will send the draft to the API. When you return, continue with **4. Build the page**.
 
-### Build the page
+### 4. Build the page
 
-**What you build:** a view called `NewTicketView`, its route, and a link to it.
+**What you need:** a view called `NewTicketView`, its route, and a link to it.
 
 **Why:** the form only collects answers. The page sends them to the API, and then opens the new ticket.
 
@@ -486,9 +500,13 @@ It comes before the ticket route, so that `/tickets/new` is not read as a ticket
 
 </Box>
 
+**7. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-Start the API, the customer app and the staff app, each in a terminal of its own:
+### 5. Try it, and finish the branch
+
+**1. Start the API, the customer app and the staff app,** each in a terminal of its own:
 
 <Box run in="SupportDesk.Api">
 
@@ -516,7 +534,11 @@ dotnet run
 
 <SampleAccounts staff customer />
 
-**Try it:** open [http://localhost:5173](http://localhost:5173) and raise a ticket as Alex. Give it a subject you can recognise. The ticket page is still a placeholder until step 61. Then open [http://localhost:5100](http://localhost:5100), sign in as `sam@supportdesk.test`, and find it in the list.
+**2. Raise a ticket as Alex.** Open [http://localhost:5173](http://localhost:5173), and give it a subject you can recognise. The ticket page is still a placeholder until step 61.
+
+**3. Find it as staff.** Open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`.
+
+**Check:** the new ticket is in Sam's list.
 
 <FinishTheBranch step={59} branch="feat/customer-app-tickets" message="feat: list and raise tickets" description="Part of #7" />
 

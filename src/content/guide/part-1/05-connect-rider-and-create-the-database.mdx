@@ -5,17 +5,26 @@ goal: "An empty database that you can look at and query. You connect Rider's **D
 why: "the program in the next step needs a database to build the tables in."
 ---
 
-### Connect Rider to SQL Server
+### Where you are
 
-**What you build:** a connection in Rider's **Database** window.
+SQL Server is running in Docker, but it has no database for the support desk yet, and you have no way to look inside it. In this step you connect Rider to it, and create the database.
+
+### The plan for this step
+
+1. **Connect Rider to SQL Server**, so that you can see the data and run SQL.
+2. **Create the database** called `SupportDesk`.
+
+### 1. Connect Rider to SQL Server
+
+**What you need:** a connection in Rider's **Database** window.
 
 **Why:** Rider has the same database tools as DataGrip, so you can see the tables and run SQL without opening another program.
 
 **1. Open the Database window.** In Rider, choose **View**, **Tool Windows**, **Database**.
 
-**2. Add a data source.** Click **+**, then **Data Source**, and choose **Azure SQL Database**. Do not choose Microsoft SQL Server, because the container runs the Azure version.
+**2. Add a data source.** A **data source** is Rider's name for a saved connection. Click **+**, then **Data Source**, and choose **Azure SQL Database**. Do not choose Microsoft SQL Server, because the container runs the Azure version.
 
-**3. Fill in the connection.** Choose **User & Password**, and fill in these boxes:
+**3. Fill in the connection.** These are the details from `compose.yaml`. Choose **User & Password**, and fill in these boxes:
 
 | Box | Type this |
 |---|---|
@@ -29,15 +38,17 @@ why: "the program in the next step needs a database to build the tables in."
 
 **5. Test it.** If Rider offers to download a driver, accept. Click **Test Connection**, and then **OK**.
 
-### Create the database
+**Check:** the connection appears in the Database window, and you can expand it.
 
-**What you build:** an empty database called `SupportDesk`.
+### 2. Create the database
 
-**Why:** `master` belongs to SQL Server itself. Your tables need a database of their own.
+**What you need:** an empty database called `SupportDesk`.
 
-**1. Open a query console.** Right-click the connection, and choose **New**, **Query Console**.
+**Why:** you connected to `master`, which belongs to SQL Server itself. Your tables need a database of their own.
 
-**2. Run this:**
+**1. Open a query console.** A **query console** is a place to type SQL and run it. Right-click the connection, and choose **New**, **Query Console**.
+
+**2. Type this, and run it** with **Command+Enter**:
 
 <Box sql>
 
@@ -47,9 +58,11 @@ create database SupportDesk;
 
 </Box>
 
-**3. Use it from now on.** Right-click the connection, choose **Properties**, and change its database to `SupportDesk`.
+**3. Use it from now on.** Right-click the connection, choose **Properties**, and change its database from `master` to `SupportDesk`.
 
 If Rider says **Inconsistent language** above a SQL file, click **Use Azure SQL Database**.
+
+**Check:** `SupportDesk` appears under the connection in the Database window. It has no tables yet.
 
 ### Remember
 

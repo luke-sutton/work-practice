@@ -8,15 +8,29 @@ apps: ["staff"]
 
 You are still on the branch `feat/search-and-filter`.
 
-The filtering already works through the address from step 20. This step adds a GET form that builds that address for staff and keeps their choices visible after the page reloads. It does not change the SQL filtering itself: the repository tests in step 20 check that behavior, while the page test here checks that the result and selected values are shown.
+### Where you are
 
-### Write the test
+Since step 20, filters work through the address: `/Tickets?status=Waiting` shows only waiting tickets. But staff should not have to type addresses. In this step you add a form above the list. It builds that address for them, and keeps their choices showing after the page reloads.
 
-**What you build:** one more test in `TicketFilterTests`, which asks for the page.
+The SQL and C# do not change. The form only puts the right values in the address.
 
-**Why:** after a search, the page must show the matching ticket and keep the chosen values in the form. Otherwise the person cannot tell what they are looking at or repeat the search.
+### The plan for this step
 
-**1. Add this test** to the end of the class:
+1. **Write the test:** after a search, the page shows the result and keeps the choices in the form.
+2. **List the categories**, for the category drop-down list.
+3. **Give the page everything it needs**, in one object: the filter, the tickets and the categories.
+4. **Make a drop-down list from an enum**, for status and priority.
+5. **Add the form to the page.**
+6. **Style the form**, and try it.
+7. **Finish the branch**, through a pull request.
+
+### 1. Write the test
+
+**What you need:** one more test in `TicketFilterTests`, which asks for the page.
+
+**Why:** after a search, the page must show the matching ticket and keep the chosen values in the form. Otherwise the person cannot tell what they are looking at, or repeat the search.
+
+**1. Add this test** to the end of the class. It adds a ticket, asks for the page with a search and a status in the address, and checks the HTML:
 
 <Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="add inside the class, below the third test">
 
@@ -40,13 +54,15 @@ The filtering already works through the address from step 20. This step adds a G
 - `value="purple"` is how the search box shows what was typed.
 - `selected="selected"` is how a drop-down list shows what was chosen.
 
+**2. Run the tests, and see the new one fail:**
+
 <ItShouldFail />
 
-It fails, because the page has no form yet. The form needs the categories, a view model that holds everything, and a way to list an enum's choices. The parts below build them in that order.
+It fails, because the page has no form yet. The form needs the categories, an object that holds everything for the page, and a way to list an enum's choices. The parts below build them in that order.
 
-### List the categories
+### 2. List the categories
 
-**What you build:** a procedure called `dbo.Category_List`, and a class called `CategoryRepository` that calls it.
+**What you need:** a procedure called `dbo.Category_List`, and a class called `CategoryRepository` that calls it.
 
 **Why:** the category drop-down list needs every category's name and ID.
 
@@ -118,7 +134,7 @@ public sealed class CategoryRepository(SqlConnectionFactory db)
 
 `Category` is a record in the same file, because nothing else uses it yet.
 
-**4. Register it** in the staff app's `Program.cs`, below `AddScoped<TicketRepository>`:
+**4. Register it** in the staff app's `Program.cs`, so that controllers can ask for one. Add it below `AddScoped<TicketRepository>`:
 
 <Box type open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<TicketRepository>();`">
 
@@ -138,11 +154,11 @@ using SupportDesk.Core.Categories;
 
 </Box>
 
-### Give the page everything that it needs
+### 3. Give the page everything that it needs
 
-**What you build:** a **view model** called `TicketListPage`, and a controller that fills it.
+**What you need:** a **view model** called `TicketListPage`, and a controller that fills it.
 
-**Why:** the page now needs three things: the filter, the tickets and the categories. A view receives one object.
+**Why:** the page now needs three things: the filter, the tickets and the categories. A view receives one object, so one class holds all three.
 
 **1. Create a record called `TicketListPage`** in the `Models` folder:
 
@@ -176,7 +192,7 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </Box>
 
-**3. Fill the view model.** Replace the `Index` action:
+**3. Fill the view model.** Replace the `Index` action. It reads the tickets and the categories, and hands both to the view with the filter:
 
 <Box type open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the `Index` action">
 
@@ -239,9 +255,9 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </details>
 
-### Make a drop-down list from an enum
+### 4. Make a drop-down list from an enum
 
-**What you build:** a method called `GetEnumSelectListByName`, which turns any enum into a list of choices.
+**What you need:** a method called `GetEnumSelectListByName`, which turns any enum into a list of choices.
 
 **Why:** the status and priority lists are both enums. One method can serve both.
 
@@ -271,11 +287,11 @@ public static class HtmlExtensions
 `this` lets you call the method as if it belonged to `Html`. `<TEnum>` makes it **generic**, so one method works for every enum.
 </Principle>
 
-### Add the form to the page
+### 5. Add the form to the page
 
-**What you build:** a search form above the table.
+**What you need:** a search form above the table.
 
-**Why:** this is what staff use. It sends the choices in the address, where model binding reads them.
+**Why:** this is what staff use. It sends the choices in the address, where model binding reads them, as in step 20.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -300,7 +316,7 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 </details>
 
-**1. Change the model** on the first line of `Tickets/Index.cshtml`:
+**1. Change the model** on the first line of `Tickets/Index.cshtml`, because the page now receives a `TicketListPage`:
 
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace the first line">
 
@@ -458,13 +474,15 @@ else
 
 </details>
 
+**4. Run the tests:**
+
 <ItShouldPass />
 
-> **Good place to pause.** The filter tests pass. The form should work before you add any CSS. Resume at **Style the form**.
+> **Good place to pause.** The filter tests pass. The form should work before you add any CSS. When you return, continue with **6. Style the form**.
 
-### Style the form
+### 6. Style the form
 
-**What you build:** styles for the form, in `site.css`.
+**What you need:** styles for the form, in `site.css`.
 
 **Why:** the fields should line up in one row on a wide screen, and two columns on a narrow one.
 
@@ -542,7 +560,11 @@ dotnet run
 
 </Box>
 
-**Try it:** open [http://localhost:5100](http://localhost:5100) and search for "charged". Then choose a status, and look at how the address changes.
+**3. Try it:** open [http://localhost:5100](http://localhost:5100) and search for "charged". Then choose a status, and watch how the address changes.
+
+### 7. Finish the branch
+
+The feature works, with tests. Now it joins `main` through a pull request.
 
 <FinishTheBranch step={21} branch="feat/search-and-filter" message="feat: search and filter tickets" description="Part of #2" />
 

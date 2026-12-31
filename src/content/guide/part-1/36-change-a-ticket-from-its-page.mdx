@@ -8,13 +8,25 @@ apps: ["staff"]
 
 You are still on the branch `feat/change-ticket`.
 
-### Write the test
+### Where you are
 
-**What you build:** the last test in `TicketChangeTests`, which uses the real page.
+The C# can save a change safely, and the ticket page shows a timeline of changes. But staff still have no way to make a change. In this step you add a form to the ticket page for the status, the priority and the owner. When somebody else got there first, the page says so.
+
+### The plan for this step
+
+1. **Write the test:** the page tells the second person what happened.
+2. **List the people who can own a ticket**, for the owner drop-down list.
+3. **Receive the change** in the controller.
+4. **Add the form to the page.**
+5. **Try it in two tabs**, and finish the branch.
+
+### 1. Write the test
+
+**What you need:** the last test in `TicketChangeTests`, which uses the real page.
 
 **Why:** the tests in step 34 check the rule. This one checks that the page uses it, and tells the second person what happened.
 
-**1. Add the test** above the `NewTicketAsync` method:
+**1. Add the test** above the `NewTicketAsync` method. It posts the same change twice, from the same version:
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the `NewTicketAsync` method, at the end of the class">
 
@@ -41,13 +53,15 @@ You are still on the branch `feat/change-ticket`.
 - `Convert.ToBase64String` turns the version's bytes into text, as the page will.
 - Both posts send the same version, so the second must be refused.
 
+**2. Run the tests, and see it fail:**
+
 <ItShouldFail />
 
 It fails, because there is no `Change` action yet.
 
-### List the people who can own a ticket
+### 2. List the people who can own a ticket
 
-**What you build:** a procedure called `dbo.User_ListStaff`, and a method called `ListStaffAsync`.
+**What you need:** a procedure called `dbo.User_ListStaff`, and a method called `ListStaffAsync`.
 
 **Why:** the owner drop-down list needs every agent and manager.
 
@@ -92,6 +106,8 @@ end
 
 </Box>
 
+**2. Put it in the database:**
+
 <Box run in="support-desk">
 
 ```bash
@@ -100,7 +116,7 @@ make migrate
 
 </Box>
 
-**2. Add a record called `StaffMember`** above the class, in `UserRepository.cs`:
+**3. Add a record called `StaffMember`** above the class, in `UserRepository.cs`:
 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add above `public sealed class UserRepository`">
 
@@ -113,7 +129,7 @@ public sealed record StaffMember(int UserId, string DisplayName);
 
 It holds only an ID and a name, because the page needs nothing else.
 
-**3. Add `ListStaffAsync`** to the end of the class:
+**4. Add `ListStaffAsync`** to the end of the class:
 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add to the end of the class">
 
@@ -181,9 +197,9 @@ public sealed class UserRepository(SqlConnectionFactory db)
 
 </details>
 
-### Receive the change
+### 3. Receive the change
 
-**What you build:** a class called `ChangeForm`, two more values on `TicketPage`, and an action called `Change`.
+**What you need:** a class called `ChangeForm`, two more values on `TicketPage`, and an action called `Change`.
 
 **Why:** as with replies, a form class lists what may be sent, and the action checks it before anything is saved.
 
@@ -221,7 +237,7 @@ public sealed class ChangeForm
 - `RowVersion` is `[Required]`, so a save without a version is refused.
 - MVC turns the version's text back into bytes for you.
 
-Add the `using` line at the top of the file:
+**2. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="add at the top, with the other `using` lines">
 
@@ -231,7 +247,7 @@ using System.ComponentModel.DataAnnotations;
 
 </Box>
 
-**2. Give the page the form and the staff.** Change the `TicketPage` record:
+**3. Give the page the form and the staff.** Change the `TicketPage` record:
 
 <Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="replace the `TicketPage` record">
 
@@ -242,7 +258,7 @@ public sealed record TicketPage(
 
 </Box>
 
-Add the `using` line at the top of the file:
+**4. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="add at the top, with the other `using` lines">
 
@@ -293,7 +309,7 @@ public sealed class ChangeForm
 
 </details>
 
-**3. Ask for the users in the controller.** Add `UserRepository users` to the class line of `TicketsController`:
+**5. Ask for the users in the controller.** Add `UserRepository users` to the class line of `TicketsController`:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the class line">
 
@@ -303,7 +319,7 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </Box>
 
-Add the `using` line at the top of the file:
+**6. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add at the top, with the other `using` lines">
 
@@ -313,9 +329,9 @@ using SupportDesk.Core.Accounts;
 
 </Box>
 
-`AddSignIn` already registered `UserRepository`.
+`AddSignIn` already registered `UserRepository`, so there is nothing to add to `Program.cs`.
 
-**4. Fill the new values.** Replace `ShowAsync`:
+**7. Fill the new values.** Replace `ShowAsync`:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace `ShowAsync`">
 
@@ -337,7 +353,7 @@ using SupportDesk.Core.Accounts;
 
 </Box>
 
-**5. Add the `Change` action** above the `ShowAsync` method:
+**8. Add the `Change` action** above the `ShowAsync` method:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above the `ShowAsync` method">
 
@@ -445,11 +461,11 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </details>
 
-> **Good place to pause.** The controller can receive changes. The test still needs the form that sends them. Resume at **Add the form to the page**.
+> **Good place to pause.** The controller can receive changes. The test still needs the form that sends them. When you return, continue with **4. Add the form to the page**.
 
-### Add the form to the page
+### 4. Add the form to the page
 
-**What you build:** a form for the status, the priority and the owner, and a place for the message.
+**What you need:** a form for the status, the priority and the owner, and a place for the message.
 
 **Why:** the `Change` action is ready, but nothing on the page sends to it yet.
 
@@ -597,9 +613,13 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 `flex-wrap` moves items to a new line when they no longer fit.
 
+**3. Run the tests:**
+
 <ItShouldPass />
 
-Start the staff app:
+### 5. Try it in two tabs, and finish the branch
+
+**1. Start the staff app:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -611,7 +631,7 @@ dotnet run
 
 <SampleAccounts staff />
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Open the same ticket in two browser tabs. Change the status in the first tab and save. Without reloading the second tab, change the priority there and save again.
+**2. Act out Sam and Lena.** Open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Open the same ticket in two browser tabs. Change the status in the first tab and save. Without reloading the second tab, change the priority there and save again.
 
 **Check:** the second tab should say “Somebody else changed this ticket”. Reload the first tab. Its status change should still be there.
 

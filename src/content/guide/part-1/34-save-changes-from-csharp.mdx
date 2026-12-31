@@ -7,9 +7,19 @@ why: "the procedure refuses an old version with an error. The rest of the app sh
 
 You are still on the branch `feat/change-ticket`.
 
-### Write the test
+### Where you are
 
-**What you build:** a test class called `TicketChangeTests`, with the story of Sam and Lena.
+`dbo.Ticket_Update` changes a ticket safely, and refuses a change made from an old version. In this step you write the C# that calls it. When the procedure refuses, the C# returns `false`, so that the page can tell the person what happened.
+
+### The plan for this step
+
+1. **Write the test:** the story of Sam and Lena.
+2. **Describe a change**, and give each ticket its version.
+3. **Save the change**, and turn a refusal into `false`.
+
+### 1. Write the test
+
+**What you need:** a test class called `TicketChangeTests`, with the story of Sam and Lena.
 
 **Why:** this is the rule that must never break: the second of two people is refused, and the first person's change is kept.
 
@@ -36,7 +46,7 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)
 
 `NewTicketAsync` adds a ticket and reads it back, with its version. Every test in the class needs one.
 
-**2. Add the test** above the helper:
+**2. Add the test** above the helper. Both saves use the same version, as Sam and Lena would:
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the `NewTicketAsync` method, at the end of the class">
 
@@ -59,15 +69,15 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)
 
 </Box>
 
-Both saves use the same version, as Sam and Lena would.
+**3. Run the tests, and see it fail:**
 
 <ItShouldFail />
 
 It does not compile. Rider underlines `TicketChange`, `RowVersion` and `UpdateAsync`, which the parts below add.
 
-### Describe a change
+### 2. Describe a change
 
-**What you build:** a record called `TicketChange`, and a `RowVersion` on `TicketDetails`.
+**What you need:** a record called `TicketChange`, and a `RowVersion` on `TicketDetails`.
 
 **Why:** `UpdateAsync` needs to know what was chosen, and which version of the ticket the person saw.
 
@@ -94,7 +104,7 @@ public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, 
 
 A `rowversion` is eight bytes. `byte[]` holds them in C#.
 
-**3. Return the version** from `Ticket_GetById`. Add it after `t.CreatedAt`, with a comma:
+**3. Return the version** from `Ticket_GetById`, so that the page can send it back with a change. Add it after `t.CreatedAt`, with a comma:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace the line `t.CreatedAt` with these two">
 
@@ -105,9 +115,11 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
 
 </Box>
 
-### Save the change
+**Check:** `TicketChange` and `RowVersion` in the test are no longer red.
 
-**What you build:** a method called `UpdateAsync` on `TicketRepository`.
+### 3. Save the change
+
+**What you need:** a method called `UpdateAsync` on `TicketRepository`.
 
 **Why:** it turns the procedure's error into `false`, so that the page can say what happened.
 
@@ -165,7 +177,7 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
 - `catch … when` catches **only** this one error. Never write a `catch` that hides errors you did not expect.
 - The rest of the app sees `true` or `false`, and not an error number.
 
-Add the `using` line at the top of the file:
+**3. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add at the top, with the other `using` lines">
 
@@ -177,7 +189,7 @@ using Microsoft.Data.SqlClient;
 
 **Why type this yourself:** losing somebody's work without telling them is serious, and hard to notice.
 
-**3. Put the procedure change in the database:**
+**4. Put the procedure change in the database:**
 
 <Box run in="support-desk">
 
@@ -187,7 +199,11 @@ make migrate
 
 </Box>
 
+**5. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: save ticket changes" />
 

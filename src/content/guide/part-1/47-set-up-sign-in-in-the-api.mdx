@@ -8,11 +8,22 @@ apps: ["api"]
 
 You are still on the branch `feat/customer-sign-in`.
 
-### Set up the cookie
+### Where you are
 
-**What you build:** a class called `CustomerSignInExtensions`, like the staff app's `SignInExtensions`.
+`Core` can register a customer, and the API project only says "Hello World!". In this step you set up sign-in in the API: a cookie for customers, a limit on attempts, and a rule that every address needs a signed-in customer. The addresses themselves come in step 48.
 
-**Why:** an API answers with a status code. Only a website redirects to a sign-in page.
+### The plan for this step
+
+1. **Set up the cookie**, for an API.
+2. **Set up the API** in `Program.cs`.
+3. **Try it** with `curl`.
+4. **Understand the choices** behind the cookie.
+
+### 1. Set up the cookie
+
+**What you need:** a class called `CustomerSignInExtensions`, like the staff app's `SignInExtensions`.
+
+**Why a different one:** an API answers with a status code. Only a website redirects to a sign-in page.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -108,7 +119,7 @@ public static class CustomerSignInExtensions
 
 </Box>
 
-- `HttpOnly` and `SameSite = Strict` are explained below.
+- `HttpOnly` and `SameSite = Strict` are explained in part 4, below.
 - `OnRedirectToLogin` answers 401 instead of redirecting.
 - The fallback policy needs the Customer role, so staff cannot use the API.
 
@@ -118,9 +129,9 @@ this rate limit is nearly the same as the staff app's. That is fine for two copi
 
 **Check:** compare the cookie name in `CustomerSignInExtensions` with the staff cookie. They must differ because both apps run on `localhost`. This lets you sign in as Sam and Alex in the same browser later.
 
-### Set up the API
+### 2. Set up the API
 
-**What you build:** a few changes to the template's `Program.cs`.
+**What you need:** a few changes to the template's `Program.cs`.
 
 **Why:** the template only says "Hello World!". The API needs the database and the cookie.
 
@@ -183,9 +194,13 @@ app.UseAuthorization();
 
 </Box>
 
+**5. Run the tests:**
+
 <ItShouldPass />
 
-Check that the API starts:
+### 3. Try it
+
+**1. Start the API:**
 
 <Box run in="SupportDesk.Api">
 
@@ -195,7 +210,7 @@ dotnet run
 
 </Box>
 
-**Try it:** run this in a second terminal:
+**2. Send it a request,** from a second terminal:
 
 <Box run note="in any folder">
 
@@ -205,9 +220,11 @@ curl -i http://localhost:5200/
 
 </Box>
 
-`curl` sends a request without a browser. The API has no **endpoints** yet, the methods that answer each address, but the answer is **401 Unauthorized**, and not 404. The fallback policy asks for a signed-in customer before it even looks for an endpoint.
+`curl` sends a request without a browser.
 
-Add the API to the README:
+**Check:** the answer is **401 Unauthorized**, and not 404. The API has no **endpoints** yet, the methods that answer each address. But the fallback policy asks for a signed-in customer before it even looks for an endpoint.
+
+**3. Add the API to the README:**
 
 <Box type open="README.md" note="add to the end">
 
@@ -217,12 +234,14 @@ Add the API to the README:
 
 </Box>
 
-### Understand the choices
+### 4. Understand the choices
 
 - **HttpOnly:** JavaScript cannot read the cookie, so a harmful script cannot steal it.
 - **SameSite=Strict:** the browser sends the cookie only from your own site, which stops cross-site request forgery.
 
 **Cookie or token?** You will also see APIs that use a **JWT** in a header. That suits mobile apps, and APIs that other companies use. A cookie is simpler when the only client is your own website.
+
+### Save your work
 
 <Rider commit="feat: set up customer sign-in in the API" />
 

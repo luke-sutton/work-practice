@@ -8,9 +8,22 @@ apps: ["api"]
 
 You are still on the branch `feat/customer-sign-in`.
 
-### Write the tests
+### Where you are
 
-**What you build:** a test class called `CustomerAccountTests`, which follows the table from step 45.
+The API has a customer cookie, and refuses everything with 401. In this step you add the four addresses from the table in step 45: register, sign in, sign out, and "who am I?". The tests call them over HTTP, as the Vue app will.
+
+### The plan for this step
+
+1. **Write the tests**, one for each row of the table.
+2. **Start the API inside the tests.**
+3. **Describe what may be sent.**
+4. **Register a customer**, and answer "who am I?".
+5. **Sign in and out.**
+6. **Try it**, and finish the branch.
+
+### 1. Write the tests
+
+**What you need:** a test class called `CustomerAccountTests`, which follows the table from step 45.
 
 **Why:** the tests call the API over HTTP, as the Vue app will, and check the status codes.
 
@@ -54,7 +67,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 `PostAsJsonAsync` sends an object as JSON. `new { email = …, … }` gives the names that the API expects.
 
-**Check:** `fixture.Api` and `NewEmail` are still missing. You will add the address helper here and the API to the fixture in the next section.
+**Check:** `fixture.Api` and `NewEmail` are still missing. You add the address helper below, and the API to the fixture in part 2.
 
 **3. Check the cookie itself.** Look at the `Set-Cookie` header on the registration response. Both cookie settings from step 47 should be there.
 
@@ -173,7 +186,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-**9. Give each test a unique address.** Put the helper at the bottom of the class. Only the duplicate registration test deliberately reuses its address.
+**9. Give each test a unique address.** Put the helper at the bottom of the class. Only the duplicate registration test reuses its address, on purpose.
 
 <Box type open="SupportDesk.Tests/CustomerAccountTests.cs" note="add inside the class, above its final `}`">
 
@@ -289,9 +302,9 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </details>
 
-### Start the API inside the tests
+### 2. Start the API inside the tests
 
-**What you build:** an `Api` property on the fixture, and one method that sets up both apps.
+**What you need:** an `Api` property on the fixture, and one method that sets up both apps.
 
 **Why:** both apps need the same settings: the test database, and a high limit on sign-ins.
 
@@ -305,7 +318,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)
 
 </Box>
 
-The factory needs a class from the API project, to know which app to start. Any class would do. `RegisterRequest` is one that you create below.
+The factory needs a class from the API project, to know which app to start. Any class would do. `RegisterRequest` is one that you create in part 3.
 
 **2. Set up both apps with one method.** Replace everything from `Staff = new` to the end of `InitializeAsync`:
 
@@ -345,7 +358,7 @@ The factory needs a class from the API project, to know which app to start. Any 
 
 </Box>
 
-Add the `using` line at the top of the file:
+**4. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
 
@@ -464,9 +477,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </details>
 
-### Describe what may be sent
+### 3. Describe what may be sent
 
-**What you build:** three records: `RegisterRequest`, `LoginRequest` and `CustomerResponse`.
+**What you need:** three records: `RegisterRequest`, `LoginRequest` and `CustomerResponse`.
 
 **Why:** the API reads JSON into a request, and writes a response as JSON. Each record says exactly what may come in, or go out.
 
@@ -496,13 +509,15 @@ public sealed record CustomerResponse(string DisplayName);
 - Each request lists exactly what may be sent. The attributes are checked before your code runs.
 - 72 is the most that bcrypt reads.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 Six of them fail, because the API has no sign-in addresses yet. Three already pass: the 401 without a session, signing out, and the wrong passwords. The API answers 401 to every address while nobody is signed in, so those answers are already right. They will catch it if the endpoints get them wrong.
 
-### Register a customer
+### 4. Register a customer
 
-**What you build:** a class called `AccountEndpoints`, with the first two addresses from the table: `/register` and `/me`.
+**What you need:** a class called `AccountEndpoints`, with the first two addresses from the table: `/register` and `/me`.
 
 **Why:** an **endpoint** is one address and the method that answers it. Keeping them in one class per feature keeps `Program.cs` short. Start with the question: **which addresses do most of the tests need?** Nearly every test registers a customer, and the first one asks `/me` who is signed in. Build those two, and let the tests tell you when they work.
 
@@ -624,11 +639,11 @@ dotnet test
 
 **Check:** every new test passes except `Signing_out_ends_the_session`, because there is no `/logout` yet.
 
-> **Good place to pause.** Registration works and only `Signing_out_ends_the_session` should still fail. Save the endpoint file and `Program.cs`. Resume at **Sign in and out**.
+> **Good place to pause.** Registration works and only `Signing_out_ends_the_session` should still fail. Save the endpoint file and `Program.cs`. When you return, continue with **5. Sign in and out**.
 
-### Sign in and out
+### 5. Sign in and out
 
-**What you build:** the `/login` and `/logout` addresses.
+**What you need:** the `/login` and `/logout` addresses.
 
 **Why:** the last failing test signs out. Signing in is the other half, and it must give every kind of failure the same answer, so that the test for wrong passwords keeps passing.
 
@@ -739,9 +754,13 @@ public static class AccountEndpoints
 
 </details>
 
+**3. Run the tests:**
+
 <ItShouldPass />
 
-If the API is still running from the last step, stop it with **Control+C**. Start it again, so that it has the new endpoints:
+### 6. Try it, and finish the branch
+
+**1. Restart the API.** If it is still running from the last step, stop it with **Control+C**. Start it again, so that it has the new endpoints:
 
 <Box run in="SupportDesk.Api">
 
@@ -751,7 +770,7 @@ dotnet run
 
 </Box>
 
-**Try it:** run this in a second terminal:
+**2. Ask who is signed in,** from a second terminal:
 
 <Box run note="in any folder">
 
@@ -761,7 +780,9 @@ curl -i http://localhost:5200/api/auth/me
 
 </Box>
 
-The answer is **401 Unauthorized**, because nobody is signed in. Now try one that anyone may use:
+**Check:** the answer is **401 Unauthorized**, because nobody is signed in.
+
+**3. Try an address that anyone may use:**
 
 <Box run note="in any folder">
 
@@ -771,7 +792,7 @@ curl -i -X POST http://localhost:5200/api/auth/logout
 
 </Box>
 
-The answer is **204 No Content**: the endpoint ran, and had nothing to send back.
+**Check:** the answer is **204 No Content**: the endpoint ran, and had nothing to send back.
 
 <FinishTheBranch step={48} branch="feat/customer-sign-in" message="feat: add the customer API with sign-in" description="Part of #6" />
 

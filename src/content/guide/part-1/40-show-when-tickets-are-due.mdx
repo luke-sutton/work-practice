@@ -8,6 +8,17 @@ apps: ["staff"]
 
 You are still on the branch `feat/response-times`.
 
+### Where you are
+
+Each ticket has a due time, and changing its priority moves that time. But staff cannot see it. In this step the list of tickets gets a "Due" column that can be sorted, and an "Overdue" badge on late tickets. Then the response times feature joins `main`.
+
+### The plan for this step
+
+1. **Sort by the due time**, test first.
+2. **Give the pages a clock**, so that "overdue" can be tested.
+3. **Show the due time** in the list and on the ticket page.
+4. **Try it**, and finish the branch.
+
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
 
@@ -18,22 +29,20 @@ A message like this would work. You would then review the changes and run the te
 <Box read>
 
 ```text
-Finish response times in the staff app. Register `TicketService` and use it in
-`TicketsController.Change`. In the ticket table, add a "Due" column that can be sorted, by
-adding `DueAt` to `TicketSort`. Show overdue tickets with a red "Overdue" badge, styled in
-`site.css`, using `IsOverdue` and the injected `TimeProvider`. Show the due time on the
-ticket page. In the test fixture, `AddTicketAsync` must now insert a `DueAt`, two days after
-the created time. Update the calls to `UpdateAsync` in `TicketChangeTests` to pass the ticket's own due time.
-Make all the tests pass.
+Finish response times in the staff app. In the ticket table, add a "Due" column that can be
+sorted, by adding `DueAt` to `TicketSort` and sorting by it in `dbo.Ticket_Search`. Register
+`TimeProvider.System` in `Program.cs`, and show overdue tickets with a red "Overdue" badge,
+styled in `site.css`, using `IsOverdue` and the injected `TimeProvider`. Show the due time on
+the ticket page. Make `Due_time_sorts_in_both_directions` and all the other tests pass.
 ```
 
 </Box>
 
 </details>
 
-### Sort by the due time
+### 1. Sort by the due time
 
-**What you build:** a new choice in `TicketSort`, and a sort for it in `Ticket_Search`.
+**What you need:** a new choice in `TicketSort`, a test, and a sort for it in `Ticket_Search`.
 
 **Why:** staff want the most urgent tickets first. The column needs a way to sort, like the others.
 
@@ -47,7 +56,7 @@ public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
 
 </Box>
 
-**Check the expected order before adding the SQL sort.** The fixture normally sets a due time two days after creation. For this test, we will adjust the due times so they do not have the same order as creation:
+**What order should the test expect?** The fixture normally sets a due time two days after creation. Then the due order would match the created order, and the test could pass by luck. So the test changes the due times, so that they come in a different order:
 
 | Subject | Created | Due |
 |---|---|---|
@@ -55,7 +64,7 @@ public enum TicketSort { CreatedAt, Subject, Priority, DueAt }
 | Created middle | 14 January, 09:00 | 17 January, 09:00 |
 | Created last | 15 January, 09:00 | 16 January, 09:00 |
 
-**Add this test** to `TicketPagingTests`. It checks both the earliest-first and latest-first order; the SQL sort is not in place yet, so the first run should fail.
+**2. Add the `using` lines** at the top of `TicketPagingTests.cs`. The test changes the due times with SQL:
 
 <Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add with the other using directives">
 
@@ -65,6 +74,8 @@ using Microsoft.Data.SqlClient;
 ```
 
 </Box>
+
+**3. Add the test** to `TicketPagingTests`. It checks the earliest-first and the latest-first order:
 
 <Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
 
@@ -102,11 +113,13 @@ using Microsoft.Data.SqlClient;
 
 </Box>
 
+**4. Run the tests:**
+
 <ItShouldFail />
 
-The test changes each stored deadline after creating the tickets so the dates are known and cannot accidentally match the insertion order. It can compile now that `DueAt` is a `TicketSort` choice, but the procedure still falls through to its existing tie-breaker. SQL is what makes both expected orders pass.
+The test compiles, because `DueAt` is now a `TicketSort` choice. But the procedure does not know it yet, so it falls back to its last sort, by `TicketId`. The SQL makes both orders pass.
 
-**2. Sort by it** in `Ticket_Search`:
+**5. Sort by it** in `Ticket_Search`:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add above the line `TicketId desc`">
 
@@ -192,6 +205,8 @@ end
 
 </details>
 
+**6. Put it in the database:**
+
 <Box run in="support-desk">
 
 ```bash
@@ -200,9 +215,9 @@ make migrate
 
 </Box>
 
-### Give the pages a clock
+### 2. Give the pages a clock
 
-**What you build:** a `TimeProvider` that the pages can ask for the time.
+**What you need:** a `TimeProvider` that the pages can ask for the time.
 
 **Why:** "overdue" depends on the time now. A clock that the app supplies, as it supplies the repositories, can be replaced in a test.
 
@@ -220,9 +235,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 the page depends on `TimeProvider`, the *idea* of a clock, and not on the computer's own. A test can supply a clock that is stuck on a Monday.
 </Principle>
 
-### Show the due time
+### 3. Show the due time
 
-**What you build:** a "Due" column in the list, with a badge for late tickets, and the due time on the ticket page.
+**What you need:** a "Due" column in the list, with a badge for late tickets, and the due time on the ticket page.
 
 **Why:** a late ticket should stand out without anybody working it out.
 
@@ -359,9 +374,13 @@ The badge says "Overdue" in words too, because some people cannot tell red from 
 
 </Box>
 
+**6. Run the tests:**
+
 <ItShouldPass />
 
-Start the staff app:
+### 4. Try it, and finish the branch
+
+**1. Start the staff app:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -373,7 +392,9 @@ dotnet run
 
 <SampleAccounts staff />
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. Click **Due** once: the earliest deadline (including overdue tickets) should come first. Click it again: the latest deadline should come first. The test above shows the expected order for three known deadlines. Old tickets without an owner should be marked as overdue.
+**2. Open [http://localhost:5100](http://localhost:5100),** and sign in as `sam@supportdesk.test`.
+
+**Check:** click **Due** once, and the earliest deadline comes first, including overdue tickets. Click it again, and the latest comes first. Old tickets without an owner are marked as overdue.
 
 <FinishTheBranch step={40} branch="feat/response-times" message="feat: add response times" description="Closes #4" />
 

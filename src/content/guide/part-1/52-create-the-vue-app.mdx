@@ -8,13 +8,29 @@ webstorm: true
 apps: ["customer"]
 ---
 
-This step, and the next two, create the **customer app** and connect it to the API. They share one branch, which joins `main` at the end of step 54.
+### Where you are
+
+The customer API works, and its tests pass. But customers do not use `curl`. They need pages in a browser. This step and the next two create the **customer app**, in Vue, and connect it to the API:
+
+1. **This step:** create the Vue project, and see how it is put together.
+2. **Step 53:** write the one file that talks to the API, with tests.
+3. **Step 54:** let the app reach the API, through the browser's CORS check.
+
+They share one branch, which joins `main` at the end of step 54.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Create the project**, and check that it runs.
+3. **Learn how a Vue app is put together.**
+
+### 1. Start a branch
 
 <Rider branch="feat/customer-app" />
 
-### Create the project
+### 2. Create the project
 
-**What you build:** a Vue project called `customer-app`.
+**What you need:** a Vue project called `customer-app`.
 
 **Why:** `npm` downloads JavaScript packages, as NuGet does for .NET. `create vue` is Vue's version of `dotnet new`.
 
@@ -86,9 +102,9 @@ The template also made the settings files that every Vue project has. You rarely
 
 **4. Open the `customer-app` folder in WebStorm,** and keep the solution open in Rider. **Go on using Rider for Git.** Its **Commit** window lists the changes in `customer-app` too.
 
-**Let WebStorm format the code for you.** Open **Settings**, then **Languages & Frameworks**, **JavaScript**, **Prettier**. Choose **Automatic Prettier configuration**, and tick **Run on save**. Each file is then laid out the way Prettier wants whenever you save it, so the format check in step 53 rarely fails.
+**5. Let WebStorm format the code for you.** Open **Settings**, then **Languages & Frameworks**, **JavaScript**, **Prettier**. Choose **Automatic Prettier configuration**, and tick **Run on save**. Each file is then laid out the way Prettier wants whenever you save it, so the format check in step 53 rarely fails.
 
-**5. Check that the empty app runs:**
+**6. Check that the empty app runs:**
 
 <Box run in="customer-app">
 
@@ -98,11 +114,11 @@ npm run dev
 
 </Box>
 
-Open [http://localhost:5173](http://localhost:5173). You should see "You did it!". Leave it open for this check. Use a separate terminal for the .NET tests below, then stop Vue at the end of this step.
+Open [http://localhost:5173](http://localhost:5173). You should see "You did it!". Leave it running for now. Use a separate terminal for the .NET tests below, then stop Vue at the end of this step.
 
 **Check:** in Rider, the new files should appear under `customer-app` in the existing repository. Check that `package-lock.json` is listed and `node_modules` is absent.
 
-### How a Vue app is put together
+### 3. Learn how a Vue app is put together
 
 You will meet each of these in the next few steps:
 
@@ -115,7 +131,11 @@ You will meet each of these in the next few steps:
 | **Composable** | Logic that several components reuse | `src/composables` |
 | **API client** | The only place that talks to the API | `src/api` |
 
+**1. Run the .NET tests,** to check that nothing broke:
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="chore: create the customer app" />
 

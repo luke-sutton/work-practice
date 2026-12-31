@@ -5,9 +5,15 @@ goal: "SQL that lets a customer use only their own tickets. You create procedure
 why: "the API knows who is asking, so it can safely show what belongs to them. The protection starts in the database."
 ---
 
-This step, and the next two, let **customers use their tickets** through the API. They share one branch, which joins `main` at the end of step 51. These are the addresses that you will build:
+### Where you are
 
-<Rider branch="feat/customer-tickets" />
+Customers can register and sign in through the API. Next, they need to see their own tickets, raise new ones and reply. This step and the next two let **customers use their tickets** through the API:
+
+1. **This step:** the database procedures, which only ever return a customer's own tickets.
+2. **Step 50:** the C# that calls them, in a service for customers.
+3. **Step 51:** the API addresses, with tests.
+
+They share one branch, which joins `main` at the end of step 51. These are the addresses that you will build:
 
 | Request | Answer when it works | Answer when it does not |
 |---|---|---|
@@ -17,15 +23,29 @@ This step, and the next two, let **customers use their tickets** through the API
 | `POST /api/tickets` | 201 with the new ID | 400 with the reasons |
 | `POST /api/tickets/{id}/replies` | 204 | 400, or 404 |
 
-### Think like a curious customer
+### The plan for this step
+
+1. **Start a branch.**
+2. **Think like a curious customer.**
+3. **Read only your own ticket.**
+4. **List a customer's tickets.**
+5. **Raise a ticket.**
+6. **Read the customer's plan.**
+7. **Try it** by hand.
+
+### 1. Start a branch
+
+<Rider branch="feat/customer-tickets" />
+
+### 2. Think like a curious customer
 
 A customer opens `/api/tickets/42`, and wonders what happens with 43. If the API answers, everybody's private problems are public. This is **broken access control**, one of the most common serious faults in real websites.
 
 So the database itself refuses. A customer's request always carries their own ID, and the procedures check it. The tests come in step 51, when there are addresses to call. Until then, you try each procedure by hand.
 
-### Read only your own ticket
+### 3. Read only your own ticket
 
-**What you build:** an optional `@CustomerId` on `dbo.Ticket_GetById`.
+**What you need:** an optional `@CustomerId` on `dbo.Ticket_GetById`.
 
 **Why:** staff leave it out, and see everything. The API always passes it.
 
@@ -137,9 +157,9 @@ end
 private notes never leave the database, so a mistake in the C# or the Vue app cannot reveal them.
 </Principle>
 
-### List a customer's tickets
+### 4. List a customer's tickets
 
-**What you build:** a procedure called `dbo.Ticket_ListForCustomer`.
+**What you need:** a procedure called `dbo.Ticket_ListForCustomer`.
 
 **Why:** the list starts from the customer's own ID, so that it can never include anybody else's tickets.
 
@@ -173,9 +193,9 @@ end
 
 It returns the same ticket columns as `Ticket_Search`, so the same C# type can hold them.
 
-### Raise a ticket
+### 5. Raise a ticket
 
-**What you build:** a procedure called `dbo.Ticket_Create`.
+**What you need:** a procedure called `dbo.Ticket_Create`.
 
 **Why:** a customer chooses the category. The procedure must refuse one that does not exist, or has been switched off.
 
@@ -214,9 +234,9 @@ end
 - `@@rowcount` is the number of rows that the last statement changed.
 - `scope_identity()` is the ID of the new row.
 
-### Read the customer's plan
+### 6. Read the customer's plan
 
-**What you build:** a procedure called `dbo.User_GetById`, and the plan in `User_GetByEmail`.
+**What you need:** a procedure called `dbo.User_GetById`, and the plan in `User_GetByEmail`.
 
 **Why:** the customer's support plan decides when an answer is due.
 
@@ -249,7 +269,7 @@ end
 
 </Box>
 
-### Try it
+### 7. Try it
 
 **1. Put them in the database:**
 
@@ -277,7 +297,11 @@ exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = -1;
 
 **Check:** the owner sees the ticket and its replies, with no private notes and no history. Somebody else sees three empty results.
 
+**3. Run the tests,** to check that nothing broke:
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: keep customers to their own tickets in the database" />
 

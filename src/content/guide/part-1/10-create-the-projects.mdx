@@ -6,9 +6,21 @@ why: "the next step writes the first test, and a test needs a project to live in
 leaveOutOfGit: "`bin` and `obj` in each new project. They are already ignored."
 ---
 
-### Create a library for the shared code
+### Where you are
 
-**What you build:** the **class library** called `SupportDesk.Core`, which the plan describes.
+You have a database with tickets, and a procedure that returns them. Next, C# code will call that procedure. Before you write any, you need somewhere to put it.
+
+In this step you create two empty projects: a library for the code that both apps will share, and a project for the tests. They hold no code yet. Steps 11 and 12 fill them.
+
+### The plan for this step
+
+1. **Create a library for the shared code**, `SupportDesk.Core`, with the packages that talk to SQL Server.
+2. **Create a project for the tests**, `SupportDesk.Tests`.
+3. **Check that everything builds.**
+
+### 1. Create a library for the shared code
+
+**What you need:** the **class library** called `SupportDesk.Core`, which the plan in step 2 describes.
 
 **Why:** the staff app and, later, the API both read tickets from the same database, and follow the same rules. In a library of its own, both can use one copy.
 
@@ -76,9 +88,9 @@ rm SupportDesk.Core/Class1.cs
 
 </Box>
 
-### Create a project for the tests
+### 2. Create a project for the tests
 
-**What you build:** a project called `SupportDesk.Tests`, which holds the automated tests.
+**What you need:** a project called `SupportDesk.Tests`, which holds the automated tests.
 
 **Why:** a test is code that checks other code. It lives in a project of its own, so that it is never part of the app that people use.
 
@@ -106,7 +118,7 @@ dotnet sln add SupportDesk.Tests
 
 </Box>
 
-**3. Let the tests use the other projects.** A project can only use another one's code if you add a **reference**:
+**3. Let the tests use the other projects.** A project can only use another one's code if you add a **reference** to it:
 
 <Box run in="support-desk">
 
@@ -144,7 +156,9 @@ Create this file in the main folder. If it already exists, make it say the same:
 
 </Box>
 
-### Check that it builds
+### 3. Check that it builds
+
+**What you need:** proof that the three projects, and the references between them, are set up correctly.
 
 **1. Build everything:**
 
@@ -156,9 +170,11 @@ dotnet build
 
 </Box>
 
-It ends with **Build succeeded**. There are no tests yet, so `dotnet test` would say that nothing ran. The next step writes the first one.
+**Check:** it ends with **Build succeeded**. There are no tests yet, so `dotnet test` would say that nothing ran. The next step writes the first one.
 
 **2. Open the solution in Rider,** if it is not open. The **Solution** window now shows `SupportDesk.Core` and `SupportDesk.Tests` beside `SupportDesk.Database`.
+
+### Save your work
 
 <Rider commit="chore: add the core and test projects" />
 

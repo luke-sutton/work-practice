@@ -5,9 +5,17 @@ goal: "The database can sort tickets and return them a page at a time. You chang
 why: "searching, sorting and paging go together in most business apps. Like the filters, they belong in SQL."
 ---
 
-This step, and the next two, build **sorting and paging**. They share one branch, which joins `main` at the end of step 24.
+### Where you are
 
-So far, step 19's procedure filters tickets and returns up to 50. This step changes the SQL result into a predictable pipeline:
+Staff can search and filter, but the list still shows only the 50 newest matches, always in the same order. Staff need to sort by a column, such as priority, and move through all the matches a page at a time. This step and the next two build **sorting and paging**, one layer at a time, as before:
+
+1. **This step:** the procedure sorts the matches, counts them, and returns one page.
+2. **Step 23:** the C# asks for a page, and gets back the total too.
+3. **Step 24:** the page gets clickable column headings and page links.
+
+They share one branch, which joins `main` at the end of step 24.
+
+The procedure will work in this order:
 
 <Box read>
 
@@ -17,15 +25,27 @@ filters → matching tickets → count the matches → sort → take one page
 
 </Box>
 
-Filtering decides **which** tickets qualify. `TotalCount` tells how many qualify before paging. Sorting decides their order; paging returns only the requested slice of that ordered list. A filter can change the total, while changing the sort or page should not change which tickets qualify. The CTE called `Matches` will name the filtered set so the outer query can count, sort and page it.
+Filtering decides **which** tickets qualify. `TotalCount` says how many qualify. Sorting decides their order, and paging returns only one slice of that ordered list.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Add the parameters** for the sort and the page.
+3. **Find the matches first**, as a named set of rows.
+4. **Sort and page the matches**, and count them.
+5. **Trace a tiny example**, to see how it works.
+6. **Try it** in the query console.
+7. **Make the list tests find their own tickets**, now that a page holds fewer.
+
+### 1. Start a branch
 
 <Rider branch="feat/sort-and-page" />
 
-### Add the parameters
+### 2. Add the parameters
 
-**What you build:** four more parameters on `dbo.Ticket_Search`: the column to sort by, the direction, the page and the page size.
+**What you need:** four more parameters on `dbo.Ticket_Search`: the column to sort by, the direction, the page and the page size.
 
-**Why:** each has a default, so a caller that passes nothing still gets the newest tickets first.
+**Why defaults:** each has one, so a caller that passes nothing still gets the newest tickets first, as before.
 
 **1. Add a comma** after `@CategoryId int = null`, and then **add the new parameters** below it:
 
@@ -42,11 +62,11 @@ Filtering decides **which** tickets qualify. `TotalCount` tells how many qualify
 
 The new names are longer, so line up the four old parameters with them. Spaces make no difference to SQL Server, but the list is easier to read.
 
-### Find the matches first
+### 3. Find the matches first
 
-**What you build:** a **common table expression** (CTE) called `Matches`, around the query that you already have.
+**What you need:** a **common table expression** (CTE) called `Matches`, around the query that you already have.
 
-**Why:** sorting and paging happen after the filtering. A CTE gives the filtered rows a name, so that the next part can sort and page them.
+**Why:** sorting and paging happen after the filtering. A CTE gives the filtered rows a name, so that a second query can sort and page them.
 
 By the end of this step, the query has this shape:
 
@@ -64,7 +84,7 @@ offset … rows fetch next … rows only;       -- one page
 
 </Box>
 
-**1. Try paging by hand.** `offset` skips rows, and `fetch next` takes some:
+**1. Try paging by hand first.** `offset` skips rows, and `fetch next` takes some:
 
 <Box sql>
 
@@ -78,11 +98,11 @@ fetch next 5 rows only;
 
 </Box>
 
-This returns rows 6 to 10. Page 2 of a size of 5 skips `(2 - 1) * 5` rows.
+This returns rows 6 to 10. Page 2, with 5 to a page, skips `(2 - 1) * 5` rows.
 
-**2. Keep the filters and remove the old limit and ordering.** In `Ticket_Search.sql`, change `select top (50)` to `select`. Delete the final `order by` and `option (recompile);` lines. Keep the `end` that closes the procedure.
+**2. Keep the filters, and remove the old limit and order.** In `Ticket_Search.sql`, change `select top (50)` to `select`. Delete the final `order by` and `option (recompile);` lines. Keep the `end` that closes the procedure. The outer query, in part 4, will do the sorting instead.
 
-**3. Wrap the filtered query.** The outline below shows which lines belong inside `Matches`. The dots stand for your existing SQL.
+**3. Wrap the filtered query in a CTE.** The outline below shows which lines belong inside `Matches`. The dots stand for your existing SQL:
 
 <Box read>
 
@@ -97,7 +117,7 @@ This returns rows 6 to 10. Page 2 of a size of 5 skips `(2 - 1) * 5` rows.
 
 </Box>
 
-Add the opening lines above the `select` you just changed.
+Add the opening lines above the `select` you just changed:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="immediately above the filtered `select`">
 
@@ -108,7 +128,7 @@ Add the opening lines above the `select` you just changed.
 
 </Box>
 
-Close the CTE after the last filter.
+Close the CTE after the last filter:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="below `or c.DisplayName like @Pattern)` and above `end`">
 
@@ -118,7 +138,7 @@ Close the CTE after the last filter.
 
 </Box>
 
-Indent the query between the brackets one level. It still needs the outer query below before you can run it.
+Indent the query between the brackets one level. It still needs the outer query, in part 4, before you can run it.
 
 **4. Add a column for sorting by priority** at the end of the `select` list, after `t.CreatedAt`. Add a comma after `t.CreatedAt` first:
 
@@ -132,11 +152,11 @@ Indent the query between the brackets one level. It still needs the outer query 
 
 Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` turns each one into a number, in the right order.
 
-### Sort and page the matches
+### 4. Sort and page the matches
 
-**What you build:** an outer query that sorts the matches, counts them, and takes one page.
+**What you need:** an outer query that sorts the matches, counts them, and takes one page.
 
-**Why:** a column name cannot be a parameter, so each sort has its own `case`. Only the one that matches `@SortBy` has a value. The others are null, and change nothing.
+**How it works:** a column name cannot be a parameter, so each sort has its own `case`. Only the one that matches `@SortBy` has a value. The others are null, and change nothing.
 
 **1. Add the outer query** below the `)` that closes the CTE:
 
@@ -162,30 +182,13 @@ Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` t
 
 </Box>
 
-`option (recompile)` is the query-plan hint introduced in step 19, now attached to this final paged `select`. It can affect how SQL Server runs the query, but it is not required for the filters, sort or page to return the right rows; see [why step 19 includes it](/part-1/19-filter-tickets-in-the-procedure/#make-a-fresh-plan-each-time).
-
 **What this code does, line by line**
 
 - `count(*) over ()` is a **window function**. It adds the total number of matches to every row, so the page can say "of 120".
 - Each `case when … then Subject end` sorts by that column only when it was chosen. `desc` is on the descending ones.
 - `TicketId desc` comes last, and settles ties. Without it, two pages could share a row.
 - `offset (@Page - 1) * @PageSize rows` skips the earlier pages. `fetch next … rows only` takes one page.
-
-### Trace a tiny sorted result
-
-Suppose the filters have already left these five rows in `Matches`. This is a made-up small example; the rows are a set, so their display order here is not guaranteed. The real procedure uses the same priority order, then `TicketId desc` to break ties:
-
-| `TicketId` | `Priority` | `PriorityOrder` |
-|---:|---|---:|
-| 4 | Low | 1 |
-| 8 | High | 3 |
-| 6 | Normal | 2 |
-| 12 | Urgent | 4 |
-| 9 | High | 3 |
-
-With `@SortBy = 'Priority'` and `@SortDescending = 1`, SQL Server orders them as ticket IDs 12, 9, 8, 6, 4. Ticket 9 comes before 8 because both are High and the tie-breaker is `TicketId desc`. `count(*) over ()` adds `TotalCount = 5` to every one of those rows before paging. If `@PageSize = 2`, page 1 gets tickets 12 and 9; page 2 skips those two and gets tickets 8 and 6. The total is still 5 on page 2: sorting and paging change which rows you see, not how many matched.
-
-If you ask for page 4 at that page size, there are no rows to return, so there is no `TotalCount` value to read from them. [Step 23](/part-1/23-return-one-page-of-results/#read-the-page-and-the-total) handles this: if a later page is empty, the repository asks for page 1 to learn the count, then returns the last page. If even page 1 is empty, there really were no matches. Those extra reads happen only for an empty later page; data can change between them, so they are not a single point-in-time snapshot.
+- `option (recompile)` is the hint from [step 19](/part-1/19-filter-tickets-in-the-procedure/#6-make-a-fresh-plan-each-time), now on this final query.
 
 You may see procedures that build the `order by` from text, which is called **dynamic SQL**. It risks SQL injection, so prefer `case`.
 
@@ -259,9 +262,27 @@ end
 
 </details>
 
-### Try it
+### 5. Trace a tiny example
 
-**1. Put it in the database, and call it:**
+Suppose the filters have left these five rows in `Matches`. They are made up, to keep it small:
+
+| `TicketId` | `Priority` | `PriorityOrder` |
+|---:|---|---:|
+| 4 | Low | 1 |
+| 8 | High | 3 |
+| 6 | Normal | 2 |
+| 12 | Urgent | 4 |
+| 9 | High | 3 |
+
+With `@SortBy = 'Priority'` and `@SortDescending = 1`, SQL Server orders them as ticket IDs 12, 9, 8, 6, 4. Ticket 9 comes before 8 because both are High, and the tie-breaker is `TicketId desc`.
+
+`count(*) over ()` adds `TotalCount = 5` to every row before paging. With `@PageSize = 2`, page 1 gets tickets 12 and 9. Page 2 skips those two, and gets 8 and 6. The total is still 5 on page 2: sorting and paging change which rows you see, not how many matched.
+
+If you ask for page 4, there are no rows, so there is no `TotalCount` to read. [Step 23](/part-1/23-return-one-page-of-results/#4-read-the-page-and-the-total) handles that case.
+
+### 6. Try it
+
+**1. Put it in the database:**
 
 <Box run in="support-desk">
 
@@ -270,6 +291,8 @@ make migrate
 ```
 
 </Box>
+
+**2. Call it three ways:**
 
 <Box sql>
 
@@ -281,13 +304,13 @@ exec dbo.Ticket_Search @SortBy = 'Subject', @SortDescending = 0, @Page = 2, @Pag
 
 </Box>
 
-**Check:** with the original sample data, the first result has 25 rows and the next two have five each. `TotalCount` stays at 300 throughout. It counts matches before paging.
+**Check:** with the original sample data, the first result has 25 rows, and the next two have five each. `TotalCount` stays at 300 throughout, because it counts the matches before paging.
 
-### Make the list tests find their own tickets
+### 7. Make the list tests find their own tickets
 
-**What you build:** a search in each of the three tests in `TicketListTests`.
+**What you need:** a search in each of the three tests in `TicketListTests`.
 
-**Why:** the page now shows 25 tickets, and not 50. The other tests add tickets too, at the same time, so a test's ticket can be pushed onto page 2. A test that passes only sometimes is worse than none.
+**Why:** the page now shows 25 tickets, not 50. Other tests add tickets too, at the same time, so a test's ticket can be pushed onto page 2. A test that passes only sometimes is worse than none.
 
 **1. Search for the ticket in the first test:**
 
@@ -379,7 +402,11 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 
 </details>
 
+**4. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: sort and page in the ticket search procedure" />
 

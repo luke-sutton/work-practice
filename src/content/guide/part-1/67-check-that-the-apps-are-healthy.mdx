@@ -8,9 +8,20 @@ apps: ["api", "customer"]
 
 You are still on the branch `feat/observability`.
 
-### Say whether the API is healthy
+### Where you are
 
-**What you build:** a **health check** in the API, at `/health`.
+The apps write logs. But nobody reads logs all day. A monitoring tool needs one address that it can call every minute, to ask "are you working?". In this step each app gets that address, which checks the database. Then you break the database on purpose, and watch what happens. This is the last step of Part 1.
+
+### The plan for this step
+
+1. **Say whether the API is healthy.**
+2. **Do the same in the staff app**, and finish the README.
+3. **Break it on purpose.**
+4. **Finish the branch.**
+
+### 1. Say whether the API is healthy
+
+**What you need:** a **health check** in the API, at `/health`.
 
 **Why:** a monitoring tool can call it every minute, and warn you when it fails.
 
@@ -36,11 +47,13 @@ public sealed class HealthTests(SupportDeskFixture fixture)
 
 **What this code does:** a monitoring tool has no account, so the address must work without signing in.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 It fails, because neither app has a `/health` address yet.
 
-**2. Add the check.** Replace the line that adds `SqlConnectionFactory`:
+**3. Add the check.** Replace the line that adds `SqlConnectionFactory`:
 
 <Box type open="SupportDesk.Api/Program.cs" note="replace the line that adds `SqlConnectionFactory`">
 
@@ -57,7 +70,7 @@ builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
 
 </Box>
 
-**3. Give it an address,** above `app.MapAccountEndpoints()`:
+**4. Give it an address,** above `app.MapAccountEndpoints()`:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add above `app.MapAccountEndpoints()`">
 
@@ -67,7 +80,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 </Box>
 
-Add the `using` line at the top of the file:
+**5. Add the `using` line** at the top of the file:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -161,9 +174,9 @@ app.Run();
 
 The test still fails, because the staff app has no check yet.
 
-### Do the same in the staff app
+### 2. Do the same in the staff app
 
-**What you build:** the same check in the staff app, and a README for a new developer.
+**What you need:** the same check in the staff app, and a README for a new developer.
 
 **Why:** the staff app depends on the same database, so it needs the same check. With that, the project is finished, and the README should say how to run it.
 
@@ -215,7 +228,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 </Box>
 
-Add the `using` line at the top of the file:
+**3. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -224,38 +237,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 ```
 
 </Box>
-
-**3. Make the README useful to a developer who has just joined.** Every command comes from the `Makefile` and the project files:
-
-<Box copy open="README.md" note="add to the end, below the table of apps">
-
-```markdown
-
-## Install
-.NET 11, Node, Docker, Git, Rider and WebStorm.
-
-## The first time
-1. `make up` starts Docker and SQL Server
-2. `make db-reset` deletes any existing local SupportDesk data, creates the database, brings it up to date and adds sample data
-3. In `customer-app`, run `npm install`
-
-## Tests
-- `make test` runs the .NET tests and the customer app's tests
-- `make check` also checks the formatting and the lint rules
-
-## Sample accounts
-Every password is `password1234`.
-
-| Who | Email |
-|---|---|
-| Manager | `maya@supportdesk.test` |
-| Agent | `sam@supportdesk.test` |
-| Customer | `alex@example.test` |
-```
-
-</Box>
-
-**Check the README.** Compare its commands with the targets in your `Makefile`. If you already have the sample database, skip the first-time setup because it deletes your local data. Start the apps in **Break it on purpose** below.
 
 <details>
 <summary><strong>Compare: the finished <code>SupportDesk.Staff/Program.cs</code></strong></summary>
@@ -321,13 +302,47 @@ app.Run();
 
 </details>
 
+**4. Make the README useful to a developer who has just joined.** Every command comes from the `Makefile` and the project files:
+
+<Box copy open="README.md" note="add to the end, below the table of apps">
+
+```markdown
+
+## Install
+.NET 11, Node, Docker, Git, Rider and WebStorm.
+
+## The first time
+1. `make up` starts Docker and SQL Server
+2. `make db-reset` deletes any existing local SupportDesk data, creates the database, brings it up to date and adds sample data
+3. In `customer-app`, run `npm install`
+
+## Tests
+- `make test` runs the .NET tests and the customer app's tests
+- `make check` also checks the formatting and the lint rules
+
+## Sample accounts
+Every password is `password1234`.
+
+| Who | Email |
+|---|---|
+| Manager | `maya@supportdesk.test` |
+| Agent | `sam@supportdesk.test` |
+| Customer | `alex@example.test` |
+```
+
+</Box>
+
+**Check the README.** Compare its commands with the targets in your `Makefile`. If you already have the sample database, skip the first-time setup because it deletes your local data. You start the apps in part 3, **Break it on purpose**.
+
+**5. Run the tests:**
+
 <ItShouldPass />
 
-### Break it on purpose
+### 3. Break it on purpose
 
 **Why:** see a failure now, when nothing depends on it.
 
-Start the API and the customer app, each in a terminal of its own:
+**1. Start the API and the customer app,** each in a terminal of its own:
 
 <Box run in="SupportDesk.Api">
 
@@ -347,7 +362,7 @@ npm run dev
 
 <SampleAccounts customer />
 
-Open the customer app and sign out if you are still signed in. In a separate terminal, check the API while the database is running. Expect `200` and `Healthy`.
+**2. Check the API while the database is running.** Open the customer app and sign out if you are still signed in. Then, in a separate terminal:
 
 <Box run in="support-desk">
 
@@ -357,7 +372,9 @@ curl -i http://localhost:5200/health
 
 </Box>
 
-Stop the database and repeat the check.
+**Check:** you see `200` and `Healthy`.
+
+**3. Stop the database, and check again:**
 
 <Box run in="support-desk">
 
@@ -368,7 +385,9 @@ curl -i http://localhost:5200/health
 
 </Box>
 
-After a short wait you see `503` and `Unhealthy`. Try to sign in at [http://localhost:5173](http://localhost:5173). The page shows a polite message, and the API's terminal shows the real error. Start the database again:
+**Check:** after a short wait you see `503` and `Unhealthy`. Try to sign in at [http://localhost:5173](http://localhost:5173). The page shows a polite message, and the API's terminal shows the real error.
+
+**4. Start the database again:**
 
 <Box run in="support-desk">
 
@@ -380,6 +399,8 @@ curl -i http://localhost:5200/health
 </Box>
 
 **Check:** the status is `200` again, the body says `Healthy` and Alex can sign in. If the health check still fails, look at the API terminal and check that SQL Server is running.
+
+### 4. Finish the branch
 
 <FinishTheBranch step={67} branch="feat/observability" message="feat: add logging and health checks" description="Adds structured logs, and a health check for each app" />
 

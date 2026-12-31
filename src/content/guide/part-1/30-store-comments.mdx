@@ -5,13 +5,31 @@ goal: "The database can store replies and private notes on a ticket. You create 
 why: "staff can find a ticket, and the app knows who they are. Next, they need to answer it."
 ---
 
-This step, and the next two, let staff **open a ticket and reply**. They share one branch, which joins `main` at the end of step 32.
+### Where you are
+
+Staff can sign in, and search and sort the list of tickets. But they cannot open a ticket, read its conversation or reply. This step and the next two build that feature, **open a ticket and reply**:
+
+1. **This step:** the database stores comments, and returns a ticket with its conversation.
+2. **Step 31:** each ticket gets a page of its own.
+3. **Step 32:** staff can add a reply or a private note on that page.
+
+They share one branch, which joins `main` at the end of step 32.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Add the comments table.**
+3. **Read a ticket and its comments together**, in one procedure.
+4. **Add a comment**, with a procedure that changes two tables safely.
+5. **Add sample comments**, and try it.
+
+### 1. Start a branch
 
 <Rider branch="feat/reply-to-ticket" />
 
-### Add the comments table
+### 2. Add the comments table
 
-**What you build:** the third migration, a table called `TicketComments`.
+**What you need:** the third migration, a table called `TicketComments`.
 
 **Why:** each ticket has a conversation: replies that the customer sees, and private notes that only staff see.
 
@@ -40,9 +58,9 @@ create index IX_TicketComments_TicketId on dbo.TicketComments (TicketId, Created
 - `IsInternal` marks a private note, which customers must never see.
 - The **index** helps to find one ticket's comments quickly. SQL Server does **not** create one for a foreign key by itself.
 
-### Read a ticket and its comments together
+### 3. Read a ticket and its comments together
 
-**What you build:** a procedure called `dbo.Ticket_GetById`, which returns two results.
+**What you need:** a procedure called `dbo.Ticket_GetById`, which returns two results.
 
 **Why:** the ticket page needs the ticket and its conversation. One call to the database is quicker than two.
 
@@ -84,9 +102,9 @@ end
 - The first `select` returns one ticket, with names joined in, as in `Ticket_Search`.
 - The second returns its comments, oldest first.
 
-### Add a comment
+### 4. Add a comment
 
-**What you build:** a procedure called `dbo.TicketComment_Add`.
+**What you need:** a procedure called `dbo.TicketComment_Add`.
 
 **Why:** a new comment also changes when the ticket was last updated. Both changes must happen, or neither.
 
@@ -131,9 +149,9 @@ two tables change here. The transaction makes them change together, or not at al
 Changes that belong together are saved as one. **Use it when** half of the change would leave wrong data behind.
 </Pattern>
 
-### Add sample comments
+### 5. Add sample comments
 
-**What you build:** comments in the sample data.
+**What you need:** comments in the sample data.
 
 **Why:** the page should show a conversation the first time that you open it.
 
@@ -166,6 +184,8 @@ where AssignedToId is not null and TicketId % 4 = 0;
 ```
 
 </Box>
+
+**What this code does:** adds a reply to most tickets, and a private note to every fourth one. `union all` joins two lists of rows.
 
 <details>
 <summary><strong>Compare: the finished <code>seed-data.sql</code></strong></summary>
@@ -238,9 +258,7 @@ go
 
 </details>
 
-**What this code does:** adds a reply to most tickets, and a private note to every fourth one. `union all` joins two lists of rows.
-
-**3. Rebuild the database, and try the procedure:**
+**3. Rebuild the database:**
 
 > **Before you reset:** `make db-reset` deletes the local `SupportDesk` database and replaces your changes with sample data. Save anything you want to keep. Stop any running apps and disconnect Rider from the database first.
 
@@ -251,6 +269,8 @@ make db-reset
 ```
 
 </Box>
+
+**4. Try the procedure** on a ticket that has an owner:
 
 <Box sql>
 
@@ -263,7 +283,11 @@ exec dbo.Ticket_GetById @TicketId = @Id;
 
 **Check:** Rider should show two results. The first has one ticket. The second contains its comments. If the second result is missing, check that you saved the procedure and rebuilt the database.
 
+**5. Run the tests,** to check that nothing broke:
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: store ticket comments" />
 

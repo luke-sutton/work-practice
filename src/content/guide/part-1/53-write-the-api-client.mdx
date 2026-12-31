@@ -8,9 +8,22 @@ webstorm: true
 
 You are still on the branch `feat/customer-app`.
 
-### Say where the API is
+### Where you are
 
-**What you build:** a file called `.env.development`, with the API's address.
+The Vue app runs, but it shows only a sample page, and knows nothing about the API. Before any page can sign in or list tickets, the app needs one file that talks to the API. It sends the cookie, reads the JSON, and turns every failure into a sentence that a customer can read.
+
+In this step you write and test that file. Then you add the Vue checks to `make check` and CI.
+
+### The plan for this step
+
+1. **Say where the API is.**
+2. **Write the client.**
+3. **Test it.**
+4. **Run the Vue tests with the others.**
+
+### 1. Say where the API is
+
+**What you need:** a file called `.env.development`, with the API's address.
 
 **Why:** the address is different on your Mac and on a live site. A setting keeps it out of the code.
 
@@ -26,9 +39,9 @@ VITE_API_URL=http://localhost:5200
 
 Any visitor can read a value that starts with `VITE_`, so never put a password or a key here. This file has no secrets, so it can go in Git.
 
-### Write the client
+### 2. Write the client
 
-**What you build:** a file called `client.ts`, with `api.get`, `api.post` and a sentence for every kind of failure.
+**What you need:** a file called `client.ts`, with `api.get`, `api.post` and a sentence for every kind of failure.
 
 **Why:** only this file calls `fetch`. Every other file asks it.
 
@@ -189,9 +202,9 @@ export const api = {
 
 **Why type this yourself:** every request goes through it. When something fails, you will open this file first.
 
-### Test it
+### 3. Test it
 
-**What you build:** a test file called `client.spec.ts`.
+**What you need:** a test file called `client.spec.ts`.
 
 **Why:** every page depends on this file, so test it now.
 
@@ -333,13 +346,15 @@ describe('api client', () => {
 
 </details>
 
+**6. Run the Vue tests:**
+
 <ItShouldPass vue />
 
-> **Good place to pause.** The four client tests pass without a running API. Next you will make them part of the project checks. Resume at **Run the Vue tests with the others**.
+> **Good place to pause.** The four client tests pass without a running API. Next you will make them part of the project checks. When you return, continue with **4. Run the Vue tests with the others**.
 
-### Run the Vue tests with the others
+### 4. Run the Vue tests with the others
 
-**What you build:** the Vue tests and checks in `make test`, `make check` and CI.
+**What you need:** the Vue tests and checks in `make test`, `make check` and CI.
 
 **Why:** one command should check everything, in both languages.
 
@@ -423,6 +438,8 @@ make check
 </Box>
 
 **Check:** you should see the .NET tests, the four Vitest cases, the formatting and lint checks, and a Vue build. If the output stops after the .NET tests, check the two new lines in `Makefile`.
+
+### Save your work
 
 <Rider commit="feat: add the API client" />
 

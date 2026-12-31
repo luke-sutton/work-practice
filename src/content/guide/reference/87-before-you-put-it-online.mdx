@@ -4,7 +4,7 @@ description: "What is left to do before other people use it"
 group: "Doing it well"
 ---
 
-The project is finished for use on your own Mac. Before other people use it, rehearse a release in a staging environment that is as close to production as practical. Treat each gate below as a check, not just a task to mark done.
+The project is finished for use on your own Mac. Before other people use it, rehearse a release in a staging environment that is as close to production as practical. Treat each gate below as a check that must pass, and not as a box to tick.
 
 ### 1. Prepare secure connections
 
@@ -35,7 +35,7 @@ Give the running apps their own database identity, allowed to execute the stored
 
 **Pass when:** you have a verified restore and a rehearsal showing that the release migration completes before the new app starts.
 
-**Stop the release** if the restore cannot be verified or a migration fails. Do not start the new app against a partly upgraded database. Rolling the app back may not roll back a database migration, so only do so when the previous app version is compatible with the new schema; otherwise follow a rehearsed forward-fix or restore procedure.
+**Stop the release** if the restore cannot be verified or a migration fails. Do not start the new app against a partly upgraded database. Going back to the old app does not undo a migration. So only go back when the old app still works with the new tables. Otherwise, release a new fix on top, which is called **fixing forward**, or restore the database. Practise whichever you choose.
 
 ### 5. Check hosting-specific behavior
 

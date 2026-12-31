@@ -7,7 +7,9 @@ why: "when the priority changes, somebody must work out the new time. It is a ru
 
 You are still on the branch `feat/response-times`.
 
-Suppose Sam changes a ticket from Normal to Urgent. Which part knows how to calculate the new deadline?
+### Where you are
+
+Each ticket now has a due time, and the response time rule exists in C#. But nothing uses the rule yet. When Sam changes a ticket from Normal to Urgent, its due time should come forward. Which part knows how to calculate it?
 
 <Box read>
 
@@ -25,13 +27,22 @@ dbo.Ticket_Update       checks the version and saves the change
 
 </Box>
 
-### Write the test
+In this step you add `TicketService`, which holds that rule, and the staff app calls it in place of the repository.
 
-**What you build:** a second test in `TicketServiceTests`.
+### The plan for this step
+
+1. **Write the test:** raising the priority brings the due time forward.
+2. **Save the due time** with the other changes.
+3. **Write the service.**
+4. **Use the service in the staff app.**
+
+### 1. Write the test
+
+**What you need:** a second test in `TicketServiceTests`.
 
 **Why:** raising the priority must bring the due time forward.
 
-The fixture makes a Standard customer by default. This test changes its own customer to Premium so it can prove that the service reads the plan from the ticket.
+The fixture makes a Standard customer by default. This test changes its own customer to Premium, so it can prove that the service reads the plan from the ticket.
 
 **1. Add these `using` lines** at the top of `TicketServiceTests.cs`, with the other imports:
 
@@ -78,15 +89,17 @@ using Microsoft.Data.SqlClient;
 
 </Box>
 
-The expected time is 11:00: the ticket was created at 10:00 on a Wednesday, and step 37 says Premium Urgent tickets are due one hour later. A Standard ticket would be due at 14:00, so this test would catch the service accidentally using the default plan.
+The expected time is 11:00: the ticket was created at 10:00 on a Wednesday, and step 37 says Premium Urgent tickets are due one hour later. A Standard ticket would be due at 14:00, so this test would catch the service using the default plan by mistake.
+
+**3. Run the tests:**
 
 <ItShouldFail />
 
 It does not compile, because there is no `TicketService` yet.
 
-### Save the due time
+### 2. Save the due time
 
-**What you build:** a new parameter on `Ticket_Update`, and on `UpdateAsync`.
+**What you need:** a new parameter on `Ticket_Update`, and on `UpdateAsync`.
 
 **Why:** a new priority means a new due time, so the procedure must save it with the other changes.
 
@@ -169,6 +182,8 @@ end
 
 </details>
 
+**3. Put it in the database:**
+
 <Box run in="support-desk">
 
 ```bash
@@ -177,7 +192,7 @@ make migrate
 
 </Box>
 
-**3. Pass it from `UpdateAsync`.** Change its first two lines:
+**4. Pass it from `UpdateAsync`.** Change its first two lines:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the first two lines of `UpdateAsync`">
 
@@ -188,7 +203,7 @@ make migrate
 
 </Box>
 
-**4. Send it to the procedure:**
+**5. Send it to the procedure:**
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the line `change.AssignedToId,` with these two">
 
@@ -313,7 +328,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
-**5. Update the older tests.** `UpdateAsync` now takes the due time as its third value, so the four calls in `TicketChangeTests` no longer compile. Each one passes `ticket.DueAt`, the due time that it read. First, in `Each_change_is_recorded_and_unchanged_fields_are_not`:
+**6. Update the older tests.** `UpdateAsync` now takes the due time as its third value, so the four calls in `TicketChangeTests` no longer compile. Each one passes `ticket.DueAt`, the due time that it read. First, in `Each_change_is_recorded_and_unchanged_fields_are_not`:
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="in `Each_change_is_recorded_and_unchanged_fields_are_not`, replace the second line of the `UpdateAsync` call">
 
@@ -323,7 +338,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </Box>
 
-**6. Update the two calls in `The_second_of_two_people_is_refused`:**
+**7. Update the two calls in `The_second_of_two_people_is_refused`:**
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="replace the two lines that call `UpdateAsync`">
 
@@ -334,7 +349,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </Box>
 
-**7. Update the call in `Comments_and_changes_share_one_timeline_in_order`:**
+**8. Update the call in `Comments_and_changes_share_one_timeline_in_order`:**
 
 <Box type open="SupportDesk.Tests/TicketChangeTests.cs" note="in `Comments_and_changes_share_one_timeline_in_order`, replace the second line of the `UpdateAsync` call">
 
@@ -344,9 +359,9 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </Box>
 
-### Write the service
+### 3. Write the service
 
-**What you build:** a class called `TicketService`, with a method called `ChangeAsync`.
+**What you need:** a class called `TicketService`, with a method called `ChangeAsync`.
 
 **Why:** a service sits between the controller and the repository, and holds the rule.
 
@@ -390,7 +405,7 @@ public sealed class TicketService(TicketRepository tickets)
 - `ChangeResult` has three answers, so an enum replaces true and false.
 - If the priority changed, the customer's plan decides the new time. The service never asks *which* plan it is.
 
-Before wiring the service into MVC, check this layer on its own. This focused test uses the real test database and procedure, but not a browser or controller:
+**2. Check this layer on its own,** before you connect it to MVC. This runs only `TicketServiceTests`, which use the real test database and procedure, but not a browser or a controller:
 
 <Box run in="support-desk">
 
@@ -400,11 +415,11 @@ dotnet test --project SupportDesk.Tests --filter-class "*TicketServiceTests"
 
 </Box>
 
-If this fails, fix the service or its database hand-off before adding the controller wiring. The full suite still runs at the end, after the staff app uses the service.
+If this fails, fix the service or what it sends to the database before you go on. The full suite runs at the end, once the staff app uses the service.
 
-### Use the service in the staff app
+### 4. Use the service in the staff app
 
-**What you build:** a registration in `Program.cs`, and a new end to the `Change` action.
+**What you need:** a registration in `Program.cs`, and a new end to the `Change` action.
 
 **Why:** the controller should ask the service, and not the repository, so that the rule always runs.
 
@@ -534,7 +549,11 @@ public class TicketsController(
 
 </details>
 
+**4. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: work out the due time when the priority changes" />
 

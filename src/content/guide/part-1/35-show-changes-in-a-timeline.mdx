@@ -7,9 +7,20 @@ why: "a change is recorded, but nobody can see it yet. Staff need the whole stor
 
 You are still on the branch `feat/change-ticket`.
 
-### Write the tests
+### Where you are
 
-**What you build:** two more tests in `TicketChangeTests`.
+Each change to a ticket is now recorded in `TicketHistory`, but nobody can see it. The ticket page shows only the comments. In this step the page shows comments and changes together, in one **timeline**, in the order that they happened.
+
+### The plan for this step
+
+1. **Write the tests** for the history and the order.
+2. **Return the history** from the database.
+3. **Treat two kinds of event the same**, with a base record and two children.
+4. **Show the timeline on the page.**
+
+### 1. Write the tests
+
+**What you need:** two more tests in `TicketChangeTests`.
 
 **Why:** only real changes should be recorded, and comments and changes must appear in time order.
 
@@ -67,13 +78,15 @@ It changes the status and the owner, and leaves the priority alone. So it expect
 
 The ticket is read again after the comment, because the comment changed its version.
 
+**3. Run the tests, and see them fail:**
+
 <ItShouldFail />
 
 They do not compile, because `TicketDetails` has no `Timeline` yet.
 
-### Return the history
+### 2. Return the history
 
-**What you build:** a third result from `Ticket_GetById`, and a record to hold each row.
+**What you need:** a third result from `Ticket_GetById`, and a record to hold each row.
 
 **Why:** the history is in the database, but `GetAsync` does not read it yet.
 
@@ -147,7 +160,7 @@ make migrate
 
 </Box>
 
-**3. Add a record called `TicketHistory`** below `TicketComment`, in `TicketDetails.cs`:
+**3. Add a record called `TicketHistory`** below `TicketComment`, in `TicketDetails.cs`. It holds one row of the history:
 
 <Box type open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `TicketComment` record">
 
@@ -296,11 +309,11 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
-### Treat two kinds of event the same
+### 3. Treat two kinds of event the same
 
-**What you build:** a **base** record called `TimelineEntry`, and two **child** records: `CommentEntry` and `ChangeEntry`.
+**What you need:** a **base** record called `TimelineEntry`, and two **child** records: `CommentEntry` and `ChangeEntry`.
 
-**Why:** comments and changes are different things, but the page wants to show both the same way. That is what inheritance is for.
+**Why:** comments and changes are different things, but the page wants to show both the same way: who, when, a heading and maybe some text. That is what inheritance is for.
 
 **1. Create a file called `TimelineEntry.cs`:**
 
@@ -415,13 +428,15 @@ public sealed record TicketDetails
 
 </details>
 
+**3. Run the tests:**
+
 <ItShouldPass />
 
-> **Good place to pause.** The tests can already read both kinds of event. The page still uses the old conversation layout. Resume at **Show the timeline on the page**.
+> **Good place to pause.** The tests can already read both kinds of event. The page still uses the old conversation layout. When you return, continue with **4. Show the timeline on the page**.
 
-### Show the timeline on the page
+### 4. Show the timeline on the page
 
-**What you build:** a timeline in place of the conversation on the ticket page.
+**What you need:** a timeline in place of the conversation on the ticket page.
 
 **Why:** `Timeline` holds the comments and the changes, in order. The page should show both.
 
@@ -447,7 +462,11 @@ public sealed record TicketDetails
 
 The loop has no `if` about comments or changes, because each entry answers for itself.
 
+**2. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: show ticket changes in a timeline" />
 

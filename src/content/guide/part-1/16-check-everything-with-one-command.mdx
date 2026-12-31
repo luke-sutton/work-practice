@@ -5,9 +5,20 @@ goal: "One command that checks everything before you commit. You add `make test`
 why: "you have tests worth running, and the code is about to grow. Problems are cheapest when they are caught at once."
 ---
 
-### Add test and check commands
+### Where you are
 
-**What you build:** two `make` commands: `make test` and `make check`.
+The staff app works, with tests. As the project grows, you will run the tests before every commit, and you should also check that the code is laid out the same way everywhere. Running several commands each time is easy to forget. In this step you make one command that checks everything.
+
+### The plan for this step
+
+1. **Add `make test` and `make check`**, one command for all the checks.
+2. **Make warnings stop the build**, so that they never pile up.
+3. **Write the formatting rules** that the check uses.
+4. **Run the checks**, and fix anything they find.
+
+### 1. Add test and check commands
+
+**What you need:** two `make` commands: `make test` and `make check`.
 
 **Why:** you will run the checks before every commit. One short name means you never forget a part of it.
 
@@ -27,7 +38,7 @@ check: test
 </Box>
 
 - `check: test` means that `check` runs `test` first.
-- `dotnet format` comes with the .NET SDK. It lays out the code to the rules in `.editorconfig`, which you write below.
+- `dotnet format` comes with the .NET SDK. It lays out the code to the rules in `.editorconfig`, which you write in part 3.
 - `--verify-no-changes` makes it change nothing, and fail if any file breaks the rules. That makes it a check that you, and later GitHub, can run.
 
 **2. Add them to the first `.PHONY` line:**
@@ -40,9 +51,9 @@ check: test
 
 </Box>
 
-### Make warnings stop the build
+### 2. Make warnings stop the build
 
-**What you build:** a file called `Directory.Build.props`, with settings for every project in the folder.
+**What you need:** a file called `Directory.Build.props`, with settings for every project in the folder.
 
 **Why:** a warning that does not stop the build is easy to ignore, and they pile up until nobody reads them.
 
@@ -65,9 +76,9 @@ check: test
 - `TreatWarningsAsErrors` makes every warning stop the build.
 - `NU1901` to `NU1904` are warnings about unsafe packages. A new one can appear on any day, so they do not stop the build.
 
-### Write the formatting rules
+### 3. Write the formatting rules
 
-**What you build:** a file called `.editorconfig`, which Rider and `dotnet format` both read.
+**What you need:** a file called `.editorconfig`, which Rider and `dotnet format` both read.
 
 **Why:** when everyone's code looks the same, a change shows only what really changed.
 
@@ -95,9 +106,9 @@ dotnet_diagnostic.xUnit1051.severity = none
 - `[*.cs]` applies the rules below it to C# files. `file_scoped` asks for `namespace X;`, and not braces.
 - The last part turns off one test warning, for the tests only.
 
-### Run the checks
+### 4. Run the checks
 
-The new rules may find problems in code that you already wrote.
+**What you need:** everything to pass the new checks. The new rules may find problems in code that you already wrote.
 
 **1. Run them:**
 
@@ -110,6 +121,10 @@ make check
 </Box>
 
 If it reports formatting problems, run `dotnet format` to correct them, then run `make check` again.
+
+**Check:** `make check` ends with no errors.
+
+### Save your work
 
 <Rider commit="build: check tests and formatting with one command" />
 

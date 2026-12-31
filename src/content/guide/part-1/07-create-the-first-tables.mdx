@@ -5,9 +5,23 @@ goal: "The first tables in the database. You create `0001_create_tables.sql`, th
 why: "the first page lists tickets, so it needs somewhere to read them from."
 ---
 
-### Design the tables
+### Where you are
 
-A developer sketches the tables before writing SQL. A table is hard to change once it holds data.
+You have a program that runs SQL files on the database, but no SQL files for it to run. In this step you write the first one, which creates the tables for users, categories and tickets.
+
+### The plan for this step
+
+1. **Design the tables** on paper first.
+2. **Create the `Users` table.**
+3. **Create the `Categories` table.**
+4. **Create the `Tickets` table**, which points to the other two.
+5. **Run the migration**, and see how DbUp remembers it.
+
+### 1. Design the tables
+
+**What you need:** a sketch of the tables, and how they link.
+
+**Why first:** a table is hard to change once it holds data, so a developer sketches it before writing SQL.
 
 <Box read>
 
@@ -19,17 +33,17 @@ Users ──────< Tickets >────── Categories
 
 </Box>
 
-One user has many tickets, and each ticket belongs to one customer. This **one-to-many** link is stored as the customer's ID on the ticket. Staff are users too, so the owner of a ticket also points to `Users`.
+**How to read it:** one user has many tickets, and each ticket belongs to one customer. This **one-to-many** link is stored as the customer's ID on the ticket. Staff are users too, so the owner of a ticket also points to `Users`.
 
 <Principle name="Normalisation">
 the ticket stores the customer's ID, and not their name. The name lives in one place, so you only ever correct it once.
 </Principle>
 
-### Create the users table
+### 2. Create the users table
 
-**What you build:** the first **migration**, a numbered SQL file that DbUp runs once. It starts with the `Users` table.
+**What you need:** the first **migration**, a numbered SQL file that DbUp runs once. It starts with the `Users` table.
 
-**Why:** customers and staff both sign in and appear on tickets, so they share one table, with a role.
+**Why one table for everyone:** customers and staff both sign in and appear on tickets, so they share one table, with a role.
 
 **1. Create a file called `0001_create_tables.sql`** in a new folder, `Migrations`, with the `Users` table:
 
@@ -62,9 +76,9 @@ create table dbo.Users
 - `check (Role in (…))` refuses any role that is not in the list.
 - Every constraint has a name, such as `CK_Users_Role`, so that error messages make sense.
 
-### Create the categories table
+### 3. Create the categories table
 
-**What you build:** the `Categories` table, in the same file.
+**What you need:** the `Categories` table, in the same file.
 
 **Why:** every ticket has a category, such as Billing. Managers will hide old ones, without deleting them.
 
@@ -86,9 +100,9 @@ create table dbo.Categories
 
 - `bit` is a yes-or-no value, stored as 1 or 0. `default 1` means a new category is active.
 
-### Create the tickets table
+### 4. Create the tickets table
 
-**What you build:** the `Tickets` table, which points to the other two.
+**What you need:** the `Tickets` table, which points to the other two.
 
 **Why:** this is the table that the whole project is about.
 
@@ -127,7 +141,7 @@ create table dbo.Tickets
 - `nvarchar(max)` has no fixed limit, for long descriptions.
 - `Status` and `Priority` have defaults, and checks that refuse anything else.
 
-For example, imagine these rows (the IDs are illustrative):
+**An example.** Imagine these rows. The IDs are made up:
 
 | `Users.UserId` | `DisplayName` | `Role` |
 |---:|---|---|
@@ -139,15 +153,15 @@ For example, imagine these rows (the IDs are illustrative):
 | 101 | 17 | 23 |
 | 102 | 17 | `NULL` |
 
-Ticket 101 belongs to Maya and is assigned to Ravi: both IDs point to rows in `Users`. Ticket 102 belongs to Maya but is not assigned yet. If you tried to save `CustomerId = 99` when there were no user 99, the foreign key would reject the ticket instead of leaving it linked to somebody who does not exist. Your identity IDs will be different; it is the matching values that matter.
+Ticket 101 belongs to Maya and is assigned to Ravi: both IDs point to rows in `Users`. Ticket 102 belongs to Maya but is not assigned yet. If you tried to save `CustomerId = 99` when there is no user 99, the foreign key would refuse the ticket.
 
 <Principle name="Referential integrity">
 a **foreign key** means that a ticket cannot point to a customer who does not exist.
 </Principle>
 
-### Run the migration
+### 5. Run the migration
 
-**What you build:** the three tables, in your `SupportDesk` database.
+**What you need:** the three tables, in your `SupportDesk` database.
 
 **Why:** a SQL file does nothing until it runs. DbUp runs it, and remembers that it has.
 
@@ -165,7 +179,7 @@ It lists `0001_create_tables.sql` as executed.
 
 **2. Look at the tables.** Refresh the **Database** window in Rider, and open `SupportDesk`. It has `Users`, `Categories`, `Tickets`, and one more, `SchemaVersions`.
 
-**3. Run it again:**
+**3. Run it again,** to see what happens the second time:
 
 <Box run in="support-desk">
 
@@ -175,7 +189,7 @@ make migrate
 
 </Box>
 
-It says that there is nothing new to run. This is the list that DbUp keeps:
+It says that there is nothing new to run. DbUp keeps a list of the files that it has run, in `SchemaVersions`. Look at it in the query console:
 
 <Box sql>
 
@@ -187,7 +201,9 @@ select ScriptName, Applied from dbo.SchemaVersions;
 
 When you add `0002`, DbUp sees that it is not in the list, and runs only that one.
 
-**So never edit a migration that has already run.** Add a new file with the next number.
+**So never edit a migration that has already run.** DbUp will not run it again, so your change would never reach the database. Add a new file with the next number instead.
+
+### Save your work
 
 <Rider commit="feat: add users, categories and tickets" />
 

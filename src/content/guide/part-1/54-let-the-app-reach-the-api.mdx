@@ -9,7 +9,11 @@ apps: ["api", "customer"]
 
 You are still on the branch `feat/customer-app`.
 
-You can check the connection without building a sign-in form. Follow the request down and watch where the answer stops.
+### Where you are
+
+The Vue app has a client for the API, and its tests pass with a fake `fetch`. But the two apps have never talked for real. In this step you send one real request from the browser, and see the browser block the answer. Then you change the API so that it allows the customer app.
+
+You can check the connection without building a sign-in form. Follow the request down, and watch where the answer stops:
 
 <Box read>
 
@@ -27,9 +31,16 @@ App.vue                         can read the status if allowed
 
 </Box>
 
-### Ask the API something
+### The plan for this step
 
-**What you build:** a temporary page that calls `/api/auth/me`.
+1. **Ask the API something**, from a temporary page.
+2. **Meet CORS**, the browser's check.
+3. **Allow the customer app** in the API.
+4. **Try it again**, and finish the branch.
+
+### 1. Ask the API something
+
+**What you need:** a temporary page that calls `/api/auth/me`.
 
 **Why:** the smallest possible request shows whether the two apps can talk, before any real page depends on it.
 
@@ -92,11 +103,13 @@ dotnet run
 
 **Check:** the API terminal should show `http://localhost:5200`. Leave both apps running and use a third terminal for the tests.
 
-### Meet CORS
+### 2. Meet CORS
 
-Open [http://localhost:5173](http://localhost:5173) in a private browser window so you start signed out. It says that it cannot reach the server. Open the browser's developer tools with **Option+Command+I**, and the **Console** shows an error about CORS.
+**1. Open [http://localhost:5173](http://localhost:5173)** in a private browser window, so that you start signed out.
 
-An **origin** is the scheme, host and port of an address. Your page is on port 5173 and your API is on 5200, so they are two origins. A browser does not let a page read an answer from another origin, unless that origin allows it. **CORS** is how it says so.
+**Check:** it says that it cannot reach the server. Open the browser's developer tools with **Option+Command+I**, and the **Console** shows an error about CORS.
+
+**Why it fails:** an **origin** is the scheme, host and port of an address. Your page is on port 5173 and your API is on 5200, so they are two origins. A browser does not let a page read an answer from another origin, unless that origin allows it. **CORS** is how it says so.
 
 This is what happens:
 
@@ -108,13 +121,13 @@ This is what happens:
 it protects the *user*. Without it, any website that you visit could use your cookies to read your data from other sites. It does not protect the API, which must still check who is asking.
 </Principle>
 
-### Allow the customer app
+### 3. Allow the customer app
 
-**What you build:** a test, and a CORS policy in the API that trusts one origin.
+**What you need:** a test, and a CORS policy in the API that trusts one origin.
 
 **Why:** the API must say which origin it trusts, and it should trust only the customer app.
 
-**1. Write the test:**
+**1. Write the test.** It sends a request with each origin, and checks whether the answer allows it:
 
 <Box type create="SupportDesk.Tests/CorsTests.cs">
 
@@ -152,11 +165,13 @@ public sealed class CorsTests(SupportDeskFixture fixture)
 
 </Box>
 
+**3. Run the tests:**
+
 <ItShouldFail />
 
 It fails, because the API does not allow any other origin yet.
 
-**3. Give the API the address,** in `appsettings.Development.json`, with a comma after it:
+**4. Give the API the address,** in `appsettings.Development.json`, with a comma after it:
 
 <Box type open="SupportDesk.Api/appsettings.Development.json" note="add below the opening `{`">
 
@@ -166,7 +181,7 @@ It fails, because the API does not allow any other origin yet.
 
 </Box>
 
-**4. Add the policy** in `Program.cs`, above `AddProblemDetails`:
+**5. Add the policy** in `Program.cs`, above `AddProblemDetails`:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddProblemDetails()`">
 
@@ -187,7 +202,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 - `AllowCredentials` lets the cookie through.
 - Never "fix" a CORS error by allowing every origin.
 
-**5. Turn it on** for each request, above `UseRateLimiter`:
+**6. Turn it on** for each request, above `UseRateLimiter`:
 
 <Box type open="SupportDesk.Api/Program.cs" note="add above `app.UseRateLimiter()`">
 
@@ -260,11 +275,17 @@ app.Run();
 
 </details>
 
+**7. Run the tests:**
+
 <ItShouldPass />
 
-**Try it:** press **Control+C** in the API terminal, run `dotnet run` again and reload the page. It now says **status 401**, which is good news. The page can read the answer, and nobody is signed in yet.
+### 4. Try it again, and finish the branch
 
-**6. Add the app to the README:**
+**1. Restart the API.** Press **Control+C** in the API terminal, and run `dotnet run` again. Then reload the page.
+
+**Check:** it now says **status 401**, which is good news. The page can read the answer, and nobody is signed in yet.
+
+**2. Add the app to the README:**
 
 <Box type open="README.md" note="add to the end">
 

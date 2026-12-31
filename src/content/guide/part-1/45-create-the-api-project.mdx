@@ -6,11 +6,18 @@ why: "customers will sign in through the API. Before writing it, decide what it 
 leaveOutOfGit: "`bin` and `obj` in the new project. They are already ignored."
 ---
 
-This step, and the next three, let **customers register and sign in** through a new API. They share one branch, which joins `main` at the end of step 48.
+### Where you are
 
-<Rider branch="feat/customer-sign-in" />
+The staff app is complete. Now customers need their own way in: a Vue app in the browser, which talks to the server through an **API**. This step and the next three let **customers register and sign in** through that API:
 
-Compare the two routes to the same data. The customer app runs in a browser, so a server must check each request before it reaches the shared code.
+1. **This step:** create the API project, and agree what it will answer.
+2. **Step 46:** register customers, in `SupportDesk.Core`.
+3. **Step 47:** set up sign-in in the API.
+4. **Step 48:** add the addresses that register and sign in.
+
+They share one branch, which joins `main` at the end of step 48.
+
+These are the two routes to the same data. The customer app runs in a browser, so a server must check each request before it reaches the shared code:
 
 <Box read>
 
@@ -29,9 +36,19 @@ Staff app (MVC)                  Customer API (JSON)
 
 </Box>
 
-### Create the project
+### The plan for this step
 
-**What you build:** a project called `SupportDesk.Api`.
+1. **Start a branch.**
+2. **Create the project**, and check that it runs.
+3. **Decide what the API looks like**, before writing it.
+
+### 1. Start a branch
+
+<Rider branch="feat/customer-sign-in" />
+
+### 2. Create the project
+
+**What you need:** a project called `SupportDesk.Api`.
 
 **Why:** this will be a **minimal API**. It has no controllers and no views, and each address is one method.
 
@@ -87,11 +104,11 @@ dotnet run
 
 </Box>
 
-Open [http://localhost:5200](http://localhost:5200). It says "Hello World!". Stop it with **Control+C**.
+**Check:** open [http://localhost:5200](http://localhost:5200). It says "Hello World!". Stop it with **Control+C**.
 
-### Decide what the API looks like
+### 3. Decide what the API looks like
 
-The Vue app and the API are built separately. If both follow one agreed table, they fit together.
+**Why first:** the Vue app and the API are built separately. If both follow one agreed table, they fit together.
 
 | Request | Answer when it works | Answer when it does not |
 |---|---|---|
@@ -104,7 +121,11 @@ The Vue app and the API are built separately. If both follow one agreed table, t
 200 is OK. 204 is OK, with nothing to say. 400 means the request was wrong, 401 "I don't know who you are", 403 "I know you, and no", 404 not found, and 500 that the server broke.
 </Principle>
 
+**1. Run the tests,** to check that the new project did not break the build:
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="chore: add the API project" />
 

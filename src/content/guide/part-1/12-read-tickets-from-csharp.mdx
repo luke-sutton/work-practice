@@ -5,7 +5,15 @@ goal: "C# code that reads tickets from the database. You create `TicketRepositor
 why: "the procedure from step 9 returns the tickets as rows. The apps need them as C# objects, and both apps will read tickets, so this code goes in the shared library."
 ---
 
-This step and step 14 carry the tickets from the database to a page. This step builds the half that both apps share, in `SupportDesk.Core`. You will create these, in this order:
+### Where you are
+
+The database has a procedure, `dbo.Ticket_Search`, that returns the newest tickets. The tests have a fixture with a database of their own. But no C# code calls the procedure yet.
+
+In this step you write the C# that does. It lives in `SupportDesk.Core`, so that both apps can use it later. Step 13 then creates the staff app, and step 14 shows the tickets on a page.
+
+### The plan for this step
+
+You create four things, in this order:
 
 | Part | What it is | Its job |
 |---|---|---|
@@ -14,11 +22,15 @@ This step and step 14 carry the tickets from the database to a page. This step b
 | `SqlConnectionFactory` | A small class | Opens connections to the database |
 | `TicketRepository` | A class | Calls the procedure |
 
-Step 13 then creates the staff app, and step 14 shows the list on a page.
+1. **Write the test.** It fails, and its red underlines become your to-do list.
+2. **Describe a ticket in C#**, with `TicketSummary`.
+3. **Open connections in one place**, with `SqlConnectionFactory`.
+4. **Call the procedure**, with `TicketRepository`.
+5. **See it work.**
 
-### Write the test
+### 1. Write the test
 
-**What you build:** a test class called `TicketRepositoryTests`, with one test.
+**What you need:** a test class called `TicketRepositoryTests`, with one test.
 
 **Why:** start with the question: **what must the C# give back?** The procedure's rows, with names and not ID numbers, and with the priority as one of a fixed list of choices. The test says that before the code exists.
 
@@ -44,7 +56,7 @@ public sealed class TicketRepositoryTests(SupportDeskFixture fixture)
 - `readonly` means that it is set once, and never changed.
 - `new(…)` is short for `new TicketRepository(…)`, because C# already knows the type.
 
-**2. Add the test.** It adds a ticket for a customer called Priya, asks the repository for the tickets, and picks out that one:
+**2. Add the test.** It adds a ticket for a customer called Priya, asks the repository for the tickets, and picks out that one. Then it checks that the customer comes back as a name, and the priority as a choice from a list:
 
 <Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="add inside the class, below the `_tickets` field">
 
@@ -80,9 +92,9 @@ public sealed class TicketRepositoryTests(SupportDeskFixture fixture)
 
 It does not compile. In Rider, `SqlConnectionFactory`, `TicketRepository` and `TicketPriority` are underlined in red, because they do not exist yet. **They are your to-do list.**
 
-### Describe a ticket in C#
+### 2. Describe a ticket in C#
 
-**What you build:** two **enums** and a **record** called `TicketSummary`, which holds one row of the list.
+**What you need:** two **enums** and a **record** called `TicketSummary`, which holds one row of the list.
 
 **Why:** Dapper needs a C# type to put each row into, and it matches the properties to the columns by name. So where do the names come from? From the procedure. Look at what it returns before you write any C#.
 
@@ -149,9 +161,9 @@ public sealed record TicketSummary
 an object that cannot change is safe to pass around, because nothing can alter it behind your back.
 </Principle>
 
-### Open connections in one place
+### 3. Open connections in one place
 
-**What you build:** a class called `SqlConnectionFactory`, which creates a connection to the database.
+**What you need:** a class called `SqlConnectionFactory`, which creates a connection to the database.
 
 **Why:** many classes will need a connection, and only one should know the connection string. The test already shows how it is used: it is given a connection string, and handed to the repository.
 
@@ -181,15 +193,15 @@ public sealed class SqlConnectionFactory(string connectionString)
 One class knows how to create something, so nobody else has to. Only this one knows the connection string. **Use it when** creating something needs knowledge that the caller should not have.
 </Pattern>
 
-### Call the procedure
+### 4. Call the procedure
 
-**What you build:** a class called `TicketRepository`, with a method called `SearchAsync` that calls `dbo.Ticket_Search`.
+**What you need:** a class called `TicketRepository`, with a method called `SearchAsync` that calls `dbo.Ticket_Search`.
 
 **Why:** the rest of the app should never mention a procedure. If one changes, you change one class.
 
 **How would you know how to do this?** In step 11, `QuerySingleAsync` read one value. For many rows, Dapper's README on GitHub shows `QueryAsync<T>`, and `commandType: CommandType.StoredProcedure` for calling a procedure.
 
-**1. Create a class called `TicketRepository`.** It asks for the factory in its constructor:
+**1. Create a class called `TicketRepository`.** It asks for the factory in its constructor, so that it can open connections:
 
 <Box type create="SupportDesk.Core/Tickets/TicketRepository.cs">
 
@@ -243,11 +255,15 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 All the database calls about tickets live in one class, and the rest of the app never mentions a procedure. **Use it when** you write your own SQL.
 </Pattern>
 
-### See it work
+### 5. See it work
+
+**1. Run the tests:**
 
 <ItShouldPass />
 
 Both tests pass: the one from step 11, and the new one. If the new one fails on a name, compare the property with the column in the query console. Dapper needs them to match exactly.
+
+### Save your work
 
 <Rider commit="feat: read tickets from the database" />
 

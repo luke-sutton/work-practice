@@ -223,7 +223,7 @@ public sealed class ResolveTicketTests(SupportDeskFixture fixture)
 
 </Box>
 
-**How it works:** the service reads the ticket *as this customer*, so somebody else's ticket is simply not found. It sends back the row version that it read, so a change by staff in between is noticed. `switch` then gives each result its own answer: 204, 404 or 409.
+**How it works:** the service reads the ticket *as this customer*, so somebody else's ticket is not found. It sends back the row version that it read, so a change by staff in between is noticed. `switch` then gives each result its own answer: 204, 404 or 409.
 
 **To take it further,** add a button to `TicketView.vue`.
 

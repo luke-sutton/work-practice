@@ -8,9 +8,22 @@ apps: ["staff"]
 
 You are still on the branch `feat/manage-categories`.
 
-### Write the procedures
+### Where you are
 
-**What you build:** two procedures: `dbo.Category_Create` and `dbo.Category_Update`.
+Managers can see the list of categories. In this step they can add one and rename one, and a name that is taken or empty is refused with a message. Then the feature joins `main`.
+
+### The plan for this step
+
+1. **Write the procedures**, and try them.
+2. **Write the tests.**
+3. **Save a category**, through the repository.
+4. **Receive the form**, in the controller.
+5. **Write the forms**, and link to them.
+6. **Try it**, and finish the branch.
+
+### 1. Write the procedures
+
+**What you need:** two procedures: `dbo.Category_Create` and `dbo.Category_Update`.
 
 **Why:** as before, the database comes first, so that you can try it by hand.
 
@@ -57,6 +70,8 @@ end
 
 **Why is there no delete?** Old tickets point to their category. Switching it off keeps the history, and hides it from new tickets. This is called a **soft delete**.
 
+**3. Put them in the database:**
+
 <Box run in="support-desk">
 
 ```bash
@@ -65,11 +80,11 @@ make migrate
 
 </Box>
 
-### Write the tests
+### 2. Write the tests
 
-**What you build:** three more tests in `CategoryPageTests`.
+**What you need:** three more tests in `CategoryPageTests`.
 
-**Why:** managers must be able to add and rename, and a taken or empty name must be refused with a message.
+**Why:** managers must be able to add and rename, and a taken or empty name must be refused with a message. That is one test for each promise.
 
 **1. Test that a manager can add and rename:**
 
@@ -134,15 +149,15 @@ make migrate
 
 </Box>
 
-One test for each promise in the goal.
+**4. Run the tests:**
 
 <ItShouldFail />
 
 They fail, because there are no pages for adding or editing yet.
 
-### Save a category
+### 3. Save a category
 
-**What you build:** two methods on `CategoryRepository`: `CreateAsync` and `UpdateAsync`.
+**What you need:** two methods on `CategoryRepository`: `CreateAsync` and `UpdateAsync`.
 
 **Why:** both can fail for one reason: the name is taken. They share one private method that turns that error into `false`.
 
@@ -201,7 +216,10 @@ changing it.
 
 </Box>
 
-Add the `using` line at the top of the file:
+- 2601 and 2627 are SQL Server's numbers for "this value must be unique".
+- `object parameters` accepts any anonymous object, so both methods can share `SaveAsync`.
+
+**2. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add at the top, with the other `using` lines">
 
@@ -211,12 +229,9 @@ using Microsoft.Data.SqlClient;
 
 </Box>
 
-- 2601 and 2627 are SQL Server's numbers for "this value must be unique".
-- `object parameters` accepts any anonymous object, so both methods can share `SaveAsync`.
+### 4. Receive the form
 
-### Receive the form
-
-**What you build:** a class called `CategoryForm`, and four actions on `CategoriesController`: a page and a post each, for adding and for editing.
+**What you need:** a class called `CategoryForm`, and four actions on `CategoriesController`: a page and a post each, for adding and for editing.
 
 **Why:** each form needs a page that shows it, and an action that receives it.
 
@@ -300,7 +315,7 @@ public sealed class CategoryForm
 
 </Box>
 
-Add the `using` line at the top of the file:
+**4. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add at the top, with the other `using` lines">
 
@@ -371,9 +386,9 @@ public class CategoriesController(CategoryRepository categories) : Controller
 
 </details>
 
-### Write the forms
+### 5. Write the forms
 
-**What you build:** one partial view for the form, two pages that use it, and links to them from the list.
+**What you need:** one partial view for the form, two pages that use it, and links to them from the list.
 
 **Why:** adding and editing ask for the same things, so they share one form.
 
@@ -471,9 +486,13 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 
 `asp-route-id` puts the category's ID in the address, as `/Categories/Edit/3`.
 
+**7. Run the tests:**
+
 <ItShouldPass />
 
-Start the staff app:
+### 6. Try it, and finish the branch
+
+**1. Start the staff app:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -485,7 +504,9 @@ dotnet run
 
 <SampleAccounts staff />
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `maya@supportdesk.test`. Add a category. Then sign in as Sam. The link has gone, and `/Categories` is refused.
+**2. Open [http://localhost:5100](http://localhost:5100),** and sign in as `maya@supportdesk.test`. Add a category. Then sign in as Sam.
+
+**Check:** Sam does not see the link, and `/Categories` is refused.
 
 <FinishTheBranch step={42} branch="feat/manage-categories" message="feat: manage categories" description="Part of #5" />
 

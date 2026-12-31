@@ -7,11 +7,22 @@ why: "the service can check a password. Before the staff app asks for one, it ne
 
 You are still on the branch `feat/staff-sign-in`.
 
-### Set up the cookie
+### Where you are
 
-**What you build:** a class called `SignInExtensions`, which sets up the cookie and a limit on attempts.
+`AccountService` can check a password. Next, the staff app needs a way to remember who has signed in, from one page to the next. That is the sign-in **cookie**. In this step you set it up, with a limit on how often someone can try to sign in. There is no sign-in page yet: step 28 adds it.
 
-**Why:** `Program.cs` stays short if each feature sets itself up in one method.
+### The plan for this step
+
+1. **Set up the cookie and the limit** in one method, `AddSignIn`.
+2. **Use it in `Program.cs`**, and turn it on for each request.
+3. **Protect every form** with an antiforgery token.
+4. **Raise the limit for the tests**, and check that nothing broke.
+
+### 1. Set up the cookie and the limit
+
+**What you need:** a class called `SignInExtensions`, which sets up the cookie and a limit on attempts.
+
+**Why its own class:** `Program.cs` stays short if each feature sets itself up in one method.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -41,7 +52,7 @@ in first. Later code calls these, so use exactly these, in `SignInExtensions`:
 
 </details>
 
-**1. Create a class called `SignInExtensions`,** in a new folder, `Extensions`:
+**1. Create a class called `SignInExtensions`,** in a new folder, `Extensions`. You copy this one, because it is mostly ASP.NET Core's own settings:
 
 <Box copy create="SupportDesk.Staff/Extensions/SignInExtensions.cs" newFolder>
 
@@ -101,7 +112,11 @@ public static class SignInExtensions
 - The rate limit allows 10 attempts a minute for each network address, so guessing passwords is too slow to be useful. The tests can raise it with a setting.
 - `ToPrincipal` decides what goes in the cookie. Each piece, such as the ID or the role, is called a **claim**.
 
-**2. Use it in `Program.cs`.** Add this below `AddScoped<CategoryRepository>()`:
+### 2. Use it in Program.cs
+
+**What you need:** `Program.cs` to call `AddSignIn`, and to read the cookie on every request.
+
+**1. Call it.** Add this below `AddScoped<CategoryRepository>()`:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<CategoryRepository>();`">
 
@@ -111,7 +126,7 @@ builder.AddSignIn();
 
 </Box>
 
-Add the `using` line at the top of the file. Rider offers it with **Option+Enter**:
+**2. Add the `using` line** at the top of the file. Rider offers it with **Option+Enter**:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -134,7 +149,13 @@ app.UseAuthentication();
 
 `UseAuthentication` reads the cookie. It must come before `UseAuthorization`, because requests pass through these lines in order.
 
-**4. Check the antiforgery token on every form.** The note below says what it is. Change `AddControllersWithViews()`:
+### 3. Protect every form
+
+**What you need:** a check, on every form that is sent, that it came from your own app.
+
+**Why:** the note below explains the attack that it stops.
+
+**1. Check the antiforgery token on every form.** Change `AddControllersWithViews()`:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="replace `builder.Services.AddControllersWithViews();`">
 
@@ -145,7 +166,7 @@ builder.Services.AddControllersWithViews(options =>
 
 </Box>
 
-Add the `using` line at the top of the file:
+**2. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -159,7 +180,11 @@ using Microsoft.AspNetCore.Mvc;
 another website makes your browser send a form to an app that you are signed in to. The **antiforgery token**, a secret value in each form, stops it. The filter checks it on every form.
 </Principle>
 
-**5. Raise the limit for the tests,** which sign in very often. In the fixture, add this below the other `UseSetting` line:
+### 4. Raise the limit for the tests, and check
+
+**What you need:** a higher limit in the tests, which sign in very often.
+
+**1. In the fixture, add this** below the other `UseSetting` line:
 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the other `UseSetting` line">
 
@@ -268,11 +293,11 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </details>
 
-### Check that nothing broke
-
-The cookie is configured, but there is no sign-in page yet. The existing ticket tests should still pass.
+**2. Run the tests.** The cookie is set up, but there is no sign-in page yet, so the ticket tests should still pass as before:
 
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: set up the staff sign-in cookie" />
 

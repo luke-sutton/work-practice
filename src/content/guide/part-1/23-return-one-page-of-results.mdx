@@ -7,9 +7,21 @@ why: "the procedure returns a page and a total. C# needs a type that holds both.
 
 You are still on the branch `feat/sort-and-page`.
 
-### Write the tests
+### Where you are
 
-**What you build:** a test class called `TicketPagingTests`, with five tests and a theory.
+Since step 22, the procedure can sort, count and return one page. But the C# still calls it the old way: it cannot choose a sort or a page, and it ignores the total. In this step you teach the C# to ask for one page, and to give back the tickets together with the total.
+
+### The plan for this step
+
+1. **Write the tests** for the tricky edges of paging.
+2. **Describe one page of results**, with a record called `PagedResult`.
+3. **Add sorting and the page to the filter.**
+4. **Read the page and the total** in `SearchAsync`.
+5. **Update the code that calls it**, so that everything builds again.
+
+### 1. Write the tests
+
+**What you need:** a test class called `TicketPagingTests`, with several tests.
 
 **Why:** paging goes wrong at the edges: the last page, a page that is exactly full, and rows with the same time.
 
@@ -31,7 +43,7 @@ public sealed class TicketPagingTests(SupportDeskFixture fixture)
 
 </Box>
 
-**2. Test that pages do not overlap:**
+**2. Test that pages do not overlap.** It adds 30 tickets, all at the same moment, then reads page 1 and page 2. No ticket may appear on both:
 
 <Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class">
 
@@ -64,7 +76,7 @@ public sealed class TicketPagingTests(SupportDeskFixture fixture)
 - All 30 tickets have the same time, to prove that the order never changes between pages.
 - `Concat` joins the two pages. `Distinct().Count()` counts the different IDs. If any ticket were on both pages, it would be fewer than 30.
 
-**3. Test that priority is sorted by importance:**
+**3. Test that priority is sorted by importance,** and not alphabetically:
 
 <Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the first test">
 
@@ -110,7 +122,7 @@ Each ticket's subject is its priority, so the test can compare the order as text
 - `[Theory]`, from xUnit, runs a test once for each `[InlineData]` line, with those values. Mistakes hide at the edges, such as 25 and 26.
 - This test needs no database, so it is an ordinary method, and not `async`.
 
-**5. Check what happens when the requested page is empty:**
+**5. Test what happens when someone asks for a page past the end:**
 
 <Box type open="SupportDesk.Tests/TicketPagingTests.cs" note="add inside the class, below the page-count test">
 
@@ -146,17 +158,17 @@ Each ticket's subject is its priority, so the test can compare the order as text
 
 </Box>
 
-The first test has 26 matching tickets and a page size of 25, so page 9 should resolve to page 2 with one ticket. The second has no matching tickets at all; it should stay empty rather than pretending there is a last page of results.
+The first test has 26 matching tickets and a page size of 25, so page 9 should become page 2, with one ticket. The second has no matching tickets at all, so it should stay empty.
 
-This fallback makes extra reads only for an empty later page. If tickets change between checking page 1 and fetching the last page, the result can change too; this example does not try to provide one point-in-time snapshot.
+**6. Run the tests, and see them fail:**
 
 <ItShouldFail />
 
 They do not compile. Rider underlines `PagedResult`, `TicketSort`, the new filter values `Page`, `SortBy` and `Descending`, and `Items`. The parts below add them in that order.
 
-### Describe one page of results
+### 2. Describe one page of results
 
-**What you build:** a record called `PagedResult`, which holds a page of anything.
+**What you need:** a record called `PagedResult`, which holds one page of anything.
 
 **Why:** the page needs the tickets and the total together. One record holds both.
 
@@ -182,13 +194,15 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSi
 - `(double)` matters. In C#, `26 / 25` is 1, because dividing whole numbers drops the remainder.
 - `Math.Ceiling` rounds up, and `Math.Max(1, …)` means there is always at least one page.
 
-### Add sorting and the page to the filter
+**Check:** `PagedResult` in the tests is no longer red.
 
-**What you build:** an enum called `TicketSort`, and three more properties on `TicketFilter`.
+### 3. Add sorting and the page to the filter
+
+**What you need:** an enum called `TicketSort`, and three more properties on `TicketFilter`.
 
 **Why:** the column to sort by, the direction and the page are part of what the person chose, like the filters.
 
-**1. Add the enum** above the record, in `TicketFilter.cs`:
+**1. Add the enum** above the record, in `TicketFilter.cs`. It lists the columns that staff may sort by:
 
 <Box type open="SupportDesk.Core/Tickets/TicketFilter.cs" note="add above `public sealed record TicketFilter`">
 
@@ -254,11 +268,11 @@ public sealed record TicketFilter
 
 </details>
 
-### Read the page and the total
+### 4. Read the page and the total
 
-**What you build:** a new `SearchAsync`, which sends the sort and the page, and reads the total.
+**What you need:** a new `SearchAsync`, which sends the sort and the page, and reads the total.
 
-**Why:** each row now has a `TotalCount` as well as a ticket. Dapper can split each row into the two.
+**How it works:** each row from the procedure now has a `TotalCount` as well as a ticket. Dapper can split each row into the two.
 
 **1. Change what `SearchAsync` returns:**
 
@@ -326,7 +340,7 @@ Somebody can type `?page=0` into the address. This stops it reaching SQL.
 - `splitOn: "TotalCount"`, from Dapper, says where the second thing starts.
 - `(TicketSummary Ticket, int TotalCount)` is a **tuple**, a quick way to keep two values together.
 - `SortBy` is an enum, so nobody can sort by a column that you did not choose.
-- The procedure puts the total on each returned row. An empty later page has no row to carry that total, so the next check asks for page 1 and uses its count to return the last page; a genuinely empty search stays on page 1.
+- The procedure puts the total on each returned row. A page past the end has no rows, so no total. In that case, the code asks for page 1 to learn the total, and then returns the last page. A search with no matches at all stays on page 1.
 
 <details>
 <summary><strong>Compare: the finished <code>TicketRepository.cs</code></strong></summary>
@@ -382,11 +396,11 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
-> **Good place to pause.** The repository now returns a page. The callers still expect a list, so leave the step unmarked. Resume at **Update the code that calls it**.
+> **Good place to pause.** The repository now returns a page. The callers still expect a list, so the build fails. When you return, continue with **5. Update the code that calls it**.
 
-### Update the code that calls it
+### 5. Update the code that calls it
 
-**What you build:** small changes in the staff app and the tests, so that they use a page.
+**What you need:** small changes in the staff app and the tests, so that they use a page.
 
 **Why:** `SearchAsync` returns a `PagedResult` now. Rider underlines every place that expected a list.
 
@@ -401,7 +415,7 @@ public sealed record TicketListPage(
 
 </Box>
 
-Add the `using` line at the top of the file. Rider offers it with **Option+Enter**:
+**2. Add the `using` line** at the top of the same file. Rider offers it with **Option+Enter**:
 
 <Box type open="SupportDesk.Staff/Models/TicketListPage.cs" note="add at the top, with the other `using` lines">
 
@@ -411,7 +425,7 @@ using SupportDesk.Core.Data;
 
 </Box>
 
-**2. Use the page's `Items` in `Index.cshtml`:**
+**3. Use the page's `Items` in `Index.cshtml`:**
 
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change `@if (Model.Tickets.Count == 0)`">
 
@@ -429,7 +443,7 @@ using SupportDesk.Core.Data;
 
 </Box>
 
-**3. Use `Items` in `TicketFilterTests`.** Change these four lines:
+**4. Use `Items` in `TicketFilterTests`.** Change these four lines:
 
 <Box type open="SupportDesk.Tests/TicketFilterTests.cs" note="change the four lines that read the results">
 
@@ -444,7 +458,7 @@ using SupportDesk.Core.Data;
 
 </Box>
 
-**4. Use `Items` in `TicketRepositoryTests` too:**
+**5. Use `Items` in `TicketRepositoryTests` too:**
 
 <Box type open="SupportDesk.Tests/TicketRepositoryTests.cs" note="change the line that starts with `.Single`">
 
@@ -454,7 +468,11 @@ using SupportDesk.Core.Data;
 
 </Box>
 
+**6. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: return one page of tickets" />
 

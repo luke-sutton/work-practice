@@ -8,9 +8,21 @@ apps: ["staff"]
 
 You are still on the branch `feat/reply-to-ticket`.
 
-### Write the tests
+### Where you are
 
-**What you build:** two more tests in `TicketPageTests`.
+Staff can open a ticket and read its conversation. In this step they can join it: a form on the ticket page adds a reply that the customer sees, or a private note that only staff see.
+
+### The plan for this step
+
+1. **Write the tests** for replies.
+2. **Save a comment**, through the repository.
+3. **Receive the reply** in the controller.
+4. **Add the form to the page.**
+5. **Try it**, and finish the branch.
+
+### 1. Write the tests
+
+**What you need:** two more tests in `TicketPageTests`.
 
 **Why:** a reply must appear with its author, and an empty one must be refused with a message.
 
@@ -60,17 +72,19 @@ You are still on the branch `feat/reply-to-ticket`.
 
 A space on its own counts as empty.
 
+**3. Run the tests, and see the new ones fail:**
+
 <ItShouldFail />
 
 They fail, because there is no `Reply` action yet.
 
-### Save a comment
+### 2. Save a comment
 
-**What you build:** a method called `AddCommentAsync` on `TicketRepository`.
+**What you need:** a method called `AddCommentAsync` on `TicketRepository`.
 
 **Why:** the controller never calls a procedure itself. The repository does, as it does for `SearchAsync`.
 
-**1. Add it** to the end of the class:
+**1. Add it** to the end of the class. It calls `dbo.TicketComment_Add`, from step 30:
 
 <Box type open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
@@ -88,9 +102,9 @@ They fail, because there is no `Reply` action yet.
 
 </Box>
 
-### Receive the reply
+### 3. Receive the reply
 
-**What you build:** a class called `ReplyForm`, a view model called `TicketPage`, and an action called `Reply`.
+**What you need:** a class called `ReplyForm`, a view model called `TicketPage`, and an action called `Reply`.
 
 **Why:** the page now shows a ticket and a form. When a reply is refused, the form must keep what was typed.
 
@@ -116,7 +130,7 @@ signed-in user, and never from the form. Make `TicketPageTests` pass without cha
 
 </details>
 
-**1. Create a class called `ReplyForm`** in the `Models` folder:
+**1. Create a class called `ReplyForm`** in the `Models` folder. It lists what the form sends:
 
 <Box copy create="SupportDesk.Staff/Models/ReplyForm.cs">
 
@@ -139,7 +153,7 @@ public sealed class ReplyForm
 - `ErrorMessage` is the message to show when the rule is broken.
 - The author is missing on purpose. Otherwise, somebody could change it and write in another person's name.
 
-**2. Create a record called `TicketPage`:**
+**2. Create a record called `TicketPage`.** It holds what the page shows: the ticket and the reply form:
 
 <Box copy create="SupportDesk.Staff/Models/TicketPage.cs">
 
@@ -153,7 +167,7 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 </Box>
 
-**3. Show the page in one place.** In `TicketsController`, replace `Details` with these two methods:
+**3. Show the page in one place.** The page is shown in two cases: when it is opened, and when a reply is refused. In `TicketsController`, replace `Details` with these two methods:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace the `Details` action">
 
@@ -210,7 +224,7 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 - An invalid reply shows the page again, through `ShowAsync`, with what the person typed.
 - `User.GetUserId()` reads the author from the cookie.
 
-Add the `using` line at the top of the file:
+**6. Add the `using` line** at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add at the top, with the other `using` lines">
 
@@ -224,13 +238,13 @@ using SupportDesk.Staff.Extensions;
 after a form succeeds, the action redirects. Otherwise, reloading the page would send the reply again.
 </Principle>
 
-### Add the form to the page
+### 4. Add the form to the page
 
-**What you build:** a reply form at the end of the ticket page.
+**What you need:** a reply form at the end of the ticket page.
 
 **Why:** the `Reply` action is ready, but nothing on the page sends to it yet.
 
-**1. Change the model** on the first line of `Details.cshtml`:
+**1. Change the model** on the first line of `Details.cshtml`, because the page now receives a `TicketPage`:
 
 <Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace the first line">
 
@@ -348,9 +362,13 @@ after a form succeeds, the action redirects. Otherwise, reloading the page would
 
 </Box>
 
+**5. Run the tests:**
+
 <ItShouldPass />
 
-Start the staff app:
+### 5. Try it, and finish the branch
+
+**1. Start the staff app:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -362,7 +380,9 @@ dotnet run
 
 <SampleAccounts staff />
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), and sign in as `sam@supportdesk.test`. The password is `password1234`. Open a ticket, and add a reply and a private note. The note has a yellow background.
+**2. Open [http://localhost:5100](http://localhost:5100),** and sign in as `sam@supportdesk.test`. The password is `password1234`. Open a ticket, and add a reply and a private note.
+
+**Check:** both appear at the end of the conversation. The note has a yellow background.
 
 <FinishTheBranch step={32} branch="feat/reply-to-ticket" message="feat: open and reply to tickets" description="Part of #4" />
 

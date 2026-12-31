@@ -7,13 +7,22 @@ before: "Open **Rider**, with the `support-desk` folder. This step needs nothing
 noSqlServer: true
 ---
 
-### Write the specification
+### Where you are
 
-**What you build:** a file called `SPEC.md`, which says what the project does, and what it does not do.
+You have an empty repository. Before writing code, a developer writes down what they are building, and how it will be split up. It is much easier to spot a missing feature in a short plan than halfway through building it.
 
-**Why:** a developer writes down what they are building before they build it. Every later step comes from this list.
+### The plan for this step
 
-**1. Create a file called `SPEC.md`** in a new folder, `docs`:
+1. **Write the specification:** what the support desk does, and what it does not do.
+2. **Decide how the code is split** into projects, and write that down too.
+3. **Write the rules for Claude Code**, so that it helps without doing more than you ask.
+4. **Commit the plan.**
+
+### 1. Write the specification
+
+**What you need:** a short file that says what the project does. Every later step comes from this list.
+
+**1. Create a file called `SPEC.md`** in a new folder, `docs`. Read it as you type it: it is the whole project in one page.
 
 <Box type create="docs/SPEC.md" newFolder>
 
@@ -46,32 +55,37 @@ Customers ask for help. Staff answer them.
 
 </Box>
 
-The last part matters, because an AI agent often adds things that you did not ask for.
+**What this file says:**
 
-### Decide how the code is split
+- **Staff app:** the web pages that staff use to work on tickets.
+- **Customer app:** the separate app that customers use. It talks to the database through an API.
+- **Rules:** what must always be true, whichever app is used.
+- **Not included:** what you will not build. This matters, because an AI agent often adds things that you did not ask for.
 
-**What you build:** a section at the end of `SPEC.md` that lists the projects, and what each one holds.
+### 2. Decide how the code is split
 
-**Why:** the list of features says *what* to build. Before you write code, you also decide *where* each part goes, because moving code between projects later is slow.
+**What you need:** a list of the projects, and what each one holds.
 
-**1. Ask what runs on its own.** Read the specification again. There are three things that people or computers use: the staff app, the API and the customer app. Each one becomes a project of its own.
+**Why now:** the list of features says *what* to build. You also need to decide *where* each part goes before you write code, because moving code between projects later is slow.
 
-**2. Ask what they share.** The staff app and the API read the same tickets, from the same procedures. They also follow the same rules. A ticket's due time must be the same for the customer and for the member of staff. The **Rules** section of the plan applies to both apps.
+A developer works this out by asking three questions.
 
-**3. Choose where the shared code lives.** A developer compares a few ways:
+**Question 1: what runs on its own?** Read the specification again. There are three things that people or computers use: the staff app, the API and the customer app. Each one becomes a project of its own.
 
-| Choice | Benefit | Cost or trade-off |
+**Question 2: what do they share?** The staff app and the API read the same tickets, from the same procedures. They also follow the same rules. A ticket's due time must be the same for the customer and for the member of staff. The **Rules** section of the plan applies to both apps.
+
+**Question 3: where does the shared code live?** There are a few ways to do it:
+
+| Choice | What is good about it | What it costs |
 |---|---|---|
-| Each app has its own copy of the code | Each app can evolve and deploy without depending on the other's shared library. | Rules and database code are duplicated; the copies can drift, such as giving customers and staff different due times. |
-| One app hosts the staff pages and the API | One host can mean fewer deployable pieces for a small system. | MVC pages and a customer-facing API share a host and release; keep their routes, authentication and authorization boundaries clear. |
-| The staff app calls the API, as the customer app does | Both apps use one API boundary, and database access stays behind it. | The staff app adds an HTTP hop, API authentication and another contract to maintain; it may be worthwhile when that boundary is important. |
-| **A class library that both apps use** | There is one copy of the .NET rules and database calls, with no network hop between the staff app and those rules. | Both apps are coupled to the same .NET implementation and library version, so they need coordinated builds and releases. |
+| Each app has its own copy of the code | Each app can change, and go live, without waiting for the other. | The rules are written twice. The copies drift apart, and customers and staff could see different due times. |
+| One app holds both the staff pages and the API | There is one app to run and to put online. | The staff pages and the customer API always go live together, and you must keep their sign-in rules apart. |
+| The staff app calls the API, as the customer app does | Only the API talks to the database. | Every staff page waits for an extra request over the network, and the staff app must sign in to the API. |
+| **A class library that both apps use** | The rules and the database calls are written once, and the staff app calls them directly. | Both apps depend on the same library, so a change to it must be checked in both. |
 
-A **class library** is a project of code for other projects to use. It cannot run on its own. Here it is called `SupportDesk.Core`.
+**The choice here is a class library.** A **class library** is a project of code for other projects to use. It cannot run on its own. Here it is called `SupportDesk.Core`. The staff app and the API are both .NET apps that need the same rules and the same calls to the database, so one shared library suits them. It is not the only good answer. Some teams put everything behind the API, so that each part can go live on its own.
 
-For this project, the staff app and API are both .NET apps that need the same rules and stored-procedure calls, so `SupportDesk.Core` is a practical choice. It is not the only valid architecture: a team might choose the API boundary for independent deployment or use separate code when the apps need to evolve differently.
-
-**4. Write the decision down.** Add this to the end of the file:
+**1. Write the decision down.** Add it to the end of `SPEC.md`, so that you, and Claude, can check where each new piece of code belongs:
 
 <Box type open="docs/SPEC.md" note="add at the end of the file, below `## Not included` and its line">
 
@@ -93,11 +107,11 @@ You create each project in the step that first needs it, and not all at once.
 
 At work, this is usually decided already. Most .NET solutions have a shared library, often called `Core`, `Domain`, `Application` or `Services`. When you join a team, look first at which projects use which. In Rider's **Solution** window, open a project's **Dependencies** to see this.
 
-### Write the rules for Claude
+### 3. Write the rules for Claude
 
-**What you build:** a file called `CLAUDE.md`, which Claude Code reads at the start of every session.
+**What you need:** a file called `CLAUDE.md`, which Claude Code reads at the start of every session.
 
-**Why:** you will ask Claude Code to review your work and answer questions. These rules stop it from doing more than you ask.
+**Why:** you will ask Claude Code to review your work and answer questions. Without rules, it may change more than you asked. These rules keep it to what you ask.
 
 **1. Create a file called `CLAUDE.md`** in the main folder:
 
@@ -115,25 +129,27 @@ At work, this is usually decided already. Most .NET solutions have a shared libr
 
 </Box>
 
-You will add more rules in step 18.
+Each line closes a gap that AI tools often fall into, such as adding features, deleting a failing test, or committing for you. You add more rules in step 18.
 
-### Commit the plan
+### 4. Commit the plan
 
-Commit `docs/SPEC.md` and `CLAUDE.md` together so the decisions are part of the project history.
+**What you need:** the two files saved in Git, so that the decisions are part of the project's history.
+
+**1. Commit `docs/SPEC.md` and `CLAUDE.md` together:**
 
 <Rider commit="docs: add specification" />
 
-### Know when to commit
+**When to commit from now on:**
 
 - When a small piece works.
 - Just before you ask Claude to change files, so that you can tell its changes from yours.
 - When you have checked what Claude did.
 - Before you stop. Begin the message with `wip:`, for "work in progress".
 
-The purple boxes mark good places to commit.
+The purple boxes in this guide mark good places to commit.
 
 ### Remember
 
 - Write down what you will **not** build, too.
-- Decide where shared code lives before you write it. Sharing avoids drift, but it also couples the apps; choose based on how they need to be built and deployed.
+- Decide where shared code lives before you write it. Sharing stops two copies drifting apart, but it ties the apps together.
 - Commit small pieces, and always before Claude changes something.

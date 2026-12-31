@@ -29,7 +29,7 @@ Each test sits in a `__tests__` folder beside the code that it tests.
 
 In the template, leave out `.value`. In the script, you always need it.
 
-**In the project:** `ref` and `computed` in [step 55](/part-1/55-remember-who-is-signed-in/#write-the-store), and a whole page in [step 58](/part-1/58-show-a-customers-tickets/#fill-the-page).
+**In the project:** `ref` and `computed` in [step 55](/part-1/55-remember-who-is-signed-in/#4-write-the-store), and a whole page in [step 58](/part-1/58-show-a-customers-tickets/#8-fill-the-page-and-look-inside-it).
 
 ### In the template
 
@@ -58,7 +58,7 @@ In the template, leave out `.value`. In the script, you always need it.
 
 **Data goes down, and events go up.** A child never changes a prop. It tells its parent, and the parent changes its own data.
 
-**In the project:** props, `defineModel` and a slot in [step 56](/part-1/56-build-a-field-that-you-can-reuse/#write-the-component), and an event in [step 59](/part-1/59-raise-a-ticket/#write-the-form).
+**In the project:** props, `defineModel` and a slot in [step 56](/part-1/56-build-a-field-that-you-can-reuse/#2-write-the-component), and an event in [step 59](/part-1/59-raise-a-ticket/#3-write-the-form).
 
 ### Call the API
 
@@ -86,7 +86,7 @@ async function load() {
 - When a page loads data, use `useLoader` instead. It keeps `data`, `loading` and `error` for you.
 - The API's address comes from `import.meta.env.VITE_API_URL`, in `.env.development`. Anybody can read a `VITE_` value, so never put a secret there.
 
-**In the project:** the client in [step 53](/part-1/53-write-the-api-client/#write-the-client), and `useLoader` in [step 60](/part-1/60-share-the-loading-logic/#write-the-composable).
+**In the project:** the client in [step 53](/part-1/53-write-the-api-client/#2-write-the-client), and `useLoader` in [step 60](/part-1/60-share-the-loading-logic/#4-write-the-composable).
 
 ### A Pinia store
 
@@ -109,7 +109,7 @@ export const useCategoriesStore = defineStore('categories', () => {
 
 Anything that you do not return cannot be used outside the store.
 
-**In the project:** [step 55](/part-1/55-remember-who-is-signed-in/#write-the-store) and [step 59](/part-1/59-raise-a-ticket/#keep-the-categories-in-a-store).
+**In the project:** [step 55](/part-1/55-remember-who-is-signed-in/#4-write-the-store) and [step 59](/part-1/59-raise-a-ticket/#1-keep-the-categories-in-a-store).
 
 ### The router
 
@@ -121,7 +121,7 @@ Anything that you do not return cannot be used outside the store.
 | Read the query string | `useRoute().query.next` |
 | Protect a page | `router.beforeEach`. The API must still check. |
 
-**In the project:** [step 57](/part-1/57-add-the-sign-in-pages/#give-each-page-an-address).
+**In the project:** [step 57](/part-1/57-add-the-sign-in-pages/#2-give-each-page-an-address).
 
 ### TypeScript
 
@@ -137,7 +137,7 @@ Anything that you do not return cannot be used outside the store.
 
 Keep the types in `api/types.ts` the same as the records in the API. If the API renames a property, change it in both, or the page shows nothing.
 
-**In the project:** [step 58](/part-1/58-show-a-customers-tickets/#describe-a-ticket-in-typescript).
+**In the project:** [step 58](/part-1/58-show-a-customers-tickets/#2-describe-a-ticket-in-typescript).
 
 ### Test a component
 

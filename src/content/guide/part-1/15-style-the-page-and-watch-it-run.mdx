@@ -5,9 +5,20 @@ goal: "A tidy ticket list, with times shown in UK time. You add styles to `site.
 why: "the list works, but it is hard to read. And the debugger is easiest to learn while the app is small."
 ---
 
-### Style the page with plain CSS
+### Where you are
 
-**What you build:** a new `site.css`, which the layout from step 14 already loads.
+The staff app lists the newest tickets, and the tests prove it. But the page has no style, and the times are in UTC, which is an hour out in a UK summer. In this step you tidy both. You also use Rider's debugger for the first time, to watch a request travel through your code.
+
+### The plan for this step
+
+1. **Style the page** with plain CSS.
+2. **Show times in UK time.**
+3. **Watch it run, one line at a time**, in the debugger.
+4. **Add the app to the README**, and close the first issue.
+
+### 1. Style the page with plain CSS
+
+**What you need:** a new `site.css`. The layout from step 14 already loads it.
 
 **Why:** a table with no style is hard to read. Plain CSS is enough for this app, and it is easy to change.
 
@@ -120,15 +131,15 @@ dotnet run
 
 **Check:** open [http://localhost:5100](http://localhost:5100). The table now has lines and spacing. If it looks the same, press **Command+Shift+R** to reload without the browser's saved copy.
 
-Press **Control+C** in that terminal before changing the C#.
+**3. Stop the app** with **Control+C** before changing the C#.
 
-### Show times in UK time
+### 2. Show times in UK time
 
-**What you build:** a class called `UkTime`, with a method called `Format` that the list uses for the created time.
+**What you need:** a class called `UkTime`, with a method called `Format` that the list uses for the created time.
 
 **Why:** the database stores every time in UTC, so it never depends on where the server is. People in the UK expect their own time, which is one hour ahead in summer.
 
-**1. Create a class called `UkTime`** in the `Models` folder:
+**1. Create a class called `UkTime`** in the `Models` folder. It takes a UTC time, and gives back text in UK time:
 
 <Box copy create="SupportDesk.Staff/Models/UkTime.cs">
 
@@ -155,7 +166,7 @@ public static class UkTime
 - `SpecifyKind(…, DateTimeKind.Utc)` tells .NET that the time from the database is UTC.
 - `"d MMM yyyy, HH:mm"` writes it as "15 Jul 2027, 20:30".
 
-**2. Let every view use the models.** Add a line to `_ViewImports.cshtml`:
+**2. Let every view use the models.** Add a line to `_ViewImports.cshtml`, so that views can use `UkTime` without a `using` of their own:
 
 <Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="add below the first line">
 
@@ -234,21 +245,23 @@ else
 
 <ItShouldPass />
 
-### Watch it run, one line at a time
+### 3. Watch it run, one line at a time
 
-Rider’s **debugger** shows you what the code is really doing. Try it once now, while the app is small.
+**What you need:** nothing new. You use Rider's **debugger**, which pauses the app so that you can see what the code is really doing.
+
+**Why now:** the app is still small, so it is easy to follow. Later, the debugger is the quickest way to find out why something is wrong.
 
 1. If the app is running, stop it with **Control+C**.
-2. Open `TicketsController.cs`, and click in the margin beside the `Index` line. A red dot appears, which is a **breakpoint**.
+2. Open `TicketsController.cs`, and click in the margin beside the `Index` line. A red dot appears, which is a **breakpoint**: a line where the app will pause.
 3. At the top of Rider, choose `SupportDesk.Staff`, and press the button with the bug.
 4. Open [http://localhost:5100](http://localhost:5100). The page waits, and Rider marks your line.
 5. Press **Step Into** until you are inside `SearchAsync`. You have gone from the page to the database code. If you end up somewhere strange, press **Step Out**.
 6. Press **Step Over** until the tickets have been read, and hover over the variable. There are your 50 rows, as C# objects.
 7. Press **Resume** to show the page. Click the red dot to remove it, and stop the app.
 
-### Add the app to the README
+### 4. Add the app to the README
 
-**What you build:** one row in the README's table of apps.
+**What you need:** one row in the README's table of apps.
 
 **Why:** the README is where you, or a new colleague, look first to find out how to run things.
 
@@ -261,6 +274,10 @@ Rider’s **debugger** shows you what the code is really doing. Try it once now,
 ```
 
 </Box>
+
+### Save your work
+
+This step finishes the first feature, so the commit closes issue 1 on GitHub.
 
 <Rider commit={`feat: show the newest tickets
 

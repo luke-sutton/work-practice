@@ -6,9 +6,19 @@ why: "the next step shows tickets on a page, and a page needs an app to live in.
 leaveOutOfGit: "`bin` and `obj` in the new project. They are already ignored."
 ---
 
-### Create the app
+### Where you are
 
-**What you build:** a web app called `SupportDesk.Staff`, made from the **MVC** template.
+`SupportDesk.Core` can read tickets from the database, and a test proves it. Nothing shows them to a person yet. In this step you create the staff app: the website that staff will use. It shows only the template's sample page for now. Step 14 puts the tickets on it.
+
+### The plan for this step
+
+1. **Create the app** from the MVC template, and connect it to `SupportDesk.Core`.
+2. **Give it a fixed address**, so that it matches this guide.
+3. **Check that it runs**, before you change anything.
+
+### 1. Create the app
+
+**What you need:** a web app called `SupportDesk.Staff`, made from the **MVC** template.
 
 **Why:** staff will use this app to see and work on tickets. MVC is the usual way in .NET to build an app whose pages are made on the server. Step 14 explains the name.
 
@@ -36,7 +46,7 @@ dotnet sln add SupportDesk.Staff
 
 </Box>
 
-**3. Let it use the shared library:**
+**3. Let it use the shared library,** so that its pages can call `TicketRepository`:
 
 <Box run in="support-desk">
 
@@ -62,13 +72,13 @@ SupportDesk.Api (later) ──┘
 `Core` knows about tickets and the database, and nothing about web pages. `Staff` knows about pages, and nothing about SQL.
 </Principle>
 
-### Give it a fixed address
+### 2. Give it a fixed address
 
-**What you build:** a setting that makes the app always use the same address.
+**What you need:** a setting that makes the app always use the same address.
 
 **Why:** the template chooses a random port. A fixed one means that the address matches this guide, and stays the same every time.
 
-**1. Change the port, and stop the browser opening by itself.** `launchSettings.json`, from the template, says how `dotnet run` and Rider start the app on your Mac: its address, and whether to open a browser. A live server does not use it. Change two lines in its `http` section:
+**1. Change the port, and stop the browser opening by itself.** `launchSettings.json`, from the template, says how `dotnet run` and Rider start the app on your Mac. It holds the app's address, and whether to open a browser. A live server does not use it. Change two lines in its `http` section:
 
 <Box type open="SupportDesk.Staff/Properties/launchSettings.json" fromTemplate note="in the `http` section, change these two lines">
 
@@ -79,9 +89,9 @@ SupportDesk.Api (later) ──┘
 
 </Box>
 
-### Check that it runs
+### 3. Check that it runs
 
-If something breaks later, you will know that the starting point worked.
+**Why:** if something breaks later, you will know that the starting point worked.
 
 **1. Start the app:**
 
@@ -100,6 +110,8 @@ dotnet run
 **4. Check that both tests still pass:**
 
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="chore: add the staff app" />
 

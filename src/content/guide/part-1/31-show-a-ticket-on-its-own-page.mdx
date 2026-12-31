@@ -8,13 +8,24 @@ apps: ["staff"]
 
 You are still on the branch `feat/reply-to-ticket`.
 
-### Write the tests
+### Where you are
 
-**What you build:** a test class called `TicketPageTests`, with two tests.
+The database can return a ticket with its comments, through `dbo.Ticket_GetById`. In this step you give each ticket a page of its own in the staff app, and link to it from the list.
+
+### The plan for this step
+
+1. **Write the tests** for the ticket page.
+2. **Describe the whole ticket** in C#: its details and its comments.
+3. **Read both results** from the procedure.
+4. **Show the page**, and link to it from the list.
+
+### 1. Write the tests
+
+**What you need:** a test class called `TicketPageTests`, with two tests.
 
 **Why:** the page must show the ticket, and say "not found" for a ticket that does not exist.
 
-**1. Create the test class,** with the first test:
+**1. Create the test class,** with the first test. It adds a ticket with a description, opens its page, and checks that the description is there:
 
 <Box type create="SupportDesk.Tests/TicketPageTests.cs">
 
@@ -64,7 +75,7 @@ public sealed class TicketPageTests(SupportDeskFixture fixture)
 
 This needs the whole response, and not only the HTML, so that it can check the status code.
 
-**3. Add `GetAsync` to `TestBrowser`,** below `ReadAsync`:
+**3. Add `GetAsync` to `TestBrowser`,** below `ReadAsync`, so that the test can read the status code:
 
 <Box type open="SupportDesk.Tests/TestBrowser.cs" note="add below `ReadAsync`">
 
@@ -74,13 +85,15 @@ This needs the whole response, and not only the HTML, so that it can check the s
 
 </Box>
 
+**4. Run the tests:**
+
 <ItShouldFail />
 
 `A_ticket_page_shows_the_description` fails, because there is no `Details` page yet. `An_unknown_ticket_is_not_found` already passes, because the app answers 404 to any address that it does not know. A test that passes before you write the code needs a second look: here it is fine, and it keeps the 404 working once the page exists.
 
-### Describe the whole ticket
+### 2. Describe the whole ticket
 
-**What you build:** two records: `TicketComment` and `TicketDetails`.
+**What you need:** two records: `TicketComment` and `TicketDetails`.
 
 **Why:** this page needs everything about one ticket, which is more than `TicketSummary` holds.
 
@@ -116,11 +129,11 @@ public sealed record TicketDetails
 - `TicketComment` is a **positional record**. Its values go in brackets after the name, which is shorter when there are few.
 - `= []` starts the list of comments empty.
 
-### Read both results
+### 3. Read both results
 
-**What you build:** a method called `GetAsync` on `TicketRepository`.
+**What you need:** a method called `GetAsync` on `TicketRepository`.
 
-**Why:** the procedure returns two results. Dapper reads them one after the other.
+**How it works:** the procedure returns two results. Dapper reads them one after the other.
 
 **1. Add `GetAsync`** to the end of the class:
 
@@ -153,11 +166,11 @@ public sealed record TicketDetails
 - If there is no ticket, it returns null, and does not read the comments.
 - `ticket with { Comments = … }` makes a copy of the ticket, with its comments.
 
-### Show the page
+### 4. Show the page
 
-**What you build:** an action called `Details`, and its view.
+**What you need:** an action called `Details`, its view, and a link to it from the list.
 
-**Why:** `Details` answers `/Tickets/Details/42`. MVC fills in `id` from the address.
+**How it works:** `Details` answers `/Tickets/Details/42`. MVC fills in `id` from the address.
 
 **1. Add the action** to the end of `TicketsController`:
 
@@ -285,11 +298,11 @@ public sealed record TicketDetails
 
 `asp-route-id` adds the ID to the address.
 
+**5. Run the tests:**
+
 <ItShouldPass />
 
-<SampleAccounts staff />
-
-Start the staff app.
+**6. Start the staff app, and try it:**
 
 <Box run in="SupportDesk.Staff">
 
@@ -299,7 +312,13 @@ dotnet run
 
 </Box>
 
-**Try it:** open [http://localhost:5100](http://localhost:5100), sign in as `sam@supportdesk.test` with `password1234`, and open a ticket. Private notes have a yellow background.
+<SampleAccounts staff />
+
+Open [http://localhost:5100](http://localhost:5100), sign in as `sam@supportdesk.test` with `password1234`, and click a ticket's reference.
+
+**Check:** the ticket opens on its own page, with its conversation. Private notes have a yellow background.
+
+### Save your work
 
 <Rider commit="feat: show a ticket on its own page" />
 

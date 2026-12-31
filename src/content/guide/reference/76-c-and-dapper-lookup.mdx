@@ -38,7 +38,7 @@ public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)
 - Dapper matches columns to properties by name. If a property is always null or 0, compare the spelling.
 - `await using` closes the connection at the end of the method, even if something fails.
 
-**In the project:** the first repository in [step 12](/part-1/12-read-tickets-from-csharp/#call-the-procedure), parameters in [step 20](/part-1/20-pass-the-filters-through-csharp/#pass-the-filter-to-the-procedure), and two results at once in [step 31](/part-1/31-show-a-ticket-on-its-own-page/#read-both-results).
+**In the project:** the first repository in [step 12](/part-1/12-read-tickets-from-csharp/#4-call-the-procedure), parameters in [step 20](/part-1/20-pass-the-filters-through-csharp/#3-send-the-filter-to-the-procedure), and two results at once in [step 31](/part-1/31-show-a-ticket-on-its-own-page/#3-read-both-results).
 
 ### Describe your data
 
@@ -53,7 +53,7 @@ public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)
 
 Use a **record** for data, and a **class** for something that does work. Make a class `sealed` unless another class needs to inherit from it.
 
-**In the project:** a record and two enums in [step 12](/part-1/12-read-tickets-from-csharp/#describe-a-ticket-in-c), an abstract class in [step 37](/part-1/37-write-the-response-time-rules/), and an interface in [step 63](/part-1/63-send-a-reset-link-from-the-api/).
+**In the project:** a record and two enums in [step 12](/part-1/12-read-tickets-from-csharp/#2-describe-a-ticket-in-c), an abstract class in [step 37](/part-1/37-write-the-response-time-rules/), and an interface in [step 63](/part-1/63-send-a-reset-link-from-the-api/).
 
 ### Everyday C#
 
@@ -92,7 +92,7 @@ catch (SqlException exception) when (exception.Number is 2601 or 2627)
 - To pass an error on after logging it, write `throw;` and not `throw exception;`, which loses where it started.
 - Let other errors reach the error page. ASP.NET Core logs them for you.
 
-**In the project:** [step 34](/part-1/34-save-changes-from-csharp/#save-the-change) and [step 42](/part-1/42-add-and-rename-categories/#save-a-category).
+**In the project:** [step 34](/part-1/34-save-changes-from-csharp/#3-save-the-change) and [step 42](/part-1/42-add-and-rename-categories/#3-save-a-category).
 
 ### Dates and times
 
@@ -104,7 +104,7 @@ catch (SqlException exception) when (exception.Number is 2601 or 2627)
 
 Keep times in UTC everywhere, and change them only for the page. `DateTime.Now` uses the computer's own time zone, so avoid it.
 
-**In the project:** UK time in [step 15](/part-1/15-style-the-page-and-watch-it-run/), and `TimeProvider` in [step 40](/part-1/40-show-when-tickets-are-due/#give-the-pages-a-clock).
+**In the project:** UK time in [step 15](/part-1/15-style-the-page-and-watch-it-run/), and `TimeProvider` in [step 40](/part-1/40-show-when-tickets-are-due/#2-give-the-pages-a-clock).
 
 ### Lists, with LINQ
 
@@ -146,7 +146,7 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 - `LogInformation` is for events that matter, `LogWarning` for something unusual, and `LogError` for a failure.
 - Never log a password, a token or a whole email address.
 
-**In the project:** [step 66](/part-1/66-log-what-matters/#record-what-matters).
+**In the project:** [step 66](/part-1/66-log-what-matters/#2-record-what-matters).
 
 ### Tests, with xUnit
 

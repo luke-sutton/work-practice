@@ -120,13 +120,13 @@ These are the files that set the project up, rather than the code itself. Each o
 | File | What it is for | Edit it when | At work |
 |---|---|---|---|
 | [`.gitignore`](/part-1/01-create-the-repository/) | The files that Git leaves out, such as `bin`, `obj` and `node_modules` | A tool makes files that should not be committed | Every repository |
-| [`docs/SPEC.md`](/part-1/02-write-the-plan/#write-the-specification) | What the app does, and what it does not do | The plan changes | Often kept in Jira, Confluence or GitHub issues instead |
-| [`CLAUDE.md`](/part-1/02-write-the-plan/#write-the-rules-for-claude) | The rules that Claude Code reads at the start of every session | Claude keeps making the same mistake, or a rule changes | Common where a team uses Claude Code |
-| [`compose.yaml`](/part-1/04-start-sql-server/#describe-the-container) | How Docker runs SQL Server: the image, the password, the port and where the data is kept | You need another service, or a newer version of SQL Server | Very common for local databases |
-| [`Makefile`](/part-1/04-start-sql-server/#give-the-commands-short-names) | Short names for long commands, such as `make up` and `make check` | You find yourself typing the same long command | Less common in .NET. Teams often use scripts or the README instead. |
+| [`docs/SPEC.md`](/part-1/02-write-the-plan/#1-write-the-specification) | What the app does, and what it does not do | The plan changes | Often kept in Jira, Confluence or GitHub issues instead |
+| [`CLAUDE.md`](/part-1/02-write-the-plan/#3-write-the-rules-for-claude) | The rules that Claude Code reads at the start of every session | Claude keeps making the same mistake, or a rule changes | Common where a team uses Claude Code |
+| [`compose.yaml`](/part-1/04-start-sql-server/#1-describe-the-container) | How Docker runs SQL Server: the image, the password, the port and where the data is kept | You need another service, or a newer version of SQL Server | Very common for local databases |
+| [`Makefile`](/part-1/04-start-sql-server/#3-give-the-commands-short-names) | Short names for long commands, such as `make up` and `make check` | You find yourself typing the same long command | Less common in .NET. Teams often use scripts or the README instead. |
 | [`.github/workflows/ci.yaml`](/part-1/17-run-the-checks-on-github/) | What GitHub runs on every pull request and push to `main` | You add a new kind of check, or a new project | Every team has one, but may use Azure DevOps or another service |
-| [`.claude/settings.json`](/part-1/18-give-claude-firmer-rules/#say-what-claude-may-run) | What Claude Code may run without asking, and what always needs your approval | You want Claude to run a new command, or to ask first | Common where a team uses Claude Code |
-| [`.claude/hooks/protect-merged-migrations.sh`](/part-1/18-give-claude-firmer-rules/#protect-migrations-that-have-already-run) | Stops Claude from editing a migration that is already on `main` | Rarely | Uncommon |
+| [`.claude/settings.json`](/part-1/18-give-claude-firmer-rules/#2-say-what-claude-may-run) | What Claude Code may run without asking, and what always needs your approval | You want Claude to run a new command, or to ask first | Common where a team uses Claude Code |
+| [`.claude/hooks/protect-merged-migrations.sh`](/part-1/18-give-claude-firmer-rules/#3-protect-migrations-that-have-already-run) | Stops Claude from editing a migration that is already on `main` | Rarely | Uncommon |
 
 **.NET**
 
@@ -135,11 +135,11 @@ These are the files that set the project up, rather than the code itself. Each o
 | [`SupportDesk.slnx`](/part-1/06-create-the-program-that-builds-the-tables/) | The list of projects that Rider and `dotnet` work with together | You add a project, with `dotnet sln add` | Every solution. Older ones use `.sln`. |
 | [`*.csproj`](/part-1/10-create-the-projects/) | One project: its .NET version, its packages and the projects that it uses | You add a package or a project reference, usually with a `dotnet` command | Every project |
 | [`global.json`](/part-1/10-create-the-projects/) | Settings for the .NET SDK. Here, which test runner `dotnet test` uses. | You change test runner, or want to fix the SDK version | Common |
-| [`Properties/launchSettings.json`](/part-1/13-create-the-staff-app/#give-it-a-fixed-address) | How `dotnet run` and Rider start an app on your Mac: its address, and whether to open a browser | You change an app's port | Every web project |
-| [`appsettings.json`](/part-1/14-show-tickets-on-a-page/#connect-the-app-to-your-database) | An app's settings, such as logging | A setting applies everywhere | Every web project |
-| [`appsettings.Development.json`](/part-1/14-show-tickets-on-a-page/#connect-the-app-to-your-database) | Settings for your Mac only, such as the local connection string. They replace those in `appsettings.json`. | A setting is only for your Mac | Every web project. Real passwords go in `dotnet user-secrets`. |
-| [`Directory.Build.props`](/part-1/16-check-everything-with-one-command/#make-warnings-stop-the-build) | Settings for every project below it. Here, warnings stop the build. | A setting should apply to every project | Common in solutions with several projects |
-| [`.editorconfig`](/part-1/16-check-everything-with-one-command/#write-the-formatting-rules) | Code layout rules, which Rider and `dotnet format` read | The team agrees a new layout rule, or turns off a warning | Very common |
+| [`Properties/launchSettings.json`](/part-1/13-create-the-staff-app/#2-give-it-a-fixed-address) | How `dotnet run` and Rider start an app on your Mac: its address, and whether to open a browser | You change an app's port | Every web project |
+| [`appsettings.json`](/part-1/14-show-tickets-on-a-page/#9-connect-the-app-to-your-database-and-see-it-work) | An app's settings, such as logging | A setting applies everywhere | Every web project |
+| [`appsettings.Development.json`](/part-1/14-show-tickets-on-a-page/#9-connect-the-app-to-your-database-and-see-it-work) | Settings for your Mac only, such as the local connection string. They replace those in `appsettings.json`. | A setting is only for your Mac | Every web project. Real passwords go in `dotnet user-secrets`. |
+| [`Directory.Build.props`](/part-1/16-check-everything-with-one-command/#2-make-warnings-stop-the-build) | Settings for every project below it. Here, warnings stop the build. | A setting should apply to every project | Common in solutions with several projects |
+| [`.editorconfig`](/part-1/16-check-everything-with-one-command/#3-write-the-formatting-rules) | Code layout rules, which Rider and `dotnet format` read | The team agrees a new layout rule, or turns off a warning | Very common |
 
 **The Vue app, in `customer-app`**
 
@@ -147,7 +147,7 @@ These are the files that set the project up, rather than the code itself. Each o
 |---|---|---|---|
 | [`package.json`](/part-1/52-create-the-vue-app/) | The packages, and scripts such as `npm run dev`. It does the job of a `.csproj`. | You add a package, usually with `npm install` | Every JavaScript project |
 | [`package-lock.json`](/part-1/52-create-the-vue-app/) | The exact version of every package, so everyone installs the same thing | Never by hand. `npm` keeps it up to date. Commit it. | Every JavaScript project |
-| [`.env.development`](/part-1/53-write-the-api-client/#say-where-the-api-is) | Settings for your Mac, such as the API's address | An address or setting is only for your Mac | Very common |
+| [`.env.development`](/part-1/53-write-the-api-client/#1-say-where-the-api-is) | Settings for your Mac, such as the API's address | An address or setting is only for your Mac | Very common |
 | [`vite.config.ts`, `vitest.config.ts`](/part-1/52-create-the-vue-app/) | How Vite serves and builds the app, and how Vitest runs the tests | Rarely | Standard for Vue |
 | [`tsconfig*.json`](/part-1/52-create-the-vue-app/) | How TypeScript checks the app, the tests and the build tools | Rarely | Every TypeScript project |
 | [`eslint.config.ts`, `.oxlintrc.json`](/part-1/52-create-the-vue-app/) | The rules of the two linters, which find likely mistakes | The team turns a rule on or off | ESLint is everywhere. Oxlint is newer. |

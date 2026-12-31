@@ -5,18 +5,39 @@ goal: "The database can create and use password reset links. You create the `Pas
 why: "both ends of the app work, so you can build one feature through every layer, as in most tasks at work. The database comes first."
 ---
 
-This step, and the next two, let a customer **reset a forgotten password**. They share one branch, which joins `main` at the end of step 64.
+### Where you are
 
-<Rider branch="feat/reset-password" />
+Customers can sign in, but a customer who forgets their password is stuck. This step and the next two let a customer **reset a forgotten password**:
 
-### How it works
+1. **This step:** the database stores reset links safely.
+2. **Step 63:** the API creates a link, emails it, and uses it.
+3. **Step 64:** the customer app gets the two reset pages.
+
+They share one branch, which joins `main` at the end of step 64.
+
+**How it works:**
 
 1. The customer enters their email address.
 2. The server creates a long random **token**, stores a *hash* of it, and emails a link that contains the token.
 3. The customer opens the link and chooses a new password.
 4. The server hashes the token it receives, looks for a match, and changes the password.
 
-### Think like an attacker first
+### The plan for this step
+
+1. **Start a branch.**
+2. **Think like an attacker first.**
+3. **Create the table.**
+4. **Create a link**, with a procedure.
+5. **Use a link**, with a procedure.
+6. **Keep the sample data working.**
+
+### 1. Start a branch
+
+<Rider branch="feat/reset-password" />
+
+### 2. Think like an attacker first
+
+**Why first:** a reset link lets somebody change a password, so every weakness matters. List the attacks before you write code, and a defence for each:
 
 | Attack | Defence |
 |---|---|
@@ -29,9 +50,9 @@ This step, and the next two, let a customer **reset a forgotten password**. They
 
 Listing the attacks before you write code is called **threat modelling**.
 
-### Create the table
+### 3. Create the table
 
-**What you build:** a migration that creates the table `PasswordResets`.
+**What you need:** a migration that creates the table `PasswordResets`.
 
 **Why:** each link must be stored, so that the server can check it when the customer comes back.
 
@@ -54,9 +75,9 @@ create index IX_PasswordResets_UserId on dbo.PasswordResets (UserId);
 
 The hash is the primary key, because it is the only thing that you look up. A SHA-256 hash is always 32 bytes. The index on `UserId` makes deleting a user's old links fast.
 
-### Create a link
+### 4. Create a link
 
-**What you build:** a procedure called `PasswordReset_Create`.
+**What you need:** a procedure called `PasswordReset_Create`.
 
 **Why:** a customer may ask twice. Only the newest link should work.
 
@@ -96,9 +117,9 @@ end
 - `where @UserId is not null` inserts nothing when nobody has this email.
 - It returns 0 in that case, and the C# then sends nothing.
 
-### Use a link
+### 5. Use a link
 
-**What you build:** a procedure called `PasswordReset_Use`.
+**What you need:** a procedure called `PasswordReset_Use`.
 
 **Why:** a link must work once, and only before it expires.
 
@@ -209,9 +230,9 @@ end
 
 </details>
 
-### Keep the sample data working
+### 6. Keep the sample data working
 
-**What you build:** one line in the seed file, and the new table in your database.
+**What you need:** one line in the seed file, and the new table in your database.
 
 **Why:** the new table points to `Users`, so `make db-reset` must empty it before it deletes the users.
 
@@ -237,7 +258,11 @@ make migrate
 
 **Check:** refresh `SupportDesk` in Rider. Look for the `PasswordResets` table and the two procedures `PasswordReset_Create` and `PasswordReset_Use`. The table should be empty at this point.
 
+**3. Run the tests,** to check that nothing broke:
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: store password reset links" />
 

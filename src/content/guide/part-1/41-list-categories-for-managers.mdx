@@ -5,13 +5,30 @@ goal: "Managers can see a list of categories, and agents cannot. You create `Cat
 why: "the daily work is done. This is the first page that only some staff may use."
 ---
 
-Pages that create, read, update and delete simple records are called **CRUD** pages. You will write many of them at work. This step, and the next, build one for categories. They share one branch, which joins `main` at the end of step 42.
+### Where you are
+
+The list of categories, such as "Billing" or "Login", is fixed in the sample data. Managers need to add and rename them, and nobody else should be able to.
+
+Pages that create, read, update and delete simple records are called **CRUD** pages. You will write many of them at work. This step and the next build one for categories:
+
+1. **This step:** a page that lists the categories, for managers only.
+2. **Step 42:** forms to add and rename a category.
+
+They share one branch, which joins `main` at the end of step 42.
+
+### The plan for this step
+
+1. **Start a branch.**
+2. **Write the test:** agents cannot open the page.
+3. **Show the list to managers only.**
+
+### 1. Start a branch
 
 <Rider branch="feat/manage-categories" />
 
-### Write the test
+### 2. Write the test
 
-**What you build:** a test class called `CategoryPageTests`, with a test about agents.
+**What you need:** a test class called `CategoryPageTests`, with a test about agents.
 
 **Why:** the rule that matters most is who may use the page. An agent must not see the link, *and* must not open the page by typing its address.
 
@@ -39,13 +56,15 @@ public sealed class CategoryPageTests(SupportDeskFixture fixture)
 
 `SignedInAsync(fixture, "Agent")` signs in as a user with that role.
 
+**2. Run the tests:**
+
 <ItShouldFail />
 
 It fails, because there is no categories page yet.
 
-### Show the list to managers only
+### 3. Show the list to managers only
 
-**What you build:** a controller called `CategoriesController`, with an `Index` action that only managers can use.
+**What you need:** a controller called `CategoriesController`, with an `Index` action that only managers can use, its view, and a link in the header.
 
 **Why:** the test expects agents to be refused. One attribute on the controller does that, for every action in it.
 
@@ -137,7 +156,11 @@ the layout hides the link from agents. The attribute on the controller is what s
 
 `User.IsInRole` reads the role from the cookie.
 
+**5. Run the tests:**
+
 <ItShouldPass />
+
+### Save your work
 
 <Rider commit="feat: list categories for managers" />
 
