@@ -191,8 +191,6 @@ exec dbo.Report_TicketsByMonth @From = '2026-01-01', @To = '2100-01-01';
 
 **Check:** there is one row per category, including any you added in step 42. With the sample tickets, Account, Billing and Technical have 100 tickets each. An empty category has 0 tickets and `NULL` for the average. The second has one row for each of the last three or four months, and its running total ends at 300.
 
-> **Good place to pause.** Both procedures are in the local database. Save your two queries to compare their results with the tests. When you return, continue with **5. Test the reports**.
-
 ### 5. Test the reports
 
 **What you need:** a test class called `ReportTests`, with two tests.

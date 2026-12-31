@@ -149,12 +149,13 @@ This guide uses Rider for Git. The commands are here because you will hear colle
 | Add to the last commit | Tick **Amend** | `git commit --amend` |
 | Throw away a change | Right-click the file, **Rollback** | `git restore the-file` |
 | See the history | **Git** window, **Command+9**, **Log** tab | `git log` |
-| Create a branch | Branch name at the top, **New Branch** | `git switch -c feat/my-change` |
-| Move to a branch | Branch name at the top, the branch, **Checkout** | `git switch main` |
-| Send your work to GitHub | **Git**, **Push** | `git push` |
-| Get other people's work | **Git**, **Update Project** | `git pull` |
-| Open a pull request | **Git**, **GitHub**, **Create Pull Request** | `gh pr create` |
-| Delete a branch | Branch name at the top, right-click it, **Delete** | `git branch -d feat/my-change` |
+| Create a branch | Branch menu at the top left, **New Branch** | `git switch -c feat/my-change` |
+| Move to a branch | Branch menu, the branch, **Checkout** | `git switch main` |
+| Send your work to GitHub | Branch menu, **Push** | `git push` |
+| Get other people's work | Branch menu, **Update Project** | `git pull` |
+| Open a pull request | **Pull Requests** tool window, **+** | `gh pr create` |
+| Delete a local branch | Branch menu, the branch, **Delete** | `git branch -d feat/my-change` |
+| Delete a branch on GitHub | **Delete branch** on the merged pull request | `git push origin --delete feat/my-change` |
 | Keep a file out of Git | Right-click it in the **Commit** window, **Git**, **Add to .gitignore** | Add a line to `.gitignore` |
 | Find out why a file is ignored | | `git check-ignore -v the-file` |
 

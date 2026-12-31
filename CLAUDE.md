@@ -27,7 +27,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
   4. `### Save your work`, with the commit and the tag. The last step of a branch ends with a numbered section that holds `<FinishTheBranch>` instead.
   5. `### Remember`: one or two lines.
 
-  Headings are numbered, so their links include the number, such as `#3-send-the-filter-to-the-procedure`. If you rename a heading, fix the links to it. A pause marker names the section to come back to, such as "continue with **4. Write the store**".
+  Headings are numbered, so their links include the number, such as `#3-send-the-filter-to-the-procedure`. If you rename a heading, fix the links to it.
 - **Change a file the way a developer would.** When a template or an earlier step made the file, say what to delete, and then add or change only the lines needed, each with its own box. Show the whole file afterwards in **Compare: the finished file**. Replace a whole file only when almost nothing of it is kept.
 - **Every `using` or `import` line gets its own instruction and box,** such as "Add the `using` line at the top of the file:". Never put one in a sentence after a box, where it is easy to miss.
 - **The reader is a beginner, so show how a developer gets there.** Build each file in small pieces, in the order that a developer would write them. Start each piece with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a piece with a **Check:** the reader can see, such as a red underline going away. Detail that helps a beginner understand how the code is written is not padding.
@@ -126,7 +126,7 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#1-describe-the
 
 ### Things to keep in step
 
-- Leave duration estimates out of the site. In longer steps, mark a good place to pause and say where to resume.
+- Leave duration estimates and "good place to pause" markers out of the site.
 - **"Compare: the finished file"** shows a whole file at the end of a step. If you change a box, change this copy too, in this step and in later ones.
 - **The Practice plan's table** in section 68 has a `<Task>` for every task, and each one ends with a `<TaskDone>` with the same `id`. Add both when you add one.
 - **A new setup file,** such as a config file, needs a row in the project files table in section 74.

@@ -530,8 +530,6 @@ An adapter makes something fit an interface that you chose. `FileEmailSender` ma
 
 **Check:** `dotnet build` should now get past the missing `IEmailSender` error. The reset tests are not expected to pass yet: the API still has no reset routes. If the build is red, fix that compile error before adding more layers.
 
-> **Good place to pause.** The test sender and the file sender now share an interface. The tests still need the token and repository methods. When you return, continue with **4. Create a token**.
-
 ### 4. Create a token
 
 **What you need:** a class called `ResetToken`.
@@ -731,8 +729,6 @@ public sealed class PasswordResetService(
 **Why type this yourself:** anybody who can reset a password can take over the account.
 
 **Check:** build once more before adding the endpoints. The service and repository should compile, but the HTTP tests remain incomplete until the endpoints are mapped and the service and email sender are registered in `Program.cs`.
-
-> **Good place to pause.** The service can now create and use links. The HTTP tests still need routes that call it. When you return, continue with **7. Add the endpoints**.
 
 ### 7. Add the endpoints
 

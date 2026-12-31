@@ -23,8 +23,6 @@ In this step you build that: a **test fixture**, a class that prepares what the 
 8. **Add a way to create a ticket.**
 9. **Run the test**, and see it pass.
 
-This is the longest step so far. There is a good place to pause halfway.
-
 ### 1. Decide what the tests need
 
 Start with the first database test. It needs to add a ticket, read it back and check its subject. What can you prepare once and share with later tests?
@@ -275,8 +273,6 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 - `Database=SupportDeskTests` is a database for the tests alone, so they never touch your own data.
 
 **Check:** `fixture.ConnectionString` is no longer red in the test.
-
-> **Good place to pause.** Save both files. The test still needs `AddTicketAsync`, so a build failure is expected. When you return, run `make up` and continue with **5. Create a fresh database before the tests**.
 
 ### 5. Create a fresh database before the tests
 

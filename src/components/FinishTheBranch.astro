@@ -20,15 +20,18 @@ const why = description?.startsWith('Part of') ? 'The description links the pull
   : 'Check everything first:'}</p>
 <Command>make check</Command>
 {!alreadyCommitted && <Rider commit={message} />}
-<p>Then, in Rider:</p>
+<p>Then send it to GitHub and merge it. Most of this uses the <strong>branch menu</strong>: the branch name at the top left of Rider, which shows <code>{branch}</code> now.</p>
 <ol>
-  <li><strong>Push.</strong> Choose <strong>Git</strong>, <strong>Push</strong>, and click <strong>Push</strong>.</li>
-  <li><strong>Open a pull request.</strong> Choose <strong>Git</strong>, <strong>GitHub</strong>, <strong>Create Pull Request</strong>. Title: <code>{message}</code>.{description && <Fragment> Description: <code>{description}</code>.</Fragment>} <Fragment set:html={inline(why)} /></li>
-  <li><strong>Read every change in it,</strong> and wait for the checks on GitHub to pass. Then click <strong>Merge</strong>.</li>
-  <li><strong>Go back to <code>main</code>.</strong> Click the branch name at the top, choose <code>main</code>, and <strong>Checkout</strong>. Then choose <strong>Git</strong>, <strong>Update Project</strong>.</li>
-  <li><strong>Delete the branch.</strong> In the same menu, right-click <code>{branch}</code> and choose <strong>Delete</strong>.</li>
+  <li><strong>Push.</strong> Open the branch menu, choose <strong>Push</strong>, and click <strong>Push</strong>.</li>
+  <li><strong>Open a pull request.</strong> Open the <strong>Pull Requests</strong> tool window from the left side of Rider, and click <strong>+</strong> (<strong>Create Pull Request</strong>). Check that it goes from <code>{branch}</code> into <code>main</code>. Title: <code>{message}</code>.{description && <Fragment> Description: <code>{description}</code>.</Fragment>} <Fragment set:html={inline(why)} /></li>
+  <li><strong>Read every change in it,</strong> and wait for the checks on GitHub to pass. Then, on the pull request's page on GitHub, click <strong>Merge pull request</strong>, and <strong>Confirm merge</strong>.</li>
+  <li><strong>Delete the branch on GitHub.</strong> On the same page, click <strong>Delete branch</strong>. This removes the copy on GitHub, which is called the <strong>remote</strong> branch. Your own copy in Rider, the <strong>local</strong> branch, is still there.</li>
+  <li><strong>Go back to <code>main</code>.</strong> Open the branch menu, choose <code>main</code> under <strong>Local</strong>, and then <strong>Checkout</strong>. Then open the branch menu again and choose <strong>Update Project</strong>, to bring the merge down from GitHub.</li>
+  <li><strong>Delete the local branch.</strong> Open the branch menu, choose <code>{branch}</code> under <strong>Local</strong>, and then <strong>Delete</strong>. Its work is safe, because it is now in <code>main</code>.</li>
   <li><strong>Add a tag.</strong> On the <strong>Log</strong> tab of the <strong>Git</strong> window, right-click the newest commit, and choose <strong>New Tag</strong>. Name it <code>step-{String(step).padStart(2, '0')}</code>.</li>
   <li><strong>Send the tag to GitHub.</strong> The merge happened on GitHub, so there is no commit to push. Send the tag on its own:</li>
 </ol>
 <Command>git push origin step-{String(step).padStart(2, '0')}</Command>
-<p><strong>Check:</strong> Rider shows <code>main</code> as the current branch. The new tag should be on the merged commit, and on GitHub under <strong>Tags</strong> in the branch menu.</p>
+<p><strong>Check:</strong> the branch menu shows <code>main</code>, and <code>{branch}</code> is no longer under <strong>Local</strong>. The new tag is on the merged commit, and on GitHub under <strong>Tags</strong>.</p>
+<p>If <code>origin/{branch}</code> is still listed under <strong>Remote</strong>, Rider has not noticed yet that GitHub deleted it. This command tidies the list, and changes nothing on GitHub:</p>
+<Command>git fetch --prune</Command>

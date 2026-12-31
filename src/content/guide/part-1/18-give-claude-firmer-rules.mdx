@@ -150,16 +150,19 @@ make check
 
 For example, you start `feat/search-and-filter` in step 19. You commit, push and tag steps 19 and 20 on that same branch. You open the pull request at the end of step 21, when the form works.
 
-Follow this routine in Rider for each feature. Each step reminds you when to do each part.
+Follow this routine in Rider for each feature. Most of it uses the **branch menu**: the branch name at the top left of Rider. Each step reminds you when to do each part.
 
-1. **Start a branch.** Click the branch name at the top, choose **New Branch**, and type the name.
+1. **Start a branch.** Open the branch menu, choose **New Branch**, and type the name.
 2. **Commit** each small piece when it works.
-3. **Push.** Choose **Git**, **Push**.
-4. **Open a pull request.** Choose **Git**, **GitHub**, **Create Pull Request**. It should go from your branch into `main`.
+3. **Push.** Open the branch menu, and choose **Push**.
+4. **Open a pull request.** In the **Pull Requests** tool window, click **+**. It should go from your branch into `main`.
 5. **Read every change** once more, as if somebody else had written it.
-6. **Merge,** when the checks on its GitHub page have passed.
-7. **Go back to `main`.** Click the branch name, choose `main`, and **Checkout**. Then choose **Git**, **Update Project**, to bring the merged work down.
-8. **Delete the old branch.** Right-click it in the same menu, and choose **Delete**.
+6. **Merge,** on GitHub, when the checks on the pull request's page have passed.
+7. **Delete the branch on GitHub,** with the **Delete branch** button on the same page. This deletes only GitHub's copy, the **remote** branch.
+8. **Go back to `main`.** In the branch menu, choose `main`, and **Checkout**. Then choose **Update Project**, to bring the merged work down.
+9. **Delete your own copy, the local branch.** In the branch menu, choose the old branch, and **Delete**.
+
+A branch exists in two places, on GitHub and on your Mac, so you delete it twice. Rider's **Delete** removes only the local one.
 
 When you come back midway through a feature, check the branch name at the top of Rider. Stay on that branch until the guide says **Finish the branch**.
 
