@@ -72,6 +72,8 @@ SupportDesk.Api (later) ──┘
 each part of a program deals with one kind of job, and knows as little as possible about the others. `Core` knows about tickets and the database, and nothing about web pages. `Staff` knows about pages and requests, and nothing about SQL. So you can change how a page looks without touching the SQL, and change the SQL without touching a page.
 </Principle>
 
+**Check:** Rider shows `SupportDesk.Staff` in the solution, and its **Dependencies** include `SupportDesk.Core`.
+
 ### 2. Give it a fixed address
 
 **What you need:** a setting that makes the app always use the same address.
@@ -88,6 +90,8 @@ each part of a program deals with one kind of job, and knows as little as possib
 ```
 
 </Box>
+
+**Check:** the `http` section of `launchSettings.json` uses `http://localhost:5100`, and `launchBrowser` is `false`. You start the app in part 3.
 
 ### 3. Check that it runs
 
@@ -110,6 +114,8 @@ dotnet run
 **4. Check that both tests still pass:**
 
 <ItShouldPass />
+
+**Check:** the template's "Welcome" page opened at port 5100, and both tests still pass. Nothing in the app uses your code yet.
 
 ### Save your work
 

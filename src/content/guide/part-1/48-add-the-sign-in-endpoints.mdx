@@ -554,6 +554,8 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </details>
 
+**Check:** `fixture.Api` is no longer red. The tests still fail, because `RegisterRequest` does not exist yet.
+
 ### 3. Describe what may be sent
 
 **What you need:** three records: `RegisterRequest`, `LoginRequest` and `CustomerResponse`.
@@ -590,7 +592,7 @@ public sealed record CustomerResponse(string DisplayName);
 
 <ItShouldFail />
 
-Six of them fail, because the API has no sign-in addresses yet. Three already pass: the 401 without a session, signing out, and the wrong passwords. The API answers 401 to every address while nobody is signed in, so those answers are already right. They will catch it if the endpoints get them wrong.
+**Check:** six of them fail, because the API has no sign-in addresses yet. Three already pass: the 401 without a session, signing out, and the wrong passwords. The API answers 401 to every address while nobody is signed in, so those answers are already right. They will catch it if the endpoints get them wrong.
 
 ### 4. Register a customer
 
@@ -887,6 +889,8 @@ public static class AccountEndpoints
 **4. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, including signing out.
 
 ### 6. Try it, and finish the branch
 

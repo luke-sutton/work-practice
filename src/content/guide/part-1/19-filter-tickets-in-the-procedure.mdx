@@ -57,6 +57,8 @@ At the end of this step, the database understands filters, but the staff page do
 - A parameter starts with `@`. Its type matches the column that it filters.
 - `= null` is the default, so a caller can leave it out.
 
+**Check:** the procedure takes four parameters, but does nothing with them yet.
+
 ### 3. Start with one filter
 
 **What you need:** the status filter, first in a small query and then in the procedure.
@@ -115,11 +117,13 @@ exec dbo.Ticket_Search @Status = 'Waiting';
 
 The first call still returns up to 50 newest tickets. The second returns up to 50 waiting tickets. `top (50)` is a limit, not another filter.
 
+**Check:** the call with a status returns only waiting tickets, and the call without one returns them all.
+
 ### 4. Combine the simple filters
 
 **What you need:** optional conditions for priority and category, alongside status.
 
-**How it works:** `and` means a row must pass every filter that has a value. A null parameter skips just that condition.
+**How it works:** `and` means a row must pass every filter that has a value. A null parameter skips only that condition.
 
 **1. Add the two conditions** to the `where` clause:
 
@@ -222,6 +226,8 @@ exec dbo.Ticket_Search @Search = @ReferenceFragment;
 
 The first call finds tickets with "charged" in the subject. The second searches for part of a real ticket's reference, so it does not depend on a particular ID.
 
+**Check:** a search finds tickets by subject, by part of a reference, and by the customer's name.
+
 ### 6. Make a fresh plan each time
 
 **What you need:** one line at the end of the procedure's query.
@@ -291,6 +297,8 @@ end
 </Box>
 
 </details>
+
+**Check:** `make migrate` runs, and the calls from parts 3 and 5 give the same results as before.
 
 ### 7. Try it
 

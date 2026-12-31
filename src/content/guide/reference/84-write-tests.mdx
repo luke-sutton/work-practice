@@ -310,7 +310,7 @@ public static bool CanReopen(DateTime? resolvedAt, DateTime now) => now <= resol
 
 If `resolvedAt` is null, the comparison is false. That is short, but not obvious, and it is a good thing to ask about if you did not know it.
 
-**12. Break it on purpose.** Change `14` to `13`, and run the tests. Then put it back, change `<=` to `<`, and run them again. Each time, exactly one test should fail. You have just shown that they protect the rule.
+**12. Break it on purpose.** Change `14` to `13`, and run the tests. Then put it back, change `<=` to `<`, and run them again. Each time, exactly one test should fail. You have now shown that they protect the rule.
 
 **13. Throw it away.** In the **Commit** window, select everything and choose **Rollback**. Then check out `main`, and delete `practice/first-test`.
 

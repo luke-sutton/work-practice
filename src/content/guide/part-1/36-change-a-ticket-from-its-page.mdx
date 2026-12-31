@@ -79,7 +79,7 @@ The first is saved. The second still carries the old version, as if a second per
 
 <ItShouldFail />
 
-It fails, because there is no `Change` action yet.
+**Check:** it fails, because there is no `Change` action yet.
 
 ### 2. List the people who can own a ticket
 
@@ -220,6 +220,8 @@ public sealed class UserRepository(SqlConnectionFactory db)
 </Box>
 
 </details>
+
+**Check:** `ListStaffAsync` has no red underlines. The form uses it in part 3.
 
 ### 3. Receive the change
 
@@ -532,6 +534,8 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </details>
 
+**Check:** the controller has no red underlines. The test still fails, because the page has no form yet.
+
 ### 4. Add the form to the page
 
 **What you need:** a form for the status, the priority and the owner, and a place for the message.
@@ -685,6 +689,8 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 **3. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, including the one that sends the same change twice.
 
 ### 5. Try it in two tabs, and finish the branch
 

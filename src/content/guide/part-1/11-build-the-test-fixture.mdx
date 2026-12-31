@@ -229,7 +229,7 @@ dotnet test
 
 </Box>
 
-The test does not compile, because `SupportDeskFixture` does not exist yet. That counts as failing. You write the test first, see it fail (**red**), make it pass (**green**), and then tidy up (**refactor**). This is **test-driven development**.
+**Check:** the test does not compile, because `SupportDeskFixture` does not exist yet. That counts as failing. You write the test first, see it fail (**red**), make it pass (**green**), and then tidy up (**refactor**). This is **test-driven development**.
 
 In Rider, the test file has red underlines where it uses things that do not exist yet: `SupportDeskFixture`, `AddTicketAsync` and `ConnectionString`. **They are your to-do list.** The parts below remove them, one at a time.
 
@@ -294,7 +294,6 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 </Box>
 
-- `private` means only this class can see it. `public` means any class can.
 - `const` is a value fixed when the code is built. It suits text that never changes.
 
 **2. Use GitHub's server when there is one.** Add this below the `LocalServer` constant:
@@ -371,7 +370,7 @@ Refresh the **Database** window. `SupportDeskTests` is there, and it is empty. R
 - `Database=master` connects to `master`, a database that every SQL Server has. You cannot connect to `SupportDeskTests` in order to delete it, so you connect somewhere else.
 - `await using (…) { … }` closes the connection at the closing brace. The next instruction needs it closed.
 - `ExecuteAsync` is Dapper's way to run SQL that returns no rows.
-- The two lines of SQL are the ones you have just tried.
+- The two lines of SQL are the ones that you tried in the query console.
 
 **3. Add the tables.** Step 6's `DatabaseMigrator.Migrate` adds the tables to any database that you give it. Add this below the closing brace of the `await using` block, after an empty line:
 
@@ -453,6 +452,8 @@ You see one number: the ID that SQL Server gave the new row. `scope_identity()` 
 - `new { email = …, name, role }` creates an object on the spot, with three values. `name` on its own is short for `name = name`.
 - `Guid.NewGuid()` makes a value that is different every time, so no two test users share an email. The column must be unique. `:N` writes it without dashes.
 
+**Check:** `AddUserAsync` has no red underlines. The test still fails, because it also needs `AddTicketAsync`, which you add in part 8.
+
 ### 7. Add a way to create a category, without repeating yourself
 
 **What you need:** a method called `AddCategoryAsync`, and a private method called `InsertAsync` that both helpers share.
@@ -518,6 +519,8 @@ Compare it with `AddUserAsync`. Only the `insert` and the values differ. The con
 The helpers no longer need `async` and `await`, because they return `InsertAsync`'s `Task` as it is.
 
 This change is called a **refactor**: the code does the same as before, but is easier to change. Each helper now holds only its own `insert` and values. If the shared lines ever need a fix, you make it once, in `InsertAsync`.
+
+**Check:** both helpers call `InsertAsync`, and Rider shows no red underlines in them.
 
 ### 8. Add a way to create a ticket
 
@@ -645,6 +648,8 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 <ItShouldPass />
 
 **2. Look at what it made.** Refresh the **Database** window, and open `SupportDeskTests`. Its `Tickets` table has one row, "Printer on fire", with a customer and a category of its own. Each run deletes the database and builds it again, so you never need to tidy it.
+
+**Check:** the test passes, and `SupportDeskTests` holds the ticket that it added, with a customer and a category of its own.
 
 ### Save your work
 

@@ -127,7 +127,7 @@ using System.Net;
 
 <ItShouldFail />
 
-`A_ticket_page_shows_the_description` fails, because there is no `Details` page yet. `An_unknown_ticket_is_not_found` already passes, because the app answers 404 to any address that it does not know. A test that passes before you write the code needs a second look: here it is fine, and it keeps the 404 working once the page exists.
+**Check:** `A_ticket_page_shows_the_description` fails, because there is no `Details` page yet. `An_unknown_ticket_is_not_found` already passes, because the app answers 404 to any address that it does not know. A test that passes before you write the code needs a second look: here it is fine, and it keeps the 404 working once the page exists.
 
 ### 2. Describe the whole ticket
 
@@ -166,6 +166,8 @@ public sealed record TicketDetails
 
 - `TicketComment` is a **positional record**. Its values go in brackets after the name, which is shorter when there are few.
 - `= []` starts the list of comments empty.
+
+**Check:** `TicketDetails.cs` has no red underlines. The tests still fail, because nothing reads a ticket yet.
 
 ### 3. Read both results
 
@@ -226,6 +228,8 @@ public sealed record TicketDetails
 
 - `results.ReadAsync<TicketComment>()` reads the second result: one `TicketComment` for each row.
 - `ticket with { Comments = … }` makes a copy of the ticket, with its comments. The record is immutable, so this is how you change one value.
+
+**Check:** `GetAsync` has no red underlines. The page that uses it comes in part 4.
 
 ### 4. Show the page
 

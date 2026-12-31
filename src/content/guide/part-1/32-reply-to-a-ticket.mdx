@@ -96,7 +96,7 @@ A space on its own counts as empty.
 
 <ItShouldFail />
 
-They fail, because there is no `Reply` action yet.
+**Check:** they fail, because there is no `Reply` action yet.
 
 ### 2. Save a comment
 
@@ -135,6 +135,8 @@ They fail, because there is no `Reply` action yet.
 
 - `ExecuteAsync`, from Dapper, runs SQL that returns no rows.
 - Each name in `new { … }` matches one of the procedure's parameters. `body.Trim()` removes spaces at the start and the end.
+
+**Check:** `AddCommentAsync` has no red underlines. Nothing calls it until part 3.
 
 ### 3. Receive the reply
 
@@ -266,7 +268,7 @@ public sealed record TicketPage(TicketDetails Ticket, ReplyForm Reply);
 
 </Box>
 
-- `[HttpPost]` means that it receives the form. `id` comes from the address, and `form` from the fields.
+- `[HttpPost]` receives the form, as in step 28. `id` comes from the address, and `form` from the fields.
 - An invalid reply shows the page again, through `ShowAsync`, with what the person typed and the message.
 
 **7. Save the reply, and go back to the page.** Add this below the `if` block, after an empty line:
@@ -297,6 +299,8 @@ using SupportDesk.Staff.Extensions;
 <Principle name="Post, redirect, get">
 after a form is sent with POST and succeeds, the action redirects to an ordinary page, which the browser fetches with GET. Without the redirect, the browser's last request would be the POST. Reloading the page would then send the reply again, and the ticket would have two copies of it. With the redirect, reloading fetches the page again, and changes nothing.
 </Principle>
+
+**Check:** the controller has no red underlines. The tests still fail, because the page has no form yet.
 
 ### 4. Add the form to the page
 
@@ -425,6 +429,8 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
 **5. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, including the two new ones.
 
 ### 5. Try it, and finish the branch
 

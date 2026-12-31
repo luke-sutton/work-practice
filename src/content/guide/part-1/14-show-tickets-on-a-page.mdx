@@ -58,6 +58,8 @@ rm -r Views/Home Views/Shared/_ValidationScriptsPartial.cshtml Views/Shared/_Lay
 
 `wwwroot/lib` is Bootstrap and jQuery. The app does not build again until you have replaced its views, near the end of this step. That is expected.
 
+**Check:** the sample files are gone. The app does not build until part 8, so do not run it yet.
+
 ### 2. Let the tests start the staff app
 
 **What you need:** a reference from the tests to the staff app, and the package that runs a web app inside a test.
@@ -76,6 +78,8 @@ dotnet add SupportDesk.Tests package Microsoft.AspNetCore.Mvc.Testing
 </Box>
 
 `Mvc.Testing` runs your web app inside the tests, without a real web server. It is Microsoft's own package for this, so the app runs exactly as it does for a browser, only quicker.
+
+**Check:** the **Dependencies** of `SupportDesk.Tests` now include `SupportDesk.Staff` and `Microsoft.AspNetCore.Mvc.Testing`.
 
 ### 3. Write the tests
 
@@ -238,6 +242,8 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 </Box>
 
 </details>
+
+**Check:** the three tests have red underlines where they use `fixture.Staff`, which you add in part 4. They cannot run yet.
 
 ### 4. Start the app inside the tests
 
@@ -620,6 +626,8 @@ Everybody shares one object, made once when the app starts. Here, `AddSingleton`
 A request passes along a chain of handlers. Each one can deal with it, change it, or pass it on to the next. In ASP.NET Core, each `app.Use…` line in `Program.cs` adds one handler, which is called **middleware**. The order matters. For example, the error handler comes first, so that it can catch a failure in any step after it. **Use it when** several steps apply to every request, such as errors, files and sign-in.
 </Pattern>
 
+**Check:** `Program.cs` has no red underlines of its own. The app still does not build, because the controller and the views are missing.
+
 ### 7. Add a page for errors
 
 **What you need:** a controller called `ErrorController`, for the address that `UseExceptionHandler` uses.
@@ -645,6 +653,8 @@ public class ErrorController : Controller
 </Box>
 
 `ResponseCache(NoStore = true)` tells the browser not to keep the page, so an old error is never shown again.
+
+**Check:** `ErrorController` has no red underlines. You change its view, `Error.cshtml`, in part 8.
 
 ### 8. Write the views
 
@@ -842,6 +852,8 @@ dotnet run
 **4. Open [http://localhost:5100](http://localhost:5100).** You should see a table of 50 tickets. It looks plain, because step 15 adds the CSS. You can ignore the warning about HTTPS.
 
 **5. Stop the app** with **Control+C**.
+
+**Check:** the tests pass, and the page at port 5100 lists 50 tickets from your sample data.
 
 ### Save your work
 

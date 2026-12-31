@@ -191,7 +191,7 @@ app.Run();
 
 **What this code does:** opens a real connection. If the database cannot be reached, `/health` answers **Unhealthy** with status 503.
 
-The test still fails, because the staff app has no check yet.
+**Check:** the test still fails, because the staff app has no check yet.
 
 ### 2. Do the same in the staff app
 
@@ -202,7 +202,7 @@ The test still fails, because the staff app has no check yet.
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
 
-**Why:** the health check copies code that you have just written. You would then follow the README yourself, because AI can invent commands that do not exist.
+**Why:** the health check copies code that you wrote in part 1. You would then follow the README yourself, because AI can invent commands that do not exist.
 
 A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
 
@@ -210,7 +210,7 @@ A message like this would work. You would then review the changes and run the te
 
 ```text
 Add the same `/health` check to the staff app as `SupportDesk.Api` has. Make `HealthTests`
-pass without changing it. Then improve `README.md` for a developer who has just joined. Keep
+pass without changing it. Then improve `README.md` for a developer who is new to the project. Keep
 what is there, and add what they need to install, how to create the database for the first
 time, how to run the tests, and the sample accounts. Take every command from the `Makefile`
 and the project files. Do not invent any.
@@ -321,7 +321,7 @@ app.Run();
 
 </details>
 
-**4. Make the README useful to a developer who has just joined.** Every command comes from the `Makefile` and the project files:
+**4. Make the README useful to a developer who is new to the project.** Every command comes from the `Makefile` and the project files:
 
 <Box copy open="README.md" note="add to the end, below the table of apps">
 
@@ -356,6 +356,8 @@ Every password is `password1234`.
 **5. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, including the health checks for both apps.
 
 ### 3. Break it on purpose
 

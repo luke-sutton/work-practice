@@ -79,7 +79,7 @@ The SQL and C# do not change. The form only puts the right values in the address
 
 <ItShouldFail />
 
-It fails, because the page has no form yet. The form needs the categories, an object that holds everything for the page, and a way to list an enum's choices. The parts below build them in that order.
+**Check:** it fails, because the page has no form yet. The form needs the categories, an object that holds everything for the page, and a way to list an enum's choices. The parts below build them in that order.
 
 ### 2. List the categories
 
@@ -184,9 +184,7 @@ using SupportDesk.Core.Data;
 
 **What this code does, line by line**
 
-- `async Task<…>` means the method waits for the database without blocking the app, and gives back its result later.
-- `IReadOnlyList<Category>` is a list that callers can read, but cannot change.
-- `CancellationToken ct` lets the app stop the query if the person closes the page.
+- It has the same shape as `SearchAsync` in step 12: `async Task<…>`, a list that callers can read but not change, and a `CancellationToken`.
 
 Rider underlines `ListAsync` in red, because it does not return anything yet. The next three instructions fill it in.
 
@@ -433,6 +431,8 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </details>
 
+**Check:** the controller has no red underlines. The view still uses the old model, and you change it in part 5.
+
 ### 4. Make a drop-down list from an enum
 
 **What you need:** a method called `GetEnumSelectListByName`, which turns any enum into a list of choices.
@@ -511,6 +511,8 @@ public static class HtmlExtensions
 </Box>
 
 </details>
+
+**Check:** `HtmlExtensions` has no red underlines. The form uses it in part 5.
 
 ### 5. Add the form to the page
 
@@ -703,6 +705,8 @@ else
 
 <ItShouldPass />
 
+**Check:** all the tests pass, including the new one.
+
 ### 6. Style the form
 
 **What you need:** styles for the form, in `site.css`.
@@ -784,6 +788,8 @@ dotnet run
 </Box>
 
 **3. Try it:** open [http://localhost:5100](http://localhost:5100) and search for "charged". Then choose a status, and watch how the address changes.
+
+**Check:** the form sits in a row above the table, and searching and choosing filters change the list.
 
 ### 7. Finish the branch
 

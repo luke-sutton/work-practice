@@ -90,13 +90,15 @@ The customer app calls `api.get<TicketListItem[]>('/api/tickets')`; `TicketsView
 
 The generic `TicketListItem[]` helps TypeScript check how your code uses the response, but `api.get` does not validate data at runtime—it returns `response.json()` and trusts the type you supplied. If the API accidentally omits `subject` or sends an unknown `status`, TypeScript will not catch that network mismatch; a runtime schema validator would be needed for that.
 
+**Check:** `types.ts` has no red underlines.
+
 ### 3. Write the tests for the list
 
 **What you need:** a test file for a component called `TicketList`.
 
 **Why:** the list must link to each ticket, show the status and time in words people read, and say so when there is nothing.
 
-**1. What should a list item look like?** Use the type you just wrote. Choose a summer date and stand in for the router so the test can inspect each link.
+**1. What should a list item look like?** Use the type that you wrote in part 2. Choose a summer date and stand in for the router so the test can inspect each link.
 
 <Box type create="customer-app/src/components/__tests__/TicketList.spec.ts">
 
@@ -238,7 +240,7 @@ describe('TicketList', () => {
 
 <ItShouldFail vue />
 
-It fails, because there is no `TicketList` yet. The list needs two smaller pieces, `formatTime` and `StatusBadge`, so you build those first.
+**Check:** it fails, because there is no `TicketList` yet. The list needs two smaller pieces, `formatTime` and `StatusBadge`, so you build those first.
 
 ### 4. Show times in UK time
 
@@ -265,6 +267,8 @@ export function formatTime(iso: string): string {
 </Box>
 
 It creates the formatter once, because that is slow. The time zone is fixed, so everybody sees UK time.
+
+**Check:** `format.ts` has no red underlines. The list uses it in part 6.
 
 ### 5. Show the status in words
 
@@ -403,7 +407,7 @@ defineProps<{ tickets: TicketListItem[] }>()
 
 </Box>
 
-**2. What should happen for zero, one or many rows?** Handle the empty case first. For each ticket link to its ID and use the formatting helpers you just made.
+**2. What should happen for zero, one or many rows?** Handle the empty case first. For each ticket link to its ID and use the formatting helpers from parts 4 and 5.
 
 <Box type open="customer-app/src/components/TicketList.vue" note="below `</script>`">
 
@@ -508,6 +512,8 @@ The component knows nothing about the API. It receives tickets and shows them, w
 
 <ItShouldPass vue />
 
+**Check:** all the Vue tests pass, including the list tests.
+
 ### 7. Give each ticket an address
 
 **What you need:** a route for one ticket, with a placeholder page.
@@ -546,6 +552,8 @@ defineProps<{ id: number }>()
 ```
 
 </Box>
+
+**Check:** the router has the new route, and its page has no red underlines. You see it in part 8.
 
 ### 8. Fill the page, and look inside it
 

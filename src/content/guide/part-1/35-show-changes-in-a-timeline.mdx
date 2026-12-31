@@ -127,7 +127,7 @@ The ticket is read again after the comment, because the comment changed its vers
 
 <ItShouldFail />
 
-They do not compile, because `TicketDetails` has no `Timeline` yet.
+**Check:** they do not compile, because `TicketDetails` has no `Timeline` yet.
 
 ### 2. Return the history
 
@@ -354,6 +354,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
+**Check:** `TicketDetails` has its history. The tests still do not compile, because there is no `Timeline` yet.
+
 ### 3. Treat two kinds of event the same
 
 **What you need:** a **base** record called `TimelineEntry`, and two **child** records: `CommentEntry` and `ChangeEntry`.
@@ -409,7 +411,7 @@ public sealed record CommentEntry(TicketComment Comment) : TimelineEntry(Comment
 
 - `CommentEntry(TicketComment Comment)` wraps one comment.
 - `: TimelineEntry(Comment.Author, Comment.CreatedAt)` makes `CommentEntry` a child, and passes the base its two values: the author, and the time.
-- `sealed` means that nothing can inherit from this type.
+- Each child is `sealed`, as in step 11. Only the base, `TimelineEntry`, is made to be built on.
 - `override` replaces the base's version. The heading says "added a private note" or "replied". The body is the comment's text, and a private note is private.
 
 **3. Add the child for a change** below `CommentEntry`, after an empty line:
@@ -550,6 +552,8 @@ public sealed record TicketDetails
 
 <ItShouldPass />
 
+**Check:** all the tests pass, including the two timeline tests.
+
 ### 4. Show the timeline on the page
 
 **What you need:** a timeline in place of the conversation on the ticket page.
@@ -581,6 +585,8 @@ The loop has no `if` about comments or changes, because each entry answers for i
 **2. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, and the ticket page shows comments and changes in one list.
 
 ### Save your work
 

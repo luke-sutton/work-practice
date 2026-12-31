@@ -157,6 +157,8 @@ end
 use several layers of protection, so that one mistake does not expose anything. Here, the procedure leaves private notes out of what it returns to customers. They never leave the database, so a bug in the C# or the Vue app cannot reveal them. The API still checks who is asking, but it is not the only thing that stands in the way.
 </Principle>
 
+**Check:** the procedure has its new parameter and checks. You put it in the database, and try it, in part 7.
+
 ### 4. List a customer's tickets
 
 **What you need:** a procedure called `dbo.Ticket_ListForCustomer`.
@@ -192,6 +194,8 @@ end
 </Box>
 
 It returns the same ticket columns as `Ticket_Search`, so the same C# type can hold them.
+
+**Check:** the procedure is in `StoredProcedures`. You try it in part 7.
 
 ### 5. Raise a ticket
 
@@ -234,6 +238,8 @@ end
 - `@@rowcount` is the number of rows that the last statement changed.
 - `scope_identity()` is the ID of the new row.
 
+**Check:** the procedure is in `StoredProcedures`. You try it in part 7.
+
 ### 6. Read the customer's plan
 
 **What you need:** a procedure called `dbo.User_GetById`, and the plan in `User_GetByEmail`.
@@ -268,6 +274,8 @@ end
 ```
 
 </Box>
+
+**Check:** both procedures return the plan. You try them in part 7.
 
 ### 7. Try it
 

@@ -175,7 +175,7 @@ public sealed class CustomerTicketService(
 
 <ItShouldPass />
 
-The tests still pass, because the apps already give every class a logger.
+**Check:** the tests still pass, because the apps already give every class a logger.
 
 ### 3. Watch the emails
 
@@ -431,6 +431,8 @@ The tests above prove that the changes did not break the apps, but they do not s
 3. Sign in with the right password, raise a ticket with a subject you can recognise, and look for `Customer … raised ticket … with priority …` in the same API terminal.
 
 The IDs vary. The visible message should identify the event and its structured values, but should not contain the password, email address, reset token or email body. If you have not reached the customer ticket form yet, return to this check after step 59.
+
+**Check:** the API terminal shows the failed sign-in and the new ticket, and no password, email address or token appears in either line.
 
 ### Save your work
 

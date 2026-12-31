@@ -239,7 +239,9 @@ A parent class writes the steps of a job once, and leaves some of the steps for 
 
 **Why:** working hours have many edges: the end of the day, the weekend, before opening. Each case is one line, so it is easy to see which edge failed.
 
-**How would you know the right answers?** Work each one out by hand first, with a calendar. Start at the created time, and count the working hours forward, one day at a time. For the case that skips the weekend: 16:00 to 17:00 is one hour, Monday 9:00 to 12:00 is three more, so an urgent ticket is due at 12:00 on Monday. A test is only as good as the answers that you give it.
+**How would you know the right answers?** Work each one out by hand first, with a calendar. Start at the created time, and count the working hours forward, one day at a time.
+
+For the case that skips the weekend, the ticket arrives at 16:00 on a Friday. 16:00 to 17:00 is one hour, Monday 9:00 to 12:00 is three more, so an urgent ticket is due at 12:00 on Monday. A test is only as good as the answers that you give it.
 
 **1. Add the test cases:**
 
@@ -511,6 +513,8 @@ code should be open to additions, and closed to edits. You add a feature by writ
 **4. Run the tests,** to check that it builds:
 
 <ItShouldPass />
+
+**Check:** all the tests pass, and `ResponsePolicies.For` gives a policy for each plan.
 
 ### Save your work
 

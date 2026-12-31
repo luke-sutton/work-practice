@@ -71,6 +71,8 @@ For example, if `Feature request` has no tickets, the join still produces a plac
 
 That row is why `count(*)` returns 1 for the empty category: it counts the placeholder too. `count(t.TicketId)` returns 0 because the ticket ID is null. For a category with two real tickets, both counts return 2.
 
+**Check:** the second query lists every category, with "Feature request" counted as 0.
+
 ### 3. Write the report by category
 
 **What you need:** a procedure called `dbo.Report_TicketsByCategory`.
@@ -114,6 +116,8 @@ end
 - `avg` ignores nulls. Dividing by `60.0`, and not `60`, keeps the decimals.
 - The dates are in the `on` part. In a `where`, they would throw the empty categories away again. **This is an easy mistake with a `left join`.**
 - `>= @From and < @To` works for any dates. Avoid `between` for dates and times.
+
+**Check:** the procedure is in `StoredProcedures`. Its tests come in part 5.
 
 ### 4. Write the report by month
 
@@ -195,7 +199,7 @@ exec dbo.Report_TicketsByMonth @From = '2026-01-01', @To = '2100-01-01';
 
 **What you need:** a test class called `ReportTests`, with two tests.
 
-**Why:** the edges matter: an empty category, and a ticket just outside the period.
+**Why:** the edges matter: an empty category, and a ticket that falls a moment outside the period.
 
 **1. Create the test class,** with a period that no other test uses, and a repository for the test database:
 
@@ -355,7 +359,7 @@ public sealed class ReportTests(SupportDeskFixture fixture)
 
 <ItShouldFail />
 
-They do not compile, because there is no `ReportRepository` yet.
+**Check:** they do not compile, because there is no `ReportRepository` yet.
 
 ### 6. Run the reports from C#
 
@@ -513,6 +517,8 @@ public sealed class ReportRepository(SqlConnectionFactory db)
 **6. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** both report tests pass.
 
 ### Save your work
 

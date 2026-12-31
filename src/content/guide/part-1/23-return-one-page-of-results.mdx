@@ -335,7 +335,7 @@ public sealed class TicketPagingTests(SupportDeskFixture fixture)
 
 <ItShouldFail />
 
-They do not compile. Rider underlines `PagedResult`, `TicketSort`, the new filter values `Page`, `SortBy` and `Descending`, and `Items`. The parts below add them in that order.
+**Check:** they do not compile. Rider underlines `PagedResult`, `TicketSort`, the new filter values `Page`, `SortBy` and `Descending`, and `Items`. The parts below add them in that order.
 
 ### 2. Describe one page of results
 
@@ -438,6 +438,8 @@ public sealed record TicketFilter
 </Box>
 
 </details>
+
+**Check:** `TicketFilter` has the new properties. The tests still do not compile, because `SearchAsync` does not return a page yet.
 
 ### 4. Read the page and the total
 
@@ -609,6 +611,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
+**Check:** `TicketRepository` has no red underlines. The code that calls `SearchAsync` is red, because it still expects a list. You fix it in part 5.
+
 ### 5. Update the code that calls it
 
 **What you need:** small changes in the staff app and the tests, so that they use a page.
@@ -682,6 +686,8 @@ using SupportDesk.Core.Data;
 **6. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** everything compiles, and all the tests pass, including the paging tests.
 
 ### Save your work
 

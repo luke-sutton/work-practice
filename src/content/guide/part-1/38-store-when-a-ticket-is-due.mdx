@@ -55,6 +55,8 @@ alter table dbo.Tickets alter column DueAt datetime2(0) not null;
 - This is the safe way to add a required column to a table in use: **add it, fill it in, then require it**.
 - `go` is needed, because SQL Server checks a whole **batch**, everything up to the next `go`, before it runs it, and `DueAt` would not exist yet.
 
+**Check:** the file is in `Migrations`. It runs when you rebuild the database in part 2.
+
 ### 2. Give new tickets a due time
 
 **What you need:** a due time in the test fixture and in the sample data.
@@ -215,6 +217,8 @@ make db-reset
 
 <ItShouldPass />
 
+**Check:** all the tests pass, and every sample ticket has a due time.
+
 ### 3. Record the first answer
 
 **What you need:** a test, and a change to `dbo.TicketComment_Add`.
@@ -363,6 +367,8 @@ make migrate
 
 <ItShouldPass />
 
+**Check:** all the tests pass, including the one where only the agent's public reply counts.
+
 ### 4. Return the times in the list
 
 **What you need:** the two times in `Ticket_Search`, and a method called `IsOverdue` on `TicketSummary`.
@@ -426,6 +432,8 @@ make migrate
 **5. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass. `IsOverdue` is ready for the list page in step 40.
 
 ### Save your work
 

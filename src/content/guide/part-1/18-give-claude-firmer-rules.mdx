@@ -50,6 +50,8 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 
 </Box>
 
+**Check:** `CLAUDE.md` has the new sections at the end.
+
 ### 2. Say what Claude may run
 
 **What you need:** a file called `settings.json`, in a new folder, `.claude`. Claude Code reads it in this project. It goes in Git, so the same limits apply to anyone on the team who uses Claude Code.
@@ -87,6 +89,8 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 - `allow` lists commands that Claude may run without asking.
 - `ask` lists those that always need your approval, such as a commit or a command that deletes data.
 - `hooks` runs a script of yours before Claude edits or writes a file. You write the script next.
+
+**Check:** `settings.json` is in `.claude`. The hook that it names is the next part.
 
 ### 3. Protect migrations that have already run
 
@@ -141,6 +145,8 @@ make check
 <Rider tag="step-18" />
 
 **If Claude Code is open, type `/exit` to close it.** It reads the new rules the next time that you start it.
+
+**Check:** the tests and `make check` pass, and `step-18` is on GitHub with the commit.
 
 ### 4. Switch to pull requests
 

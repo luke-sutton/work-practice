@@ -51,6 +51,8 @@ check: test
 
 </Box>
 
+**Check:** both targets are in the `Makefile`, and listed in `.PHONY`. You run them in part 4.
+
 ### 2. Make warnings stop the build
 
 **What you need:** a file called `Directory.Build.props`, with settings for every project in the folder.
@@ -75,6 +77,8 @@ check: test
 - .NET reads this file for every project below it, so you write the setting once.
 - `TreatWarningsAsErrors` makes every warning stop the build.
 - `NU1901` to `NU1904` are warnings about unsafe packages. A new one can appear on any day, so they do not stop the build.
+
+**Check:** `dotnet build` still succeeds, with no warnings.
 
 ### 3. Write the formatting rules
 
@@ -105,6 +109,8 @@ dotnet_diagnostic.xUnit1051.severity = none
 - `root = true` means there are no other settings above this folder.
 - `[*.cs]` applies the rules below it to C# files. `file_scoped` asks for `namespace X;`, and not braces.
 - The last part turns off one test warning, for the tests only.
+
+**Check:** `.editorconfig` is in the main folder. You see what it checks in part 4.
 
 ### 4. Run the checks
 

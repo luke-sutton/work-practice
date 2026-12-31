@@ -171,6 +171,8 @@ using System.Net;
 
 This is the attack that the antiforgery token stops. The note on cross-site request forgery, in [step 27](/part-1/27-set-up-the-sign-in-cookie/#cross-site-request-forgery-csrf), explains it.
 
+**Check:** the tests have red underlines where they use `TestBrowser`, which you write in part 2.
+
 ### 2. Add a browser for the tests
 
 **What you need:** a class called `TestBrowser`, which keeps cookies and sends forms.
@@ -379,7 +381,7 @@ public sealed partial class TestBrowser(HttpClient client, int userId, string em
 
 <ItShouldFail />
 
-They fail, because there is no sign-in page yet.
+**Check:** they fail, because there is no sign-in page yet.
 
 ### 3. Receive the form
 
@@ -596,6 +598,8 @@ public class AccountController(AccountService accounts) : Controller
 
 </details>
 
+**Check:** `AccountController` has no red underlines. The tests still fail, because its view is missing.
+
 ### 4. Show the form
 
 **What you need:** the sign-in page, its styles, and a "Sign out" button in the header.
@@ -700,6 +704,8 @@ public class AccountController(AccountService accounts) : Controller
 **4. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, and the header shows who is signed in.
 
 ### Save your work
 

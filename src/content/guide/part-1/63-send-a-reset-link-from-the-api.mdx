@@ -543,7 +543,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 
 <ItShouldFail />
 
-The build fails, because `IEmailSender` does not exist yet.
+**Check:** the build fails, because `IEmailSender` does not exist yet.
 
 ### 3. Describe sending an email
 
@@ -661,6 +661,8 @@ using System.Security.Cryptography;
 ```
 
 </Box>
+
+**Check:** `ResetToken` has no red underlines.
 
 ### 5. Call the procedures
 
@@ -1043,6 +1045,8 @@ using SupportDesk.Core.Email;
 
 <ItShouldPass />
 
+**Check:** all the tests pass, including the password reset tests.
+
 ### 8. Keep the emails out of Git
 
 **What you need:** one line in `.gitignore`.
@@ -1058,6 +1062,8 @@ sent-emails/
 ```
 
 </Box>
+
+**Check:** `sent-emails/` is the last line of `.gitignore`. Once the app sends an email, the folder does not appear in Rider's **Commit** window.
 
 ### Save your work
 

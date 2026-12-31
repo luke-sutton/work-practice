@@ -269,7 +269,7 @@ public sealed class TicketFilterTests(SupportDeskFixture fixture)
 
 <ItShouldFail />
 
-In fact they do not even compile, because `TicketFilter` does not exist and `SearchAsync` does not take one. That is expected. The rest of this step fixes both.
+**Check:** they do not even compile, because `TicketFilter` does not exist and `SearchAsync` does not take one. That is expected. The rest of this step fixes both.
 
 ### 2. Create `TicketFilter`
 
@@ -407,6 +407,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 **What this code does:** `/Tickets?status=New` now sets `filter.Status` to `New`. With nothing in the address, every value is null, so the page lists all tickets, as before.
 
+**Check:** `TicketsController` has no red underlines. One test, from step 12, still does not compile. You fix it in part 5.
+
 ### 5. Fix the test from step 12
 
 **What you need:** the test in `TicketRepositoryTests` still calls `SearchAsync(default)`, with no filter, so it no longer compiles.
@@ -428,6 +430,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 <ItShouldPass />
 
+**Check:** everything compiles, and all the tests pass.
+
 ### 6. Try it
 
 The tests prove that filtering works. Now see it for yourself.
@@ -447,6 +451,8 @@ dotnet run
 Typing filters into the address is not something staff should have to do. Step 21 adds a form that does it for them.
 
 **3. Stop the app** with **Control+C**.
+
+**Check:** the address filters the list: with `?status=Waiting`, only waiting tickets are shown.
 
 ### Save your work
 

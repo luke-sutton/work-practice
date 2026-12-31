@@ -230,6 +230,8 @@ public static class SignInExtensions
 
 </details>
 
+**Check:** `SignInExtensions` has no red underlines. Nothing calls it until part 2.
+
 ### 2. Use it in Program.cs
 
 **What you need:** `Program.cs` to call `AddSignIn`, and to read the cookie on every request.
@@ -267,6 +269,8 @@ app.UseAuthentication();
 
 `UseAuthentication` reads the cookie. It must come before `UseAuthorization`, because requests pass through these lines in order.
 
+**Check:** the app builds. Signing in does not work yet: the sign-in page comes in step 28.
+
 ### 3. Protect every form
 
 **What you need:** a check, on every form that is sent, that it came from your own app.
@@ -297,6 +301,8 @@ using Microsoft.AspNetCore.Mvc;
 <Principle name="Cross-site request forgery (CSRF)">
 you are signed in to the support desk, and you visit another website. That site has a hidden form that posts to the support desk. Your browser sends your cookie with it, so the support desk thinks that you sent the form. The **antiforgery token** stops this. It is a secret value that the app puts in each of its own forms, and checks when the form comes back. The other site cannot read it, so its form fails. The filter in `Program.cs` checks the token on every form.
 </Principle>
+
+**Check:** the app builds, and every form that is sent must now carry its token.
 
 ### 4. Raise the limit for the tests, and check
 
@@ -414,6 +420,8 @@ public sealed class SupportDeskFixture : IAsyncLifetime
 **2. Run the tests.** The cookie is set up, but there is no sign-in page yet, so the ticket tests should still pass as before:
 
 <ItShouldPass />
+
+**Check:** all the tests pass, as before.
 
 ### Save your work
 

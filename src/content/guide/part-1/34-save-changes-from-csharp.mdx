@@ -94,13 +94,13 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)
 
 </Box>
 
-It reads the ticket again. `!` tells C# that the ticket is not null here, because the test has just added it.
+It reads the ticket again. `!` tells C# that the ticket is not null here, because the test added it a moment ago.
 
 **5. Run the tests, and see it fail:**
 
 <ItShouldFail />
 
-It does not compile. Rider underlines `TicketChange`, `RowVersion` and `UpdateAsync`, which the parts below add.
+**Check:** it does not compile. Rider underlines `TicketChange`, `RowVersion` and `UpdateAsync`, which the parts below add.
 
 ### 2. Describe a change
 
@@ -253,6 +253,8 @@ make migrate
 **7. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, including the story of Sam and Lena.
 
 ### Save your work
 

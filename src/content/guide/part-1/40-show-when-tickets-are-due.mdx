@@ -252,6 +252,8 @@ make migrate
 
 </Box>
 
+**Check:** with the procedure in the database, run the tests again: they all pass, including the due-time sort.
+
 ### 2. Give the pages a clock
 
 **What you need:** a `TimeProvider` that the pages can ask for the time.
@@ -271,6 +273,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 <Principle name="Dependency inversion (the D in SOLID)">
 code should depend on an idea, and not on one particular thing. Here, the page depends on `TimeProvider`, the *idea* of a clock, and not on the computer's own clock. In the app, `TimeProvider.System` gives the real time. A test could supply a clock that is stuck at one moment, so that "overdue" gives the same answer every time the test runs.
 </Principle>
+
+**Check:** the app builds. The pages ask for the clock in part 3.
 
 ### 3. Show the due time
 
@@ -414,6 +418,8 @@ The badge says "Overdue" in words too, because some people cannot tell red from 
 **6. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass. The list has a "Due" column, with a badge on late tickets.
 
 ### 4. Try it, and finish the branch
 

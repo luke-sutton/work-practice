@@ -80,6 +80,8 @@ make migrate
 
 </Box>
 
+**Check:** `make migrate` puts both procedures in the database. The **Database** window lists them under `SupportDesk`.
+
 ### 2. Write the tests
 
 **What you need:** three more tests in `CategoryPageTests`.
@@ -186,7 +188,7 @@ The second attempt must show a friendly message, and not an error page.
 
 <ItShouldFail />
 
-They fail, because there are no pages for adding or editing yet.
+**Check:** they fail, because there are no pages for adding or editing yet.
 
 ### 3. Save a category
 
@@ -293,6 +295,8 @@ using Microsoft.Data.SqlClient;
 ```
 
 </Box>
+
+**Check:** `CategoryRepository` has no red underlines. The pages that use it come in part 4.
 
 ### 4. Receive the form
 
@@ -488,6 +492,8 @@ public class CategoriesController(CategoryRepository categories) : Controller
 
 </details>
 
+**Check:** the controller has no red underlines. The tests still fail, because the pages are missing.
+
 ### 5. Write the forms
 
 **What you need:** one partial view for the form, two pages that use it, and links to them from the list.
@@ -591,6 +597,8 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 **7. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass. A manager can add and rename categories, and turn one off.
 
 ### 6. Try it, and finish the branch
 

@@ -96,6 +96,8 @@ make db-reset
 
 </Box>
 
+**Check:** the **Database** window shows `TicketHistory`, and `Tickets` has the new `RowVersion` and `ResolvedAt` columns.
+
 ### 4. Try the version check by hand
 
 The whole procedure rests on one question: **how does SQL Server refuse a save from an old version?** Put the version in the `where`. An old version matches no row, so nothing changes. It is quicker to see that by hand than inside a procedure.
@@ -268,6 +270,8 @@ end
 <Principle name="Race conditions">
 two people, or two requests, act at the same time, and the result depends on which one is faster. If the code checks the version first, and saves in a separate statement later, somebody else can save in between, and their change is lost. Here, the check and the change are in one transaction, in one procedure, so there is no gap for anybody to slip into.
 </Principle>
+
+**Check:** the procedure is in `StoredProcedures`. You put it in the database, and try it, in part 6.
 
 ### 6. Try it
 

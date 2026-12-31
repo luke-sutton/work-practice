@@ -71,6 +71,8 @@ The second line adds a newer version of a package that DbUp uses, because the on
 
 **4. Open `SupportDesk.slnx` in Rider.** To see files outside the projects, such as `docs`, change the panel on the left from **Solution** to **File System**.
 
+**Check:** Rider shows the `SupportDesk` solution, with `SupportDesk.Database` inside it. The project's **Dependencies** list `dbup-sqlserver`.
+
 ### 2. Pack the SQL files into the program
 
 **What you need:** a setting in the project file that includes your SQL files in the program.
@@ -91,6 +93,8 @@ The second line adds a newer version of a package that DbUp uses, because the on
 
 - `EmbeddedResource` packs files into the program.
 - `Migrations` will hold the files that change tables. `StoredProcedures` will hold the procedures.
+
+**Check:** the project file has the new `ItemGroup`. There are no SQL files to pack yet: the first one comes in step 7.
 
 ### 3. Write the class that runs the files
 
@@ -353,6 +357,8 @@ DatabaseMigrator.Migrate(connectionString);
 when something is wrong, stop at once, and say clearly what is wrong. If the program carried on, the mistake would show up later, somewhere else, as a strange error that is hard to trace back. Here, if the connection string is missing, the program stops on the first line, and the message names the missing setting.
 </Principle>
 
+**Check:** `Program.cs` has no red underlines. You run it in part 5, once `make` can give it the connection string.
+
 ### 5. Run it with one command
 
 **What you need:** a `make migrate` command, which gives the program the connection string and runs it.
@@ -404,7 +410,7 @@ make migrate
 
 </Box>
 
-It should say that no new scripts need to be executed. That is right, because you have not written any yet. It proves that the program connected to the database and checked its SQL files.
+**Check:** it should say that no new scripts need to be executed. That is right, because you have not written any yet. It proves that the program connected to the database and checked its SQL files.
 
 **What happens when you run it:** the `Makefile` starts `SupportDesk.Database` with `dotnet run --project SupportDesk.Database`. The program reads the connection string and asks DbUp to check the SQL files packed into it. DbUp records successful `Migrations` scripts, so it skips them on later runs. It runs every `StoredProcedures` script each time, where `create or alter` updates a procedure that already exists.
 

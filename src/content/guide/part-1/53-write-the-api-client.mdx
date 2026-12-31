@@ -39,6 +39,8 @@ VITE_API_URL=http://localhost:5200
 
 Any visitor can read a value that starts with `VITE_`, so never put a password or a key here. This file has no secrets, so it can go in Git.
 
+**Check:** `.env.development` is in `customer-app`. The API client reads it in part 2.
+
 ### 2. Write the client
 
 **What you need:** a file called `client.ts`, with `api.get`, `api.post` and a sentence for every kind of failure.
@@ -350,6 +352,8 @@ describe('api client', () => {
 
 <ItShouldPass vue />
 
+**Check:** all the Vue tests pass.
+
 ### 4. Run the Vue tests with the others
 
 **What you need:** the Vue tests and checks in `make test`, `make check` and CI.
@@ -425,7 +429,7 @@ It runs beside the .NET job. `npm ci` installs exactly the versions in `package-
 
 </Box>
 
-**5. Check both projects together.** Run the target you just changed from the main folder.
+**5. Check both projects together.** Run the target that you changed, from the main folder.
 
 <Box run in="support-desk">
 

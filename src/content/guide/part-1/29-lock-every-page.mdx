@@ -53,7 +53,7 @@ The app sends a visitor to the sign-in page. `RequestUri` is where the response 
 
 <ItShouldFail />
 
-It fails, because every page is still open to anyone.
+**Check:** it fails, because every page is still open to anyone.
 
 ### 2. Protect every page
 
@@ -155,6 +155,8 @@ public static class SignInExtensions
 </Box>
 
 </details>
+
+**Check:** the new test passes. Some older tests now fail, because they read pages without signing in. You fix them in part 4.
 
 ### 3. Keep the public parts public
 
@@ -286,6 +288,8 @@ app.Run();
 </Box>
 
 </details>
+
+**Check:** the styles and the error page load without signing in, and a missing permission has its own page.
 
 ### 4. Sign in, in the older tests
 
@@ -419,6 +423,8 @@ The address on the line below it stays the same.
 
 <Rider commit="feat: lock every page of the staff app" />
 
+**Check:** all the tests pass, and the commit holds only your own changes.
+
 ### 5. Get a second opinion
 
 **What you need:** a security review of the whole sign-in feature.
@@ -439,6 +445,8 @@ affect correctness or security, and say so if there are none.
 </Box>
 
 If it finds a real problem, fix it, and run the tests again.
+
+**Check:** you have read Claude's review, and fixed anything real that it found, with the tests passing.
 
 ### 6. Try it, and finish the branch
 

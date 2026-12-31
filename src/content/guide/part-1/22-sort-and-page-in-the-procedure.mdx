@@ -47,9 +47,9 @@ Filtering decides **which** tickets qualify. `TotalCount` says how many qualify.
 
 **Why defaults:** each has one, so a caller that passes nothing still gets the newest tickets first, as before.
 
-**1. Add a comma** after `@CategoryId int = null`, and then **add the new parameters** below it:
+**1. Add a comma** at the end of the `@CategoryId` line, and then **add the new parameters** below it:
 
-<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `@CategoryId int = null,`">
+<Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below the `@CategoryId` line">
 
 ```sql
     @SortBy         nvarchar(20)  = 'CreatedAt',
@@ -61,6 +61,8 @@ Filtering decides **which** tickets qualify. `TotalCount` says how many qualify.
 </Box>
 
 The new names are longer, so line up the four old parameters with them. Spaces make no difference to SQL Server, but the list is easier to read.
+
+**Check:** the procedure has eight parameters. The new ones do nothing yet.
 
 ### 3. Find the matches first
 
@@ -117,7 +119,7 @@ This returns rows 6 to 10. Page 2, with 5 to a page, skips `(2 - 1) * 5` rows.
 
 </Box>
 
-Add the opening lines above the `select` you just changed:
+**4. Open the CTE.** Add these lines above the `select` that you changed:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="immediately above the filtered `select`">
 
@@ -128,7 +130,7 @@ Add the opening lines above the `select` you just changed:
 
 </Box>
 
-Close the CTE after the last filter:
+**5. Close the CTE** after the last filter:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="below `or c.DisplayName like @Pattern)` and above `end`">
 
@@ -140,7 +142,7 @@ Close the CTE after the last filter:
 
 Indent the query between the brackets one level. It still needs the outer query, in part 4, before you can run it.
 
-**4. Add a column for sorting by priority** at the end of the `select` list, after `t.CreatedAt`. Add a comma after `t.CreatedAt` first:
+**6. Add a column for sorting by priority** at the end of the `select` list, after `t.CreatedAt`. Add a comma after `t.CreatedAt` first:
 
 <Box type open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="add below `t.CreatedAt,`">
 
@@ -151,6 +153,8 @@ Indent the query between the brackets one level. It still needs the outer query,
 </Box>
 
 Sorted by letter, the priorities come out as High, Low, Normal, Urgent. `case` turns each one into a number, in the right order.
+
+**Check:** the procedure is not finished: it needs the outer query in part 4 before it can run.
 
 ### 4. Sort and page the matches
 
@@ -261,6 +265,8 @@ end
 </Box>
 
 </details>
+
+**Check:** the procedure is complete. You put it in the database, and try it, in part 6.
 
 ### 5. Trace a tiny example
 
@@ -405,6 +411,8 @@ public sealed class TicketListTests(SupportDeskFixture fixture)
 **4. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, and each list test now finds its ticket by searching for it.
 
 ### Save your work
 

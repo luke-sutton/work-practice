@@ -133,7 +133,7 @@ The expected time is 11:00: the ticket was created at 10:00 on a Wednesday, and 
 
 <ItShouldFail />
 
-It does not compile, because there is no `TicketService` yet.
+**Check:** it does not compile, because there is no `TicketService` yet.
 
 ### 2. Save the due time
 
@@ -397,6 +397,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </Box>
 
+**Check:** the older tests compile again with the new parameter. The new test still fails, because there is no `TicketService` yet.
+
 ### 3. Write the service
 
 **What you need:** a class called `TicketService`, with a method called `ChangeAsync`.
@@ -525,6 +527,8 @@ dotnet test --project SupportDesk.Tests --filter-class "*TicketServiceTests"
 </Box>
 
 If this fails, fix the service or what it sends to the database before you go on. The full suite runs at the end, once the staff app uses the service.
+
+**Check:** `TicketServiceTests` pass. The staff app does not use the service until part 4.
 
 ### 4. Use the service in the staff app
 
@@ -662,6 +666,8 @@ public class TicketsController(
 **4. Run the tests:**
 
 <ItShouldPass />
+
+**Check:** all the tests pass, and changing the priority on the page now moves the due time.
 
 ### Save your work
 

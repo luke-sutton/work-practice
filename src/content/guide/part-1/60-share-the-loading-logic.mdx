@@ -173,7 +173,7 @@ describe('useLoader', () => {
 
 <ItShouldFail vue />
 
-It fails, because there is no `useLoader` yet.
+**Check:** it fails, because there is no `useLoader` yet.
 
 ### 4. Write the composable
 
@@ -277,6 +277,8 @@ export function useLoader<T>(fetchData: () => Promise<T>) {
 
 <ItShouldPass vue />
 
+**Check:** all the Vue tests pass, including the `useLoader` tests.
+
 ### 5. Use it on the tickets page
 
 **What you need:** a shorter `TicketsView.vue`, which does the same as before.
@@ -325,6 +327,8 @@ changing how code is written, without changing what it does. Here, the loading l
 **2. Run the Vue tests.** They pass as before, which shows that the page still works:
 
 <ItShouldPass vue />
+
+**Check:** all the Vue tests pass as before, so the page still works with less code.
 
 ### Save your work
 

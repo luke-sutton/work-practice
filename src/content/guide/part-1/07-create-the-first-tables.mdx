@@ -76,6 +76,8 @@ create table dbo.Users
 - `check (Role in (…))` refuses any role that is not in the list.
 - Every constraint has a name, such as `CK_Users_Role`, so that error messages make sense.
 
+**Check:** `0001_create_tables.sql` is in `SupportDesk.Database/Migrations`, and holds the `Users` table. It runs in part 5.
+
 ### 3. Create the categories table
 
 **What you need:** the `Categories` table, in the same file.
@@ -99,6 +101,8 @@ create table dbo.Categories
 </Box>
 
 - `bit` is a yes-or-no value, stored as 1 or 0. `default 1` means a new category is active.
+
+**Check:** the same file now creates two tables.
 
 ### 4. Create the tickets table
 
@@ -159,6 +163,8 @@ Ticket 101 belongs to Maya and is assigned to Ravi: both IDs point to rows in `U
 every reference between tables must point to a row that exists. A **foreign key** is the rule that makes SQL Server check this. With a foreign key on `CustomerId`, SQL Server refuses to save a ticket for a customer who does not exist, and refuses to delete a customer who still has tickets. The database keeps itself correct, even if a bug in the C# tries to break it.
 </Principle>
 
+**Check:** the file creates all three tables, with `Tickets` last, because it points to the other two.
+
 ### 5. Run the migration
 
 **What you need:** the three tables, in your `SupportDesk` database.
@@ -202,6 +208,8 @@ select ScriptName, Applied from dbo.SchemaVersions;
 When you add `0002`, DbUp sees that it is not in the list, and runs only that one.
 
 **So never edit a migration that has already run.** DbUp will not run it again, so your change would never reach the database. Add a new file with the next number instead.
+
+**Check:** `SchemaVersions` holds one row, for `0001_create_tables.sql`, and the second run changed nothing.
 
 ### Save your work
 

@@ -138,6 +138,8 @@ public sealed class UserRepository(SqlConnectionFactory db)
 
 </details>
 
+**Check:** `UserRepository` has no red underlines.
+
 ### 2. Read a ticket as a customer
 
 **What you need:** a method called `GetForCustomerAsync` on `TicketRepository`.
@@ -387,6 +389,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 </details>
 
+**Check:** `TicketRepository` has no red underlines. The service that uses these methods comes in part 4.
+
 ### 4. Write the service
 
 **What you need:** a class called `CustomerTicketService`, in the file that holds `NewTicket`.
@@ -561,6 +565,8 @@ each class should have one reason to change. `TicketService` changes when *staff
 <ItShouldPass />
 
 There is no new test yet. In step 51, the tests call the API as a customer, and that tests this service.
+
+**Check:** the tests pass. There is no new test yet: in step 51, the tests call the API as a customer, and that tests this service.
 
 ### Save your work
 
