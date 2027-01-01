@@ -7,7 +7,7 @@ const names = { staff: 'the staff app', api: 'the API', customer: 'the customer 
 const dotnet = list(apps.filter((app: string) => app !== 'customer').map((app: keyof typeof names) => names[app]))
 const stop = [
   dotnet && `stop ${dotnet} with the red square in Rider's **Run** window`,
-  apps.includes('customer') && 'press **Control+C** in the terminal that is running the customer app',
+  apps.includes('customer') && "stop the customer app with the red square in WebStorm's **Run** window",
   claude && 'type `/exit` in Claude Code',
 ].filter(Boolean).join('. Then ')
 ---

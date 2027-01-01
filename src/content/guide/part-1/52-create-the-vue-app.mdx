@@ -100,17 +100,11 @@ The template also made the settings files that every Vue project has. You rarely
 
 **5. Let WebStorm format the code for you.** Open **Settings**, then **Languages & Frameworks**, **JavaScript**, **Prettier**. Choose **Automatic Prettier configuration**, and tick **Run on save**. Each file is then laid out the way Prettier wants whenever you save it, so the format check in step 53 rarely fails.
 
-**6. Check that the empty app runs:**
+**6. Check that the empty app runs.** WebStorm runs the scripts in `package.json` for you. `dev` runs `vite`, which serves the app, and updates the page each time you save a file:
 
-<Box run in="customer-app">
+<RunApp customer />
 
-```bash
-npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It updates the page each time you save a file.
-```
-
-</Box>
-
-Open [http://localhost:5173](http://localhost:5173). You should see "You did it!". Leave it running for now. Use a separate terminal for the .NET tests below, then stop Vue at the end of this step.
+Open [http://localhost:5173](http://localhost:5173). You should see "You did it!". Leave it running for now, and stop it at the end of this step. In a terminal, `npm run dev` in `customer-app` does the same, and **Control+C** stops it.
 
 **Check:** in Rider, the new files should appear under `customer-app` in the existing repository. Check that `package-lock.json` is listed and `node_modules` is absent.
 

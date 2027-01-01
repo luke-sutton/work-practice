@@ -409,17 +409,11 @@ Every password is `password1234`.
 
 **Why:** see a failure now, when nothing depends on it.
 
-**1. Start the API in Rider, and the customer app in a terminal:**
+**1. Start the API in Rider, and the customer app in WebStorm:**
 
 <RunApp api />
 
-<Box run in="customer-app">
-
-```bash
-npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It updates the page each time you save a file.
-```
-
-</Box>
+<RunApp customer />
 
 <SampleAccounts customer />
 
@@ -484,7 +478,7 @@ make up  //? Runs make up: starts Docker if needed, then SQL Server, and waits u
 
 </Box>
 
-**Check:** the status is `200` again, the body says `Healthy` and Alex can sign in. If the health check still fails, look at the API terminal and check that SQL Server is running.
+**Check:** the status is `200` again, the body says `Healthy` and Alex can sign in. If the health check still fails, look at the API's **Run** window and check that SQL Server is running.
 
 ### 4. Finish the branch
 

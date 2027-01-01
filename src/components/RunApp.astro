@@ -1,9 +1,11 @@
 ---
-// Tells the reader to start an app from Rider: <RunApp staff />, <RunApp api /> or <RunApp both />.
-// `both` is the Staff and API run configuration from step 45.
-const { staff, api, both } = Astro.props
+// Tells the reader to start an app: <RunApp staff />, <RunApp api /> or <RunApp both /> from Rider,
+// and <RunApp customer /> from WebStorm. `both` is the Staff and API run configuration from step 45.
+const { staff, api, both, customer } = Astro.props
 const config = both ? '<code>Staff and API</code>'
   : `the <code>http</code> configuration of <code>${api ? 'SupportDesk.Api' : 'SupportDesk.Staff'}</code>`
 ---
 
-<p><span class="tag run">Run in Rider</span> In the list of run configurations at the top of Rider, choose <Fragment set:html={config} />, and click the green <strong>Run</strong> arrow. To stop it, click the red square in the <strong>Run</strong> window.</p>
+{customer
+  ? <p><span class="tag run">Run in WebStorm</span> Open <code>package.json</code>, click the green arrow beside <code>"dev"</code>, and choose <strong>Run 'dev'</strong>. The <strong>Run</strong> window shows the address, <code>http://localhost:5173</code>. To stop it, click the red square in the <strong>Run</strong> window.</p>
+  : <p><span class="tag run">Run in Rider</span> In the list of run configurations at the top of Rider, choose <Fragment set:html={config} />, and click the green <strong>Run</strong> arrow. To pause it at a breakpoint, click the bug beside the arrow instead, which starts it in the debugger. To stop it, click the red square in the <strong>Run</strong> or <strong>Debug</strong> window.</p>}

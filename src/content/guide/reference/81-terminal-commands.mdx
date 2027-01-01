@@ -97,6 +97,21 @@ Run these in `support-desk`:
 | `make test` | Runs every test, .NET and Vue |
 | `make check` | Runs every test, and checks the formatting. Do this before each pull request. |
 
+### Run the apps and the tests
+
+The guide uses Rider and WebStorm for these. The commands do the same, in any terminal:
+
+| What you want | In Rider or WebStorm | The command |
+|---|---|---|
+| Start an app | Rider: choose its run configuration at the top, and click **Run** | `dotnet run`, in the app's folder |
+| Start an app in the debugger | Rider: the same, but click the bug | None. Attach Rider's debugger instead. |
+| Stop an app | The red square in the **Run** window | **Control+C** |
+| Run the .NET tests | Rider: right-click `SupportDesk.Tests`, **Run Unit Tests** | `dotnet test` |
+| Run one test or one class | Rider: the green arrow beside it | `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"` |
+| Start the customer app | WebStorm: the green arrow beside `"dev"` in `package.json` | `npm run dev`, in `customer-app` |
+| Run the Vue tests | WebStorm: right-click `src`, **Run 'Tests in src'** | `npx vitest run`, in `customer-app` |
+| Check everything before a commit | | `make check` |
+
 ### .NET
 
 | Command | What it does |
