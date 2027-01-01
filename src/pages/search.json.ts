@@ -28,6 +28,7 @@ function split(text: string) {
 
 export async function GET() {
   const start = (await getEntry('guide', 'start'))!
+  const plan = (await getEntry('guide', 'practice'))!
   const pages = (await getPages()).map(({ url, number, data, body = '' }) => ({
     url, title: `${number}. ${data.title}`, sections: split([data.goal].filter(Boolean).join('\n') + '\n' + body),
   }))
@@ -35,5 +36,5 @@ export async function GET() {
     const stage = parseInt(id.replace('stage-', ''))
     return { url: stageUrl(stage), title: `Stage ${stage}: ${stages[stage - 1]}`, sections: split(body) }
   })
-  return new Response(JSON.stringify([{ url: '/', title: 'Start', sections: split(start.body ?? '') }, ...stagePages, ...pages]))
+  return new Response(JSON.stringify([{ url: '/', title: 'Start', sections: split(start.body ?? '') }, ...stagePages, { url: '/part-2/', title: plan.data.title, sections: split(plan.body ?? '') }, ...pages]))
 }

@@ -14,7 +14,7 @@ export const stages = [
   'Set up', 'Staff can see tickets', 'Find a ticket', 'Know who is using the app',
   'Work on a ticket', 'Give customers an API', 'Build the customer app', 'Get it ready for real use',
 ]
-export const referenceGroups = ['Every day', 'By technology', 'Problems and setup', 'Doing it well']
+export const referenceGroups = ['About this project', 'By technology', 'Problems and setup', 'Doing it well']
 
 // The page at the start of each stage, which is not numbered.
 export const stageUrl = (stage: number) => `/part-1/stage-${stage}/`

@@ -1,16 +1,17 @@
 ---
-import Card from '../components/Card.astro'
+// The start of Part 2 is the Practice plan. Its text is in src/content/guide/practice.mdx.
+import { getEntry, render } from 'astro:content'
+import { components } from '../components'
 import Site from '../layouts/Site.astro'
-import { getPages } from '../lib/guide'
 
-const practice = (await getPages()).filter((page) => page.part === 'part-2')
+const plan = (await getEntry('guide', 'practice'))!
+const { Content } = await render(plan)
 ---
 
-<Site title="Part 2: Practise" part="part-2">
+<Site title={plan.data.title} part="part-2">
   <article class="page">
-    <h2>Part 2: Practise</h2>
-    <blockquote><p><strong>Finish Part 1 first.</strong> Every task here starts from the finished project.</p></blockquote>
-    <p>Begin with the Practice plan. It lists every task, and shows which you have done.</p>
-    <div class="cards">{practice.map((page) => <Card page={page} />)}</div>
+    <p class="crumb"><b>Part 2: Practise</b> Needs the finished project</p>
+    <h2>{plan.data.title}</h2>
+    <Content components={components} />
   </article>
 </Site>

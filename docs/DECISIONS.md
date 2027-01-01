@@ -39,7 +39,7 @@ These were settled while the guide was written. Change one only if the owner ask
 - **Files that a tool generates are generated, then changed.** On 1 January 2027 the owner asked for the order and habits of a real developer. `.editorconfig` comes from `dotnet new editorconfig` in step 1, `global.json` from `dotnet new globaljson` in step 10, and `Directory.Build.props` from `dotnet new buildprops` in step 16. C# files are made with Rider's **Add**, **Class/Interface**. The CI workflow starts from GitHub's .NET starter in step 17, which is committed on GitHub's website and brought into Rider with **Update Project**. That is the one commit made outside Rider. Step 18 starts `CLAUDE.md`'s new rules with `/init`. `global.json` fixes the SDK version, with `rollForward` set to `latestFeature`, and CI reads it.
 - **The reader copies the code that suits AI, and does not ask Claude for it.** Claude's code is different every time, and later steps call it by its exact names and parameters. A reader's test fixture once had its parameters in another order, so the later tests would not compile. Each of these places has a folded note, "At work, this is a good job for AI", which says why and gives a message to send. When other code calls the result, that message lists the exact public members, because that is how a careful developer would ask.
 - **The reader still uses Claude Code** for reviews and questions. How to review Claude's changes is in section 86.
-- **Outside Part 1, Claude may write code against the reader's own tests.** Section 68's second attempt, the first test in section 84 and the messages in section 86 do this. Nothing later depends on that code, and it is how the reader will work at work.
+- **Outside Part 1, Claude may write code against the reader's own tests.** The Practice plan's second attempt, the first test in section 84 and the messages in section 86 do this. Nothing later depends on that code, and it is how the reader will work at work.
 - **The reader's own `CLAUDE.md` says "Do only what I ask".** An earlier rule told Claude to write a failing test first. In step 4 it offered to create a test project that was not needed yet.
 - **`make down` stops Docker only if no other container is running.** Step 67 uses `docker compose stop` instead, because it stops the database on purpose while the API is running.
 - **The file must be called exactly `Makefile`.** On a Mac, `make` ignores `MakeFile`.
@@ -55,9 +55,12 @@ These were settled while the guide was written. Change one only if the owner ask
 - **Astro, with one MDX file for each page.** It is widely used for content sites, keeps each page short and readable, and builds plain HTML. Earlier versions put everything in one large HTML file, which was hard to read and to change.
 - **No CMS.** The owner does not want one. The content is files in Git.
 - **The design is the owner's choice.** It was carried over exactly from the first version. Do not restyle it.
+- **The Contents panel on the start page is a map of the whole guide:** About this guide and step 1, the stages of Part 1, the Practice plan, and the groups of the Reference. The owner asked for this on 1 January 2027, when the start page's own sections moved to section 72.
 - **Little JavaScript, and no framework in the browser.** The pages need only search, copy buttons, the contents on a phone and steps marked as done.
 - **Marking a step as done marks all the earlier ones.** Undo clears only that step. It is remembered in the browser.
-- **Each step says what to start and stop.** Section 73 is for the practice tasks, and for coming back after a break.
+- **The Reference is numbered in the order of its groups:** About this project, By technology, Problems and setup, and Doing it well. On 1 January 2027 the owner moved "Start, stop and reset" to Problems and setup, moved "Terminal commands" to By technology, renamed "Every day" to "About this project", and moved everything below the top of the start page, from "What you will build" on, to section 72, "About this guide". The start page keeps its banner, the two Part cards and a link to section 72.
+- **The Practice plan is the start page of Part 2,** at `/part-2/`, and not a numbered section. The owner asked for this on 1 January 2027, because the old start page of Part 2 only pointed to it.
+- **Each step says what to start and stop.** Section 81 is for the practice tasks, and for coming back after a break.
 
 ## Never tested on a real machine
 

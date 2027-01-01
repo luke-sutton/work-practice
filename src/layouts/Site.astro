@@ -1,21 +1,28 @@
 ---
 // The frame around every page: the header, the contents on the left, and "On this page" on the right.
 import '../styles/site.css'
-import { getPages, parts, referenceGroups, stages, stageUrl, type Page } from '../lib/guide'
+import { getPages, parts, referenceGroups, slug, stages, stageUrl, type Page } from '../lib/guide'
 
 interface Props {
   title: string
   part: 'start' | keyof typeof parts
   page?: Page                                  // the page that is open, if it is a numbered one
-  headings?: { slug: string; text: string }[]  // the contents of the start page
 }
-const { title, part, page, headings = [] } = Astro.props
+const { title, part, page } = Astro.props
 const pages = await getPages()
 const inPart = pages.filter((other) => other.part === part)
 const groups = part === 'part-1' ? stages.map((name, i) => [name, inPart.filter((p) => p.data.stage === i + 1), stageUrl(i + 1)] as const)
   : part === 'reference' ? referenceGroups.map((name) => [name, inPart.filter((p) => p.data.group === name), ''] as const)
-  : [['', inPart, ''] as const]
+  : [['Practice plan', inPart, '/part-2/'] as const]
 const tabs = [['start', '/', 'Start'], ...Object.entries(parts).map(([id, { name }]) => [id, `/${id}/`, name])]
+// On the start page, the contents are a map of the whole guide.
+const about = pages.find((other) => other.id === 'reference/72-about-this-guide')!
+const map = [
+  ['Start here', [[about.url, about.data.title], [pages.find((other) => other.part === 'part-1')!.url, 'Begin with step 1']]],
+  [parts['part-1'].name, stages.map((name, i) => [stageUrl(i + 1), `Stage ${i + 1}: ${name}`])],
+  [parts['part-2'].name, [['/part-2/', 'Practice plan']]],
+  [parts.reference.name, referenceGroups.map((name) => [`/reference/#${slug(name)}`, name])],
+] as const
 ---
 
 <!doctype html>
@@ -39,8 +46,12 @@ const tabs = [['start', '/', 'Start'], ...Object.entries(parts).map(([id, { name
     <nav id="toc" aria-label="Contents">
       {part === 'start' ? (
         <div class="plain">
-          <p class="part">Start here</p>
-          <ol>{headings.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ol>
+          {map.map(([name, links]) => (
+            <Fragment>
+              <p class="part">{name}</p>
+              <ol>{links.map(([url, text]) => <li><a href={url}>{text}</a></li>)}</ol>
+            </Fragment>
+          ))}
         </div>
       ) : (
         <div>

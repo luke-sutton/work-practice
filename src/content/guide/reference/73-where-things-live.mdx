@@ -1,7 +1,7 @@
 ---
 title: "Where things live"
 description: "Which folder everything goes in, what each setup file is for, and what the database files do"
-group: "Every day"
+group: "About this project"
 ---
 
 Use this page when you know what you want to add, and not where it goes.
@@ -86,7 +86,7 @@ For ordinary feature work, a useful path is:
 4. Run the focused tests; if the page changed, check it in the browser.
 5. Run `make check` and open a pull request when the work is ready to review.
 
-Commit working pieces as you go. For a practice task, use the separate routine in [the practice plan](/part-2/68-practice-plan/#the-same-routine-every-time): start from the `step-67` tag and finish on a branch that is deleted, not merged into `main`. [Start and finish a practice task](/part-2/68-practice-plan/#start-and-finish-a-practice-task) explains that branch routine.
+Commit working pieces as you go. For a practice task, use the separate routine in [the practice plan](/part-2/#the-same-routine-every-time): start from the `step-67` tag and finish on a branch that is deleted, not merged into `main`. [Start and finish a practice task](/part-2/#start-and-finish-a-practice-task) explains that branch routine.
 
 ### Database changes and local data
 
@@ -101,7 +101,7 @@ The app's repositories use Dapper to call procedures and read or save rows while
 | Rebuild the local database | `make db-reset` | Deletes the database, creates it again, applies migrations and procedures, then seeds it. |
 | Delete the local database | `make db-teardown` | Deletes the database and its data. |
 
-**Take care with local data:** `make db-seed` replaces it, and `make db-reset` deletes the database before rebuilding it. Use these commands only when you are ready to lose the current local data. See [reset the data](/reference/73-start-stop-and-reset/#reset-the-data) for the options and their effects.
+**Take care with local data:** `make db-seed` replaces it, and `make db-reset` deletes the database before rebuilding it. Use these commands only when you are ready to lose the current local data. See [reset the data](/reference/81-start-stop-and-reset/#reset-the-data) for the options and their effects.
 
 Other teams may use a different tool to apply table changes:
 

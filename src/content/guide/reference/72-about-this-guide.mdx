@@ -1,0 +1,234 @@
+---
+title: "About this guide"
+description: "What you will build, how the guide works, what to install, and which program to use for what"
+group: "About this project"
+---
+
+### What you will build
+
+A small company answers its customers' questions with this system. It has two apps that share one database:
+
+| Part | Who uses it | Built with |
+|---|---|---|
+| **Staff app** | Agents and managers, who answer tickets and read reports | .NET MVC and plain CSS |
+| **API** | Nobody directly. It gives the customer app its data. | .NET minimal API |
+| **Customer app** | Customers, who raise tickets and read the replies | Vue and Pinia |
+| **Database** | Both apps, through stored procedures | SQL Server, called with Dapper |
+
+### How the two parts work together
+
+**Part 1 builds the project. Part 2 practises on it.** Every task in Part 2 starts from the finished project, so finish Part 1 first.
+
+You never damage the finished project by practising. Each task starts on a new branch from the `step-67` tag, and you delete the branch afterwards.
+
+### Choose where to begin
+
+| Your situation | Do this |
+|---|---|
+| **This is my first time here** | Read this page, then begin [step 1](/part-1/01-create-the-repository/). Work through Part 1 in order. |
+| **I have finished Part 1** | Go to the [Practice plan](/part-2/), and choose a task |
+| **I have a task at work tomorrow** in one technology | Read its lookup page in the Reference, then do its first practice task |
+| **I have been away for a while** | [Come back after a few weeks](/reference/81-start-stop-and-reset/#come-back-after-a-few-weeks) if Part 1 is finished. If not, open the step that you had reached. |
+| **Something is broken** | [Fix common problems](/reference/82-fix-common-problems/) |
+| **I must switch tasks, and it feels like too much** | [Switching between tasks without worry](/part-2/#switching-between-tasks-without-worry) |
+
+### How to work through a step
+
+Each stage starts with a page that sums up what it builds, and lists its steps. Every step in Part 1 has the same shape, so you always know what comes next:
+
+1. **Starting a session** says what to open, and starts SQL Server if the step needs it. Unfold it when you sit down to work, and not when you go straight on from the last step.
+2. **Goal** says what you will have at the end of the step.
+3. **The work** is in numbered sections. Each box of code says which file it belongs to, and whether to type it or copy it. A new file comes whole, ready to copy. A change shows only the new lines, with the whole file folded below it.
+4. **Point at a line of code,** or tap it, to see what it does. A short explanation follows each box.
+5. **It should fail** and **It should pass** tell you when to run the tests, and what to expect.
+6. **Commit in Rider** marks a good moment to save, usually when a small piece works.
+7. From step 19, **Finish the branch** appears at the end of a feature. Keep the same branch until you see it.
+8. **Remember** is the step in two or three lines. Read it again before you begin the next one.
+9. **Ending a session** says what to stop and close. Unfold it when you stop for the day.
+
+When you finish a step, press **Mark step as done** at the bottom of the page. It marks all the earlier steps too. The contents and this page then show how far you have come.
+
+### If you get stuck
+
+1. Read the first error, and not the last.
+2. Unfold **Compare: the finished file** if the step has one, and look for a difference.
+3. Search this guide for a few words of the error, or look in [Fix common problems](/reference/82-fix-common-problems/).
+4. Ask Claude to explain, and not to fix: "Explain this error and what usually causes it. Do not change any files."
+5. Throw away what you have not committed, and try the piece again. In the **Commit** window, select the files, right-click and choose **Rollback**. A smaller second attempt is often quicker than a long search.
+
+### What to install first
+
+You need .NET 11, Node, Docker, Git, Rider and WebStorm. Update Rider to 2026.3 or later, because that is the first version with **Air** built in. Air is the part of Rider that runs Claude Code.
+
+To use Air with a Claude Pro subscription, open the arrow beside **New Session**, choose **Manage Agents**, and choose **Terminal** on the Claude card. Your subscription covers that view, and not the chat view.
+
+You do not install SQL Server. It runs in Docker, and [step 4](/part-1/04-start-sql-server/#1-describe-the-container) sets it up.
+
+### Where to pause and how to return
+
+**The end of any step is a good place to stop.** Mark it as done and follow **Ending a session**. The next time you open the guide, check your branch in Rider and follow **Starting a session** on the next step.
+
+If you stop midway through a step, save your files and note the next numbered heading. On a feature branch you can commit unfinished work with a message such as `wip: write the filter test`. Leave the step unmarked until you finish it.
+
+If you're returning after a longer break, open your stage's page from the contents. It sums up what the stage builds, and links to each step.
+
+**Good places to stop for a while** are after step 15, when you have a working page with tests, and after step 44, when the staff app is finished.
+
+### What each stage teaches
+
+| Stage | Steps | You build | You practise |
+|---|---|---|---|
+| 1 | [1 to 8](/part-1/stage-1/) | The database | Table design, keys, constraints, sample data |
+| 2 | [9 to 18](/part-1/stage-2/) | A page of tickets | Procedures, Dapper, MVC, dependency injection, plain CSS, testing |
+| 3 | [19 to 24](/part-1/stage-3/) | Search, sort and paging | Optional filters, `offset`/`fetch`, generics |
+| 4 | [25 to 29](/part-1/stage-4/) | Staff sign-in | Password hashing, cookies, antiforgery |
+| 5 | [30 to 44](/part-1/stage-5/) | Working on a ticket, and reports | Transactions, inheritance, polymorphism, SOLID, CRUD, `group by` |
+| 6 | [45 to 51](/part-1/stage-6/) | An API for customers | Minimal APIs, status codes, access control |
+| 7 | [52 to 64](/part-1/stage-7/) | The Vue app | CORS, props, events, Pinia, the router, composables, password reset |
+| 8 | [65 to 67](/part-1/stage-8/) | Speed and monitoring | Indexes, execution plans, logging, health checks |
+
+Design patterns appear in every stage, each one at the moment the code needs it.
+
+### What the labels mean
+
+Every box of code has a label above it, which says what to do with the code. If the code belongs in a file, the line above the label gives the file's name and its folder.
+
+| Label | What you do |
+|---|---|
+| <Label kind="type">Type it</Label> | Type it yourself. These are the parts worth thinking about. |
+| <Label kind="copy">Copy it</Label> | Copy and paste it. It is standard setup. |
+| <Label kind="ask">Ask Claude</Label> | Paste this message into Claude Code. |
+| <Label kind="run">Run in Terminal</Label> | Run it in a terminal, in the folder shown. |
+| <Label kind="run">Run in query console</Label> | Run it in a query console in Rider, because it is SQL. [How](/part-1/05-connect-rider-and-create-the-database/#2-create-the-database) |
+| <Label kind="git">New branch in Rider</Label> | Create a branch with this name. [How](/part-1/18-give-claude-firmer-rules/#4-switch-to-pull-requests) |
+| <Label kind="git">Commit in Rider</Label> | Commit, with this message. [How](/part-1/01-create-the-repository/#4-save-the-first-commit) |
+| <Label kind="git">Commit and push in Rider</Label> | The same, and send it to GitHub at once. |
+| <Label kind="git">Tag in Rider</Label> | Add a bookmark with this name. [How](/part-1/03-put-it-on-github/#3-add-a-tag) |
+| <Label kind="read">Just read</Label> | Do nothing. It is an illustration. |
+| <Label kind="solution">Solution</Label> | One good answer to a practice task. Try the task first. |
+| <Label kind="fail">It should fail</Label> | Run the tests and see them fail. It proves that they check something. A test that does not compile yet counts as failing. |
+| <Label kind="pass">It should pass</Label> | Run the tests again. If one fails, fix it before you go on. |
+
+Two kinds of note explain the thinking behind the code:
+
+- A **Principle** note names an idea that good developers follow, and says why it matters there.
+- A **Design pattern** note names a well-known way to arrange code. It says when to use the pattern. [Section 79](/reference/79-design-patterns-and-principles/) lists them all, and says when to leave each one out.
+
+Some steps also have a folded note called **At work, this is a good job for AI**. It says why AI suits that part, and shows the message that a developer would send. Copy the guide's code anyway, so that it matches the later steps.
+
+### Where files go
+
+Each file is introduced in one of these two ways:
+
+| You see | What to do |
+|---|---|
+| **Create `TicketSummary.cs`** in the folder `SupportDesk.Core/Tickets` | Make a new file with exactly that name, in that folder. If it says that the folder is new, make the folder first. For a C# file, let Rider make it, as below, and replace what is in it with the box. |
+| **Open `TicketRepository.cs`** in the folder `SupportDesk.Core/Tickets` | The file is already there. The label below says which part to change. |
+
+Every folder is written starting from `support-desk`, the main folder of the project. This is where everything ends up:
+
+```text
+support-desk
+├── docs                      the plan
+├── SupportDesk.Database
+│   ├── Local                 create, seed and tear down your local database
+│   ├── Migrations            changes to tables, in numbered files
+│   └── StoredProcedures      one file for each procedure
+├── SupportDesk.Core          rules, and calls to the procedures
+│   ├── Accounts
+│   ├── Categories
+│   ├── Data
+│   ├── Email
+│   ├── Reports
+│   ├── ResponseTimes
+│   └── Tickets
+├── SupportDesk.Staff         the staff app (MVC)
+│   ├── Controllers
+│   ├── Extensions
+│   ├── Models
+│   ├── Views
+│   └── wwwroot/css
+├── SupportDesk.Api           the API for customers
+│   ├── Accounts
+│   └── Tickets
+├── SupportDesk.Tests         all the .NET tests
+└── customer-app              the customer app (Vue)
+    └── src
+        ├── api
+        ├── components
+        ├── composables
+        ├── router
+        ├── stores
+        └── views
+```
+
+You do not need to create any of this now. Each folder appears when a step first needs it.
+
+**To create a C# file in Rider,** right-click its folder and choose **Add**, then **Class/Interface**. Choose **Class**, **Record** or **Interface**, and type the name without the ending, such as `TicketSummary`. Rider makes the file with the right namespace and an empty class. Replace everything in it with the code in the box.
+
+**To create a Razor view in Rider,** write the controller action first. Rider underlines `View` in red while the view is missing. Click it, press **Option+Enter**, and choose **Create Razor view**. Rider makes the file in the right folder under `Views`, with the folder if it is new. For a view that no action names, such as a partial view like `_TicketTable.cshtml`, use **Add**, then **File**, as below.
+
+**To create any other file in Rider,** right-click its folder and choose **Add**, then **File**. Type the whole name, including the ending, such as `Makefile`. For a new folder, choose **Add**, then **Directory**. The panel on the left shows only the projects. To reach other files, such as `Makefile` or `docs`, switch it from **Solution** to **File System**.
+
+**To create a Vue component in WebStorm,** right-click its folder and choose **New**, then **Vue Component**. Type the name without the ending, such as `BaseField`. If it asks which kind, choose the Composition API with TypeScript. WebStorm makes the file with empty blocks in it. Replace everything in it with the code in the box.
+
+**To create a TypeScript file in WebStorm,** right-click its folder and choose **New**, then **TypeScript File**, and type the name without the ending. For a new folder, choose **New**, then **Directory**. For any other file, choose **New**, then **File**, and type the whole name.
+
+Names that begin with a dot, such as `.editorconfig`, are hidden in Finder. Rider's **File System** view shows them.
+
+Each step begins with a list of the files that it creates and changes. After a change, **Show the full** holds the whole file, so you can compare it with yours, or copy it if something went wrong.
+
+### Which program to use for what
+
+| Job | Use |
+|---|---|
+| C#, Razor pages, SQL files and tests | **Rider**, with `SupportDesk.slnx` open |
+| The Vue app | **WebStorm**, with the `customer-app` folder open |
+| Git: commits, branches and pull requests | **Rider**, even for changes to the Vue app |
+| Running SQL, and looking at data | The **Database** window in **Rider**. WebStorm has the same window. |
+| Claude Code | **Air**, in Rider |
+| Creating projects, adding packages, and `make` commands | **A terminal** |
+
+**Why use Rider for all the Git work?** The whole project is one repository. Rider sees every file in it, so you have one list of changes and one place to look.
+
+**Two pieces of Git happen in a terminal.** You create the repository and `.gitignore` in step 1, before there is anything to open in an IDE.
+
+### Where to run commands
+
+A box marked **Run in Terminal** can run in any terminal. The easiest is the one inside Rider: choose **View**, **Tool Windows**, **Terminal**. It opens in `support-desk`, where most commands belong. The Mac's own **Terminal** app gives the same results.
+
+**The folder matters more than the program.** Most commands act on the folder that the terminal is in:
+
+| Type | What it does |
+|---|---|
+| `pwd` | Shows which folder you are in |
+| `cd SupportDesk.Staff` | Goes into a folder |
+| `cd ..` | Goes back up one level |
+
+If a command says that it cannot find a project or a file, run `pwd` first. You are probably in the wrong folder.
+
+**An app that you start in a terminal keeps it busy** while it runs. Open a second tab, with the **+** beside the first, for anything else. Press **Control+C** to stop it. In this guide, you start the apps from Rider and WebStorm instead, in their **Run** windows. Claude Code also has a tab of its own, so do not type commands there.
+
+**When a box has several lines,** you can paste them all together. They run from top to bottom. While you are learning, run them one at a time, and read what each one says.
+
+### When AI helps, and when it does not
+
+At work, what decides is not how hard something is, but how easily you would notice a mistake.
+
+| Who | Which parts | Why |
+|---|---|---|
+| **You** | Tables, procedures, tests, and the first example of each pattern | Everything later copies these |
+| **You** | Who may see what | A mistake is hard to see, and serious |
+| **Claude, then you check closely** | Sign-in | The steps are well known, but wrong security code often looks right |
+| **Claude** | Pages, forms, test plumbing, and the second of anything | You can see whether it works, or a test tells you |
+
+In this guide you write or copy all the code, and the folded notes show where AI would help. You use Claude Code yourself to review your work and to answer questions. [Work well with AI](/reference/86-work-well-with-ai/) shows how to hand over a task at work, and how to review the result.
+
+### New session or same session?
+
+| Mark | What to do |
+|---|---|
+| <Label kind="session">New session</Label> | Type `/clear` in Claude Code, then paste the message. If Claude Code is not open, click **New Session** at the top of Rider, and leave it on **Local**. |
+| <Label kind="session">Second session</Label> | Leave the current session open. In Air, choose **New Session** in the **Agent Sessions** window, keep it on **Local**, and paste the message there. |
+
+A new task gets a new session. Stay in the same one while you finish that task, including fixing its errors and failing tests. When a message should be sent **in plan mode**, press **Shift+Tab** until Claude Code says so. Plan mode is off unless the guide mentions it.

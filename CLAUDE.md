@@ -1,6 +1,6 @@
 # Work Practice
 
-A website that teaches by building. The reader makes a support desk with SQL Server, Dapper, .NET MVC, a .NET minimal API, Vue and plain CSS (Part 1, steps 1 to 67). Then they practise on it (Part 2, sections 68 to 72) and look things up (Reference, sections 73 to 87).
+A website that teaches by building. The reader makes a support desk with SQL Server, Dapper, .NET MVC, a .NET minimal API, Vue and plain CSS (Part 1, steps 1 to 67). Then they practise on it (Part 2, the Practice plan and sections 68 to 71) and look things up (Reference, sections 72 to 87).
 
 **The owner of this project is also its reader.** They use this technology at work, and are working through the guide while asking for changes. It should let them pick up any part of the stack calmly and with confidence.
 
@@ -37,7 +37,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **When a tool first appears, say why it is used,** in a `**Why Dapper:**` line: what it does for this project, why it is a good choice, and what the reader may meet at work instead.
 - **The first time that a method from a library appears, say which library it comes from,** such as "`QuerySingleAsync`, from Dapper, runs…". For ASP.NET Core and Vue, do this for the first method from each part, such as MVC, minimal APIs or Vue Router, and not for every one.
 - The reader is not very experienced with unit tests. Explain tests simply, because a test says what "correct" means.
-- When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 80 links to these notes by their titles, so do not rename one without changing the link.
+- When you name an idea, use `<Principle>` or `<Pattern>`. A pattern always says **Use it when**. Section 79 links to these notes by their titles, so do not rename one without changing the link.
 - Every box of code has a label, and every file has its exact name and folder.
 - Say when something should be **left out** of Git. Do not tell the reader to commit after every file.
 
@@ -60,7 +60,8 @@ It is a static site made with [Astro](https://docs.astro.build). There is no CMS
 | `src/content/guide/part-1` | One file for each step: `19-filter-tickets-in-the-procedure.mdx` is step 19 |
 | `src/content/guide/part-2`, `reference` | One file for each practice section and each lookup page |
 | `src/content/guide/stages` | The page at the start of each stage of Part 1: `stage-2.mdx` is stage 2. It sums up the stage, and the page lists its steps by itself. The stage names are in `src/lib/guide.ts`. |
-| `src/content/guide/start.mdx` | The text of the start page. The top of that page is in `src/pages/index.astro`. |
+| `src/content/guide/start.mdx` | The line below the top of the start page, which points to section 72. The top of that page is in `src/pages/index.astro`. How the guide works, what to install and what the labels mean are in section 72, `reference/72-about-this-guide.mdx`. |
+| `src/content/guide/practice.mdx` | The Practice plan, which is the start page of Part 2, at `/part-2/`. `src/pages/part-2.astro` shows it. |
 | `src/components` | The parts that the pages use, such as `Box` and `Pattern` |
 | `src/layouts/Site.astro` | The header, the contents and the frame of every page |
 | `src/styles/site.css`, `src/scripts/site.js` | The look, and what happens in the browser |
@@ -122,7 +123,7 @@ The first word says what the reader does:
 | `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider. `branch` also says how to create it from `main`. Add `noSteps` where the page says how. `tag` also says to push, so put a `commit` before it, not a `push`, and the commit and its tag go to GitHub together. Add `tagOnly` where there is no commit to push. |
 | `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests in Rider. Add `vue` for the customer app's tests, in WebStorm. |
 | `<RunApp staff />`, `api`, `both` or `customer` | Start an app. The .NET apps start from Rider's run configurations, with a note about the debugger. `both` is the `Staff and API` configuration from step 45. `customer` starts the Vue app from WebStorm. |
-| `<Principle name="…">`, `<Pattern name="…">` | A note. Section 80 links to it by its name, so if you change a name, change that link. |
+| `<Principle name="…">`, `<Pattern name="…">` | A note. Section 79 links to it by its name, so if you change a name, change that link. |
 | `<FinishTheBranch step={19} branch="…" message="…" description="…" />` | The end of a branch, from step 19: in Rider, on GitHub, then in Rider again |
 | `<SampleAccounts staff />`, `<SampleAccounts customer />` or both flags | Folded sign-in details for the local sample data |
 | `<Checklist>`, `<Label kind="type">` | A list to tick off, and a label on its own |
@@ -136,8 +137,8 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#1-describe-the
 
 - Leave duration estimates and "good place to pause" markers out of the site.
 - **"Show the full `X`"** shows a whole file after a change. If you change a box, change this copy too, in this step and in later ones.
-- **The Practice plan's table** in section 68 has a `<Task>` for every task, and each one ends with a `<TaskDone>` with the same `id`. Add both when you add one.
-- **A new setup file,** such as a config file, needs a row in the project files table in section 74.
+- **The Practice plan's table,** at the start of Part 2 in `src/content/guide/practice.mdx`, has a `<Task>` for every task, and each one ends with a `<TaskDone>` with the same `id`. Add both when you add one.
+- **A new setup file,** such as a config file, needs a row in the project files table in section 73.
 - **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.
 
 ## When you change code in the guide

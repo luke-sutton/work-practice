@@ -5,12 +5,12 @@ import { components } from '../components'
 import Site from '../layouts/Site.astro'
 import { getPages } from '../lib/guide'
 
-const { Content, headings } = await render((await getEntry('guide', 'start'))!)
+const { Content } = await render((await getEntry('guide', 'start'))!)
 const pages = await getPages()
 const steps = pages.filter((page) => page.part === 'part-1')
 ---
 
-<Site title="Start" part="start" headings={headings.filter(({ depth }) => depth === 3)}>
+<Site title="Start" part="start">
   <section id="start">
     <div class="hero">
       <div>
