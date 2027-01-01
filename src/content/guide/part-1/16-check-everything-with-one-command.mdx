@@ -119,6 +119,8 @@ check: test
 
 .NET reads this file for every project below it, so you write the setting once.
 
+**2. Add `Directory.Build.props` to the solution.** In the **Solution** panel, right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `Directory.Build.props`.
+
 **Check:** `dotnet build` still succeeds, with no warnings.
 
 ### 3. Write the formatting rules
@@ -146,6 +148,8 @@ dotnet_diagnostic.xUnit1051.severity = none  //? Turns off xUnit1051, the xUnit 
 ```
 
 </Box>
+
+**2. Add `.editorconfig` to the solution.** In the **Solution** panel, right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `.editorconfig`.
 
 **Check:** `.editorconfig` is in the main folder. You see what it checks in part 4.
 
