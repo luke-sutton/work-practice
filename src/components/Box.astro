@@ -3,7 +3,7 @@
 import { inline } from '../lib/guide'
 
 interface Props {
-  type?: boolean; copy?: boolean; claude?: boolean; solution?: boolean; read?: boolean
+  type?: boolean; copy?: boolean; agent?: boolean; solution?: boolean; read?: boolean
   delete?: boolean; run?: boolean; sql?: boolean; ask?: boolean
   create?: string; open?: string; file?: string   // the path of the file
   newFolder?: boolean; fromTemplate?: boolean
@@ -15,15 +15,15 @@ interface Props {
 const { create, open, file, newFolder, fromTemplate, sameFile, in: runIn, session, note } = Astro.props
 
 const labels = {
-  type: 'Type it', copy: 'Copy it', claude: 'Claude writes this', solution: 'Solution', read: 'Just read', delete: 'Delete it',
-  run: 'Run in Terminal', sql: 'Run in query console', ask: 'Ask Claude',
+  type: 'Type it', copy: 'Copy it', agent: 'Your AI agent writes this', solution: 'Solution', read: 'Just read', delete: 'Delete it',
+  run: 'Run in Terminal', sql: 'Run in query console', ask: 'Ask your AI agent',
 }
 const kind = (Object.keys(labels) as (keyof typeof labels)[]).find((name) => Astro.props[name])
 if (!kind) throw new Error(`A <Box> needs one of these words: ${Object.keys(labels).join(', ')}`)
 
 const path = create ?? open ?? file
 const name = path?.split('/').at(-1), folder = path?.split('/').slice(0, -1).join('/')
-const verb = kind === 'claude' ? (create ? 'Claude creates' : 'Claude changes') : create ? 'Create' : open ? 'Open' : ''
+const verb = kind === 'agent' ? (create ? 'Your AI agent creates' : 'Your AI agent changes') : create ? 'Create' : open ? 'Open' : ''
 
 const code = await Astro.slots.render('default')
 const hasNotes = code.includes('data-note=')

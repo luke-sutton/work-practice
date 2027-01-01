@@ -204,7 +204,7 @@ describe('api client', () => {  //? Groups the tests for the API client. describ
 ```text
 export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? Gives the connection string to every command that the Makefile runs. ¶ export passes a setting on to the programs that make starts. The text says where SQL Server is, which database to use, and how to sign in.
 
-.PHONY: up down migrate test check  //? Tells make that up, down, migrate, test and check are commands, and not the names of files.
+.PHONY: up down migrate test check check-migrations  //? Tells make that these are commands, and not the names of files. check-migrations is new.
 
 up:  //? The make up command. The indented lines after it, which start with a tab, are what it runs.
 	docker info > /dev/null 2>&1 || docker desktop start  //? Starts Docker Desktop only if Docker is not running. ¶ docker info fails when Docker is not running. > /dev/null 2>&1 throws its output away. || runs the next command only if the first one failed.
@@ -237,9 +237,12 @@ test:  //? The make test command. The indented lines after it are what it runs.
 	dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
 	cd customer-app && npx vitest run
 
-check: test  //? The make check command. test after the colon means that make test runs first.
+check: check-migrations test  //? The make check command. check-migrations and test after the colon run first, in that order.
 	dotnet format --verify-no-changes  //? Checks that every C# file follows the layout rules in .editorconfig. ¶ --verify-no-changes changes nothing, and fails if any file breaks the rules. Without it, dotnet format fixes them.
 	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build
+
+check-migrations:  //? The make check-migrations command. The indented line after it is what it runs.
+	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Fails if a migration that is already on main has changed, and says what to do instead. Step 18 explains it.
 ```
 
 </Box>
@@ -314,6 +317,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
+    - name: Fetch main
+      run: git fetch --depth=1 origin main
+    - name: Check the merged migrations
+      run: make check-migrations
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
@@ -351,13 +358,13 @@ jobs:
 
 </details>
 
-**4. Give Claude the rules for the new part:**
+**4. Give your AI agent the rules for the new part:**
 
-<Box copy open="CLAUDE.md" note="add to the end">
+<Box copy open="AGENTS.md" note="add to the end">
 
 ```markdown
 
-# Customer app (`customer-app`)  //? A heading in CLAUDE.md for the customer app's rules.
+# Customer app (`customer-app`)  //? A heading in AGENTS.md for the customer app's rules.
 - `<script setup lang="ts">`, with typed props and emits. No `any`.  //? A rule: each component uses script setup with TypeScript, with typed props and emits, and never any.
 - Data goes down through props, and events come up. Never change a prop.  //? A rule: data goes down to a component through props, and events come up. A component never changes a prop.
 - Only `src/api` calls `fetch`.  //? A rule: only the files in src/api call fetch, so every request is in one place.
@@ -369,37 +376,37 @@ jobs:
 </Box>
 
 <details>
-<summary><strong>Show the full <code>CLAUDE.md</code></strong></summary>
+<summary><strong>Show the full <code>AGENTS.md</code></strong></summary>
 
-<Box copy open="CLAUDE.md" note="replace everything in the file, then add back the lines that you kept from `/init` in step 18">
+<Box copy open="AGENTS.md" note="replace everything in the file">
 
 ```markdown
 # Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
-- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells Claude that docs/SPEC.md says what is being built, and not to add features that are not in it.
-- Follow the patterns already in the code.  //? Tells Claude to copy the patterns already in the code, so that new code looks like the code around it.
-- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells Claude to do only what you ask, and not to add projects, files or tests that you did not mention.
-- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells Claude never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
-- Ask before adding a package.  //? Tells Claude to ask before adding a package, because every package is code that you then depend on.
-- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells Claude not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells your AI agent that docs/SPEC.md says what is being built, and not to add features that are not in it.
+- Follow the patterns already in the code.  //? Tells your AI agent to copy the patterns already in the code, so that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells your AI agent to do only what you ask, and not to add projects, files or tests that you did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells your AI agent never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
+- Ask before adding a package.  //? Tells your AI agent to ask before adding a package, because every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells your AI agent not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
 
-# Commands  //? A heading in CLAUDE.md for the commands that Claude should use.
-- Check everything before saying work is done: `make check`  //? Tells Claude to run make check before it says that work is done.
-- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? Tells Claude how to run one class of tests, which is quicker than running them all. --filter-class chooses the class by name.
-- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Tells Claude to run make migrate after changing a SQL file, because saving the file does not change the database.
+# Commands  //? A heading in AGENTS.md for the commands that your AI agent should use.
+- Check everything before saying work is done: `make check`  //? Tells your AI agent to run make check before it says that work is done.
+- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? Tells your AI agent how to run one class of tests, which is quicker than running them all. --filter-class chooses the class by name.
+- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Tells your AI agent to run make migrate after changing a SQL file, because saving the file does not change the database.
 
-# Tests  //? A heading in CLAUDE.md for the rules about tests.
-- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? Tells Claude that you write most tests, and that it must show a new test failing before it writes the code. ¶ A test that never failed may not be testing anything.
+# Tests  //? A heading in AGENTS.md for the rules about tests.
+- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? Tells your AI agent that you write most tests, and that it must show a new test failing before it writes the code. ¶ A test that never failed may not be testing anything.
 
-# Code  //? A heading in CLAUDE.md for the rules about code.
-- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? Tells Claude that every query goes through a stored procedure, called from a repository in SupportDesk.Core.
-- Controllers and endpoints hold no SQL and no rules.  //? Tells Claude that controllers and endpoints only handle requests: no SQL and no rules.
-- Never use `Html.Raw`.  //? Tells Claude never to use Html.Raw, which turns off Razor's protection against cross-site scripting.
+# Code  //? A heading in AGENTS.md for the rules about code.
+- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? Tells your AI agent that every query goes through a stored procedure, called from a repository in SupportDesk.Core.
+- Controllers and endpoints hold no SQL and no rules.  //? Tells your AI agent that controllers and endpoints only handle requests: no SQL and no rules.
+- Never use `Html.Raw`.  //? Tells your AI agent never to use Html.Raw, which turns off Razor's protection against cross-site scripting.
 
-# Database  //? A heading in CLAUDE.md for the rules about the database.
-- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? Tells Claude never to change a migration that is already on main, but to add a new numbered one. ¶ DbUp never runs a migration twice, so a change would never reach a database that already ran it.
-- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Tells Claude that each stored procedure has one file, which is changed in place with create or alter, because procedures run every time.
-- When a table changes, update `Local/seed-data.sql` to match.  //? Tells Claude to change the sample data when a table changes. Otherwise make db-reset would fail.
-- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? Tells Claude to ask before deleting local data with make db-reset or make db-teardown, because that cannot be undone.
+# Database  //? A heading in AGENTS.md for the rules about the database.
+- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? Tells your AI agent never to change a migration that is already on main, but to add a new numbered one. ¶ DbUp never runs a migration twice, so a change would never reach a database that already ran it.
+- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Tells your AI agent that each stored procedure has one file, which is changed in place with create or alter, because procedures run every time.
+- When a table changes, update `Local/seed-data.sql` to match.  //? Tells your AI agent to change the sample data when a table changes. Otherwise make db-reset would fail.
+- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? Tells your AI agent to ask before deleting local data with make db-reset or make db-teardown, because that cannot be undone.
 
 # Customer app (`customer-app`)
 - `<script setup lang="ts">`, with typed props and emits. No `any`.

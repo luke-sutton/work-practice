@@ -1,0 +1,350 @@
+---
+title: "Give your AI agent firmer rules"
+stage: 2
+goal: "Give your AI agent firmer rules, stop anyone changing a migration that is already on main, and start joining work to main through pull requests."
+---
+
+### Where you are
+
+From the next step, you will often ask your AI agent to review your work. `AGENTS.md`, from step 2, has a few general rules. In this step you add rules that match how the project is now built. Then you add a check that fails when a migration that is already on `main` has changed, on your Mac and on GitHub. Last, you change how work reaches `main`: from step 19, through pull requests.
+
+### The plan for this step
+
+1. **Add rules to `AGENTS.md`** about commands, tests, code and the database.
+2. **Protect migrations that have already run**, with a check in `make check`.
+3. **Run the same check on GitHub.**
+4. **Switch to pull requests:** the routine that every later step follows.
+
+### 1. Add rules to AGENTS.md
+
+**What you need:** more rules in `AGENTS.md`, about commands, tests, code and the database.
+
+**Why:** your AI agent follows the patterns that it is told about. Some it can read from the code, such as how the projects fit together. Others only you know, such as which scripts must never change. Keep the file short and correct. A wrong rule is worse than none, because your AI agent follows it.
+
+**1. Add these to the end of `AGENTS.md`:**
+
+<Box copy open="AGENTS.md" note="add this to the end">
+
+```markdown
+
+# Commands  //? A heading in AGENTS.md for the commands that your AI agent should use.
+- Check everything before saying work is done: `make check`  //? Tells your AI agent to run make check before it says that work is done.
+- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? Tells your AI agent how to run one class of tests, which is quicker than running them all. --filter-class chooses the class by name.
+- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Tells your AI agent to run make migrate after changing a SQL file, because saving the file does not change the database.
+
+# Tests  //? A heading in AGENTS.md for the rules about tests.
+- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? Tells your AI agent that you write most tests, and that it must show a new test failing before it writes the code. ¶ A test that never failed may not be testing anything.
+
+# Code  //? A heading in AGENTS.md for the rules about code.
+- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? Tells your AI agent that every query goes through a stored procedure, called from a repository in SupportDesk.Core.
+- Controllers and endpoints hold no SQL and no rules.  //? Tells your AI agent that controllers and endpoints only handle requests: no SQL and no rules.
+- Never use `Html.Raw`.  //? Tells your AI agent never to use Html.Raw, which turns off Razor's protection against cross-site scripting.
+
+# Database  //? A heading in AGENTS.md for the rules about the database.
+- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? Tells your AI agent never to change a migration that is already on main, but to add a new numbered one. ¶ DbUp never runs a migration twice, so a change would never reach a database that already ran it.
+- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Tells your AI agent that each stored procedure has one file, which is changed in place with create or alter, because procedures run every time.
+- When a table changes, update `Local/seed-data.sql` to match.  //? Tells your AI agent to change the sample data when a table changes. Otherwise make db-reset would fail.
+- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? Tells your AI agent to ask before deleting local data with make db-reset or make db-teardown, because that cannot be undone.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>AGENTS.md</code></strong></summary>
+
+<Box copy open="AGENTS.md" note="replace everything in the file">
+
+```markdown
+# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells your AI agent that docs/SPEC.md says what is being built, and not to add features that are not in it.
+- Follow the patterns already in the code.  //? Tells your AI agent to copy the patterns already in the code, so that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells your AI agent to do only what you ask, and not to add projects, files or tests that you did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells your AI agent never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
+- Ask before adding a package.  //? Tells your AI agent to ask before adding a package, because every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells your AI agent not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
+
+# Commands
+- Check everything before saying work is done: `make check`
+- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`
+- After changing `Migrations` or `StoredProcedures`: `make migrate`
+
+# Tests
+- I write most of the tests. When I ask you for one, show me it failing before you write the code.
+
+# Code
+- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.
+- Controllers and endpoints hold no SQL and no rules.
+- Never use `Html.Raw`.
+
+# Database
+- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.
+- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.
+- When a table changes, update `Local/seed-data.sql` to match.
+- `make db-reset` and `make db-teardown` delete local data. Ask before running them.
+```
+
+</Box>
+
+</details>
+
+**Check:** `AGENTS.md` has the rules from step 2, and the new sections at the end.
+
+### 2. Protect migrations that have already run
+
+**What you need:** a `make` command that fails if a migration that is already on `main` has changed.
+
+**Why:** DbUp never runs a migration twice. A change to one that has already run would never reach a database that ran the old version, so the databases would quietly differ. A rule in `AGENTS.md` is advice, and can be missed by your AI agent or by you. A check that fails cannot be missed.
+
+**How it works:** Git compares your files with `origin/main`, its copy of `main` on GitHub. A new migration is allowed. A changed one makes the check fail.
+
+**1. Add a command called `check-migrations`** to the end of the `Makefile`:
+
+<Box copy open="Makefile" note="add to the end">
+
+```makefile
+
+check-migrations:  //? The make check-migrations command. The indented line after it is what it runs.
+	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Lists each migration that differs from the one on main, and fails if there is any. ¶ git diff compares your files with origin/main, Git's copy of main on GitHub. --diff-filter=M keeps only changed files, so a new migration is allowed. --exit-code makes it fail when it finds one, and the echo after || says what to do instead.
+```
+
+</Box>
+
+**2. Run it in `make check`.** Change the `check:` line:
+
+<Box copy open="Makefile" note="change the line `check: test`">
+
+```makefile
+check: check-migrations test  //? The make check command. check-migrations and test after the colon run first, in that order.
+```
+
+</Box>
+
+**3. Add it to the list of commands.** Change the first `.PHONY` line:
+
+<Box copy open="Makefile" note="change the line `.PHONY: up down migrate test check`">
+
+```makefile
+.PHONY: up down migrate test check check-migrations  //? Tells make that these are commands, and not the names of files. check-migrations is new.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Makefile</code></strong></summary>
+
+<Box copy open="Makefile" note="replace everything in the file">
+
+```makefile
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? Gives the connection string to every command that the Makefile runs. ¶ export passes a setting on to the programs that make starts. The text says where SQL Server is, which database to use, and how to sign in.
+
+.PHONY: up down migrate test check check-migrations
+
+up:  //? The make up command. The indented lines after it, which start with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? Starts Docker Desktop only if Docker is not running. ¶ docker info fails when Docker is not running. > /dev/null 2>&1 throws its output away. || runs the next command only if the first one failed.
+	docker compose up -d --wait  //? Starts the containers described in compose.yaml. ¶ -d runs them in the background, so you get the terminal back. --wait waits until the health check passes.
+
+down:  //? The make down command. The indented lines after it are what it runs.
+	docker compose down  //? Stops and removes the containers in compose.yaml. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? Stops Docker Desktop, but only if no containers are still running, from any project. ¶ docker ps -q lists running containers. test -n checks whether that list is empty.
+
+migrate:  //? The make migrate command. The indented line after it is what it runs.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the SupportDesk.Database program, which runs the SQL files against the database.
+
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A Makefile variable called SQLCMD. It runs sqlcmd, Microsoft's command-line tool for SQL, inside the sqlserver container, signed in as sa.
+LOCAL = SupportDesk.Database/Local  //? A Makefile variable called LOCAL, for the folder that holds the local database files.
+
+.PHONY: db-create db-seed db-teardown db-reset  //? Tells make that these four are commands, and not the names of files.
+
+db-create:  //? The make db-create command. The indented line after it is what it runs.
+	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql with sqlcmd. ¶ $(…) uses a Makefile variable. < feeds the file into the command, as if you had typed it.
+
+db-seed:  //? The make db-seed command. The indented line after it is what it runs.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql with sqlcmd, in the SupportDesk database. -d chooses the database.
+
+db-teardown:  //? The make db-teardown command. The indented line after it is what it runs.
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql with sqlcmd, which deletes the local database.
+
+db-reset: db-teardown db-create migrate db-seed  //? The make db-reset command. It runs four other commands, in order: delete the database, create it, add the tables, and add the sample data.
+
+test:
+	dotnet test
+
+check: check-migrations test
+	dotnet format --verify-no-changes
+
+check-migrations:
+	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)
+```
+
+</Box>
+
+</details>
+
+**4. See it fail.** Open `SupportDesk.Database/Migrations/0001_create_tables.sql`, and add this line at the end:
+
+<Box type open="SupportDesk.Database/Migrations/0001_create_tables.sql" note="add to the end, for this test only">
+
+```sql
+-- a change that should be refused  //? A comment, which SQL Server ignores. It is enough to change the file.
+```
+
+</Box>
+
+Then run the check:
+
+<Box run in="support-desk">
+
+```bash
+make check-migrations  //? Runs only the migration check.
+```
+
+</Box>
+
+It lists `SupportDesk.Database/Migrations/0001_create_tables.sql`, prints the message, and fails. That is the check doing its job.
+
+**5. Throw the test line away.** The line was only there to see the check fail, and it must not be committed. Open the **Commit** window with **Command+0**. It lists every file that has changed since your last commit. Right-click `0001_create_tables.sql`, choose **Rollback**, and confirm. **Rollback** puts the file back as it was in your last commit, so the line disappears.
+
+**6. Run the check again:**
+
+<Box run in="support-desk">
+
+```bash
+make check-migrations  //? Runs only the migration check.
+```
+
+</Box>
+
+**Check:** `make check-migrations` failed while the old migration was changed, and passes now that it is back as it was. `0001_create_tables.sql` is no longer in the **Commit** window.
+
+### 3. Run the same check on GitHub
+
+**What you need:** the migration check in `ci.yaml`, so that it runs on every pull request.
+
+**Why:** `make check` runs only when somebody runs it. GitHub runs its checks on every pull request, whoever or whatever wrote the code.
+
+**How it works:** GitHub's machine downloads only the commit that it tests. So the workflow first fetches `main`, to compare with it.
+
+**1. Add two steps** to `ci.yaml`, below the line `- uses: actions/checkout@v7`:
+
+<Box copy open=".github/workflows/ci.yaml" note="add below the line `- uses: actions/checkout@v7`">
+
+```yaml
+    - name: Fetch main  //? A step that downloads main from GitHub, so that the next step can compare with it.
+      run: git fetch --depth=1 origin main  //? Fetches main into origin/main. ¶ --depth=1 fetches only its latest commit, which is all that the comparison needs.
+    - name: Check the merged migrations  //? A step that fails if a migration that is already on main has changed.
+      run: make check-migrations  //? Runs the same make command as on your Mac.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>ci.yaml</code></strong></summary>
+
+<Box copy open=".github/workflows/ci.yaml" note="replace everything in the file">
+
+```yaml
+# This workflow will build a .NET project
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
+
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Practice-Pass1
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"
+          --health-interval 10s --health-retries 10 --health-start-period 20s
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Fetch main
+      run: git fetch --depth=1 origin main
+    - name: Check the merged migrations
+      run: make check-migrations
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+    - name: Restore dependencies
+      run: dotnet restore
+    - name: Check the layout
+      run: dotnet format --verify-no-changes --no-restore
+    - name: Build
+      run: dotnet build --no-restore
+    - name: Test
+      run: dotnet test --no-build --verbosity normal
+    - name: Check the packages
+      run: dotnet list package --vulnerable --include-transitive
+```
+
+</Box>
+
+</details>
+
+**2. Check everything:**
+
+<Box run in="support-desk">
+
+```bash
+make check  //? Runs make check: the tests, then the formatting check, and in later steps the customer app's checks too.
+```
+
+</Box>
+
+**3. Commit, tag and push:**
+
+<Rider commit="chore: add firmer rules and a migration check" />
+
+<Rider tag="step-18" />
+
+**4. Watch it run.** On GitHub, open the **Actions** tab, and then the newest run. The step **Check the merged migrations** passes.
+
+Your AI agent reads `AGENTS.md` at the start of each session. If a session is open, start a new one the next time that you ask it something.
+
+**Check:** `make check` passes, and so does the run on GitHub, with `step-18`.
+
+### 4. Switch to pull requests
+
+**What you need:** a routine for getting work into `main`, from step 19 on.
+
+**Why:** `main` must always work. From step 19, each **feature** gets its own branch. A branch keeps your commits separate from `main` until you merge them through a **pull request**: a page on GitHub that shows the changes, runs the checks, and lets you merge them. If your GitHub plan allows it, protect `main` in the repository settings.
+
+For example, you start `feat/search-and-filter` in step 19. You commit, push and tag steps 19 and 20 on that same branch. You open the pull request at the end of step 21, when the form works.
+
+Each feature follows the same routine. Most of it happens in Rider, with the **branch menu**: the branch name at the top left of Rider. Only checking and merging the pull request happen on the GitHub website. The steps tell you when to do each part, and **Finish the branch** walks you through the end.
+
+| When | Where | What you do |
+|---|---|---|
+| The first step of a feature | Rider | **Start a branch** from `main`, with **New Branch** in the branch menu. |
+| While you work | Rider | **Commit** each small piece when it works. |
+| The end of each step | Rider | **Tag and push.** This sends the branch to GitHub. You do not open a pull request yet. |
+| The last step of the feature | Rider | **Push,** and **open a pull request** in the **Pull Requests** tool window. |
+| | GitHub | **Read every change,** wait for the checks, and **merge.** Then **delete the branch** there. |
+| | Rider | **Go back to `main`,** choose **Update Project** to bring the merge down, **delete your local branch**, and **tag** the merge. |
+
+A branch exists in two places, on GitHub and on your Mac, so you delete it twice. GitHub's **Delete branch** removes the remote one, and Rider's **Delete** removes only the local one.
+
+When you come back midway through a feature, check the branch name at the top of Rider. Stay on that branch until the guide says **Finish the branch**.
+
+### Remember
+
+- `AGENTS.md` is advice. A check in `make check` and on GitHub stops everyone, person or AI agent.
+- From now on, `main` always works, and every change arrives through a pull request.

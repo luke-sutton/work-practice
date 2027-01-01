@@ -2,7 +2,7 @@
 title: "Lock every page"
 stage: 4
 goal: "Update the MVC staff app so that only staff who have signed in can use it."
-claude: true
+agent: true
 apps: ["staff"]
 ---
 
@@ -10,7 +10,7 @@ You are still on the branch `feat/staff-sign-in`.
 
 ### Where you are
 
-Staff can sign in and out. But a visitor who never signs in can still open `/Tickets` and see everything. In this step you lock every page, so that sign-in is needed unless a page says otherwise. Then you get a security review from Claude, and finish the sign-in feature.
+Staff can sign in and out. But a visitor who never signs in can still open `/Tickets` and see everything. In this step you lock every page, so that sign-in is needed unless a page says otherwise. Then you get a security review from your AI agent, and finish the sign-in feature.
 
 ### The plan for this step
 
@@ -18,7 +18,7 @@ Staff can sign in and out. But a visitor who never signs in can still open `/Tic
 2. **Protect every page**, with one rule.
 3. **Keep the public parts public:** the CSS, the error page and a "not allowed" page.
 4. **Sign in, in the older tests**, which now meet the sign-in page.
-5. **Get a second opinion** from Claude.
+5. **Get a second opinion** from your AI agent.
 6. **Try it**, and finish the branch.
 
 ### 1. Write the test
@@ -829,7 +829,7 @@ public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares 
 
 <ItShouldPass />
 
-**9. Commit,** before Claude looks at it, so that you can tell its changes from yours:
+**9. Commit,** before your AI agent looks at it, so that you can tell its changes from yours:
 
 <Rider commit="feat: lock every page of the staff app" />
 
@@ -839,9 +839,9 @@ public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares 
 
 **What you need:** a security review of the whole sign-in feature.
 
-**Why use Claude here:** a reviewer questions things that you take for granted. At work, a second session reviews what the first one wrote.
+**Why use your AI agent here:** a reviewer questions things that you take for granted. At work, a second session reviews what the first one wrote.
 
-**1. Ask Claude to review your work.** Start a new session, and press **Shift+Tab** until it shows **plan mode**. Claude then reads, and changes nothing:
+**1. Ask your AI agent to review your work.** Start a new session, and choose **Plan**, or a mode such as **Read-only**, in the mode menu below the message box. Your AI agent then reads, and changes nothing:
 
 <Box ask session="new" note="in plan mode, so it cannot edit anything">
 
@@ -856,7 +856,7 @@ affect correctness or security, and say so if there are none.
 
 If it finds a real problem, fix it, and run the tests again.
 
-**Check:** you have read Claude's review, and fixed anything real that it found, with the tests passing.
+**Check:** you have read your AI agent's review, and fixed anything real that it found, with the tests passing.
 
 ### 6. Try it, and finish the branch
 

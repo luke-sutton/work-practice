@@ -2,14 +2,14 @@
 title: "Add the ticket endpoints"
 stage: 6
 goal: "Add endpoints to the minimal API so that customers can list, open, raise and reply to their tickets."
-claude: true
+agent: true
 ---
 
 You are still on the branch `feat/customer-tickets`.
 
 ### Where you are
 
-`CustomerTicketService` can list, read, raise and reply to a customer's own tickets. In this step you add the API addresses that call it, from the table in step 49. The tests try hard to reach somebody else's ticket. Then Claude reviews the branch, and it joins `main`.
+`CustomerTicketService` can list, read, raise and reply to a customer's own tickets. In this step you add the API addresses that call it, from the table in step 49. The tests try hard to reach somebody else's ticket. Then your AI agent reviews the branch, and it joins `main`.
 
 ### The plan for this step
 
@@ -228,7 +228,7 @@ A class that exists only to be sent, or received, over the network. It holds the
 
 **Why:** the rules are in your service, your procedures and your tests. What is left is the wiring.
 
-A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-your-ai-agent-wrote) describes.
 
 <Box read>
 
@@ -413,17 +413,17 @@ app.Run();  //? Starts the app, and waits for requests.
 
 <ItShouldPass />
 
-**6. Commit,** before Claude looks at it:
+**6. Commit,** before your AI agent looks at it:
 
 <Rider commit="feat: add ticket endpoints for customers" />
 
-**Check:** all the tests pass, and the commit holds only your own work, ready for Claude's review.
+**Check:** all the tests pass, and the commit holds only your own work, ready for your AI agent's review.
 
 ### 4. Get a second opinion, and finish the branch
 
 **What you need:** a security review, focused on one customer reaching another's data.
 
-**1. Ask Claude.** Start a new session in plan mode, as in step 29:
+**1. Ask your AI agent.** Start a new session in plan mode, as in step 29:
 
 <Box ask session="new" note="in plan mode, so it cannot edit anything">
 

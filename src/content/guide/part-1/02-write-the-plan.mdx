@@ -1,7 +1,7 @@
 ---
 title: "Write the plan"
 stage: 1
-goal: "Write a plan that says what the app will do, and the rules that Claude Code follows when it helps you."
+goal: "Write a plan that says what the app will do, and the rules that your AI agent follows when it helps you."
 before: "Open **Rider**, with the `support-desk` folder. This step needs nothing else running."
 noSqlServer: true
 ---
@@ -14,7 +14,7 @@ You have an empty repository. Before writing code, a developer writes down what 
 
 1. **Write the specification:** what the support desk does, and what it does not do.
 2. **Decide how the code is split** into projects, and write that down too.
-3. **Write the rules for Claude Code**, so that it helps without doing more than you ask.
+3. **Write the rules for your AI agent**, so that it helps without doing more than you ask.
 4. **Commit the plan.**
 
 ### 1. Write the specification
@@ -81,7 +81,7 @@ A developer works this out by asking three questions.
 
 It is not the only good answer. Some teams put everything behind the API, so that each part can go live on its own.
 
-**1. Write the decision down.** Add it to the end of `SPEC.md`, so that you, and Claude, can check where each new piece of code belongs:
+**1. Write the decision down.** Add it to the end of `SPEC.md`, so that you, and your AI agent, can check where each new piece of code belongs:
 
 <Box copy open="docs/SPEC.md" note="add at the end of the file, below `## Not included` and its line">
 
@@ -150,53 +150,53 @@ At work, this is usually decided already. Most .NET solutions have a shared libr
 
 **Check:** the end of `SPEC.md` lists each project, and what it holds.
 
-### 3. Write the rules for Claude
+### 3. Write the rules for your AI agent
 
-**What you need:** a file called `CLAUDE.md`, which Claude Code reads at the start of every session.
+**What you need:** a file called `AGENTS.md`, which your AI agent reads at the start of every session. It is a shared standard, so most AI agents read it.
 
-**Why:** you will ask Claude Code to review your work and answer questions. Without rules, it may change more than you asked. These rules keep it to what you ask.
+**Why:** you will ask your AI agent to review your work and answer questions. Without rules, it may change more than you asked. These rules keep it to what you ask.
 
-**1. Create a file called `CLAUDE.md`** in the main folder:
+**1. Create a file called `AGENTS.md`** in the main folder:
 
-<Box copy create="CLAUDE.md">
+<Box copy create="AGENTS.md">
 
 ```markdown
 # Support desk
-- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells Claude that docs/SPEC.md says what is being built, and not to add features that are not in it.
-- Follow the patterns already in the code.  //? Tells Claude to copy the patterns already in the code, so that new code looks like the code around it.
-- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells Claude to do only what you ask, and not to add projects, files or tests that you did not mention.
-- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells Claude never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
-- Ask before adding a package.  //? Tells Claude to ask before adding a package, because every package is code that you then depend on.
-- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells Claude not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells your AI agent that docs/SPEC.md says what is being built, and not to add features that are not in it.
+- Follow the patterns already in the code.  //? Tells your AI agent to copy the patterns already in the code, so that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells your AI agent to do only what you ask, and not to add projects, files or tests that you did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells your AI agent never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
+- Ask before adding a package.  //? Tells your AI agent to ask before adding a package, because every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells your AI agent not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
 ```
 
 </Box>
 
 Each line closes a gap that AI tools often fall into, such as adding features, deleting a failing test, or committing for you. You add more rules in step 18.
 
-**Check:** `CLAUDE.md` is in the main folder, next to `docs`.
+**Check:** `AGENTS.md` is in the main folder, next to `docs`.
 
 ### 4. Commit the plan
 
 **What you need:** the two files saved in Git, so that the decisions are part of the project's history.
 
-**1. Commit `docs/SPEC.md` and `CLAUDE.md` together:**
+**1. Commit `docs/SPEC.md` and `AGENTS.md` together:**
 
 <Rider commit="docs: add specification" />
 
 **When to commit from now on:**
 
 - When a small piece works.
-- Just before you ask Claude to change files, so that you can tell its changes from yours.
-- When you have checked what Claude did.
+- Just before you ask your AI agent to change files, so that you can tell its changes from yours.
+- When you have checked what your AI agent did.
 - Before you stop. Begin the message with `wip:`, for "work in progress".
 
 The purple boxes in this guide mark good places to commit.
 
-**Check:** the **Log** tab in Rider's **Git** window shows your commit, with `docs/SPEC.md` and `CLAUDE.md` in it.
+**Check:** the **Log** tab in Rider's **Git** window shows your commit, with `docs/SPEC.md` and `AGENTS.md` in it.
 
 ### Remember
 
 - Write down what you will **not** build, too.
 - Decide where shared code lives before you write it. Sharing stops two copies drifting apart, but it ties the apps together.
-- Commit small pieces, and always before Claude changes something.
+- Commit small pieces, and always before your AI agent changes something.

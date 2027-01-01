@@ -33,7 +33,7 @@ Every feature is built. With the sample data, every page is quick. But at work a
 
 **Why:** sample data is tedious to write, and easy to check by counting the rows.
 
-A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-claude-wrote) describes.
+A message like this would work. You would then review the changes and run the tests, as [Work well with AI](/reference/86-work-well-with-ai/#review-what-your-ai-agent-wrote) describes.
 
 <Box read>
 
@@ -124,7 +124,7 @@ db-load:  //? A new make command, db-load.
 ```text
 export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? Gives the connection string to every command that the Makefile runs. ¶ export passes a setting on to the programs that make starts. The text says where SQL Server is, which database to use, and how to sign in.
 
-.PHONY: up down migrate test check  //? Tells make that up, down, migrate, test and check are commands, and not the names of files.
+.PHONY: up down migrate test check check-migrations  //? Tells make that these are commands, and not the names of files. check-migrations is new.
 
 up:  //? The make up command. The indented lines after it, which start with a tab, are what it runs.
 	docker info > /dev/null 2>&1 || docker desktop start  //? Starts Docker Desktop only if Docker is not running. ¶ docker info fails when Docker is not running. > /dev/null 2>&1 throws its output away. || runs the next command only if the first one failed.
@@ -160,9 +160,12 @@ test:  //? The make test command. The indented lines after it are what it runs.
 	dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
 	cd customer-app && npx vitest run  //? Goes into the customer-app folder and runs the Vue tests once. && runs the second command only if the first worked.
 
-check: test  //? The make check command. test after the colon means that make test runs first.
+check: check-migrations test  //? The make check command. check-migrations and test after the colon run first, in that order.
 	dotnet format --verify-no-changes  //? Checks that every C# file follows the layout rules in .editorconfig. ¶ --verify-no-changes changes nothing, and fails if any file breaks the rules. Without it, dotnet format fixes them.
 	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build  //? Goes into the customer-app folder, looks for mistakes with oxlint and ESLint, checks the formatting with Prettier, and builds the app, which checks the types.
+
+check-migrations:  //? The make check-migrations command. The indented line after it is what it runs.
+	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Fails if a migration that is already on main has changed, and says what to do instead. Step 18 explains it.
 ```
 
 </Box>

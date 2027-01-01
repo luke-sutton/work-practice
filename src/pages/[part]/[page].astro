@@ -38,7 +38,7 @@ const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
       </Fragment>
     )}
     <Content components={components} />
-    {isStep && <WhenYouFinish step={number} last={number === steps} noSqlServer={data.noSqlServer} webstorm={data.webstorm} claude={data.claude} apps={data.apps} />}
+    {isStep && <WhenYouFinish step={number} last={number === steps} noSqlServer={data.noSqlServer} webstorm={data.webstorm} agent={data.agent} apps={data.apps} />}
     <div class="foot">
       {isStep && <button type="button" class="done" data-step={number}>Mark step {number} as done</button>}
       <nav>

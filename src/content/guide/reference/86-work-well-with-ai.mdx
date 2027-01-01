@@ -4,54 +4,53 @@ description: "What to give it, how to ask, and how to check"
 group: "Doing it well"
 ---
 
-Claude is fast, tireless, and sometimes confidently wrong. Working well with it means giving it the right jobs, telling it clearly what you need, and checking the result in a way that would catch a mistake.
+An AI agent is fast, tireless, and sometimes confidently wrong. Working well with it means giving it the right jobs, telling it clearly what you need, and checking the result in a way that would catch a mistake.
 
 ### Decide who does it
 
 Difficulty is not what decides. Ask yourself: **if this were wrong, how soon would I notice?**
 
-| Give it to Claude | Do it yourself | Do both |
+| Give it to your AI agent | Do it yourself | Do both |
 |---|---|---|
-| Pages and forms like ones you have | Table design | Sign-in: Claude writes, and you check every line |
+| Pages and forms like ones you have | Table design | Sign-in: your AI agent writes, and you check every line |
 | Test plumbing and sample data | Rules, and the tests that describe them | A review: you read the diff, and a fresh session reads it too |
-| The second, third and fourth of a pattern | The *first* of each pattern | Fixing a bug: you reproduce it, and Claude suggests causes |
-| Explaining an error or old code | Anything that decides who may see what | Making a query faster: you measure, and Claude suggests an index |
+| The second, third and fourth of a pattern | The *first* of each pattern | Fixing a bug: you reproduce it, and your AI agent suggests causes |
+| Explaining an error or old code | Anything that decides who may see what | Making a query faster: you measure, and your AI agent suggests an index |
 | Boring changes in many places | Anything that cannot be undone | |
 
 ### The routine for one task
 
-1. **Explore.** In plan mode, ask how it works now. Press **Shift+Tab** until Claude Code says that plan mode is on. It then reads and answers, and changes nothing.
-2. **Plan.** Ask for a short plan. Read it, and change it. It is easier to correct the plan before Claude starts coding.
-3. **Give it a check.** Write the failing test yourself, or name a command that must pass. [Share the work with Claude](/reference/84-write-tests/#share-the-work-with-claude) shows how to divide this.
-4. **Commit your own work,** with the failing test. Everything uncommitted from now on is Claude's.
+1. **Explore.** In plan mode, ask how it works now. Choose **Plan**, or a mode such as **Read-only**, in the mode menu below the message box in Air. Your AI agent then reads and answers, and changes nothing.
+2. **Plan.** Ask for a short plan. Read it, and change it. It is easier to correct the plan before your AI agent starts coding.
+3. **Give it a check.** Write the failing test yourself, or name a command that must pass. [Share the work with your AI agent](/reference/84-write-tests/#share-the-work-with-your-ai-agent) shows how to divide this.
+4. **Commit your own work,** with the failing test. Everything uncommitted from now on is your AI agent's.
 5. **Build.** Approve the plan, and let it work.
 6. **Review.** Click **Review Code** at the top of the session, and choose **Local changes**. Read every line. To ask for a change, select the lines and choose **Add Note for Agent**.
 7. **Run the tests,** and look at it in the browser.
 8. **Commit.** A small commit is easy to undo, so the next piece is safe to try.
 
-[Review what Claude wrote](#review-what-claude-wrote) shows step 6 in full. When you do not like the result, you can go back in three ways:
+[Review what your AI agent wrote](#review-what-your-ai-agent-wrote) shows step 6 in full. When you do not like the result, you can go back in two ways:
 
 | To undo | Do this |
 |---|---|
 | One file | Right-click it in the **Commit** window, and choose **Rollback** |
-| Everything since a certain message | Type `/rewind` in Claude Code, and choose the message |
 | Everything since your last commit | Select all the files in the **Commit** window, and choose **Rollback** |
 
 Skip the first two steps when you could describe the whole change in one sentence.
 
-### Review what Claude wrote
+### Review what your AI agent wrote
 
-Claude changes your files, and does not commit them. Check its work every time, in this order:
+Your AI agent changes your files, and does not commit them. Check its work every time, in this order:
 
 1. Click **Review Code** at the top of the session, and choose **Local changes**.
-2. Read each file. Check that it does what you asked, with the names and parameters from your message, and that you understand every line. If you do not, ask Claude to explain it.
+2. Read each file. Check that it does what you asked, with the names and parameters from your message, and that you understand every line. If you do not, ask your AI agent to explain it.
 3. To ask for a change, select the lines and click **Add Note for Agent**. Then click **Finish & Attach Notes**, and send "Address these notes".
 4. Run the tests, and look at it in the browser.
 5. Commit.
 
-**If a test fails,** do not change the test. Give Claude the output, in the same session, with the message **Fix a failing test** below. The test stays the same, because it says what "correct" means.
+**If a test fails,** do not change the test. Give your AI agent the output, in the same session, with the message **Fix a failing test** below. The test stays the same, because it says what "correct" means.
 
-**If Claude offers to do more than you asked,** say no. Do one thing at a time.
+**If your AI agent offers to do more than you asked,** say no. Do one thing at a time.
 
 ### What a good message contains
 
@@ -80,7 +79,7 @@ tickets keep it. Follow the pattern in `CategoriesController` and its views. The
 
 </Box>
 
-The first one leaves Claude to guess what "hide" means, where it goes, and when it is finished. Each guess is a chance to be wrong.
+The first one leaves your AI agent to guess what "hide" means, where it goes, and when it is finished. Each guess is a chance to be wrong.
 
 ### Messages to copy and adapt
 
@@ -169,41 +168,38 @@ question about it, and wait for my answer.
 
 ### Keep the conversation short
 
-Claude can only hold so much of a conversation in mind. As it fills up with old files and old attempts, the answers get worse, and each message uses more of your plan. **One task, one session** avoids most of this.
+An AI agent can only hold so much of a conversation in mind. As it fills up with old files and old attempts, the answers get worse, and each message uses more of your plan. **One task, one session** avoids most of this.
 
 | Situation | What to do |
 |---|---|
-| A new task | A new session, with `/clear` |
+| A new task | A new session, with **New Session** in Air |
 | An error or a failing test in the same task | Stay in the same session |
-| A long task that is not finished | `/compact`, which keeps a summary and drops the rest |
-| A small question on the side | `/btw`, which does not add to the conversation |
-| The same mistake twice | `/clear`, and write a better message |
-| It went the wrong way | **Esc** to stop it, then `/rewind` to go back to before it happened |
+| A long task that is not finished | Ask for a short summary of what is done and what is left, then paste it into a new session |
+| The same mistake twice | A new session, and a better message |
+| It went the wrong way | Stop it, then **Rollback** its changes in the **Commit** window |
 | A review | A second session, which has not seen the reasons |
-| Coming back after a break | `/resume`, and choose it from the list |
+| Coming back after a break | Open it again from Air's **Agent Sessions** window |
 | Two tasks at the same time | A second session in Air, with **New Local Worktree** chosen in place of **Local** |
 
 A **worktree** is a second folder that holds another branch of the same repository, so two sessions cannot overwrite each other's files. They would still share one database, so run only one of them against it.
 
-### Useful commands in Claude Code
+### Useful parts of Air
 
-| Type | What it does |
+| Use | What it does |
 |---|---|
-| `/plan` | Begins with a plan |
-| `/diff` | Shows what has changed |
-| `/code-review` | Looks for mistakes in your changes |
-| `/security-review` | Looks for security problems in your branch |
-| `/context` | Shows how full the conversation is |
-| `/usage` | Shows how much of your plan you have used |
-| `/model`, `/effort` | Change the model, or how hard it thinks |
-| `/rename` | Gives the session a name, so that you can find it later |
-| `@` and a file's name | Points Claude to that file |
+| **New Session** | Starts a new conversation |
+| The mode menu, below the message box | Chooses what your AI agent may do without asking, such as **Plan** or **Read-only** |
+| The agent's name, in the session | Chooses another agent or model |
+| **Review Code**, at the top of the session | Shows every change that it made |
+| The **Agent Sessions** window | Lists your sessions. Right-click one and choose **Rename**, so that you can find it later. |
 
-To make your Pro plan last longer, keep sessions short, name the files instead of letting Claude search, and use more effort only when the usual level has failed.
+Most agents also have commands of their own, such as one that reviews your changes. Type `/` in the message box to see them.
+
+To make your plan last longer, keep sessions short, name the files instead of letting your AI agent search, and choose a larger model only when the usual one has failed.
 
 ### Tell it the rules once
 
-`CLAUDE.md` is read at the start of every session. When you have corrected the same thing twice, add it there. Keep it short, because every line competes with the others:
+`AGENTS.md` is read at the start of every session. When you have corrected the same thing twice, add it there. Keep it short, because every line competes with the others:
 
 | Put in | Leave out |
 |---|---|
@@ -211,7 +207,7 @@ To make your Pro plan last longer, keep sessions short, name the files instead o
 | Rules that differ from the usual way | General advice, such as "write clean code" |
 | Things that must never happen | Long explanations |
 
-It is advice, and not a lock. If something must *never* happen, use a permission or a hook, as in [step 18](/part-1/18-give-claude-firmer-rules/).
+It is advice, and not a lock. If something must *never* happen, make a check fail when it does, as `make check-migrations` does in [step 18](/part-1/18-give-your-ai-agent-firmer-rules/).
 
 ### Check what it gives you
 

@@ -53,14 +53,14 @@ When you finish a step, press **Mark step as done** at the bottom of the page. I
 1. Read the first error, and not the last.
 2. Unfold **Compare: the finished file** if the step has one, and look for a difference.
 3. Search this guide for a few words of the error, or look in [Fix common problems](/reference/82-fix-common-problems/).
-4. Ask Claude to explain, and not to fix: "Explain this error and what usually causes it. Do not change any files."
+4. Ask your AI agent to explain, and not to fix: "Explain this error and what usually causes it. Do not change any files."
 5. Throw away what you have not committed, and try the piece again. In the **Commit** window, select the files, right-click and choose **Rollback**. A smaller second attempt is often quicker than a long search.
 
 ### What to install first
 
-You need .NET 11, Node, Docker, Git, Rider and WebStorm. Update Rider to 2026.3 or later, because that is the first version with **Air** built in. Air is the part of Rider that runs Claude Code.
+You need .NET 11, Node, Docker, Git, Rider and WebStorm. Update Rider to 2026.3 or later, because that is the first version with **Air** built in. Air is the part of Rider that runs your AI agent.
 
-To use Air with a Claude Pro subscription, open the arrow beside **New Session**, choose **Manage Agents**, and choose **Terminal** on the Claude card. Your subscription covers that view, and not the chat view.
+You can use any AI agent that Air offers. To choose one, open the arrow beside **New Session**, and choose **Manage Agents**. Then sign in with your agent's subscription or account. Some subscriptions work only in the **Terminal** view on the agent's card, so choose that view if Air asks for an API key.
 
 You do not install SQL Server. It runs in Docker, and [step 4](/part-1/04-start-sql-server/#1-describe-the-container) sets it up.
 
@@ -97,10 +97,10 @@ Every box of code has a label above it, which says what to do with the code. If 
 |---|---|
 | <Label kind="type">Type it</Label> | Type it yourself. These are the parts worth thinking about. |
 | <Label kind="copy">Copy it</Label> | Copy and paste it. It is standard setup. |
-| <Label kind="ask">Ask Claude</Label> | Paste this message into Claude Code. |
+| <Label kind="ask">Ask your AI agent</Label> | Paste this message into your AI agent's session in Air. |
 | <Label kind="run">Run in Terminal</Label> | Run it in a terminal, in the folder shown. |
 | <Label kind="run">Run in query console</Label> | Run it in a query console in Rider, because it is SQL. [How](/part-1/05-connect-rider-and-create-the-database/#2-create-the-database) |
-| <Label kind="git">New branch in Rider</Label> | Create a branch with this name. [How](/part-1/18-give-claude-firmer-rules/#4-switch-to-pull-requests) |
+| <Label kind="git">New branch in Rider</Label> | Create a branch with this name. [How](/part-1/18-give-your-ai-agent-firmer-rules/#4-switch-to-pull-requests) |
 | <Label kind="git">Commit in Rider</Label> | Commit, with this message. [How](/part-1/01-create-the-repository/#4-save-the-first-commit) |
 | <Label kind="git">Commit and push in Rider</Label> | The same, and send it to GitHub at once. |
 | <Label kind="git">Tag in Rider</Label> | Add a bookmark with this name. [How](/part-1/03-put-it-on-github/#3-add-a-tag) |
@@ -186,7 +186,7 @@ Each step begins with a list of the files that it creates and changes. After a c
 | The Vue app | **WebStorm**, with the `customer-app` folder open |
 | Git: commits, branches and pull requests | **Rider**, even for changes to the Vue app |
 | Running SQL, and looking at data | The **Database** window in **Rider**. WebStorm has the same window. |
-| Claude Code | **Air**, in Rider |
+| Your AI agent | **Air**, in Rider |
 | Creating projects, adding packages, and `make` commands | **A terminal** |
 
 **Why use Rider for all the Git work?** The whole project is one repository. Rider sees every file in it, so you have one list of changes and one place to look.
@@ -207,7 +207,7 @@ A box marked **Run in Terminal** can run in any terminal. The easiest is the one
 
 If a command says that it cannot find a project or a file, run `pwd` first. You are probably in the wrong folder.
 
-**An app that you start in a terminal keeps it busy** while it runs. Open a second tab, with the **+** beside the first, for anything else. Press **Control+C** to stop it. In this guide, you start the apps from Rider and WebStorm instead, in their **Run** windows. Claude Code also has a tab of its own, so do not type commands there.
+**An app that you start in a terminal keeps it busy** while it runs. Open a second tab, with the **+** beside the first, for anything else. Press **Control+C** to stop it. In this guide, you start the apps from Rider and WebStorm instead, in their **Run** windows. Your AI agent also has a tab of its own, so do not type commands there.
 
 **When a box has several lines,** you can paste them all together. They run from top to bottom. While you are learning, run them one at a time, and read what each one says.
 
@@ -219,16 +219,16 @@ At work, what decides is not how hard something is, but how easily you would not
 |---|---|---|
 | **You** | Tables, procedures, tests, and the first example of each pattern | Everything later copies these |
 | **You** | Who may see what | A mistake is hard to see, and serious |
-| **Claude, then you check closely** | Sign-in | The steps are well known, but wrong security code often looks right |
-| **Claude** | Pages, forms, test plumbing, and the second of anything | You can see whether it works, or a test tells you |
+| **Your AI agent, then you check closely** | Sign-in | The steps are well known, but wrong security code often looks right |
+| **Your AI agent** | Pages, forms, test plumbing, and the second of anything | You can see whether it works, or a test tells you |
 
-In this guide you write or copy all the code, and the folded notes show where AI would help. You use Claude Code yourself to review your work and to answer questions. [Work well with AI](/reference/86-work-well-with-ai/) shows how to hand over a task at work, and how to review the result.
+In this guide you write or copy all the code, and the folded notes show where AI would help. You use your AI agent yourself to review your work and to answer questions. [Work well with AI](/reference/86-work-well-with-ai/) shows how to hand over a task at work, and how to review the result.
 
 ### New session or same session?
 
 | Mark | What to do |
 |---|---|
-| <Label kind="session">New session</Label> | Type `/clear` in Claude Code, then paste the message. If Claude Code is not open, click **New Session** at the top of Rider, and leave it on **Local**. |
+| <Label kind="session">New session</Label> | Close the current session's tab. Click **New Session** at the top of Rider, leave it on **Local**, and paste the message. |
 | <Label kind="session">Second session</Label> | Leave the current session open. In Air, choose **New Session** in the **Agent Sessions** window, keep it on **Local**, and paste the message there. |
 
-A new task gets a new session. Stay in the same one while you finish that task, including fixing its errors and failing tests. When a message should be sent **in plan mode**, press **Shift+Tab** until Claude Code says so. Plan mode is off unless the guide mentions it.
+A new task gets a new session. Stay in the same one while you finish that task, including fixing its errors and failing tests. When a message should be sent **in plan mode**, choose **Plan**, or a mode such as **Read-only**, in the mode menu below the message box. Your AI agent then reads and answers, and changes nothing. The names depend on the agent. Plan mode is off unless the guide mentions it.

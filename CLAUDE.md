@@ -48,7 +48,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **Rider:** commits, pushes, branches, pull requests, tags and conflicts. Also SQL, in the **Database** window, with an **Azure SQL Database** connection. The .NET apps start from Rider's run configurations, and the tests run in Rider's **Unit Tests** window. C# files come from **Add**, **Class/Interface**, and views from **Option+Enter**, **Create Razor view**. `make check` and the `make` commands stay in a terminal.
 - **GitHub's website:** only reading, checking and merging pull requests, rulesets, issues, and the starter workflow in step 17.
 - **WebStorm:** the Vue app, which starts from the arrow beside `dev` in `package.json`, with its tests run from the **Project** panel. Git still happens in Rider.
-- **Claude Code in Rider's Air, in the Terminal view:** for reviews and questions. In Part 1 the reader does not ask it for code. In Part 2 and the Reference, some exercises have Claude write code against the reader's own tests, because that is how they will work at work. Any section that would be a good job to hand to AI has a folded note, "At work, this is a good job for AI", which says why and gives an example of the message a developer would send. When other code calls the result, the message lists the exact public members.
+- **An AI agent in Rider's Air, whichever one the reader chooses:** for reviews and questions. The guide names no agent, and says "your AI agent". Its rules file is `AGENTS.md`, and it uses Air's own controls, not one agent's slash commands, settings or hooks. In Part 1 the reader does not ask it for code. In Part 2 and the Reference, some exercises have the agent write code against the reader's own tests, because that is how they will work at work. Any section that would be a good job to hand to AI has a folded note, "At work, this is a good job for AI", which says why and gives an example of the message a developer would send. When other code calls the result, the message lists the exact public members.
 - **Start and stop:** `make up` and `make down` also start and stop Docker.
 
 ## Where things are
@@ -83,7 +83,7 @@ Pages are Markdown, with a few components. No page needs to import them.
 The top of each file has its settings. `src/content.config.ts` explains them all. In Part 1, the page adds the folded "Starting a session" at the top and "Ending a session" at the bottom by itself, from these settings. Below "Starting a session", it also adds a folded "Files in this step", which it reads from the `create` and `open` paths of the step's boxes, so keep those paths exact:
 
 - `webstorm`: the step uses WebStorm.
-- `claude`: the step asks Claude for something.
+- `agent`: the step asks your AI agent for something.
 - `apps`: the apps that are still running at the end: `staff`, `api` or `customer`.
 
 ### Boxes of code
@@ -102,13 +102,13 @@ The first word says what the reader does:
 |---|---|---|
 | `type` | Type it | `create` or `open`, with the path of the file |
 | `copy` | Copy it | The same |
-| `claude` | Claude writes this | The same. Not used: the reader copies this code instead. |
+| `agent` | Your AI agent writes this | The same. Not used: the reader copies this code instead. |
 | `solution` | Solution, in Part 2 | The same |
 | `read` | Just read | `file`, if it shows a real file |
 | `delete` | Delete it | `open`, with the path of the file. The box shows the lines to delete, and `note` says where they are. It has no copy button. |
 | `run` | Run in Terminal | `in="support-desk"`, the folder |
 | `sql` | Run in query console | |
-| `ask` | Ask Claude | `session="new"`, `"second"` or `"same"` |
+| `ask` | Ask your AI agent | `session="new"`, `"second"` or `"same"` |
 
 - Use `create` the first time that a file appears in the guide, and `open` after that.
 - **A note on a line:** end the line with two spaces and `//? what this line does`, in any language. The build takes the note out of the code, so Copy still copies clean code, and shows it when the reader hovers over or taps the line. A line with the same text later on the page, such as in a folded full file, gets the same note, so write each note once. **Each note stands alone:** it says what its own line does, in plain words, and never leans on the line before or after it, such as "…and then this", because the same line may appear elsewhere on its own. Start with what the line does, such as "Joins only the tickets in this category." Never start with a label for where the line sits, such as "Part of a diagram:", "Part of the policy:", "In the sample JSON:" or "An outline of…", and never say whether the reader should type it. That holds in **Just read** boxes too. A note can be a few sentences. Put ` ¶ ` between sentences to show them as short paragraphs, such as what the line does, then the syntax that it uses. **Lines that hold only brackets or punctuation,** such as `{`, `}`, `);` or `/>`, get no note. Every other line in Part 1 has one.

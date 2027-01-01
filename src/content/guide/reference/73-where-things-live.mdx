@@ -121,12 +121,10 @@ These are the files that set the project up, rather than the code itself. Each o
 |---|---|---|---|
 | [`.gitignore`](/part-1/01-create-the-repository/) | The files that Git leaves out, such as `bin`, `obj` and `node_modules` | A tool makes files that should not be committed | Every repository |
 | [`docs/SPEC.md`](/part-1/02-write-the-plan/#1-write-the-specification) | What the app does, and what it does not do | The plan changes | Often kept in Jira, Confluence or GitHub issues instead |
-| [`CLAUDE.md`](/part-1/02-write-the-plan/#3-write-the-rules-for-claude) | The rules that Claude Code reads at the start of every session | Claude keeps making the same mistake, or a rule changes | Common where a team uses Claude Code |
+| [`AGENTS.md`](/part-1/02-write-the-plan/#3-write-the-rules-for-your-ai-agent) | The rules that your AI agent reads at the start of every session | Your AI agent keeps making the same mistake, or a rule changes | Common where a team uses AI agents |
 | [`compose.yaml`](/part-1/04-start-sql-server/#1-describe-the-container) | How Docker runs SQL Server: the image, the password, the port and where the data is kept | You need another service, or a newer version of SQL Server | Very common for local databases |
 | [`Makefile`](/part-1/04-start-sql-server/#3-give-the-commands-short-names) | Short names for long commands, such as `make up` and `make check` | You find yourself typing the same long command | Less common in .NET. Teams often use scripts or the README instead. |
 | [`.github/workflows/ci.yaml`](/part-1/17-run-the-checks-on-github/) | What GitHub runs on every pull request and push to `main` | You add a new kind of check, or a new project | Every team has one, but may use Azure DevOps or another service |
-| [`.claude/settings.json`](/part-1/18-give-claude-firmer-rules/#2-say-what-claude-may-run) | What Claude Code may run without asking, and what always needs your approval | You want Claude to run a new command, or to ask first | Common where a team uses Claude Code |
-| [`.claude/hooks/protect-merged-migrations.sh`](/part-1/18-give-claude-firmer-rules/#3-protect-migrations-that-have-already-run) | Stops Claude from editing a migration that is already on `main` | Rarely | Uncommon |
 
 **.NET**
 

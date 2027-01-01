@@ -2,13 +2,13 @@
 import { inline, list } from '../lib/guide'
 import Command from './Command.astro'
 
-const { step, last, noSqlServer, webstorm, claude, apps } = Astro.props
+const { step, last, noSqlServer, webstorm, agent, apps } = Astro.props
 const names = { staff: 'the staff app', api: 'the API', customer: 'the customer app' }
 const dotnet = list(apps.filter((app: string) => app !== 'customer').map((app: keyof typeof names) => names[app]))
 const stop = [
   dotnet && `stop ${dotnet} with the red square in Rider's **Run** window`,
   apps.includes('customer') && "stop the customer app with the red square in WebStorm's **Run** window",
-  claude && 'type `/exit` in Claude Code',
+  agent && "close your AI agent's session tab in Air",
 ].filter(Boolean).join('. Then ')
 ---
 

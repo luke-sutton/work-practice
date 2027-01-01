@@ -13,18 +13,18 @@ A **test** is a small piece of code that uses your code, and checks that the ans
 | Practise from the beginning | [Your first test](/reference/84-write-tests/#your-first-test) |
 | Know which kind of test I need | [Choose the kind of test](/reference/84-write-tests/#choose-the-kind-of-test) |
 | Write one | [A C# rule](/reference/84-write-tests/#test-a-c-rule), [a stored procedure](/reference/84-write-tests/#test-a-stored-procedure), [an MVC page](/reference/84-write-tests/#test-an-mvc-page), [the API](/reference/84-write-tests/#test-the-api), [Vue](/reference/84-write-tests/#test-vue), [end to end](/reference/84-write-tests/#test-from-end-to-end) |
-| Work with Claude | [Share the work with Claude](/reference/84-write-tests/#share-the-work-with-claude) |
+| Work with your AI agent | [Share the work with your AI agent](/reference/84-write-tests/#share-the-work-with-your-ai-agent) |
 | Know whether a test is any good | [Check the test itself](/reference/84-write-tests/#check-the-test-itself) |
 
 ### Why tests matter more when AI writes the code
 
-If you ask Claude for a feature *and* its tests in one message, both come from the same understanding. If it misunderstood you, the code is wrong, the tests agree with it, and everything is green.
+If you ask your AI agent for a feature *and* its tests in one message, both come from the same understanding. If it misunderstood you, the code is wrong, the tests agree with it, and everything is green.
 
 So somebody else has to say what "right" means, and that is you. This is the part to keep:
 
 - **You decide what must be true.** Which cases matter, and what the answer is for each one.
 - **You decide before the code exists.** Otherwise it is easy to look at what the code does, and call that correct.
-- **You do not have to type every line.** Creating users, signing in and filling in forms is plumbing. Claude can write that, as long as you read it.
+- **You do not have to type every line.** Creating users, signing in and filling in forms is plumbing. Your AI agent can write that, as long as you read it.
 
 While you are learning, do type them yourself. After ten or twenty, they feel ordinary, and you will be able to tell a good one from a bad one.
 
@@ -101,7 +101,7 @@ Ask: "If this broke, would anybody be harmed, or would I be embarrassed?" Money,
 
 ### Your first test
 
-You write the tests, and Claude writes the code. Nothing here is part of the app, so throw it away at the end.
+You write the tests, and your AI agent writes the code. Nothing here is part of the app, so throw it away at the end.
 
 > **From Maya, manager:** "A customer can reopen a resolved ticket for 14 days. After that, they must raise a new one."
 
@@ -282,7 +282,7 @@ I worked out the dates by hand. Writing `resolved.AddDays(14)` here would only r
 
 <Rider commit="test: describe when a ticket can be reopened" />
 
-**10. Ask Claude for the code:**
+**10. Ask your AI agent for the code:**
 
 <Box ask session="new">
 
@@ -296,7 +296,7 @@ all the tests pass. Do not edit the tests. Change only `ReopenRule.cs`. Run
 
 All four should pass. Two of them come from the same `[Theory]`.
 
-**11. Check what changed.** Click **Review Code** at the top of the session, and choose **Local changes**. Only `ReopenRule.cs` should be listed. If `ReopenRuleTests.cs` is there too, Claude edited your tests. Right-click it in the **Commit** window, choose **Rollback**, and ask again.
+**11. Check what changed.** Click **Review Code** at the top of the session, and choose **Local changes**. Only `ReopenRule.cs` should be listed. If `ReopenRuleTests.cs` is there too, your AI agent edited your tests. Right-click it in the **Commit** window, choose **Rollback**, and ask again.
 
 The code is probably close to this:
 
@@ -859,11 +859,11 @@ One test should pass. If it does not, these help:
 
 These tests use your sample data, and each run leaves a ticket behind. `make db-reset` clears them out. They are not part of `make check`, so run them before you merge something that touches both apps.
 
-### Share the work with Claude
+### Share the work with your AI agent
 
 There are three sensible ways. Use the first while you are learning:
 
-| Way | You write | Claude writes | Good for |
+| Way | You write | Your AI agent writes | Good for |
 |---|---|---|---|
 | **By hand** | The tests | The code | Learning, rules, money, and who may see what |
 | **Fill in the gaps** | The names, and the answer for each | The set-up, and then the code | Most everyday work |
@@ -922,7 +922,7 @@ Include odd behaviour, and mark anything that looks like a bug. Do not fix or wr
 
 ### Check the test itself
 
-A test can pass and prove nothing. For any test, yours or Claude's, do this once: **break the code on purpose, and see it fail.** Change a `<` to `<=`, or delete a line. If everything stays green, the test does not protect that line.
+A test can pass and prove nothing. For any test, yours or your AI agent's, do this once: **break the code on purpose, and see it fail.** Change a `<` to `<=`, or delete a line. If everything stays green, the test does not protect that line.
 
 These are the usual ways to go wrong:
 
@@ -935,7 +935,7 @@ These are the usual ways to go wrong:
 | One test checks ten things | The first failure hides the rest | One idea for each test |
 | It passes alone, and fails with the others | It depends on what another test left behind | Give it its own data |
 
-**Here is the second one, because Claude does it often:**
+**Here is the second one, because AI agents do it often:**
 
 <Box read>
 

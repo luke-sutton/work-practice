@@ -59,7 +59,7 @@ If the file is already in Git, use `git mv MakeFile Makefile` to change only the
 | `make up && make migrate` | Runs the second command only if the first one works |
 | `ls -la > files.txt` | Saves the output in a file, and replaces what was there |
 | `echo "*.log" >> .gitignore` | Adds a line to the end of a file. Use two arrows, because one would replace the whole file. |
-| <code>make migrate 2&gt;&amp;1 &#124; pbcopy</code> | Copies the output, errors included, so that you can paste it to Claude |
+| <code>make migrate 2&gt;&amp;1 &#124; pbcopy</code> | Copies the output, errors included, so that you can paste it to your AI agent |
 
 ### Check and stop things
 
@@ -191,8 +191,8 @@ Ask: **could somebody rebuild this file from the others, or should nobody else h
 |---|---|
 | Code, SQL scripts and tests | What a build creates: `bin`, `obj`, `dist` |
 | `.csproj`, `.slnx`, `package.json`, `package-lock.json` | Downloaded packages: `node_modules` |
-| Settings that the whole team shares | Your own settings: `.idea`, `.claude/settings.local.json` |
-| `README.md`, `CLAUDE.md` | Anything secret: `.env`, passwords, keys |
+| Settings that the whole team shares | Your own settings: `.idea` |
+| `README.md`, `AGENTS.md` | Anything secret: `.env`, passwords, keys |
 
 | A line in `.gitignore` | What it leaves out |
 |---|---|
