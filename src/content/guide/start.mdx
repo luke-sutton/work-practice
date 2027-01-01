@@ -120,7 +120,7 @@ Each file is introduced in one of these two ways:
 
 | You see | What to do |
 |---|---|
-| **Create `TicketSummary.cs`** in the folder `SupportDesk.Core/Tickets` | Make a new file with exactly that name, in that folder. If it says that the folder is new, make the folder first. |
+| **Create `TicketSummary.cs`** in the folder `SupportDesk.Core/Tickets` | Make a new file with exactly that name, in that folder. If it says that the folder is new, make the folder first. For a C# file, let Rider make it, as below, and replace what is in it with the box. |
 | **Open `TicketRepository.cs`** in the folder `SupportDesk.Core/Tickets` | The file is already there. The label below says which part to change. |
 
 Every folder is written starting from `support-desk`, the main folder of the project. This is where everything ends up:
@@ -162,9 +162,15 @@ support-desk
 
 You do not need to create any of this now. Each folder appears when a step first needs it.
 
-**To create a file in Rider,** right-click its folder and choose **Add**, then **File**. Type the whole name, including the ending, such as `TicketSummary.cs`. For a new folder, choose **Add**, then **Directory**. The panel on the left shows only the projects. To reach other files, such as `Makefile` or `docs`, switch it from **Solution** to **File System**.
+**To create a C# file in Rider,** right-click its folder and choose **Add**, then **Class/Interface**. Choose **Class**, **Record** or **Interface**, and type the name without the ending, such as `TicketSummary`. Rider makes the file with the right namespace and an empty class. Replace everything in it with the code in the box.
 
-**To create a file in WebStorm,** right-click the folder and choose **New**, then **File**. Type a path such as `stores/session.ts`, and it creates the folder as well.
+**To create a Razor view in Rider,** write the controller action first. Rider underlines `View` in red while the view is missing. Click it, press **Option+Enter**, and choose **Create Razor view**. Rider makes the file in the right folder under `Views`, with the folder if it is new. For a view that no action names, such as a partial view like `_TicketTable.cshtml`, use **Add**, then **File**, as below.
+
+**To create any other file in Rider,** right-click its folder and choose **Add**, then **File**. Type the whole name, including the ending, such as `Makefile`. For a new folder, choose **Add**, then **Directory**. The panel on the left shows only the projects. To reach other files, such as `Makefile` or `docs`, switch it from **Solution** to **File System**.
+
+**To create a Vue component in WebStorm,** right-click its folder and choose **New**, then **Vue Component**. Type the name without the ending, such as `BaseField`. If it asks which kind, choose the Composition API with TypeScript. WebStorm makes the file with empty blocks in it. Replace everything in it with the code in the box.
+
+**To create a TypeScript file in WebStorm,** right-click its folder and choose **New**, then **TypeScript File**, and type the name without the ending. For a new folder, choose **New**, then **Directory**. For any other file, choose **New**, then **File**, and type the whole name.
 
 Names that begin with a dot, such as `.editorconfig`, are hidden in Finder. Rider's **File System** view shows them.
 
@@ -199,7 +205,7 @@ A box marked **Run in Terminal** can run in any terminal. The easiest is the one
 
 If a command says that it cannot find a project or a file, run `pwd` first. You are probably in the wrong folder.
 
-**An app keeps its terminal busy** while it runs. Open a second tab, with the **+** beside the first, for anything else. Press **Control+C** to stop the app. Claude Code also has a tab of its own, so do not type commands there.
+**The customer app keeps its terminal busy** while it runs. Open a second tab, with the **+** beside the first, for anything else. Press **Control+C** to stop it. The .NET apps run in Rider's **Run** window instead. Claude Code also has a tab of its own, so do not type commands there.
 
 **When a box has several lines,** you can paste them all together. They run from top to bottom. While you are learning, run them one at a time, and read what each one says.
 

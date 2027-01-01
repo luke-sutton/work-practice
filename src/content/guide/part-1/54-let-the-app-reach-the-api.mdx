@@ -85,17 +85,11 @@ npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It upda
 
 **Check:** Vite should show `http://localhost:5173`. If it chooses a different port, stop the other copy of Vue and restart this one. The policy below uses port 5173.
 
-**3. Start the API** in a second terminal.
+**3. Start the API** in Rider:
 
-<Box run in="SupportDesk.Api">
+<RunApp api />
 
-```bash
-dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
-```
-
-</Box>
-
-**Check:** the API terminal should show `http://localhost:5200`. Leave both apps running and use a third terminal for the tests.
+**Check:** the **Run** window shows `http://localhost:5200`. Leave both apps running.
 
 ### 2. Meet CORS
 
@@ -420,7 +414,7 @@ app.Run();  //? Starts the app, and waits for requests.
 
 ### 4. Try it again, and finish the branch
 
-**1. Restart the API.** Press **Control+C** in the API terminal, and run `dotnet run` again. Then reload the page.
+**1. Restart the API.** In the **Run** window, click **Rerun**, the round arrow. Then reload the page.
 
 **Check:** it now says **status 401**, which is good news. The page can read the answer, and nobody is signed in yet.
 

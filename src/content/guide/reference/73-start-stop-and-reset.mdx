@@ -37,15 +37,16 @@ make db-reset
 | C# and API tasks | Rider | No apps. The tests start the API by themselves. |
 | Vue tasks | WebStorm, and Rider for Git | The API and the customer app |
 
-Each app needs a terminal of its own:
+Start the .NET apps from the list of run configurations at the top of Rider, with the green **Run** arrow. Start the customer app in a terminal:
 
-| App | Folder | Run | Then open |
-|---|---|---|---|
-| Staff app | `SupportDesk.Staff` | `dotnet run` | [http://localhost:5100](http://localhost:5100) |
-| API | `SupportDesk.Api` | `dotnet run` | Nothing. The customer app uses it. |
-| Customer app | `customer-app` | `npm run dev` | [http://localhost:5173](http://localhost:5173) |
+| App | Start it with | Then open |
+|---|---|---|
+| Staff app | The `http` configuration of `SupportDesk.Staff` in Rider | [http://localhost:5100](http://localhost:5100) |
+| API | The `http` configuration of `SupportDesk.Api` in Rider | Nothing. The customer app uses it. |
+| Staff app and API together | `Staff and API` in Rider | Both addresses above |
+| Customer app | `npm run dev` in `customer-app` | [http://localhost:5173](http://localhost:5173) |
 
-After you change C#, stop the app with **Control+C** and run it again. The customer app updates by itself.
+After you change C#, click **Rerun**, the round arrow in Rider's **Run** window. The customer app updates by itself.
 
 ### Sample accounts
 
@@ -60,7 +61,7 @@ The password is always `password1234`:
 
 ### Stop the project
 
-1. Press **Control+C** in each terminal that is running an app.
+1. Stop the .NET apps with the red square in Rider's **Run** window, and the customer app with **Control+C** in its terminal.
 2. [Finish the practice task](/part-2/68-practice-plan/#start-and-finish-a-practice-task), or commit what you have if you want to carry on later.
 3. Stop SQL Server and Docker:
 

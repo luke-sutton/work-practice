@@ -44,7 +44,9 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 ## What the guide teaches the reader to do
 
 - **Terminal:** create projects and add packages, `git init`, create `.gitignore`, and run `make`. Use default commands with no version numbers and no flags that are not needed.
-- **Rider:** commits, pushes, branches, pull requests, tags and conflicts. Also SQL, in the **Database** window, with an **Azure SQL Database** connection.
+- **Generate files, then change them:** when `dotnet new`, `npm create vue` or another standard generator makes a file, such as `.gitignore`, `.editorconfig` or `Directory.Build.props`, the reader runs it and then changes only what the project needs. Write a file by hand only when nothing normal at work generates it, or when the generated file would be mostly deleted.
+- **Rider:** commits, pushes, branches, pull requests, tags and conflicts. Also SQL, in the **Database** window, with an **Azure SQL Database** connection. The .NET apps start from Rider's run configurations, and the tests run in Rider's **Unit Tests** window. C# files come from **Add**, **Class/Interface**, and views from **Option+Enter**, **Create Razor view**. `make check` and the customer app's `npm run dev` stay in a terminal.
+- **GitHub's website:** only reading, checking and merging pull requests, rulesets, issues, and the starter workflow in step 17.
 - **WebStorm:** the Vue app. Git still happens in Rider.
 - **Claude Code in Rider's Air, in the Terminal view:** for reviews and questions. In Part 1 the reader does not ask it for code. In Part 2 and the Reference, some exercises have Claude write code against the reader's own tests, because that is how they will work at work. Any section that would be a good job to hand to AI has a folded note, "At work, this is a good job for AI", which says why and gives an example of the message a developer would send. When other code calls the result, the message lists the exact public members.
 - **Start and stop:** `make up` and `make down` also start and stop Docker.
@@ -117,10 +119,11 @@ The first word says what the reader does:
 
 | Component | What it is |
 |---|---|
-| `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider. `tag` also says to push, so put a `commit` before it, not a `push`, and the commit and its tag go to GitHub together. Add `tagOnly` where there is no commit to push. |
-| `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests. Add `vue` for the customer app. |
+| `<Rider branch="…" />`, `commit`, `push`, `tag` | Something to do with Git in Rider. `branch` also says how to create it from `main`. Add `noSteps` where the page says how. `tag` also says to push, so put a `commit` before it, not a `push`, and the commit and its tag go to GitHub together. Add `tagOnly` where there is no commit to push. |
+| `<ItShouldFail />`, `<ItShouldPass />` | Run the .NET tests in Rider. Add `vue` for the customer app, which runs them in Terminal. |
+| `<RunApp staff />`, `api` or `both` | Start an app from Rider's run configurations. `both` is the `Staff and API` configuration from step 45. |
 | `<Principle name="…">`, `<Pattern name="…">` | A note. Section 80 links to it by its name, so if you change a name, change that link. |
-| `<FinishTheBranch step={19} branch="…" message="…" description="…" />` | The list at the end of steps 19 to 67 |
+| `<FinishTheBranch step={19} branch="…" message="…" description="…" />` | The end of a branch, from step 19: in Rider, on GitHub, then in Rider again |
 | `<SampleAccounts staff />`, `<SampleAccounts customer />` or both flags | Folded sign-in details for the local sample data |
 | `<Checklist>`, `<Label kind="type">` | A list to tick off, and a label on its own |
 | `<Task id="sql-1" href="…">`, `<TaskDone id="sql-1" />`, `<PracticeProgress />` | A practice task in the Practice plan's table, the button at the end of it, and the count above the table |

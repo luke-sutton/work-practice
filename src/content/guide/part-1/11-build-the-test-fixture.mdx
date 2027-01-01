@@ -129,17 +129,11 @@ public sealed class TestDatabaseTests(SupportDeskFixture fixture)  //? Declares 
 
 A test does three things, separated by empty lines: it sets up some data, does one thing, and checks the result. Most tests have this shape. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
 
-**2. Run the test, and see it fail:**
+**2. Run the test, and see it fail.** Rider runs tests itself, and shows each one as green or red. In the **Solution** panel, right-click `SupportDesk.Tests`, and choose **Run Unit Tests**. The **Unit Tests** window opens. Later, you can also run one test, or one class, with the green arrow beside it in the code.
 
-<Box run in="support-desk">
+The same tests run in Terminal with `dotnet test`, which is what `make check` and GitHub use.
 
-```bash
-dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
-```
-
-</Box>
-
-**Check:** the test does not compile, because `SupportDeskFixture` does not exist yet. That counts as failing. You write the test first, see it fail (**red**), make it pass (**green**), and then tidy up (**refactor**). This is **test-driven development**.
+**Check:** the test does not compile, because `SupportDeskFixture` does not exist yet, and Rider's **Build** window lists the errors. That counts as failing. You write the test first, see it fail (**red**), make it pass (**green**), and then tidy up (**refactor**). This is **test-driven development**.
 
 In Rider, the test file has red underlines where it uses things that do not exist yet: `SupportDeskFixture`, `AddTicketAsync` and `ConnectionString`. **They are your to-do list.**
 
@@ -149,7 +143,7 @@ In Rider, the test file has red underlines where it uses things that do not exis
 
 **Where the answer comes from:** the xUnit page that you searched for, "Shared Context between Tests", says what an assembly fixture needs. It needs an `AssemblyFixture` attribute on the project, and two methods: one that runs before the first test, and one that runs after the last.
 
-This is what happens when you run `dotnet test`:
+This is what happens when you run the tests:
 
 1. xUnit creates one `SupportDeskFixture`.
 2. It calls `InitializeAsync`, which deletes the test database, creates it again, and adds your tables with step 6's `DatabaseMigrator`. Every run starts from the same, known state.

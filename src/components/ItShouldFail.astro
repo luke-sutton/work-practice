@@ -3,4 +3,6 @@
 const { vue } = Astro.props
 ---
 
-<p><span class="tag fail">It should fail</span> In Terminal, run <code>{vue ? 'npx vitest run' : 'dotnet test'}</code> in <code>{vue ? 'customer-app' : 'support-desk'}</code>. A failing test and an error about missing code both count.</p>
+{vue
+  ? <p><span class="tag fail">It should fail</span> In Terminal, run <code>npx vitest run</code> in <code>customer-app</code>. A failing test and an error about missing code both count.</p>
+  : <p><span class="tag fail">It should fail</span> In Rider, right-click <code>SupportDesk.Tests</code> in the <strong>Solution</strong> panel, and choose <strong>Run Unit Tests</strong>. A red test in the <strong>Unit Tests</strong> window and a build error about missing code both count.</p>}

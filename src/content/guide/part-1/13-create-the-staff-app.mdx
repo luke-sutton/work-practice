@@ -79,7 +79,7 @@ each part of a program deals with one kind of job, and knows as little as possib
 
 **Why:** the template chooses a random port. A fixed one means that the address matches this guide, and stays the same every time.
 
-**1. Change the port, and stop the browser opening by itself.** `launchSettings.json`, from the template, says how `dotnet run` and Rider start the app on your Mac. It holds the app's address, and whether to open a browser. A live server does not use it. Change two lines in its `http` section:
+**1. Change the port, and stop the browser opening by itself.** `launchSettings.json`, from the template, says how Rider and `dotnet run` start the app on your Mac. It holds the app's address, and whether to open a browser. A live server does not use it. Change two lines in its `http` section:
 
 <Box copy open="SupportDesk.Staff/Properties/launchSettings.json" fromTemplate note="in the `http` section, change these two lines">
 
@@ -96,19 +96,13 @@ each part of a program deals with one kind of job, and knows as little as possib
 
 **Why:** if something breaks later, you will know that the starting point worked.
 
-**1. Start the app:**
+**1. Start the app from Rider.** Rider made a **run configuration** for each section of `launchSettings.json`: a saved way of starting the app. You use the `http` one:
 
-<Box run in="SupportDesk.Staff">
-
-```bash
-dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
-```
-
-</Box>
+<RunApp staff />
 
 **2. Open [http://localhost:5100](http://localhost:5100).** You should see "Welcome". This is the template's sample page.
 
-**3. Stop the app** with **Control+C** in the terminal. The green **Run** button in Rider does the same as `dotnet run`, and the red square stops it.
+**3. Stop the app** with the red square in the **Run** window. In a terminal, `dotnet run` in the `SupportDesk.Staff` folder does the same, and **Control+C** stops it.
 
 **4. Check that both tests still pass:**
 
@@ -125,4 +119,4 @@ dotnet run  //? Builds the project in this folder, and starts it. Press Control+
 ### Remember
 
 - A new app starts from a template. Run it once before you change anything.
-- `dotnet run` starts an app, and **Control+C** stops it.
+- Rider's **Run** arrow starts an app, and the red square stops it.

@@ -1,8 +1,9 @@
 ---
 // Something to do with Git in Rider, such as <Rider commit="feat: add tickets" />.
 // A tag is pushed with the commit before it. Add `tagOnly` where there is no commit to push.
-interface Props { branch?: string; commit?: string; push?: string; tag?: string; tagOnly?: boolean }
-const { branch, commit, push, tag, tagOnly } = Astro.props
+// A branch comes with the steps to create it from `main`. Add `noSteps` where the page gives its own.
+interface Props { branch?: string; commit?: string; push?: string; tag?: string; tagOnly?: boolean; noSteps?: boolean }
+const { branch, commit, push, tag, tagOnly, noSteps } = Astro.props
 const label = branch ? 'New branch in Rider' : commit ? 'Commit in Rider' : push ? 'Commit and push in Rider'
   : tagOnly ? 'Tag in Rider' : 'Tag and push in Rider'
 ---
@@ -11,6 +12,9 @@ const label = branch ? 'New branch in Rider' : commit ? 'Commit in Rider' : push
   <figcaption><span><span class="tag git">{label}</span></span><button class="cp" type="button">Copy</button></figcaption>
   <pre><code class="language-text">{branch ?? commit ?? push ?? tag}</code></pre>
 </figure>
+{branch && !noSteps && (
+  <p>Check that the branch name at the top left of Rider says <code>main</code>. Click it to open the <strong>branch menu</strong>, choose <strong>New Branch</strong>, paste the name, leave <strong>Checkout branch</strong> ticked, and click <strong>Create</strong>. The name at the top left changes to the new branch. It exists only on your Mac until you push it.</p>
+)}
 {tag && !tagOnly && (
-  <p>On the <strong>Log</strong> tab, right-click the newest commit, choose <strong>New Tag</strong>, and paste the name. Then press <strong>Command+Shift+K</strong>, check that <strong>Push tags</strong> is ticked, and click <strong>Push</strong>.</p>
+  <p>Open the <strong>Git</strong> window with <strong>Command+9</strong>. On the <strong>Log</strong> tab, right-click the newest commit, choose <strong>New Tag</strong>, and paste the name. Then press <strong>Command+Shift+K</strong>, check that <strong>Push tags</strong> is ticked, and click <strong>Push</strong>. On a feature branch, this also sends the branch to GitHub. Do not open a pull request until a step says <strong>Finish the branch</strong>.</p>
 )}

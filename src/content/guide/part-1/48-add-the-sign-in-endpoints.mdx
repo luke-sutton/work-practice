@@ -476,15 +476,7 @@ app.Run();  //? Starts the app, and waits for requests.
 
 </details>
 
-**3. Run the tests:**
-
-<Box run in="support-desk">
-
-```bash
-dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
-```
-
-</Box>
+**3. Run the tests.** In Rider, right-click `SupportDesk.Tests` in the **Solution** panel, and choose **Run Unit Tests**.
 
 **Check:** every new test passes except `Signing_out_ends_the_session`, because there is no `/logout` yet.
 
@@ -619,15 +611,9 @@ public static class AccountEndpoints
 
 ### 6. Try it, and finish the branch
 
-**1. Restart the API.** If it is still running from the last step, stop it with **Control+C**. Start it again, so that it has the new endpoints:
+**1. Restart the API,** so that it has the new endpoints. If it is still running from the last step, Rider asks whether to stop it and start it again. Choose **Stop and Rerun**:
 
-<Box run in="SupportDesk.Api">
-
-```bash
-dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
-```
-
-</Box>
+<RunApp api />
 
 **2. Add two requests** to the file from step 47:
 

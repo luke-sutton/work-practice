@@ -70,9 +70,9 @@ describe('BaseField', () => {  //? Groups the tests for BaseField.
 
 **Why:** the email and password inputs need different IDs even when they appear on the same form. Let Vue generate one for each field.
 
-**1. Create it** in `src/components`:
+**1. Create it** in `src/components`. In WebStorm, right-click `components`, choose **New**, then **Vue Component**, and type `BaseField`. If it asks which kind, choose the Composition API with TypeScript. WebStorm makes `BaseField.vue`, with empty blocks in it. From now on, every new component starts like this. Replace everything in it with this:
 
-<Box copy create="customer-app/src/components/BaseField.vue">
+<Box copy create="customer-app/src/components/BaseField.vue" note="replace everything that WebStorm put in the file">
 
 ```vue
 <script setup lang="ts">  //? Starts the component's TypeScript. setup makes everything in it available to the template.

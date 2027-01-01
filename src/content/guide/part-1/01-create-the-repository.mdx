@@ -13,7 +13,7 @@ Every project at work lives in a **Git repository**: a folder whose history Git 
 ### The plan for this step
 
 1. **Create the folder** that will hold everything you build.
-2. **Start a Git repository** in it, and tell Git which files to ignore.
+2. **Start a Git repository** in it, tell Git which files to ignore, and add the rules for how code is laid out.
 3. **Open the folder in Rider**, where you will do most of your work.
 4. **Save the first commit**, to see how Git records history.
 
@@ -36,7 +36,7 @@ cd support-desk  //? Moves Terminal into the support-desk folder. cd is short fo
 
 ### 2. Start a Git repository
 
-**What you need:** Git, watching this folder, and a list of files that it should never record.
+**What you need:** Git, watching this folder, a list of files that it should never record, and the rules for how code is laid out.
 
 **Why:** Git records the history of the project. You can see what changed, and go back when something breaks. Some files, such as build output, should never be recorded.
 
@@ -64,7 +64,21 @@ This creates `.gitignore`, a list of files that Git should leave out. The .NET v
 
 **Why:** every build makes those folders again, so storing them would fill each commit with changes that nobody wrote. Every repository has a `.gitignore`. Later steps add to it.
 
-**Check:** `git status` says "No commits yet", and lists `.gitignore` as an untracked file.
+**3. Create the layout rules.** .NET also has a ready-made file of rules for how code is laid out, such as how far to indent:
+
+<Box run in="support-desk">
+
+```bash
+dotnet new editorconfig  //? Creates an .editorconfig file from the .NET template. ¶ .editorconfig holds the rules for how code is laid out, such as indents and spaces. Rider reads it as you type, and so does dotnet format.
+```
+
+</Box>
+
+This creates `.editorconfig`. Rider follows its rules from the first line of C# that you write. Step 16 changes a few of them, and adds a check that uses them.
+
+**Why:** when everyone's code is laid out the same way, a change shows only what really changed. Teams add this file at the start, so that the rules apply to all the code.
+
+**Check:** `git status` says "No commits yet", and lists `.editorconfig` and `.gitignore` as untracked files.
 
 ### 3. Open it in Rider
 
@@ -94,7 +108,7 @@ This creates `.gitignore`, a list of files that Git should leave out. The .NET v
 
 **1. Open the Commit window** with **Command+0**. It lists every file that has changed since the last commit.
 
-**2. Tick `.gitignore`.** Only ticked files go into the commit. If Rider asks whether to add new files to Git, choose **Add**.
+**2. Tick `.editorconfig` and `.gitignore`.** Only ticked files go into the commit. If Rider asks whether to add new files to Git, choose **Add**.
 
 **3. Paste this message, and click Commit:**
 
@@ -106,5 +120,5 @@ From now on, you will only see the purple box, and you follow the same three ste
 
 ### Remember
 
-- `git init` starts the history. `.gitignore` keeps build output out of it.
+- `git init` starts the history. `.gitignore` keeps build output out of it, and `.editorconfig` keeps the layout the same.
 - A commit is a point that you can come back to.

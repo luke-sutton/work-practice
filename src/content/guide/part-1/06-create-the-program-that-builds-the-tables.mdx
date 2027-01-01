@@ -67,7 +67,7 @@ The second line adds a newer version of a package that DbUp uses, because the on
 
 **4. Open `SupportDesk.slnx` in Rider.** To see files outside the projects, such as `docs`, change the panel on the left from **Solution** to **File System**.
 
-**5. Add the files in the main folder to the solution.** Rider lists only what belongs to the solution, and its **Make** window only finds a `Makefile` that Rider lists. In the **Solution** panel, right-click `SupportDesk` at the top, choose **Add**, **New Solution Folder**, and call it `Solution Items`. Then right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `Makefile`, `compose.yaml`, `CLAUDE.md` and `.gitignore`.
+**5. Add the files in the main folder to the solution.** Rider lists only what belongs to the solution, and its **Make** window only finds a `Makefile` that Rider lists. In the **Solution** panel, right-click `SupportDesk` at the top, choose **Add**, **New Solution Folder**, and call it `Solution Items`. Then right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `Makefile`, `compose.yaml`, `CLAUDE.md`, `.editorconfig` and `.gitignore`.
 
 Rider records them in `SupportDesk.slnx`:
 
@@ -76,6 +76,7 @@ Rider records them in `SupportDesk.slnx`:
 ```xml
 <Solution>  //? Starts the solution: the list of what Rider and dotnet open together.
   <Folder Name="/Solution Items/">  //? A solution folder called Solution Items. It exists only in the solution, and not on disk.
+    <File Path=".editorconfig" />  //? Lists .editorconfig in Solution Items.
     <File Path=".gitignore" />  //? Lists .gitignore in Solution Items, so Rider shows it in the Solution panel.
     <File Path="CLAUDE.md" />  //? Lists CLAUDE.md in Solution Items.
     <File Path="compose.yaml" />  //? Lists compose.yaml in Solution Items.
@@ -119,9 +120,9 @@ A solution folder called `Solution Items` is the usual place for files that belo
 
 Most of this class is DbUp's own settings, so you copy it.
 
-**1. Create a class called `DatabaseMigrator`** in `SupportDesk.Database`:
+**1. Create a class called `DatabaseMigrator`** in `SupportDesk.Database`. In the **Solution** panel, right-click `SupportDesk.Database`, choose **Add**, then **Class/Interface**. Choose **Class**, and type `DatabaseMigrator`. Rider makes `DatabaseMigrator.cs`, with the namespace and an empty class. From now on, every new C# file starts like this. Replace everything in it with this:
 
-<Box copy create="SupportDesk.Database/DatabaseMigrator.cs">
+<Box copy create="SupportDesk.Database/DatabaseMigrator.cs" note="replace everything that Rider put in the file">
 
 ```csharp
 using System.Reflection;  //? Lets the file use Assembly, from System.Reflection. ¶ A using line means that you can write the short name, Assembly, instead of System.Reflection.Assembly.

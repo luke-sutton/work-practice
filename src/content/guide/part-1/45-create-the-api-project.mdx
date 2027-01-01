@@ -114,19 +114,13 @@ The API uses `Core`, so the rules and the procedures are already there, and it n
 
 </details>
 
-**4. Check that the empty API runs:**
+**4. Check that the empty API runs.** Rider made run configurations for the API from its `launchSettings.json`, as it did for the staff app:
 
-<Box run in="SupportDesk.Api">
+<RunApp api />
 
-```bash
-dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
-```
+**Check:** open [http://localhost:5200](http://localhost:5200). It says "Hello World!". Stop it with the red square.
 
-</Box>
-
-**Check:** open [http://localhost:5200](http://localhost:5200). It says "Hello World!". Stop it with **Control+C**.
-
-**5. Start both apps from Rider.** With two apps, starting each one in its own terminal gets slow. Rider already made a **run configuration** for each app from its `launchSettings.json`. Join them into one that the whole team shares. Choose **Run**, **Edit Configurations**, click **+**, and choose **Compound**:
+**5. Start both apps together.** Later steps often need the staff app and the API at the same time. Starting each one by hand gets slow, so join their run configurations into one that the whole team shares. Choose **Run**, **Edit Configurations**, click **+**, and choose **Compound**:
 
 - **Name:** `Staff and API`.
 - Click **+** below, and add the `http` configuration of `SupportDesk.Staff` and the `http` configuration of `SupportDesk.Api`.
@@ -136,7 +130,7 @@ Click **OK**. Then choose `Staff and API` in the list at the top of Rider, and c
 
 **Check:** the **Run** window shows a tab for each app. [http://localhost:5100](http://localhost:5100) shows the staff app's sign-in page, and [http://localhost:5200](http://localhost:5200) says "Hello World!". Stop both with the red square.
 
-The steps still show `dotnet run` in Terminal, because it works anywhere. The run configuration does the same, and you can use whichever you prefer. At work, most .NET teams start their apps from a shared run configuration like this one.
+At work, most .NET teams start their apps from a shared run configuration like this one.
 
 ### 3. Decide what the API looks like
 

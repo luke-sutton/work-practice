@@ -331,21 +331,15 @@ public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? Decla
 
 The tests prove that filtering works. Now see it for yourself.
 
-**1. Start the staff app,** in the `SupportDesk.Staff` folder:
+**1. Start the staff app:**
 
-<Box run in="SupportDesk.Staff">
-
-```bash
-dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
-```
-
-</Box>
+<RunApp staff />
 
 **2. Open [http://localhost:5100/Tickets?status=Waiting](http://localhost:5100/Tickets?status=Waiting).** Only waiting tickets are listed. Try changing `Waiting` to `New` in the address.
 
 Typing filters into the address is not something staff should have to do. Step 21 adds a form that does it for them.
 
-**3. Stop the app** with **Control+C**.
+**3. Stop the app** with the red square in the **Run** window.
 
 **Check:** the address filters the list: with `?status=Waiting`, only waiting tickets are shown.
 

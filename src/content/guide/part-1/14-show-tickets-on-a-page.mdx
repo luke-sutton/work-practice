@@ -302,13 +302,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
 
 **6. Run the tests, and see them fail:**
 
-<Box run in="support-desk">
-
-```bash
-dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
-```
-
-</Box>
+<ItShouldFail />
 
 The tests do not compile, because the staff app no longer builds: its views still use the sample classes that you deleted. That counts as failing. The rest of this step makes them pass.
 
@@ -509,9 +503,9 @@ namespace to `_ViewImports.cshtml`. Make `TicketListTests` pass without changing
 
 </Box>
 
-**3. Create the view for the list,** in a new folder, `Views/Tickets`. This is the page that `TicketsController.Index` shows:
+**3. Create the view for the list.** This is the page that `TicketsController.Index` shows. In `TicketsController.cs`, Rider underlines `View` in red, because the view does not exist yet. Click it, press **Option+Enter**, and choose **Create Razor view**. Rider makes `Index.cshtml` in a new folder, `Views/Tickets`. From now on, every new view starts like this. Replace everything in it with this:
 
-<Box copy create="SupportDesk.Staff/Views/Tickets/Index.cshtml" newFolder>
+<Box copy create="SupportDesk.Staff/Views/Tickets/Index.cshtml" newFolder note="replace everything that Rider put in the file">
 
 ```html
 @model IReadOnlyList<TicketSummary>  //? Says that the view receives a list of TicketSummary. ¶ Then Rider can check every property that the view uses, and a misspelt name does not compile.
@@ -582,7 +576,7 @@ somebody types a script, such as `<script>…</script>`, into a form, and it is 
 
 **What you need:** the connection string that the app reads when it runs on your Mac.
 
-**Why:** `Program.cs` stops at once without it. The tests give the app their own, but `dotnet run` needs yours.
+**Why:** `Program.cs` stops at once without it. The tests give the app their own, but the app needs yours when you run it.
 
 **1. Add the connection string** to the settings for your Mac. The app reads `appsettings.json` first. When it runs on your Mac, it then reads `appsettings.Development.json`, and any setting there replaces the one before. Settings that only your Mac needs go in this second file:
 
@@ -629,17 +623,11 @@ All five tests pass: the ones from steps 11 and 12, and the three new ones.
 
 **3. Start the app:**
 
-<Box run in="SupportDesk.Staff">
-
-```bash
-dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
-```
-
-</Box>
+<RunApp staff />
 
 **4. Open [http://localhost:5100](http://localhost:5100).** You should see a table of 50 tickets. It looks plain, because step 15 adds the CSS. You can ignore the warning about HTTPS.
 
-**5. Stop the app** with **Control+C**.
+**5. Stop the app** with the red square in the **Run** window.
 
 **Check:** the tests pass, and the page at port 5100 lists 50 tickets from your sample data.
 

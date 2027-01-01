@@ -50,7 +50,7 @@ Then create a branch for the task:
 1. In the **Git** window, on the **Log** tab, find the commit with the `step-67` tag.
 2. Right-click it, choose **New Branch**, and type the name of the task:
 
-<Rider branch="practice/sql-1" />
+<Rider branch="practice/sql-1" noSteps />
 
 3. Put fresh data in the database:
 
@@ -62,14 +62,14 @@ make db-reset
 
 </Box>
 
-4. Start the apps that the task needs. The top of each section says which, and [Start the project](/reference/73-start-stop-and-reset/#start-the-project) has the commands.
+4. Start the apps that the task needs. The top of each section says which, and [Start the project](/reference/73-start-stop-and-reset/#start-the-project) says how.
 
 When you are done, keep nothing. The value is in having done it, and next time you can do it again from the start:
 
 1. Commit whatever is left, with any message, so that nothing follows you to `main`.
 2. Click the branch name at the top, choose `main`, and then **Checkout**.
 3. In the same menu, right-click the practice branch and choose **Delete**. Rider warns you that it was never merged. That is what you want for practice, and rarely what you want at work.
-4. Stop the apps with **Control+C**, and run `make db-reset`.
+4. Stop the apps, with the red square in Rider and **Control+C** for the customer app, and run `make db-reset`.
 5. If you are stopping for the day, run `make down`.
 
 Some solutions add a migration numbered `0008`. That is safe, because each task has a branch of its own and the reset builds the database again.

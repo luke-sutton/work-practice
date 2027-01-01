@@ -12,16 +12,20 @@ Testing every change on a clean machine is called **continuous integration**, or
 
 ### The plan for this step
 
-1. **Write the workflow:** a file that tells GitHub what to run.
-2. **Watch it run** on GitHub.
+1. **Start from GitHub's .NET workflow:** a file that tells GitHub what to run.
+2. **Bring it into Rider**, where you change it.
+3. **Make it run your checks**, with SQL Server for the tests.
+4. **Watch it run** on GitHub.
 
-### 1. Write the workflow
+### 1. Start from GitHub's .NET workflow
 
 **What you need:** a **workflow**, a file that tells GitHub Actions what to run.
 
 **Why:** GitHub Actions runs it on a fresh machine every time. If it passes there, it does not depend on anything that only your Mac has.
 
 **Why GitHub Actions:** it is built into GitHub, where your code already is, so there is no server of your own to look after. Azure DevOps, which some teams use, works in the same way, with a file of steps.
+
+**Why start from GitHub's workflow:** GitHub offers a starter workflow for each kind of project. The one for .NET already restores, builds and tests, so you only add what this project needs. At work, you would often copy a workflow from another of your team's repositories instead.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -33,35 +37,110 @@ A message like this would work. You would then review the changes and run the te
 <Box read>
 
 ```text
-Add a GitHub Actions workflow in `.github/workflows/ci.yaml` that runs on every pull request
-and every push to `main`, with read-only permissions. Start SQL Server 2025 as a service, and
-set `TEST_SQL` to connect to it. Then run `dotnet format --verify-no-changes`, `dotnet test`
-and `dotnet list package --vulnerable --include-transitive`. Use the latest major version of
-each action.
+Change the GitHub Actions workflow in `.github/workflows/ci.yaml`, which is GitHub's .NET
+starter. Keep its restore, build and test steps. Add read-only permissions, read the .NET
+version from `global.json`, start SQL Server 2025 as a service, and set `TEST_SQL` to
+connect to it. Add `dotnet format --verify-no-changes` after the restore, and
+`dotnet list package --vulnerable --include-transitive` at the end. Rename the job to
+`backend`, and use the latest major version of each action.
 ```
 
 </Box>
 
 </details>
 
-**1. Create a file called `ci.yaml`** in a new folder, `.github/workflows`. GitHub runs every workflow in that folder:
+**1. Find the starter.** Open your repository on GitHub, and choose the **Actions** tab. GitHub suggests workflows for the code that it finds. Find **.NET**, and click **Configure**. If it is not listed, type `.NET` in the search box.
 
-<Box copy create=".github/workflows/ci.yaml" newFolder>
+**2. Rename the file.** GitHub opens the workflow in an editor, as a file called `dotnet.yml` in `.github/workflows`. GitHub runs every workflow in that folder. In the name box at the top, change `dotnet.yml` to `ci.yaml`.
+
+**3. Commit it.** Click **Commit changes**, keep **Commit directly to the main branch**, change the message to `ci: start from GitHub's .NET workflow`, and click **Commit changes**.
+
+The file that GitHub commits looks like this. Yours may have newer version numbers:
+
+<Box read file=".github/workflows/ci.yaml">
+
+```yaml
+# This workflow will build a .NET project  //? A comment from GitHub's starter, which says what the workflow does. In YAML, a line that starts with # is a comment.
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net  //? A comment with a link to GitHub's guide to building and testing .NET.
+
+name: .NET  //? The name of the workflow, which GitHub shows on each run.
+
+on:  //? Starts the list of events that make the workflow run.
+  push:  //? Runs the workflow for each push, on the branches listed next.
+    branches: [ "main" ]  //? Only for the main branch. ¶ GitHub filled in the name of your main branch when it made the file.
+  pull_request:  //? Runs the workflow for each pull request, a request to add a set of changes to a branch, on the branches listed next.
+    branches: [ "main" ]
+
+jobs:  //? Starts the list of jobs to run.
+  build:  //? A job called build.
+
+    runs-on: ubuntu-latest  //? Runs the job on a fresh Linux machine, every time, with the newest Ubuntu.
+
+    steps:  //? Starts the list of the job's steps, which run in order.
+    - uses: actions/checkout@v4  //? A step that runs actions/checkout, which downloads your code onto the machine. ¶ uses runs an action: a ready-made step that someone else wrote. @v4 chooses its version.
+    - name: Setup .NET  //? Starts a step with a name, which GitHub shows in the run.
+      uses: actions/setup-dotnet@v4  //? Runs actions/setup-dotnet, which installs .NET on the machine.
+      with:  //? Starts the settings for the action in this step.
+        dotnet-version: 8.0.x  //? Installs the newest .NET 8.
+    - name: Restore dependencies  //? Starts a step called Restore dependencies.
+      run: dotnet restore  //? Downloads the NuGet packages that the projects use.
+    - name: Build  //? Starts a step called Build.
+      run: dotnet build --no-restore  //? Builds the solution. ¶ --no-restore skips the download, because the step before did it.
+    - name: Test  //? Starts a step called Test.
+      run: dotnet test --no-build --verbosity normal  //? Runs every test. ¶ --no-build skips the build, because the step before did it. --verbosity normal shows more of what happens.
+```
+
+</Box>
+
+**Check:** the **Actions** tab shows a run of the workflow, because the commit was a push to `main`. It fails. The starter does not know what your project needs, such as .NET 11 and a SQL Server for the tests. You add those in part 3.
+
+### 2. Bring it into Rider
+
+**What you need:** the new commit on your Mac, so that you can change the file in Rider.
+
+**1. Get the commit from GitHub.** Open the branch menu at the top of Rider, and choose **Update Project**.
+
+**2. Add `ci.yaml` to the solution.** In the **Solution** panel, right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `ci.yaml` in `.github/workflows`.
+
+**Check:** `ci.yaml` is in `.github/workflows`, and in `Solution Items`. Rider's **Git** log shows the commit that you made on GitHub.
+
+### 3. Make it run your checks
+
+**What you need:** the workflow to run what `make check` runs on your Mac, with a SQL Server of its own for the tests.
+
+**How it works:** you keep the starter's restore, build and test steps, and add what is missing: the right .NET, SQL Server, the layout check from `make check`, and a check for packages with security problems.
+
+**1. Rename the workflow.** It will check more than .NET, because step 53 adds the customer app to it:
+
+<Box copy open=".github/workflows/ci.yaml" note="change the line `name: .NET`">
 
 ```yaml
 name: CI  //? The name of the workflow, CI, which GitHub shows on each run. CI stands for continuous integration.
+```
 
-on:  //? Starts the list of events that make the workflow run.
-  pull_request:  //? Runs the workflow for each pull request: a request to add a set of changes to main.
-  push:  //? Runs the workflow for each push, on the branches listed next.
-    branches: [main]  //? Only for pushes to the main branch.
+</Box>
 
+**2. Let the workflow only read the code:**
+
+<Box copy open=".github/workflows/ci.yaml" note="add above the line `jobs:`">
+
+```yaml
 permissions:  //? Starts the list of what the workflow may do on GitHub.
   contents: read  //? Lets the workflow read the code, and nothing else, so a mistake cannot change the repository.
 
-jobs:  //? Starts the list of jobs to run.
+```
+
+</Box>
+
+Without this, the workflow gets the repository's default permissions, which can be wider than it needs.
+
+**3. Rename the job, and give it SQL Server.** This replaces the job's first lines:
+
+<Box copy open=".github/workflows/ci.yaml" note="replace the line `build:`, the empty line below it, and the line `runs-on: ubuntu-latest`">
+
+```yaml
   backend:  //? A job called backend, which builds and tests the .NET code.
-    runs-on: ubuntu-latest  //? Runs the job on a fresh Linux machine, every time, with the newest Ubuntu.
+    runs-on: ubuntu-latest
     env:  //? Starts environment variables for the job's commands.
       TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? The connection text that the test fixture reads from TEST_SQL, so that on GitHub the tests use the SQL Server that runs beside the job.
     services:  //? The list of services: the containers to run. In compose.yaml they run on your Mac. In a GitHub workflow they run beside the job.
@@ -74,27 +153,113 @@ jobs:  //? Starts the list of jobs to run.
         options: >-  //? Extra options for the service's container. >- joins the lines that follow into one long line.
           --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"  //? The health check for SQL Server on GitHub: it runs select 1 with sqlcmd. When that works, SQL Server is ready.
           --health-interval 10s --health-retries 10 --health-start-period 20s  //? Runs the health check every 10 seconds, up to 10 times, starting after 20 seconds.
-    steps:  //? Starts the list of the job's steps, which run in order.
-      - uses: actions/checkout@v5  //? A step that runs actions/checkout, which downloads your code onto the machine. ¶ uses runs an action: a ready-made step that someone else wrote. @v5 chooses its version.
-      - uses: actions/setup-dotnet@v5  //? A step that runs actions/setup-dotnet, which installs .NET on the machine.
-        with:  //? Starts the settings for the action in this step.
-          dotnet-version: 11.x  //? Installs the newest .NET 11.
-      - run: dotnet format --verify-no-changes  //? A step that checks that every C# file follows the layout rules, and fails if any does not.
-      - run: dotnet test  //? A step that builds the solution and runs every test.
-      - run: dotnet list package --vulnerable --include-transitive  //? A step that lists any package with a known security problem, including the packages that your packages use.
 ```
 
 </Box>
 
-**2. Add `ci.yaml` to the solution.** In the **Solution** panel, right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `ci.yaml` in `.github/workflows`.
+The job is called `backend` because step 19 names it, as a check that must pass, and step 53 adds a second job beside it. The job's steps wait until SQL Server passes its health check.
 
-**Check:** `ci.yaml` is in `.github/workflows`. It runs on GitHub after you push, in part 2.
+**4. Use the newest actions, and the .NET version from `global.json`.** The starter's versions are old. Each action's page on GitHub shows its newest version:
 
-### 2. Watch it run
+<Box copy open=".github/workflows/ci.yaml" note="replace the lines from `- uses: actions/checkout` to `dotnet-version`">
 
-**What you need:** the first run on GitHub.
+```yaml
+    - uses: actions/checkout@v7  //? Downloads your code onto the machine, with version 7 of actions/checkout.
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6  //? Installs .NET on the machine, with version 6 of actions/setup-dotnet.
+      with:
+        global-json-file: global.json  //? Installs the .NET SDK that global.json asks for, from step 10. ¶ The version is then written in one place, for your Mac and for GitHub.
+```
 
-**Why:** a workflow that has never run is not yet known to work.
+</Box>
+
+**5. Check the layout after the restore:**
+
+<Box copy open=".github/workflows/ci.yaml" note="add below the line `run: dotnet restore`">
+
+```yaml
+    - name: Check the layout  //? Starts a step called Check the layout.
+      run: dotnet format --verify-no-changes --no-restore  //? Checks that every C# file follows the layout rules, and fails if any does not. ¶ --no-restore skips the download, because the restore step did it.
+```
+
+</Box>
+
+**6. Check the packages at the end:**
+
+<Box copy open=".github/workflows/ci.yaml" note="add to the end">
+
+```yaml
+    - name: Check the packages  //? Starts a step called Check the packages.
+      run: dotnet list package --vulnerable --include-transitive  //? Lists any package with a known security problem, including the packages that your packages use.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>ci.yaml</code></strong></summary>
+
+<Box copy open=".github/workflows/ci.yaml" note="replace everything in the file">
+
+```yaml
+# This workflow will build a .NET project
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
+
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Practice-Pass1
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"
+          --health-interval 10s --health-retries 10 --health-start-period 20s
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+    - name: Restore dependencies
+      run: dotnet restore
+    - name: Check the layout
+      run: dotnet format --verify-no-changes --no-restore
+    - name: Build
+      run: dotnet build --no-restore
+    - name: Test
+      run: dotnet test --no-build --verbosity normal
+    - name: Check the packages
+      run: dotnet list package --vulnerable --include-transitive
+```
+
+</Box>
+
+</details>
+
+**Check:** Rider shows no errors in `ci.yaml`. It runs on GitHub after you push, in part 4.
+
+### 4. Watch it run
+
+**What you need:** a run on GitHub that passes.
+
+**Why:** a workflow that has never passed is not yet known to work.
 
 **1. Commit it, tag it and push it.** The push starts the workflow:
 
@@ -109,4 +274,4 @@ jobs:  //? Starts the list of jobs to run.
 ### Remember
 
 - CI checks pull requests and pushes to `main` on a clean machine.
-- Check the version of every action, because they change.
+- Start from a template, then change it to fit. Check the version of every action, because templates and AI often suggest old ones.

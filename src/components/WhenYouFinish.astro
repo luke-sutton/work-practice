@@ -4,9 +4,10 @@ import Command from './Command.astro'
 
 const { step, last, noSqlServer, webstorm, claude, apps } = Astro.props
 const names = { staff: 'the staff app', api: 'the API', customer: 'the customer app' }
-const running = list(apps.map((app: keyof typeof names) => names[app]))
+const dotnet = list(apps.filter((app: string) => app !== 'customer').map((app: keyof typeof names) => names[app]))
 const stop = [
-  running && `press **Control+C** in ${apps.length > 1 ? 'each terminal that is running an app:' : 'the terminal that is running'} ${running}`,
+  dotnet && `stop ${dotnet} with the red square in Rider's **Run** window`,
+  apps.includes('customer') && 'press **Control+C** in the terminal that is running the customer app',
   claude && 'type `/exit` in Claude Code',
 ].filter(Boolean).join('. Then ')
 ---
