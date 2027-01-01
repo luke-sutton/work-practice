@@ -27,24 +27,24 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 
 ```markdown
 
-# Commands  //? A heading for the commands Claude should use.
-- Check everything before saying work is done: `make check`  //? So Claude never says "done" without running the checks.
-- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? How to run one class of tests, which is quicker.
-- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Saving a SQL file does not change the database.
+# Commands  //? A heading in CLAUDE.md for the commands that Claude should use.
+- Check everything before saying work is done: `make check`  //? Tells Claude to run make check before it says that work is done.
+- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? Tells Claude how to run one class of tests, which is quicker than running them all. --filter-class chooses the class by name.
+- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Tells Claude to run make migrate after changing a SQL file, because saving the file does not change the database.
 
-# Tests  //? A heading.
-- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? A test that never failed proves nothing.
+# Tests  //? A heading in CLAUDE.md for the rules about tests.
+- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? Tells Claude that you write most tests, and that it must show a new test failing before it writes the code. ¶ A test that never failed may not be testing anything.
 
-# Code  //? A heading.
-- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? The pattern from step 12.
-- Controllers and endpoints hold no SQL and no rules.  //? They only handle requests.
-- Never use `Html.Raw`.  //? It turns off Razor's protection against cross-site scripting.
+# Code  //? A heading in CLAUDE.md for the rules about code.
+- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? Tells Claude that every query goes through a stored procedure, called from a repository in SupportDesk.Core.
+- Controllers and endpoints hold no SQL and no rules.  //? Tells Claude that controllers and endpoints only handle requests: no SQL and no rules.
+- Never use `Html.Raw`.  //? Tells Claude never to use Html.Raw, which turns off Razor's protection against cross-site scripting.
 
-# Database  //? A heading.
-- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? DbUp never runs a migration twice, so an edit would never reach the database.
-- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Procedures run every time, so they are edited in place.
-- When a table changes, update `Local/seed-data.sql` to match.  //? Otherwise make db-reset would fail.
-- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? They cannot be undone.
+# Database  //? A heading in CLAUDE.md for the rules about the database.
+- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? Tells Claude never to change a migration that is already on main, but to add a new numbered one. ¶ DbUp never runs a migration twice, so a change would never reach a database that already ran it.
+- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Tells Claude that each stored procedure has one file, which is changed in place with create or alter, because procedures run every time.
+- When a table changes, update `Local/seed-data.sql` to match.  //? Tells Claude to change the sample data when a table changes. Otherwise make db-reset would fail.
+- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? Tells Claude to ask before deleting local data with make db-reset or make db-teardown, because that cannot be undone.
 ```
 
 </Box>
@@ -55,13 +55,13 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 <Box copy open="CLAUDE.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title.
-- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Points Claude at the plan, and stops it adding features.
-- Follow the patterns already in the code.  //? So that new code looks like the code around it.
-- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Stops Claude doing more than you asked.
-- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? A failing test is a message. Claude must not silence it.
-- Ask before adding a package.  //? Every package is code that you then depend on.
-- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? You stay in charge of what goes into Git.
+# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells Claude that docs/SPEC.md says what is being built, and not to add features that are not in it.
+- Follow the patterns already in the code.  //? Tells Claude to copy the patterns already in the code, so that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells Claude to do only what you ask, and not to add projects, files or tests that you did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells Claude never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
+- Ask before adding a package.  //? Tells Claude to ask before adding a package, because every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells Claude not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
 
 # Commands
 - Check everything before saying work is done: `make check`
@@ -100,21 +100,21 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 <Box copy create=".claude/settings.json" newFolder>
 
 ```json
-{  //? Opens a block. The matching } closes it.
-  "permissions": {  //? What Claude may run.
-    "allow": ["Bash(make check)", "Bash(make test)", "Bash(make migrate)", "Bash(dotnet build *)", "Bash(dotnet test *)"],  //? Commands Claude may run without asking. * matches anything after.
-    "ask": ["Bash(git commit *)", "Bash(git push *)", "Bash(dotnet add *)", "Bash(dotnet package add *)", "Bash(npm install *)", "Bash(make db-reset)", "Bash(make db-teardown)"]  //? Commands that always need your approval: Git, new packages, and anything that deletes data.
-  },  //? Closes the section. The comma means another follows.
-  "hooks": {  //? Scripts of yours that Claude Code runs at set moments.
-    "PreToolUse": [  //? Before Claude uses a tool…
+{
+  "permissions": {  //? Opens Claude Code's permissions: which commands it may run.
+    "allow": ["Bash(make check)", "Bash(make test)", "Bash(make migrate)", "Bash(dotnet build *)", "Bash(dotnet test *)"],  //? Commands that Claude may run without asking: the checks, the tests, migrations and builds. * matches anything after the command.
+    "ask": ["Bash(git commit *)", "Bash(git push *)", "Bash(dotnet add *)", "Bash(dotnet package add *)", "Bash(npm install *)", "Bash(make db-reset)", "Bash(make db-teardown)"]  //? Commands that always need your approval: commits, pushes, new packages, and anything that deletes data.
+  },
+  "hooks": {  //? Opens Claude Code's hooks: your own scripts, which Claude Code runs at set moments.
+    "PreToolUse": [  //? A hook that runs before Claude uses a tool, so it can stop the tool.
       {
-        "matcher": "Edit|Write",  //? …if the tool is Edit or Write…
-        "hooks": [  //? …run these.
+        "matcher": "Edit|Write",  //? Runs the hook only when the tool is Edit or Write, the tools that change files. | means "or".
+        "hooks": [  //? Opens the list of hooks to run.
           {
-            "type": "command",  //? A command to run.
-            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-merged-migrations.sh"  //? The script that you write next. $CLAUDE_PROJECT_DIR is the main folder.
-          }  //? Closes the block opened by the matching {.
-        ]  //? Closes the list.
+            "type": "command",  //? Says that the hook is a command to run.
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-merged-migrations.sh"  //? The command: run the script protect-merged-migrations.sh with Bash. ¶ $CLAUDE_PROJECT_DIR is the project's main folder, which Claude Code provides.
+          }
+        ]
       }
     ]
   }
@@ -136,16 +136,16 @@ From the next step, you will often ask Claude Code to review your work. `CLAUDE.
 <Box copy create=".claude/hooks/protect-merged-migrations.sh" newFolder>
 
 ```bash
-#!/usr/bin/env bash  //? Says that this is a Bash script.
-# Blocks edits to a migration script that is already on main.  //? A comment, which starts with #.
-file=$(jq -r '.tool_input.file_path // empty')  //? jq reads the name of the file that Claude wants to change, from what Claude Code sends the script.
-relative=${file#"$CLAUDE_PROJECT_DIR"/}  //? Removes the main folder from the start of the path.
+#!/usr/bin/env bash  //? Says that the file is a Bash script. It must be the first line.
+# Blocks edits to a migration script that is already on main.  //? A comment, which Bash ignores. It says that the script blocks edits to a migration that is already on main.
+file=$(jq -r '.tool_input.file_path // empty')  //? Reads the path of the file that Claude wants to change, from what Claude Code sends the script. ¶ jq is a tool that reads JSON. // empty gives nothing if there is no path.
+relative=${file#"$CLAUDE_PROJECT_DIR"/}  //? Removes the project's main folder from the start of the path, so the path is relative, such as SupportDesk.Database/Migrations/0001_create_tables.sql.
 
-if [[ $relative == SupportDesk.Database/Migrations/*.sql ]] &&  //? If the file is a migration…
-  git -C "$CLAUDE_PROJECT_DIR" cat-file -e "main:$relative" 2>/dev/null; then  //? …and it is already on main…
-  echo "$relative is already on main. Add a new numbered script instead." >&2  //? …print a message for Claude…
-  exit 2  //? …and block the edit. 2 is the code that means "blocked".
-fi  //? Ends the if.
+if [[ $relative == SupportDesk.Database/Migrations/*.sql ]] &&  //? Checks whether the file is a migration script. && means that the next condition must be true as well.
+  git -C "$CLAUDE_PROJECT_DIR" cat-file -e "main:$relative" 2>/dev/null; then  //? Checks whether the file is already on the main branch. git cat-file -e succeeds only if main has it. 2>/dev/null hides Git's own message.
+  echo "$relative is already on main. Add a new numbered script instead." >&2  //? Prints a message for Claude, saying why the edit is blocked and what to do instead. >&2 sends it where errors go.
+  exit 2  //? Stops the script with the code 2, which tells Claude Code to block the edit.
+fi  //? Ends the if in Bash. fi is if backwards.
 ```
 
 </Box>
@@ -161,7 +161,7 @@ This is a guardrail, not a complete security boundary. The hook runs for Claude'
 <Box run in="support-desk">
 
 ```bash
-make check  //? Runs the tests, then checks the formatting.
+make check  //? Runs make check: the tests, then the formatting check, and in later steps the customer app's checks too.
 ```
 
 </Box>

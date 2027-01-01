@@ -28,21 +28,21 @@ Each change to a ticket is now recorded in `TicketHistory`, but nobody can see i
 <Box copy open="SupportDesk.Tests/TicketChangeTests.cs" note="add inside the class, above the first test">
 
 ```csharp
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task Each_change_is_recorded_and_unchanged_fields_are_not()  //? Only real changes are recorded.
-    {  //? Opens a block. The matching } closes it.
-        var agent = await fixture.AddUserAsync("Ines Agent", "Agent");  //? Ines, who makes the change.
-        var ticket = await NewTicketAsync();  //? The ticket as both people read it, with its version.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task Each_change_is_recorded_and_unchanged_fields_are_not()  //? A test that checks each real change is recorded in the history, and unchanged fields are not.
+    {
+        var agent = await fixture.AddUserAsync("Ines Agent", "Agent");  //? Adds a member of staff called Ines Agent, who makes the change, and keeps her ID.
+        var ticket = await NewTicketAsync();  //? Adds a ticket and reads it back, with its version, as both people would see it.
 
-        var saved = await _tickets.UpdateAsync(  //? Changes the ticket…
-            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), agent, ticket.RowVersion, default);  //? …to InProgress, owned by Ines, with the priority left as Normal.
+        var saved = await _tickets.UpdateAsync(  //? Saves a change to the ticket, with the values on the next line, and keeps whether it worked.
+            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), agent, ticket.RowVersion, default);  //? The change: InProgress, owned by Ines, with the priority left as Normal, from the version read at the start.
 
-        Assert.True(saved);  //? The change was saved at all.
-        var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);  //? Reads the ticket again, and keeps only each timeline entry's heading.
-        Assert.Equal(  //? Expects exactly these headings, in this order:
-            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],  //? two entries, and not three, because the priority did not change.
-            headings);  //? The headings that came back.
-    }  //? Closes the block opened by the matching {.
+        Assert.True(saved);  //? Fails the test unless the change was saved.
+        var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);  //? Reads the ticket again, and keeps only the heading of each entry in its timeline.
+        Assert.Equal(  //? Starts an Assert.Equal that compares a list of expected headings with the ones that came back.
+            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],  //? The expected headings: two entries, and not three, because the priority did not change.
+            headings);  //? The headings that came back, to compare with the expected ones.
+    }
 
 ```
 
@@ -56,19 +56,19 @@ It changes the status to `InProgress`, gives the ticket to Ines, and leaves the 
 
 ```csharp
     [Fact]
-    public async Task Comments_and_changes_share_one_timeline_in_order()  //? Comments and changes appear in time order.
+    public async Task Comments_and_changes_share_one_timeline_in_order()  //? A test that checks comments and changes appear together in one timeline, in time order.
     {
-        var agent = await fixture.AddUserAsync("Kofi Agent", "Agent");  //? Kofi, who does both.
+        var agent = await fixture.AddUserAsync("Kofi Agent", "Agent");  //? Adds a member of staff called Kofi Agent, who adds a note and makes a change.
         var ticket = await NewTicketAsync();
-        await _tickets.AddCommentAsync(ticket.TicketId, agent, "On it", isInternal: true, default);  //? First, a private note.
-        ticket = (await _tickets.GetAsync(ticket.TicketId, default))!;  //? Reads the ticket again, because the comment changed its version.
+        await _tickets.AddCommentAsync(ticket.TicketId, agent, "On it", isInternal: true, default);  //? Adds a private note, On it, to the ticket.
+        ticket = (await _tickets.GetAsync(ticket.TicketId, default))!;  //? Reads the ticket again, because adding the comment gave it a new version.
 
-        await _tickets.UpdateAsync(  //? Then a change…
-            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), agent, ticket.RowVersion, default);  //? …to Waiting.
+        await _tickets.UpdateAsync(  //? Saves a change to the ticket, with the values on the next line.
+            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), agent, ticket.RowVersion, default);  //? The change: Waiting, Normal priority, and no owner, from the newest version.
 
-        var timeline = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline;  //? Reads the timeline.
-        Assert.Equal(["Kofi Agent added a private note", "Kofi Agent changed status from New to Waiting"], timeline.Select(e => e.Heading));  //? The note came first, so its heading is first.
-        Assert.Equal("On it", timeline[0].Body);  //? timeline[0] is the first entry. Its Body is the note's text.
+        var timeline = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline;  //? Reads the ticket again, and keeps its timeline.
+        Assert.Equal(["Kofi Agent added a private note", "Kofi Agent changed status from New to Waiting"], timeline.Select(e => e.Heading));  //? Fails the test unless the timeline has the note first and the change second, with these headings.
+        Assert.Equal("On it", timeline[0].Body);  //? Fails the test unless the first entry's text is On it. timeline[0] is the first entry in the list.
     }
 
 ```
@@ -81,14 +81,14 @@ It changes the status to `InProgress`, gives the ticket to Ines, and leaves the 
 <Box copy open="SupportDesk.Tests/TicketChangeTests.cs" note="replace everything in the file">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? The tests for changing a ticket.
+public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
     public async Task Each_change_is_recorded_and_unchanged_fields_are_not()
@@ -107,17 +107,17 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? The tests
     }
 
     [Fact]
-    public async Task The_second_of_two_people_is_refused()  //? The story of Sam and Lena.
+    public async Task The_second_of_two_people_is_refused()  //? A test that checks the second of two people who change a ticket from the same version is refused.
     {
-        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Someone to make the changes.
+        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Adds a member of staff who makes the changes, and keeps their ID.
         var ticket = await NewTicketAsync();
-        var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);  //? What Sam saves. null means no owner.
-        var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);  //? What Lena saves.
+        var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);  //? The first person's change: Resolved, Normal priority, and no owner, which is what null means.
+        var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);  //? The second person's change: New, Urgent priority, and no owner.
 
-        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));  //? The first save, from the version both saw, works.
-        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));  //? The second, from the same old version, is refused.
+        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));  //? Fails the test unless the first save, from the version both people saw, works.
+        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));  //? Fails the test unless the second save, from the same old version, is refused.
 
-        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);  //? Reads it again: the first change was kept. ! says it is not null.
+        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);  //? Reads the ticket again, and fails the test unless the first change, Resolved, was kept. ¶ ! tells C# that you know the ticket is not null.
     }
 
     [Fact]
@@ -136,8 +136,8 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? The tests
         Assert.Equal("On it", timeline[0].Body);
     }
 
-    private async Task<TicketDetails> NewTicketAsync() =>  //? A helper that every test needs…
-        (await _tickets.GetAsync(await fixture.AddTicketAsync("Change me"), default))!;  //? …adds a ticket, and reads it back with its version.
+    private async Task<TicketDetails> NewTicketAsync() =>  //? A helper that adds a ticket and reads it back, because every test in the class needs one.
+        (await _tickets.GetAsync(await fixture.AddTicketAsync("Change me"), default))!;  //? Adds a ticket called Change me, then reads it back with its version. ! tells C# that you know it is not null.
 }
 ```
 
@@ -165,11 +165,11 @@ The ticket is read again after the comment, because the comment changed its vers
 
 ```sql
 
-    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt  //? The third result: the history, with who made each change.
-    from dbo.TicketHistory h  //? Reads the history, called h.
-    join dbo.Users u on u.UserId = h.ChangedById  //? Joins who made the change.
-    where h.TicketId = @TicketId  //? Only this ticket's history…
-    order by h.ChangedAt, h.HistoryId;  //? …oldest first.
+    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt  //? The third result: the ticket's history, with the name of who made each change.
+    from dbo.TicketHistory h  //? Reads the TicketHistory table, and calls it h for short.
+    join dbo.Users u on u.UserId = h.ChangedById  //? Joins the Users table, called u, to find who made each change.
+    where h.TicketId = @TicketId  //? Keeps only this ticket's history.
+    order by h.ChangedAt, h.HistoryId;  //? Sorts the history oldest first, and by HistoryId when two changes share a time.
 ```
 
 </Box>
@@ -180,39 +180,39 @@ The ticket is read again after the comment, because the comment changed its vers
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace everything in the file">
 
 ```sql
-create or alter procedure dbo.Ticket_GetById  //? Returns one ticket and its comments: two results in one call.
-    @TicketId int  //? The ticket to read.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+create or alter procedure dbo.Ticket_GetById  //? Creates the stored procedure dbo.Ticket_GetById, or replaces it. It returns one ticket and its comments: two results in one call.
+    @TicketId int  //? The @TicketId parameter: the number of the ticket to read.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-    select  //? Starts the list of columns to return.
-        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? The ticket's own columns.
-        cat.Name        as Category,  //? The category's name, from Categories.
-        t.CustomerId,  //? The customer's ID, as well as their name.
-        c.DisplayName   as Customer,  //? The customer's name.
-        t.AssignedToId,  //? The owner's ID, as well as their name.
-        a.DisplayName   as AssignedTo,  //? The owner's name, or null if nobody owns it.
-        t.CreatedAt,  //? When it was raised, now with a comma.
-        t.RowVersion  //? The version, so the page can send it back with a change.
-    from dbo.Tickets t  //? Reads Tickets, and calls it t for short. t is an alias.
-    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category, called cat.
-    join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer from Users, called c. join keeps only rows that have a match.
-    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
-    where t.TicketId = @TicketId;  //? Only this ticket. The first result.
+    select  //? Starts a select: the list of values or columns that the query returns.
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? Returns the ticket's own columns: its number, reference, subject, description, status and priority.
+        cat.Name        as Category,  //? Returns the name of the ticket's category, from the Categories table, in a column called Category.
+        t.CustomerId,  //? Returns the customer's ID, as well as their name.
+        c.DisplayName   as Customer,  //? Returns the name of the customer who raised the ticket, in a column called Customer.
+        t.AssignedToId,  //? Returns the owner's ID, as well as their name. It is null if nobody owns the ticket.
+        a.DisplayName   as AssignedTo,  //? Returns the name of the member of staff who owns the ticket, in a column called AssignedTo. It is null if nobody owns it.
+        t.CreatedAt,  //? Returns the time when the ticket was raised. The comma means another column follows.
+        t.RowVersion  //? Returns the ticket's version, so the page can send it back with a change.
+    from dbo.Tickets t  //? Reads the Tickets table, and calls it t for short. The short name is an alias.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Joins the Categories table, called cat, to find each ticket's category name. Every ticket has a category, so the join keeps them all.
+    join dbo.Users c on c.UserId = t.CustomerId  //? Joins the Users table, called c, to find each ticket's customer. ¶ A join keeps only the tickets that have a matching user.
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Joins the Users table a second time, called a, to find the member of staff who owns the ticket. ¶ A left join keeps a ticket even when nobody owns it yet. Its owner's columns are then null.
+    where t.TicketId = @TicketId;  //? Keeps only the ticket with this number.
 
-    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the comments, with the author's name.
-    from dbo.TicketComments tc  //? Reads the comments, called tc.
-    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the author.
-    where tc.TicketId = @TicketId  //? Only this ticket's comments…
-    order by tc.CreatedAt, tc.CommentId;  //? …oldest first.
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the ticket's comments, with each author's name, the text, whether it is private, and when it was written.
+    from dbo.TicketComments tc  //? Reads the TicketComments table, and calls it tc for short.
+    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the Users table, called u, to find each comment's author.
+    where tc.TicketId = @TicketId  //? Keeps only the comments on this ticket.
+    order by tc.CreatedAt, tc.CommentId;  //? Sorts the comments oldest first, and by CommentId when two share a time.
 
     select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt
     from dbo.TicketHistory h
     join dbo.Users u on u.UserId = h.ChangedById
     where h.TicketId = @TicketId
     order by h.ChangedAt, h.HistoryId;
-end  //? Closes the body of the procedure.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -224,7 +224,7 @@ end  //? Closes the body of the procedure.
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Puts the procedure in the database. It does not change your data.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -235,7 +235,7 @@ make migrate  //? Puts the procedure in the database. It does not change your da
 
 ```csharp
 
-public sealed record TicketHistory(string ChangedBy, string Field, string? OldValue, string? NewValue, DateTime ChangedAt);  //? One row of the history.
+public sealed record TicketHistory(string ChangedBy, string Field, string? OldValue, string? NewValue, DateTime ChangedAt);  //? Declares TicketHistory, one change in a ticket's history: who made it, the field, the old and new values, and when.
 ```
 
 </Box>
@@ -245,7 +245,7 @@ public sealed record TicketHistory(string ChangedBy, string Field, string? OldVa
 <Box copy open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `Comments` line">
 
 ```csharp
-    public IReadOnlyList<TicketHistory> History { get; init; } = [];  //? The changes, starting empty.
+    public IReadOnlyList<TicketHistory> History { get; init; } = [];  //? The ticket's history, as a list of changes. = [] starts it empty.
 ```
 
 </Box>
@@ -256,30 +256,30 @@ public sealed record TicketHistory(string ChangedBy, string Field, string? OldVa
 <Box copy open="SupportDesk.Core/Tickets/TicketDetails.cs" note="replace everything in the file">
 
 ```csharp
-namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? One comment. A positional record: its values go in brackets after the name, which is shorter when there are few.
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? Declares TicketComment, one comment. ¶ It is a positional record: its values go in brackets after the name, which is shorter when there are few.
 
 public sealed record TicketHistory(string ChangedBy, string Field, string? OldValue, string? NewValue, DateTime ChangedAt);
 
-public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);  //? What a person chose: a status, a priority, and an owner or null.
+public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);  //? Declares TicketChange, what a person chose on the page: a status, a priority, and an owner or null.
 
-public sealed record TicketDetails  //? Everything about one ticket: more than TicketSummary holds.
+public sealed record TicketDetails  //? Declares TicketDetails: everything about one ticket, which is more than TicketSummary holds.
 {
-    public required int TicketId { get; init; }  //? The ticket's ID.
-    public required string Reference { get; init; }  //? Its reference, such as SD-000042.
-    public required string Subject { get; init; }  //? Its subject.
-    public required string Description { get; init; }  //? What the customer wrote.
-    public required TicketStatus Status { get; init; }  //? Its status.
-    public required TicketPriority Priority { get; init; }  //? Its priority.
-    public required string Category { get; init; }  //? The category's name.
-    public required int CustomerId { get; init; }  //? The customer's ID.
-    public required string Customer { get; init; }  //? The customer's name.
-    public int? AssignedToId { get; init; }  //? The owner's ID, or null.
-    public string? AssignedTo { get; init; }  //? The owner's name, or null.
-    public required DateTime CreatedAt { get; init; }  //? When it was raised, in UTC.
-    public required byte[] RowVersion { get; init; }  //? The ticket's version. A rowversion is eight bytes, and byte[] holds them.
-    public IReadOnlyList<TicketComment> Comments { get; init; } = [];  //? The conversation. = [] starts it empty.
+    public required int TicketId { get; init; }  //? The ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
+    public required string Reference { get; init; }  //? The ticket's reference, such as SD-000042. It must be set, and never changes.
+    public required string Subject { get; init; }  //? The ticket's subject line. It must be set, and never changes.
+    public required string Description { get; init; }  //? The ticket's description: what the customer wrote.
+    public required TicketStatus Status { get; init; }  //? The ticket's status, as a TicketStatus. Dapper turns the text from SQL Server into the enum.
+    public required TicketPriority Priority { get; init; }  //? The ticket's priority, as a TicketPriority. Dapper turns the text into the enum.
+    public required string Category { get; init; }  //? The name of the ticket's category. It must be set, and never changes.
+    public required int CustomerId { get; init; }  //? The ID of the customer who raised the ticket.
+    public required string Customer { get; init; }  //? The name of the customer who raised the ticket. It must be set, and never changes.
+    public int? AssignedToId { get; init; }  //? The ID of the member of staff who owns the ticket, or null if nobody does.
+    public string? AssignedTo { get; init; }  //? The name of the member of staff who owns the ticket. ¶ string? means the value may be null, which it is when nobody owns the ticket yet.
+    public required DateTime CreatedAt { get; init; }  //? The time when the ticket was raised, in UTC. It must be set, and never changes.
+    public required byte[] RowVersion { get; init; }  //? The ticket's version. A rowversion is 8 bytes, and byte[] holds a list of bytes.
+    public IReadOnlyList<TicketComment> Comments { get; init; } = [];  //? The ticket's conversation, as a list of comments. = [] starts it as an empty list.
     public IReadOnlyList<TicketHistory> History { get; init; } = [];
 }
 ```
@@ -293,11 +293,11 @@ public sealed record TicketDetails  //? Everything about one ticket: more than T
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the last line of `GetAsync`, which starts with `return ticket with`">
 
 ```csharp
-        return ticket with  //? Returns a copy of the ticket…
+        return ticket with  //? Returns a copy of the ticket, with the values in the braces that follow.
         {
-            Comments = (await results.ReadAsync<TicketComment>()).AsList(),  //? …with the second result, the comments…
-            History = (await results.ReadAsync<TicketHistory>()).AsList(),  //? …and the third, the history.
-        };  //? Closes the braces opened above.
+            Comments = (await results.ReadAsync<TicketComment>()).AsList(),  //? Reads the second result, the comments, into the copy's Comments.
+            History = (await results.ReadAsync<TicketHistory>()).AsList(),  //? Reads the third result, the history, into the copy's History.
+        };
 ```
 
 </Box>
@@ -308,63 +308,63 @@ public sealed record TicketDetails  //? Everything about one ticket: more than T
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace everything in the file">
 
 ```csharp
-using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
-using Dapper;  //? Lets this file use Dapper's methods, such as QueryAsync and AsList.
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlException.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
 using SupportDesk.Core.Data;
 
 namespace SupportDesk.Core.Tickets;
 
-public sealed class TicketRepository(SqlConnectionFactory db)  //? The class that reads tickets. It is given the factory that opens connections.
+public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares TicketRepository, the class that calls the ticket stored procedures. ¶ It receives the SqlConnectionFactory through its primary constructor, so it can open connections.
 {
-    // Matches the number that dbo.Ticket_Update throws.  //? A comment.
-    private const int ChangedBySomebodyElse = 50001;  //? The error number, with a name.
+    // Matches the number that dbo.Ticket_Update throws.  //? A comment, which C# ignores. It says that the next number matches the one that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means.
 
-    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The method now returns one page of tickets, with the total, instead of a plain list.
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The SearchAsync method, which now returns one page of tickets with the total, as a PagedResult, instead of a plain list.
     {
-        var page = Math.Max(1, filter.Page);  //? Somebody can type ?page=0 into the address. This makes the page at least 1 before it reaches SQL.
+        var page = Math.Max(1, filter.Page);  //? Makes the page number at least 1, because somebody could type ?page=0 into the address.
 
-        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
-        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(  //? QueryAsync, from Dapper, reads a TicketSummary and an int from each row, and keeps them together as a tuple: two values without a class.
-            new CommandDefinition(  //? Describes the command to run: its name, its parameters and its options.
-                "dbo.Ticket_Search",  //? The stored procedure to call.
-                new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(  //? Runs the procedure with QueryAsync, from Dapper, and reads two things from each row: a TicketSummary and an int, the total. ¶ It keeps them together as a tuple: two values held together without a class.
+            new CommandDefinition(  //? Starts describing the command to run: its name, its parameters and its options.
+                "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
+                new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty, and otherwise the words without spaces at either end.
-                    Status = filter.Status?.ToString(),  //? Sends the status as text, or null if none was chosen.
-                    Priority = filter.Priority?.ToString(),  //? Sends the priority as text, or null.
-                    filter.CategoryId,  //? Sends the category. The property name is used as the parameter name.
-                    SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name, such as "Priority".
-                    SortDescending = filter.Descending,  //? Sends the direction. true becomes 1 in SQL.
-                    Page = page,  //? Sends the page, which is at least 1.
-                    TicketFilter.PageSize,  //? Sends the page size, 25.
-                },  //? Closes the anonymous object.
-                commandType: CommandType.StoredProcedure, cancellationToken: ct),  //? Says that the command is a stored procedure, and lets the caller cancel it.
-            (ticket, totalCount) => (ticket, totalCount),  //? A lambda that puts the two values from each row into the tuple.
-            splitOn: "TotalCount");  //? Says where the second thing starts: the columns before TotalCount fill the ticket, and TotalCount fills the int.
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                    Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
+                    filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
+                    SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name as text, such as "Priority".
+                    SortDescending = filter.Descending,  //? Sends the sort direction. true becomes 1 in SQL.
+                    Page = page,  //? Sends the page number, which is at least 1.
+                    TicketFilter.PageSize,  //? Sends the page size, 25. On its own it becomes a parameter called PageSize.
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),  //? Says that the command is a stored procedure, and passes the cancellation token. The bracket closes the CommandDefinition.
+            (ticket, totalCount) => (ticket, totalCount),  //? A lambda that Dapper calls for each row, with the ticket and the total, and that puts them into the tuple.
+            splitOn: "TotalCount");  //? Tells Dapper where the second value starts: the columns before TotalCount fill the ticket, and TotalCount fills the int.
 
-        var list = rows.AsList();  //? AsList, from Dapper, gives the rows as a list, so the code can count them and read the first.
-        if (list.Count == 0 && page > 1)  //? True when a later page came back empty, which means it is past the end. && means "and".
+        var list = rows.AsList();  //? Keeps the rows as a list, so the code can count them and read the first one.
+        if (list.Count == 0 && page > 1)  //? Checks whether a later page came back empty, which means it was past the end. && means "and".
         {
-            var first = await SearchAsync(filter with { Page = 1 }, ct);  //? filter with { Page = 1 } is a copy of the filter on page 1. The method calls itself, to learn the total and the number of pages.
-            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);  //? If there is only one page, return it. Otherwise ask for the last page.
+            var first = await SearchAsync(filter with { Page = 1 }, ct);  //? Reads page 1 with a copy of the filter, to learn the total and the number of pages. ¶ filter with { Page = 1 } copies the record with one value changed. The method calls itself.
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);  //? Returns page 1 if there is only one page. Otherwise it reads and returns the last page.
         }
 
-        return new PagedResult<TicketSummary>(  //? Makes the page from part 2, with its four values in order.
-            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);  //? The tickets from each tuple in a new list, the page number, the page size, and the total from the first row, or 0 if there are no rows.
+        return new PagedResult<TicketSummary>(  //? Returns a new PagedResult of tickets, with its four values on the next line.
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);  //? The four values of the page: the tickets, taken from each tuple into a new list; the page number; the page size; and the total from the first row, or 0 if there are no rows.
     }
 
-    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)  //? Gives back the ticket, or null if there is none with that ID.
+    public async Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct)  //? A method that reads one ticket. It returns the ticket, or null if no ticket has that ID.
     {
         await using var connection = db.Create();
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(  //? QueryMultipleAsync, from Dapper, runs the procedure, ready to read its results in order. await using closes them at the end.
-            "dbo.Ticket_GetById", new { TicketId = ticketId },  //? The procedure, and its parameter.
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(  //? Runs the procedure with QueryMultipleAsync, from Dapper, ready to read its results one after another. ¶ await using closes them at the end.
+            "dbo.Ticket_GetById", new { TicketId = ticketId },  //? The procedure dbo.Ticket_GetById, and its @TicketId parameter.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that the command is a stored procedure, and passes the cancellation token. The brackets close the call.
 
-        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();  //? Reads the first result: exactly one row, or null.
-        if (ticket is null)  //? If there is no ticket…
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();  //? Reads the first result: one ticket, or null if there is no row.
+        if (ticket is null)  //? Checks whether there was no ticket with that ID.
         {
-            return null;  //? …return null, and do not read the comments.
+            return null;  //? Returns null, the value that means "nothing found".
         }
 
         return ticket with
@@ -374,39 +374,39 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? The class tha
         };
     }
 
-    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)  //? Task on its own: it returns nothing, but can be awaited.
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)  //? A method that adds a comment to a ticket. ¶ Task on its own means that it returns nothing, but the caller can still await it.
     {
         await using var connection = db.Create();
-        await connection.ExecuteAsync(new CommandDefinition(  //? ExecuteAsync, from Dapper, runs SQL that returns no rows.
-            "dbo.TicketComment_Add",  //? The procedure from step 30.
-            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },  //? One name for each of its parameters. Trim removes spaces at the start and the end.
+        await connection.ExecuteAsync(new CommandDefinition(  //? Runs the command with ExecuteAsync, from Dapper, which runs SQL that returns no rows.
+            "dbo.TicketComment_Add",  //? The name of the stored procedure to call, dbo.TicketComment_Add.
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },  //? The procedure's four parameters, by name. Trim removes spaces at the start and end of the text.
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 
-    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<bool> UpdateAsync(  //? Gives back true or false.
-        int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)  //? The ticket, the change, who made it, and the version the person saw.
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<bool> UpdateAsync(  //? A method that saves a change to a ticket. It returns true if it was saved, and false if somebody else changed the ticket first.
+        int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)  //? The method's parameters: the ticket, the change, who made it, the version that the person saw, and the cancellation token.
     {
         await using var connection = db.Create();
-        try  //? Runs the block. If something in it fails, C# looks for a catch below.
+        try  //? Starts a try block: if something in it throws an error, C# looks for a catch block that matches.
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                "dbo.Ticket_Update",  //? The procedure from step 33.
+                "dbo.Ticket_Update",  //? The name of the stored procedure to call, dbo.Ticket_Update.
                 new
                 {
-                    TicketId = ticketId,  //? The ticket.
-                    Status = change.Status.ToString(),  //? The status, as text.
-                    Priority = change.Priority.ToString(),  //? The priority, as text.
-                    change.AssignedToId,  //? The owner, or null.
-                    ChangedById = changedById,  //? Who made the change, for the history.
-                    RowVersion = rowVersion,  //? The version the person saw.
+                    TicketId = ticketId,  //? Sends the ticket's number as the @TicketId parameter.
+                    Status = change.Status.ToString(),  //? Sends the new status as text, such as "Resolved".
+                    Priority = change.Priority.ToString(),  //? Sends the new priority as text, such as "High".
+                    change.AssignedToId,  //? Sends the new owner's ID, or null. On its own, it becomes a parameter called AssignedToId.
+                    ChangedById = changedById,  //? Sends who made the change, for the history.
+                    RowVersion = rowVersion,  //? Sends the version that the person saw.
                 },
                 commandType: CommandType.StoredProcedure, cancellationToken: ct));
-            return true;  //? Runs only if the procedure did not throw: the change was saved.
+            return true;  //? Returns true: the change was saved. This line runs only if the procedure did not throw an error.
         }
-        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)  //? Catches only this one SQL Server error. Any other error still stops the app.
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)  //? Catches only SQL Server's error 50001, changed by somebody else. ¶ when adds a condition to a catch. Any other error is not caught, and still stops the request.
         {
-            return false;  //? Someone else changed the ticket first.
+            return false;  //? Returns false.
         }
     }
 }
@@ -431,28 +431,28 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? The class tha
 ```csharp
 namespace SupportDesk.Core.Tickets;
 
-public abstract record TimelineEntry(string By, DateTime At)  //? The base type. abstract: only its children can be created. Every entry has who did it, and when.
+public abstract record TimelineEntry(string By, DateTime At)  //? Declares TimelineEntry, the base type for one entry in a timeline: who did it, and when. ¶ abstract means that only its children can be created, never a plain TimelineEntry.
 {
-    public abstract string Heading { get; }  //? Every child must supply a heading. It has no value here.
+    public abstract string Heading { get; }  //? Every kind of entry must have a heading. abstract means it has no value here, and each child supplies its own.
 
-    public virtual string? Body => null;  //? A default: no text. A child may override it.
+    public virtual string? Body => null;  //? The entry's text. The default is null, no text. virtual means that a child may replace it.
 
-    public virtual bool IsPrivate => false;  //? A default: not private.
+    public virtual bool IsPrivate => false;  //? Whether the entry is private. The default is false. A child may replace it.
 }
 
-public sealed record CommentEntry(TicketComment Comment) : TimelineEntry(Comment.Author, Comment.CreatedAt)  //? A child that wraps one comment. After the colon, it passes the base its author and time.
+public sealed record CommentEntry(TicketComment Comment) : TimelineEntry(Comment.Author, Comment.CreatedAt)  //? Declares CommentEntry, a kind of timeline entry that wraps one comment. ¶ After the colon, it passes the base type the comment's author and time.
 {
-    public override string Heading => Comment.IsInternal ? $"{By} added a private note" : $"{By} replied";  //? override replaces the base's version.
+    public override string Heading => Comment.IsInternal ? $"{By} added a private note" : $"{By} replied";  //? The heading of a comment: "… added a private note" for a note, or "… replied" for a reply. ¶ override replaces the base type's version.
 
-    public override string Body => Comment.Body;  //? The comment's text.
+    public override string Body => Comment.Body;  //? The text of a comment entry: the comment's own text.
 
-    public override bool IsPrivate => Comment.IsInternal;  //? A private note is private.
+    public override bool IsPrivate => Comment.IsInternal;  //? Whether a comment entry is private: true for a private note.
 }
 
-public sealed record ChangeEntry(TicketHistory Change) : TimelineEntry(Change.ChangedBy, Change.ChangedAt)  //? A child that wraps one row of history.
+public sealed record ChangeEntry(TicketHistory Change) : TimelineEntry(Change.ChangedBy, Change.ChangedAt)  //? Declares ChangeEntry, a kind of timeline entry that wraps one row of history.
 {
-    public override string Heading =>  //? Only the heading is overridden, so a change has no body, and is never private.
-        $"{By} changed {Change.Field.ToLowerInvariant()} from {Change.OldValue ?? "nothing"} to {Change.NewValue ?? "nothing"}";  //? Such as "Ines Agent changed status from New to InProgress". ToLowerInvariant writes small letters. ?? "nothing" when there was no value.
+    public override string Heading =>  //? The heading of a change. Only the heading is overridden, so a change has no text, and is never private.
+        $"{By} changed {Change.Field.ToLowerInvariant()} from {Change.OldValue ?? "nothing"} to {Change.NewValue ?? "nothing"}";  //? Writes the heading, such as Ines Agent changed status from New to InProgress. ¶ ToLowerInvariant writes the field in small letters. ?? "nothing" is used when there was no value.
 }
 ```
 
@@ -474,12 +474,12 @@ use it when one thing truly *is* a kind of another. A comment *is* a timeline en
 
 ```csharp
 
-    public IReadOnlyList<TimelineEntry> Timeline =>  //? Worked out each time it is read, from Comments and History.
-    [  //? Starts a list.
-        .. Comments.Select(comment => new CommentEntry(comment))  //? Each comment, as an entry…
-            .Concat<TimelineEntry>(History.Select(change => new ChangeEntry(change)))  //? …and each change. <TimelineEntry> treats both kinds as the base type, so they fit in one list…
-            .OrderBy(entry => entry.At),  //? …sorted by time.
-    ];  //? Closes the list.
+    public IReadOnlyList<TimelineEntry> Timeline =>  //? The timeline, worked out each time it is read, from Comments and History together.
+    [
+        .. Comments.Select(comment => new CommentEntry(comment))  //? Turns each comment into a CommentEntry. .. spreads the results into the new list.
+            .Concat<TimelineEntry>(History.Select(change => new ChangeEntry(change)))  //? Adds each change, as a ChangeEntry. ¶ <TimelineEntry> treats both kinds as the base type, so they fit in one list.
+            .OrderBy(entry => entry.At),  //? Sorts the entries by time, oldest first.
+    ];
 ```
 
 </Box>
@@ -546,16 +546,16 @@ public sealed record TicketDetails
 <Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace `<h2>Conversation</h2>` and the loop below it">
 
 ```html
-<h2>Timeline</h2>  //? A heading for the timeline.
-@foreach (var entry in Model.Ticket.Timeline)  //? Once for each entry. No if about comments or changes: each answers for itself.
+<h2>Timeline</h2>  //? A heading for the ticket's timeline: Timeline.
+@foreach (var entry in Model.Ticket.Timeline)  //? Runs the block that follows once for each entry in the timeline. ¶ There is no if for comments or changes, because each entry supplies its own heading and text.
 {
-    <article class="entry @(entry.IsPrivate ? "entry-private" : "")">  //? One entry. Private ones get a yellow background.
-        <p class="muted">@entry.Heading, @UkTime.Format(entry.At)</p>  //? The heading, and when.
-        @if (entry.Body is not null)  //? Only when there is text…
+    <article class="entry @(entry.IsPrivate ? "entry-private" : "")">  //? Starts one timeline entry, as an article. A private entry also gets the class entry-private, which gives it a yellow background.
+        <p class="muted">@entry.Heading, @UkTime.Format(entry.At)</p>  //? The entry's heading, and when it happened, in UK time.
+        @if (entry.Body is not null)  //? Checks whether the entry has text to show.
         {
-            <p class="preserve-lines">@entry.Body</p>  //? …show it, with its line breaks.
+            <p class="preserve-lines">@entry.Body</p>  //? The entry's text, shown with the line breaks that were typed.
         }
-    </article>  //? Ends the comment.
+    </article>  //? Ends the article: one comment.
 }
 ```
 
@@ -569,27 +569,27 @@ The loop has no `if` about comments or changes, because each entry answers for i
 <Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace everything in the file">
 
 ```html
-@model TicketPage  //? The page now receives a TicketPage.
-@{  //? Opens a block of C# in the view.
-    ViewData["Title"] = Model.Ticket.Reference;  //? The reference, in the browser tab.
+@model TicketPage  //? Says that the view receives a TicketPage.
+@{  //? Opens a block of C# code in a Razor view. The matching } closes it.
+    ViewData["Title"] = Model.Ticket.Reference;  //? Sets the page's title to the ticket's reference. The layout puts it in the browser tab.
 }
 
-<h1>@Model.Ticket.Subject</h1>  //? The subject, as the heading.
-<dl class="facts">  //? A list of names and values.
-    <dt>Reference</dt>  //? dt is a name…
-    <dd>@Model.Ticket.Reference</dd>  //? The reference.
-    <dt>Customer</dt>  //? A name.
-    <dd>@Model.Ticket.Customer</dd>  //? The customer.
-    <dt>Category</dt>  //? A name.
-    <dd>@Model.Ticket.Category</dd>  //? The category.
-    <dt>Priority</dt>  //? A name.
-    <dd>@Model.Ticket.Priority</dd>  //? The priority.
-    <dt>Status</dt>  //? A name.
-    <dd>@Model.Ticket.Status</dd>  //? The status.
-    <dt>Owner</dt>  //? A name.
-    <dd>@(Model.Ticket.AssignedTo ?? "Unassigned")</dd>  //? The owner, or Unassigned.
-</dl>  //? Ends the list.
-<p class="preserve-lines">@Model.Ticket.Description</p>  //? The description, with its line breaks.
+<h1>@Model.Ticket.Subject</h1>  //? The ticket's subject, as the page's heading.
+<dl class="facts">  //? Starts a description list, with the class facts: pairs of a name and a value.
+    <dt>Reference</dt>  //? A name in the description list: Reference. dt is the name, and dd after it is its value.
+    <dd>@Model.Ticket.Reference</dd>  //? The value of Reference in the description list: the ticket's reference.
+    <dt>Customer</dt>  //? A name in the description list: Customer.
+    <dd>@Model.Ticket.Customer</dd>  //? The value of Customer in the description list: the customer's name.
+    <dt>Category</dt>  //? A name in the description list: Category.
+    <dd>@Model.Ticket.Category</dd>  //? The value of Category in the description list: the ticket's category.
+    <dt>Priority</dt>  //? A name in the description list: Priority.
+    <dd>@Model.Ticket.Priority</dd>  //? The value of Priority in the description list: the ticket's priority.
+    <dt>Status</dt>  //? A name in the description list: Status.
+    <dd>@Model.Ticket.Status</dd>  //? The value of Status in the description list: the ticket's status.
+    <dt>Owner</dt>  //? A name in the description list: Owner.
+    <dd>@(Model.Ticket.AssignedTo ?? "Unassigned")</dd>  //? The value of Owner in the description list: the owner's name, or Unassigned.
+</dl>  //? Ends the description list.
+<p class="preserve-lines">@Model.Ticket.Description</p>  //? The ticket's description, shown with the line breaks that the customer typed.
 
 <h2>Timeline</h2>
 @foreach (var entry in Model.Ticket.Timeline)
@@ -603,17 +603,17 @@ The loop has no `if` about comments or changes, because each entry answers for i
     </article>
 }
 
-<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">  //? The reply form. It posts to Reply, with the ticket's ID in the address.
-    <div>  //? Groups one label with its field.
-        <label for="Body">Reply</label>  //? The label for the text box.
-        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>  //? A larger text box. Its name matches ReplyForm.Body, and it puts back what was typed after an error.
-        <span class="error">@Html.ValidationMessage("Body")</span>  //? The error message for Body, if there is one.
-    </div>  //? Closes the group.
-    <div class="checkbox">  //? The tick box and its label, side by side.
-        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />  //? A tick box. It sends true only when it is ticked.
-        <label for="IsInternal">Private note</label>  //? Its label.
+<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">  //? Starts the reply form. It sends to the Reply action, with the ticket's ID in the address.
+    <div>  //? Starts a div, a box that groups elements, such as one label with its field.
+        <label for="Body">Reply</label>  //? The label for the reply box. for="Body" links it to the box with that id.
+        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>  //? A larger text box for the reply. ¶ Its name matches ReplyForm's Body. After an error, it puts back what was typed.
+        <span class="error">@Html.ValidationMessage("Body")</span>  //? Shows the error message for Body, if there is one.
+    </div>  //? Closes a div, the box that groups elements.
+    <div class="checkbox">  //? Starts a div with the class checkbox, which puts a tick box and its label side by side.
+        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />  //? A tick box for a private note. It sends true only when it is ticked, and keeps its tick after an error.
+        <label for="IsInternal">Private note</label>  //? The label for the Private note tick box.
     </div>
-    <button type="submit">Send</button>  //? Sends the form.
+    <button type="submit">Send</button>  //? The Send button, which sends the form.
 </form>  //? Closes the form.
 ```
 

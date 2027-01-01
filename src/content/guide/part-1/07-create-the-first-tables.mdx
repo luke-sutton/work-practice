@@ -23,9 +23,9 @@ You have a program that runs SQL files on the database, but no SQL files for it 
 <Box read>
 
 ```text
-Users ──────< Tickets >────── Categories  //? One user has many tickets, and one category has many tickets. The < and > mark the "many" end.
-(customers        │  //? Users holds customers and staff…
- and staff)       └── AssignedToId points to Users as well  //? …so the owner of a ticket points to Users too.
+Users ──────< Tickets >────── Categories  //? A diagram of the tables. One user has many tickets, and one category has many tickets. The < and > mark the "many" end of each link.
+(customers        │  //? The Users table holds both customers and staff.
+ and staff)       └── AssignedToId points to Users as well  //? A ticket's AssignedToId, the member of staff who owns it, also points to the Users table.
 ```
 
 </Box>
@@ -47,40 +47,40 @@ each fact is stored in one place only. A ticket stores the customer's ID, and no
 <Box copy create="SupportDesk.Database/Migrations/0001_create_tables.sql" newFolder>
 
 ```sql
-create table dbo.Users  //? Creates the Users table. dbo is the default schema, a group of tables. Always write it, so SQL Server never has to guess.
-(  //? Opens the list of columns.
-    UserId      int           not null identity constraint PK_Users primary key,  //? A whole number. identity numbers the rows 1, 2, 3. The primary key is the column that identifies each row.
-    Email       nvarchar(254) not null constraint UQ_Users_Email unique,  //? Text in any language, up to 254 characters, the longest an email can be. unique refuses a second user with the same email.
-    DisplayName nvarchar(100) not null,  //? The name shown on screen. not null means that a value is required.
-    Role        nvarchar(20)  not null,  //? Customer, Agent or Manager.
-    CreatedAt   datetime2(0)  not null constraint DF_Users_CreatedAt default sysutcdatetime(),  //? A date and time, to the second. The default fills it with the current time in UTC.
-
-    constraint CK_Users_Role check (Role in ('Customer', 'Agent', 'Manager'))  //? Refuses any role that is not in the list.
-);  //? Closes the list of columns, and ends the statement.
-
-create table dbo.Categories  //? Creates the Categories table.
+create table dbo.Users  //? Creates the Users table. ¶ dbo is the default schema: a group that tables belong to. Always write it, so SQL Server never has to guess.
 (
-    CategoryId int           not null identity constraint PK_Categories primary key,  //? The category's number, and its primary key.
-    Name       nvarchar(100) not null constraint UQ_Categories_Name unique,  //? The category's name, such as Billing. No two may share a name.
-    IsActive   bit           not null constraint DF_Categories_IsActive default 1  //? bit is yes or no, stored as 1 or 0. A new category is active. Managers switch old ones off instead of deleting them.
+    UserId      int           not null identity constraint PK_Users primary key,  //? The UserId column: a whole number that identifies each user. ¶ identity numbers the rows for you, 1, 2, 3. The primary key is the column that identifies each row, so no two rows share it.
+    Email       nvarchar(254) not null constraint UQ_Users_Email unique,  //? The Email column: text in any language, up to 254 characters, the longest that an email address can be. ¶ unique refuses a second user with the same email.
+    DisplayName nvarchar(100) not null,  //? The DisplayName column: the name shown on screen, up to 100 characters. not null means a value is required.
+    Role        nvarchar(20)  not null,  //? The Role column: Customer, Agent or Manager. A check constraint at the end of the table refuses anything else.
+    CreatedAt   datetime2(0)  not null constraint DF_Users_CreatedAt default sysutcdatetime(),  //? The CreatedAt column: a date and time, to the nearest second. ¶ The default fills it in with the current time in UTC, so nobody has to send it.
+
+    constraint CK_Users_Role check (Role in ('Customer', 'Agent', 'Manager'))  //? A check constraint: it refuses any role that is not Customer, Agent or Manager.
+);
+
+create table dbo.Categories  //? Creates the Categories table, such as Billing or Technical.
+(
+    CategoryId int           not null identity constraint PK_Categories primary key,  //? The CategoryId column: a whole number, numbered for you, that identifies each category. It is the primary key.
+    Name       nvarchar(100) not null constraint UQ_Categories_Name unique,  //? The Name column: the category's name, such as Billing. unique means no two categories may share a name.
+    IsActive   bit           not null constraint DF_Categories_IsActive default 1  //? The IsActive column: yes or no, stored as a bit, 1 or 0. A new category is active. ¶ Managers switch an old category off instead of deleting it, because old tickets still use it.
 );
 
 create table dbo.Tickets  //? Creates the Tickets table, which the whole project is about.
 (
-    TicketId     int           not null identity constraint PK_Tickets primary key,  //? The ticket's number, and its primary key.
-    Reference    as ('SD-' + right('000000' + cast(TicketId as varchar(10)), 6)) persisted,  //? A computed column: ticket 42 is always SD-000042. persisted stores it, so it can be searched quickly.
-    CustomerId   int           not null constraint FK_Tickets_Customer references dbo.Users (UserId),  //? The customer who raised it. references makes it a foreign key: it must point to a user who exists.
-    CategoryId   int           not null constraint FK_Tickets_Category references dbo.Categories (CategoryId),  //? The ticket's category, which must exist.
-    AssignedToId int           null     constraint FK_Tickets_AssignedTo references dbo.Users (UserId),  //? The member of staff who owns it. null is allowed, because a new ticket has no owner.
-    Subject      nvarchar(200) not null,  //? A short subject line.
-    Description  nvarchar(max) not null,  //? max has no fixed limit, for long descriptions.
-    Status       nvarchar(20)  not null constraint DF_Tickets_Status default 'New',  //? A new ticket starts as New.
-    Priority     nvarchar(20)  not null constraint DF_Tickets_Priority default 'Normal',  //? A new ticket starts as Normal.
-    CreatedAt    datetime2(0)  not null constraint DF_Tickets_CreatedAt default sysutcdatetime(),  //? When the ticket was raised, in UTC.
-    UpdatedAt    datetime2(0)  not null constraint DF_Tickets_UpdatedAt default sysutcdatetime(),  //? When it last changed.
+    TicketId     int           not null identity constraint PK_Tickets primary key,  //? The TicketId column: a whole number, numbered for you, that identifies each ticket. It is the primary key.
+    Reference    as ('SD-' + right('000000' + cast(TicketId as varchar(10)), 6)) persisted,  //? The Reference column, worked out from the ticket's number: ticket 42 is always SD-000042. ¶ It is a computed column. persisted stores the result, so it can be searched quickly.
+    CustomerId   int           not null constraint FK_Tickets_Customer references dbo.Users (UserId),  //? The CustomerId column: the customer who raised the ticket. ¶ references makes it a foreign key: it must point to a user who exists.
+    CategoryId   int           not null constraint FK_Tickets_Category references dbo.Categories (CategoryId),  //? The CategoryId column: the ticket's category. As a foreign key, it must point to a category that exists.
+    AssignedToId int           null     constraint FK_Tickets_AssignedTo references dbo.Users (UserId),  //? The AssignedToId column: the member of staff who owns the ticket. ¶ null is allowed, because a new ticket has no owner yet. When it has one, it must be a user who exists.
+    Subject      nvarchar(200) not null,  //? The Subject column: a short subject line, up to 200 characters.
+    Description  nvarchar(max) not null,  //? The Description column: the customer's full message. max means there is no fixed limit on its length.
+    Status       nvarchar(20)  not null constraint DF_Tickets_Status default 'New',  //? The Status column. A new ticket starts as New, because of the default.
+    Priority     nvarchar(20)  not null constraint DF_Tickets_Priority default 'Normal',  //? The Priority column. A new ticket starts as Normal, because of the default.
+    CreatedAt    datetime2(0)  not null constraint DF_Tickets_CreatedAt default sysutcdatetime(),  //? The CreatedAt column: when the ticket was raised, in UTC, filled in by the default.
+    UpdatedAt    datetime2(0)  not null constraint DF_Tickets_UpdatedAt default sysutcdatetime(),  //? The UpdatedAt column: when the ticket last changed, in UTC.
 
-    constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved')),  //? Refuses any other status.
-    constraint CK_Tickets_Priority check (Priority in ('Low', 'Normal', 'High', 'Urgent'))  //? Refuses any other priority.
+    constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved')),  //? A check constraint: it refuses any status except New, InProgress, Waiting and Resolved.
+    constraint CK_Tickets_Priority check (Priority in ('Low', 'Normal', 'High', 'Urgent'))  //? A check constraint: it refuses any priority except Low, Normal, High and Urgent.
 );
 ```
 
@@ -119,7 +119,7 @@ every reference between tables must point to a row that exists. A **foreign key*
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Runs the program, with the connection string from the Makefile.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -143,7 +143,7 @@ It says that there is nothing new to run. DbUp keeps a list of the files that it
 <Box sql>
 
 ```sql
-select ScriptName, Applied from dbo.SchemaVersions;  //? Shows DbUp's list of the migrations that have run, and when.
+select ScriptName, Applied from dbo.SchemaVersions;  //? Shows DbUp's list of the migrations that have run, and when. DbUp keeps that list in the SchemaVersions table.
 ```
 
 </Box>

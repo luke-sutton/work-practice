@@ -29,15 +29,15 @@ The reports work in SQL and in C#, and their numbers are tested. In this step yo
 
 ```csharp
 
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task Only_managers_see_reports()  //? Only managers may open the reports.
-    {  //? Opens a block. The matching } closes it.
-        var agent = await TestBrowser.SignedInAsync(fixture, "Agent");  //? Signs in as an agent…
-        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");  //? …and, in another browser, as a manager.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task Only_managers_see_reports()  //? A test that checks only managers can open the reports page.
+    {
+        var agent = await TestBrowser.SignedInAsync(fixture, "Agent");  //? Adds a member of staff with the role Agent, and returns a TestBrowser signed in as them.
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");  //? Adds a manager, and returns a TestBrowser signed in as them.
 
-        Assert.Contains("You do not have access", await agent.ReadAsync("/Reports"));  //? The agent gets the no-access page.
-        Assert.Contains("Tickets by category", await manager.ReadAsync("/Reports"));  //? The manager sees the report.
-    }  //? Closes the block opened by the matching {.
+        Assert.Contains("You do not have access", await agent.ReadAsync("/Reports"));  //? Fails the test unless an agent who opens /Reports gets the no-access page.
+        Assert.Contains("Tickets by category", await manager.ReadAsync("/Reports"));  //? Fails the test unless a manager who opens /Reports sees the category report.
+    }
 ```
 
 </Box>
@@ -48,46 +48,46 @@ The reports work in SQL and in C#, and their numbers are tested. In this step yo
 <Box copy open="SupportDesk.Tests/ReportTests.cs" note="replace everything in the file">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
-using SupportDesk.Core.Reports;  //? Lets the file use the report classes.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Reports;  //? Lets the file use the report types, such as ReportRepository and its rows.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class ReportTests(SupportDeskFixture fixture)  //? The tests for the reports.
+public sealed class ReportTests(SupportDeskFixture fixture)  //? Declares the class for the report tests. xUnit passes in the shared fixture.
 {
-    // A period that no other test uses.  //? A comment.
-    private static readonly DateTime From = new(2001, 1, 1);  //? The start: 1 January 2001.
-    private static readonly DateTime To = new(2001, 4, 1);  //? The end: 1 April 2001, left out.
+    // A period that no other test uses.  //? A comment, which C# ignores. It says that the tests use a period that no other test uses.
+    private static readonly DateTime From = new(2001, 1, 1);  //? The start of the test period: 1 January 2001.
+    private static readonly DateTime To = new(2001, 4, 1);  //? The end of the test period: 1 April 2001, which is left out.
 
-    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A report repository for the test database.
+    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Makes a ReportRepository that connects to the test database, for every test in the class.
 
     [Fact]
-    public async Task Categories_without_tickets_are_included()  //? An empty category still has a row.
+    public async Task Categories_without_tickets_are_included()  //? A test that checks a category with no tickets still has a row in the report.
     {
-        var empty = await fixture.AddCategoryAsync();  //? A category with no tickets.
-        var busy = await fixture.AddCategoryAsync();  //? A category with tickets.
-        await fixture.AddTicketAsync("One", categoryId: busy, createdAt: From);  //? Open, at the very start.
-        await fixture.AddTicketAsync("Two", categoryId: busy, createdAt: From.AddDays(1), status: "Resolved");  //? Resolved, the next day.
-        await fixture.AddTicketAsync("Too late to count", categoryId: busy, createdAt: To);  //? Exactly at the end, which is left out, so it must not count.
+        var empty = await fixture.AddCategoryAsync();  //? Adds a category with no tickets.
+        var busy = await fixture.AddCategoryAsync();  //? Adds a category that will have tickets.
+        await fixture.AddTicketAsync("One", categoryId: busy, createdAt: From);  //? Adds an open ticket in the busy category, at the very start of the period.
+        await fixture.AddTicketAsync("Two", categoryId: busy, createdAt: From.AddDays(1), status: "Resolved");  //? Adds a resolved ticket in the busy category, the next day.
+        await fixture.AddTicketAsync("Too late to count", categoryId: busy, createdAt: To);  //? Adds a ticket exactly at the end of the period. The end is left out, so it must not count.
 
-        var rows = await _reports.ByCategoryAsync(From, To, default);  //? Runs the report.
+        var rows = await _reports.ByCategoryAsync(From, To, default);  //? Runs the category report for the test period.
 
-        Assert.Equal((2, 1), rows.Where(r => r.CategoryId == busy).Select(r => (r.Total, r.StillOpen)).Single());  //? Where keeps the busy category's row. (Total, StillOpen) is a tuple, so one check covers both: 2 tickets, 1 open.
-        Assert.Equal((0, 0), rows.Where(r => r.CategoryId == empty).Select(r => (r.Total, r.StillOpen)).Single());  //? The empty category has a row too, with no tickets.
+        Assert.Equal((2, 1), rows.Where(r => r.CategoryId == busy).Select(r => (r.Total, r.StillOpen)).Single());  //? Fails the test unless the busy category has 2 tickets, with 1 still open. ¶ Where keeps that category's row. (Total, StillOpen) is a tuple, so one check covers both values.
+        Assert.Equal((0, 0), rows.Where(r => r.CategoryId == empty).Select(r => (r.Total, r.StillOpen)).Single());  //? Fails the test unless the empty category has a row too, with 0 tickets and 0 open.
     }
 
     [Fact]
-    public async Task Months_have_a_running_total()  //? The month report adds up as it goes.
+    public async Task Months_have_a_running_total()  //? A test that checks the month report has a running total.
     {
-        var start = new DateTime(1990, 1, 1);  //? January 1990, which no other test uses.
-        await fixture.AddTicketAsync("January", createdAt: start);  //? One ticket in January.
-        await fixture.AddTicketAsync("February", createdAt: start.AddMonths(1));  //? One in February…
-        await fixture.AddTicketAsync("February again", createdAt: start.AddMonths(1));  //? …and another.
+        var start = new DateTime(1990, 1, 1);  //? A fixed start: 1 January 1990, a time that no other test uses.
+        await fixture.AddTicketAsync("January", createdAt: start);  //? Adds one ticket in January 1990.
+        await fixture.AddTicketAsync("February", createdAt: start.AddMonths(1));  //? Adds a ticket in February 1990.
+        await fixture.AddTicketAsync("February again", createdAt: start.AddMonths(1));  //? Adds a second ticket in February 1990.
 
-        var months = await _reports.ByMonthAsync(start, start.AddYears(1), default);  //? Runs the report, over that year.
+        var months = await _reports.ByMonthAsync(start, start.AddYears(1), default);  //? Runs the month report for the whole of 1990.
 
-        Assert.Equal([1, 3], months.Select(m => m.RunningTotal));  //? 1 after January, 3 after February.
-        Assert.Equal([null, 1], months.Select(m => m.ChangeFromLastMonth));  //? January has no month before it. February has one more.
+        Assert.Equal([1, 3], months.Select(m => m.RunningTotal));  //? Fails the test unless the running totals are 1 after January and 3 after February.
+        Assert.Equal([null, 1], months.Select(m => m.ChangeFromLastMonth));  //? Fails the test unless January's change is null, because it has no month before it, and February's is 1.
     }
 
     [Fact]
@@ -145,12 +145,12 @@ place. Add a link in the layout for managers. Make `ReportTests` pass without ch
 <Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<CategoryRepository>();`">
 
 ```csharp
-builder.Services.AddScoped<ReportRepository>();  //? Lets controllers ask for a ReportRepository.
+builder.Services.AddScoped<ReportRepository>();  //? Registers ReportRepository, so a controller can ask for one.
 ```
 
 </Box>
 
-**2. Add the `using` line** at the top of the file:
+**2. Add the `using` line.** Rider underlines `ReportRepository` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
 
@@ -166,49 +166,49 @@ using SupportDesk.Core.Reports;
 <Box copy open="SupportDesk.Staff/Program.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
 using SupportDesk.Core.Data;
 using SupportDesk.Core.Reports;
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
-using SupportDesk.Staff.Extensions;  //? Lets the file use AddSignIn.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
+using SupportDesk.Staff.Extensions;  //? Lets the file use the staff app's extension methods, such as AddSignIn and ToPrincipal.
 
-var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
-builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
-builder.Services.AddScoped<TicketService>();  //? Lets controllers ask for a TicketService.
-builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
-builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<TicketService>();  //? Registers TicketService, so a controller can ask for one.
+builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
 builder.Services.AddScoped<ReportRepository>();
-builder.AddSignIn();  //? Sets up sign-in, with the method in SignInExtensions.
-builder.Services.AddControllersWithViews(options =>  //? Adds controllers and views, with an option…
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));  //? …that checks the antiforgery token on every form that is sent.
+builder.AddSignIn();  //? Sets up sign-in, with the AddSignIn method in SignInExtensions.
+builder.Services.AddControllersWithViews(options =>  //? Turns on controllers and views, with the option on the next line.
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));  //? Checks the antiforgery token on every form that is sent, so no other website can send a form as the signed-in person.
 
-var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseExceptionHandler("/Error");  //? Sends errors to your own error page.
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
-    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+    app.UseExceptionHandler("/Error");  //? Sends any error to the error page at /Error, instead of showing its details.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
 }
 
 app.UseRouting();  //? Works out which controller and action each address belongs to.
 
-app.UseRateLimiter();  //? Turns on the rate limit for each request.
-app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks who may open each page, after the cookie is read.
+app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
-app.MapStaticAssets().AllowAnonymous();  //? Serves the CSS and other files, to anyone, so the sign-in page has its styles.
+app.MapStaticAssets().AllowAnonymous();  //? Serves the files in wwwroot, such as the CSS, to anyone, so the sign-in page has its styles before anyone signs in.
 
-app.MapControllerRoute(  //? Turns an address into a controller and an action.
-    name: "default",  //? The route's name.
-    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? / on its own goes to TicketsController.Index. {id?} is an optional value at the end.
-    .WithStaticAssets();  //? Lets views find the static files by their versioned names.
+app.MapControllerRoute(  //? Adds the rule that turns an address into a controller and an action.
+    name: "default",  //? Names the rule default.
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? The pattern for addresses: controller, then action, then an optional id. ¶ Without them, / goes to TicketsController's Index action. The ? makes id optional.
+    .WithStaticAssets();  //? Lets views find the files in wwwroot by their versioned names.
 
 app.Run();  //? Starts the app, and waits for requests.
 ```
@@ -224,10 +224,10 @@ app.Run();  //? Starts the app, and waits for requests.
 ```csharp
 using SupportDesk.Core.Reports;
 
-namespace SupportDesk.Staff.Models;  //? Puts the record with the staff app's other models.
+namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDesk.Staff.Models namespace, with the staff app's other models.
 
-public sealed record ReportPage(  //? What the reports page shows…
-    DateOnly From, DateOnly To, IReadOnlyList<CategoryReportRow> Categories, IReadOnlyList<MonthReportRow> Months);  //? …the two dates, and both reports. DateOnly is a date with no time, which is what a date box sends.
+public sealed record ReportPage(  //? Declares ReportPage, what the reports page shows. Its values follow on the next line.
+    DateOnly From, DateOnly To, IReadOnlyList<CategoryReportRow> Categories, IReadOnlyList<MonthReportRow> Months);  //? The values of ReportPage: the two dates, and the rows of both reports. ¶ DateOnly is a date with no time, which is what a date box sends.
 ```
 
 </Box>
@@ -239,28 +239,28 @@ public sealed record ReportPage(  //? What the reports page shows…
 <Box copy create="SupportDesk.Staff/Controllers/ReportsController.cs">
 
 ```csharp
-using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation types, such as [AllowAnonymous].
+using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation attributes, such as [Authorize] and [AllowAnonymous].
 using Microsoft.AspNetCore.Mvc;
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
 using SupportDesk.Core.Reports;
-using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
+using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, such as TicketListPage.
 
-namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-[Authorize(Roles = nameof(UserRole.Manager))]  //? Only managers may use any action in this class. nameof gives "Manager", and follows if the name changes.
-public class ReportsController(ReportRepository reports, TimeProvider clock) : Controller  //? It asks for the reports and the app's clock.
+[Authorize(Roles = nameof(UserRole.Manager))]  //? Lets only managers use the actions in this controller. ¶ nameof(UserRole.Manager) gives the text "Manager", and stays right if the name changes.
+public class ReportsController(ReportRepository reports, TimeProvider clock) : Controller  //? Declares ReportsController, which handles the reports page. It asks for the ReportRepository and the app's clock.
 {
-    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, CancellationToken ct)  //? The dates come from the address, and are optional.
+    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, CancellationToken ct)  //? The action for /Reports. The two dates come from the address, and may be left out.
     {
-        var last = to ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);  //? The to date, or today.
-        var first = from ?? last.AddYears(-1);  //? The from date, or a year before.
+        var last = to ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);  //? The last day of the period: the date in the address, or today.
+        var first = from ?? last.AddYears(-1);  //? The first day of the period: the date in the address, or a year before the last day.
 
-        // The procedures leave out the end moment, so ask for midnight after the last day.  //? A comment.
-        var start = first.ToDateTime(TimeOnly.MinValue);  //? Midnight at the start of the first day.
-        var end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);  //? Midnight after the last day, so the whole of it is included.
+        // The procedures leave out the end moment, so ask for midnight after the last day.  //? A comment, which C# ignores. It says that the procedures leave out the end moment, so the code asks for midnight after the last day.
+        var start = first.ToDateTime(TimeOnly.MinValue);  //? The start of the period: midnight at the start of the first day.
+        var end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);  //? The end of the period: midnight after the last day, so the whole of the last day is included.
 
-        return View(new ReportPage(  //? Shows the page, with…
-            first, last, await reports.ByCategoryAsync(start, end, ct), await reports.ByMonthAsync(start, end, ct)));  //? …the two dates for the form, and the rows of both reports.
+        return View(new ReportPage(  //? Shows the view, with a new ReportPage whose values follow.
+            first, last, await reports.ByCategoryAsync(start, end, ct), await reports.ByMonthAsync(start, end, ct)));  //? The two dates for the form, and the rows of both reports for the period.
     }
 }
 ```
@@ -274,68 +274,68 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 <Box copy create="SupportDesk.Staff/Views/Reports/Index.cshtml" newFolder>
 
 ```html
-@model ReportPage  //? The page shows a ReportPage.
-@{  //? Opens a block of C# in the view.
-    ViewData["Title"] = "Reports";  //? The title in the browser tab.
+@model ReportPage  //? Says that the view receives a ReportPage.
+@{  //? Opens a block of C# code in a Razor view. The matching } closes it.
+    ViewData["Title"] = "Reports";  //? Sets the page's title to Reports. The layout puts it in the browser tab.
 }
 
-<h1>Reports</h1>  //? The heading.
+<h1>Reports</h1>  //? The heading on the reports page.
 
-<form method="get" class="fields-row">  //? A form that puts the dates in the address.
-    <div>  //? Groups one label with its field.
-        <label for="from">From</label>  //? The label for the first date.
-        <input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" />  //? A date picker. Its value must be written as yyyy-MM-dd.
-    </div>  //? Closes the group.
+<form method="get" class="fields-row">  //? Starts a form that puts the two dates in the address when it is sent, with its fields in a row.
+    <div>  //? Starts a div, a box that groups elements, such as one label with its field.
+        <label for="from">From</label>  //? The label for the first date box, From.
+        <input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" />  //? A date box for the first day. A date box needs its value written as yyyy-MM-dd, such as 2027-01-31.
+    </div>  //? Closes a div, the box that groups elements.
     <div>
-        <label for="to">To</label>  //? The label for the last date.
-        <input id="to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" />  //? The second date picker.
+        <label for="to">To</label>  //? The label for the last date box, To.
+        <input id="to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" />  //? A date box for the last day, written as yyyy-MM-dd.
     </div>
-    <button type="submit">Show</button>  //? Sends the form.
+    <button type="submit">Show</button>  //? The Show button, which sends the form.
 </form>  //? Closes the form.
 
-<h2>Tickets by category</h2>  //? The first report.
+<h2>Tickets by category</h2>  //? The heading for the first report: Tickets by category.
 <table>  //? Starts the table of tickets.
-    <thead>  //? The heading row of the table.
-        <tr>  //? Starts a row.
-            <th>Category</th>  //? A column heading.
-            <th>Total</th>  //? A column heading.
-            <th>Still open</th>  //? A column heading.
-            <th>Answered late</th>  //? A column heading.
-            <th>Average hours to resolve</th>  //? A column heading.
-        </tr>  //? Ends the row.
-    </thead>  //? Ends the heading row.
-    <tbody>  //? The body of the table, with one row for each ticket.
-        @foreach (var row in Model.Categories)  //? Once for each category.
+    <thead>  //? Starts the heading part of the table.
+        <tr>  //? Starts a row of the table.
+            <th>Category</th>  //? A column heading in the table: Category.
+            <th>Total</th>  //? A column heading in the table: Total.
+            <th>Still open</th>  //? A column heading in the table: Still open.
+            <th>Answered late</th>  //? A column heading in the table: Answered late.
+            <th>Average hours to resolve</th>  //? A column heading in the table: Average hours to resolve.
+        </tr>  //? Ends a row of the table.
+    </thead>  //? Ends the heading part of the table.
+    <tbody>  //? Starts the body of the table, which has one row for each item.
+        @foreach (var row in Model.Categories)  //? Runs the block that follows once for each row of the category report.
         {
             <tr>
-                <td>@row.Category</td>  //? Its name.
-                <td>@row.Total</td>  //? The total.
-                <td>@row.StillOpen</td>  //? Still open.
-                <td>@row.AnsweredLate</td>  //? Answered late.
-                <td>@(row.AverageHoursToResolve?.ToString("0.0") ?? "-")</td>  //? The average with one decimal place, or a dash when there is none.
+                <td>@row.Category</td>  //? A cell with the category's name.
+                <td>@row.Total</td>  //? A cell with the category's total number of tickets.
+                <td>@row.StillOpen</td>  //? A cell with how many of the category's tickets are still open.
+                <td>@row.AnsweredLate</td>  //? A cell with how many of the category's tickets were answered late.
+                <td>@(row.AverageHoursToResolve?.ToString("0.0") ?? "-")</td>  //? A cell with the average hours to resolve, with one decimal place, or a dash when there is none.
             </tr>
         }
     </tbody>  //? Ends the body of the table.
 </table>  //? Ends the table.
 
-<h2>Tickets by month</h2>  //? The second report.
+<h2>Tickets by month</h2>  //? The heading for the second report: Tickets by month.
 <table>
     <thead>
         <tr>
-            <th>Month</th>  //? A column heading.
-            <th>Created</th>  //? A column heading.
-            <th>Running total</th>  //? A column heading.
-            <th>Change from the month before</th>  //? A column heading.
+            <th>Month</th>  //? A column heading in the table: Month.
+            <th>Created</th>  //? A column heading in the table: Created.
+            <th>Running total</th>  //? A column heading in the table: Running total.
+            <th>Change from the month before</th>  //? A column heading in the table: Change from the month before.
         </tr>
     </thead>
     <tbody>
-        @foreach (var row in Model.Months)  //? Once for each month.
+        @foreach (var row in Model.Months)  //? Runs the block that follows once for each row of the month report.
         {
             <tr>
-                <td>@row.MonthStart.ToString("MMMM yyyy")</td>  //? The month, such as January 2027.
-                <td>@row.Created</td>  //? How many were created.
-                <td>@row.RunningTotal</td>  //? The total so far.
-                <td>@(row.ChangeFromLastMonth?.ToString("+0;-0;0") ?? "-")</td>  //? The change, with a plus sign for an increase, or a dash for the first month.
+                <td>@row.MonthStart.ToString("MMMM yyyy")</td>  //? A cell with the month's name and year, such as January 2027.
+                <td>@row.Created</td>  //? A cell with how many tickets were created that month.
+                <td>@row.RunningTotal</td>  //? A cell with the running total so far.
+                <td>@(row.ChangeFromLastMonth?.ToString("+0;-0;0") ?? "-")</td>  //? A cell with the change from the month before: a plus sign for an increase, a minus for a fall, or a dash for the first month. ¶ The format "+0;-0;0" has one part for positive, negative and zero numbers.
             </tr>
         }
     </tbody>
@@ -349,7 +349,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note='add below the "Categories" link'>
 
 ```html
-                    <a asp-controller="Reports" asp-action="Index">Reports</a>  //? The link to the reports, for managers.
+                    <a asp-controller="Reports" asp-action="Index">Reports</a>  //? A link to the reports page, which only managers see.
 ```
 
 </Box>
@@ -360,37 +360,37 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="replace everything in the file">
 
 ```html
-<!DOCTYPE html>  //? Says that this is a modern HTML page.
-<html lang="en">  //? The page, in English.
-<head>  //? Information about the page, not shown on it.
-    <meta charset="utf-8" />  //? The text is UTF-8, so any language shows correctly.
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />  //? Makes the page fit a phone's screen.
-    <title>@ViewData["Title"] - Support desk</title>  //? The browser tab's title. Each view sets ViewData["Title"] for itself.
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />  //? Loads site.css from wwwroot. asp-append-version adds a code to the address, so browsers fetch it again when it changes.
-</head>  //? Ends the head.
-<body>  //? What is shown on the page.
-    <header>  //? The top of every page.
-        <nav class="page-header">  //? A bar of links.
-            <a class="brand" asp-controller="Tickets" asp-action="Index">Support desk</a>  //? A link to the ticket list. asp-controller and asp-action write its address, so it never goes out of date.
-            @if (User.Identity?.IsAuthenticated == true)  //? Only when someone is signed in.
+<!DOCTYPE html>  //? Says that the page is a modern HTML page.
+<html lang="en">  //? Starts the HTML page, and says that it is in English, which helps screen readers.
+<head>  //? Starts the head: information about the page, which is not shown on it.
+    <meta charset="utf-8" />  //? Says that the text is UTF-8, so every language shows correctly.
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />  //? Makes the page fit the width of a phone's screen, instead of shrinking a desktop page.
+    <title>@ViewData["Title"] - Support desk</title>  //? The title in the browser tab. Each view sets ViewData["Title"] for itself, and the layout adds " - Support desk".
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />  //? Loads the styles in wwwroot/css/site.css. ¶ asp-append-version adds a code to the address that changes with the file, so browsers fetch a new copy after a change.
+</head>  //? Ends the head of the page.
+<body>  //? Starts the body: what is shown on the page.
+    <header>  //? Starts the header at the top of every page.
+        <nav class="page-header">  //? Starts a bar of links, a nav, with the class page-header for the styles.
+            <a class="brand" asp-controller="Tickets" asp-action="Index">Support desk</a>  //? A link to the ticket list, with the text Support desk. ¶ asp-controller and asp-action write its address for you, so it never goes out of date.
+            @if (User.Identity?.IsAuthenticated == true)  //? Checks whether someone is signed in, so the header shows their name and a Sign out button. == true also covers an Identity that is null.
             {
-                @if (User.IsInRole("Manager"))  //? Only for managers. IsInRole reads the role from the cookie.
+                @if (User.IsInRole("Manager"))  //? Checks whether the signed-in person is a manager. IsInRole reads the role claim from the cookie.
                 {
-                    <a asp-controller="Categories" asp-action="Index">Categories</a>  //? The link to the categories page.
+                    <a asp-controller="Categories" asp-action="Index">Categories</a>  //? A link to the categories page, which only managers see.
                     <a asp-controller="Reports" asp-action="Index">Reports</a>
                 }
-                <span class="push-right">@User.Identity.Name</span>  //? Their name, from the cookie, on the right.
-                <form asp-controller="Account" asp-action="SignOut">  //? Sign out is a form, because it changes something.
-                    <button type="submit" class="button-quiet">Sign out</button>  //? The button.
+                <span class="push-right">@User.Identity.Name</span>  //? Shows the signed-in person's name, from the cookie, on the right of the header.
+                <form asp-controller="Account" asp-action="SignOut">  //? Starts a form that sends to AccountController's SignOut action. Signing out is a form, because it changes something.
+                    <button type="submit" class="button-quiet">Sign out</button>  //? The Sign out button, in the quiet style.
                 </form>
             }
-        </nav>  //? Closes the page links.
-    </header>  //? Ends the top.
-    <main>  //? The main part of the page.
-        @RenderBody()  //? Each view appears here.
-    </main>  //? Ends the main part.
-</body>  //? Ends the body.
-</html>  //? Ends the page.
+        </nav>  //? Ends the bar of links.
+    </header>  //? Ends the header at the top of the page.
+    <main>  //? Starts the main part of the page.
+        @RenderBody()  //? Shows the view for the current page here, inside the layout.
+    </main>  //? Ends the main part of the page.
+</body>  //? Ends the body of the page.
+</html>  //? Ends the HTML page.
 ```
 
 </Box>
@@ -412,7 +412,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>

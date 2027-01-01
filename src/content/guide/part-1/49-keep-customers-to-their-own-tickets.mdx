@@ -53,8 +53,8 @@ So the database itself refuses. A customer's request always carries their own ID
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `@TicketId int`">
 
 ```sql
-    @TicketId   int,  //? The ticket.
-    @CustomerId int = null  //? Optional. Staff leave it out and see everything. The API always passes it.
+    @TicketId   int,  //? The @TicketId parameter: the ticket to comment on.
+    @CustomerId int = null  //? The @CustomerId parameter. It is optional: staff leave it out and see everything, and the API always passes it.
 ```
 
 </Box>
@@ -65,10 +65,10 @@ So the database itself refuses. A customer's request always carries their own ID
 
 ```sql
 
-    -- A customer who asks for somebody else's ticket gets nothing at all.  //? A comment.
-    if @CustomerId is not null  //? If a customer is asking…
-        and not exists (select 1 from dbo.Tickets where TicketId = @TicketId and CustomerId = @CustomerId)  //? …and the ticket is not theirs. exists is true if the query finds any row. The 1 is a placeholder.
-        set @TicketId = null;  //? …forget the ID, so the three queries below find nothing.
+    -- A customer who asks for somebody else's ticket gets nothing at all.  //? A comment, which SQL Server ignores. It says that a customer who asks for somebody else's ticket gets nothing at all.
+    if @CustomerId is not null  //? Checks whether a customer is asking: @CustomerId has a value.
+        and not exists (select 1 from dbo.Tickets where TicketId = @TicketId and CustomerId = @CustomerId)  //? And whether the ticket is not theirs. ¶ exists is true if the query finds any row. The 1 is only a placeholder, because exists does not read the columns.
+        set @TicketId = null;  //? Sets @TicketId to null, so the queries that follow find nothing.
 ```
 
 </Box>
@@ -80,7 +80,7 @@ If the ticket belongs to somebody else, `@TicketId` becomes null, and all three 
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `where tc.TicketId = @TicketId`">
 
 ```sql
-        and (@CustomerId is null or tc.IsInternal = 0)  //? Staff see every comment. A customer sees no private notes.
+        and (@CustomerId is null or tc.IsInternal = 0)  //? Staff see every comment, but a customer sees no private notes.
 ```
 
 </Box>
@@ -90,7 +90,7 @@ If the ticket belongs to somebody else, `@TicketId` becomes null, and all three 
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="add below `where h.TicketId = @TicketId`">
 
 ```sql
-        and @CustomerId is null  //? A customer sees no history at all.
+        and @CustomerId is null  //? A customer sees no history at all: the history is returned only when @CustomerId is null.
 ```
 
 </Box>
@@ -101,50 +101,50 @@ If the ticket belongs to somebody else, `@TicketId` becomes null, and all three 
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace everything in the file">
 
 ```sql
-create or alter procedure dbo.Ticket_GetById  //? Returns one ticket and its comments: two results in one call.
+create or alter procedure dbo.Ticket_GetById  //? Creates the stored procedure dbo.Ticket_GetById, or replaces it. It returns one ticket and its comments: two results in one call.
     @TicketId   int,
     @CustomerId int = null
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
     -- A customer who asks for somebody else's ticket gets nothing at all.
     if @CustomerId is not null
         and not exists (select 1 from dbo.Tickets where TicketId = @TicketId and CustomerId = @CustomerId)
         set @TicketId = null;
 
-    select  //? Starts the list of columns to return.
-        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? The ticket's own columns.
-        cat.Name        as Category,  //? The category's name, from the Categories table, returned as a column called Category.
-        t.CustomerId,  //? The customer's ID, as well as their name.
-        c.DisplayName   as Customer,  //? The name of the customer who raised the ticket.
-        t.AssignedToId,  //? The owner's ID, as well as their name.
-        a.DisplayName   as AssignedTo,  //? The name of the member of staff who owns the ticket, or null if nobody does.
-        t.CreatedAt,  //? When it was raised, now with a comma.
-        t.DueAt,  //? When it is due.
-        t.FirstResponseAt,  //? When it was first answered.
-        c.SupportPlan,  //? The customer's plan.
-        t.RowVersion  //? The version, so the page can send it back with a change.
-    from dbo.Tickets t  //? Reads the tickets, called t.
-    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category. join keeps only tickets that have one, which is all of them.
-    join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer, from the Users table, called c.
-    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the member of staff who owns the ticket. left join keeps tickets that nobody owns yet.
-    where t.TicketId = @TicketId;  //? Only this ticket.
+    select  //? Starts a select: the list of values or columns that the query returns.
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? Returns the ticket's own columns: its number, reference, subject, description, status and priority.
+        cat.Name        as Category,  //? Returns the name of the ticket's category, from the Categories table, in a column called Category.
+        t.CustomerId,  //? Returns the customer's ID, as well as their name.
+        c.DisplayName   as Customer,  //? Returns the name of the customer who raised the ticket, in a column called Customer.
+        t.AssignedToId,  //? Returns the owner's ID, as well as their name. It is null if nobody owns the ticket.
+        a.DisplayName   as AssignedTo,  //? Returns the name of the member of staff who owns the ticket, in a column called AssignedTo. It is null if nobody owns it.
+        t.CreatedAt,  //? Returns the time when the ticket was raised. The comma means another column follows.
+        t.DueAt,  //? Returns the ticket's due time.
+        t.FirstResponseAt,  //? Returns when the ticket was first answered, or null.
+        c.SupportPlan,  //? Returns the customer's support plan.
+        t.RowVersion  //? Returns the ticket's version, so the page can send it back with a change.
+    from dbo.Tickets t  //? Reads the Tickets table, and calls it t for short. The short name is an alias.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Joins the Categories table, called cat, to find each ticket's category name. Every ticket has a category, so the join keeps them all.
+    join dbo.Users c on c.UserId = t.CustomerId  //? Joins the Users table, called c, to find each ticket's customer. ¶ A join keeps only the tickets that have a matching user.
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Joins the Users table a second time, called a, to find the member of staff who owns the ticket. ¶ A left join keeps a ticket even when nobody owns it yet. Its owner's columns are then null.
+    where t.TicketId = @TicketId;  //? Keeps only the ticket with this number.
 
-    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the comments, with the author's name.
-    from dbo.TicketComments tc  //? Reads the comments, called tc.
-    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the author.
-    where tc.TicketId = @TicketId  //? Only this ticket's comments…
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the ticket's comments, with each author's name, the text, whether it is private, and when it was written.
+    from dbo.TicketComments tc  //? Reads the TicketComments table, and calls it tc for short.
+    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the Users table, called u, to find each comment's author.
+    where tc.TicketId = @TicketId  //? Keeps only the comments on this ticket.
         and (@CustomerId is null or tc.IsInternal = 0)
-    order by tc.CreatedAt, tc.CommentId;  //? …oldest first.
+    order by tc.CreatedAt, tc.CommentId;  //? Sorts the comments oldest first, and by CommentId when two share a time.
 
-    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt  //? The third result: the history, with who made each change.
-    from dbo.TicketHistory h  //? Reads the history, called h.
-    join dbo.Users u on u.UserId = h.ChangedById  //? Joins who made the change.
-    where h.TicketId = @TicketId  //? Only this ticket's history…
+    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt  //? The third result: the ticket's history, with the name of who made each change.
+    from dbo.TicketHistory h  //? Reads the TicketHistory table, and calls it h for short.
+    join dbo.Users u on u.UserId = h.ChangedById  //? Joins the Users table, called u, to find who made each change.
+    where h.TicketId = @TicketId  //? Keeps only this ticket's history.
         and @CustomerId is null
-    order by h.ChangedAt, h.HistoryId;  //? …oldest first.
-end  //? Ends the block that begin or case started.
+    order by h.ChangedAt, h.HistoryId;  //? Sorts the history oldest first, and by HistoryId when two changes share a time.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -168,24 +168,24 @@ use several layers of protection, so that one mistake does not expose anything. 
 <Box copy create="SupportDesk.Database/StoredProcedures/Ticket_ListForCustomer.sql">
 
 ```sql
-create or alter procedure dbo.Ticket_ListForCustomer  //? Lists one customer's tickets.
-    @CustomerId int  //? The customer. Required, so the list can only hold their tickets.
+create or alter procedure dbo.Ticket_ListForCustomer  //? Creates the stored procedure dbo.Ticket_ListForCustomer, or replaces it. It lists one customer's tickets.
+    @CustomerId int  //? The @CustomerId parameter: the customer. It is required, so the list can only ever hold their tickets.
 as
 begin
     set nocount on;
 
     select
-        t.TicketId, t.Reference, t.Subject, t.Status, t.Priority,  //? The same ticket columns as Ticket_Search, so the same C# type can hold them.
+        t.TicketId, t.Reference, t.Subject, t.Status, t.Priority,  //? Returns the same ticket columns as dbo.Ticket_Search, so the same C# type can hold them.
         cat.Name        as Category,
         c.DisplayName   as Customer,
         a.DisplayName   as AssignedTo,
-        t.CreatedAt, t.DueAt, t.FirstResponseAt  //? The times.
+        t.CreatedAt, t.DueAt, t.FirstResponseAt  //? Returns the ticket's created, due and first response times.
     from dbo.Tickets t
     join dbo.Categories cat on cat.CategoryId = t.CategoryId
     join dbo.Users c on c.UserId = t.CustomerId
     left join dbo.Users a on a.UserId = t.AssignedToId
-    where t.CustomerId = @CustomerId  //? Only this customer's tickets.
-    order by t.CreatedAt desc, t.TicketId desc;  //? Newest first. TicketId settles ties, so the order is always the same.
+    where t.CustomerId = @CustomerId  //? Keeps only this customer's tickets.
+    order by t.CreatedAt desc, t.TicketId desc;  //? Sorts the tickets newest first. ¶ When two tickets share a time, the higher TicketId comes first, so the order is always the same.
 end
 ```
 
@@ -206,27 +206,27 @@ It returns the same ticket columns as `Ticket_Search`, so the same C# type can h
 <Box copy create="SupportDesk.Database/StoredProcedures/Ticket_Create.sql">
 
 ```sql
-create or alter procedure dbo.Ticket_Create  //? Raises a ticket.
-    @CustomerId  int,  //? The customer who raises it.
-    @CategoryId  int,  //? The category the customer chose.
-    @Subject     nvarchar(200),  //? The subject.
-    @Description nvarchar(max),  //? The description.
-    @Priority    nvarchar(20),  //? The priority.
-    @CreatedAt   datetime2(0),  //? When it was raised, in UTC.
-    @DueAt       datetime2(0)  //? When an answer is due.
+create or alter procedure dbo.Ticket_Create  //? Creates the stored procedure dbo.Ticket_Create, or replaces it. It raises a ticket.
+    @CustomerId  int,  //? The @CustomerId parameter: the customer who raises the ticket.
+    @CategoryId  int,  //? The @CategoryId parameter: the category that the customer chose.
+    @Subject     nvarchar(200),  //? The @Subject parameter: the ticket's subject, up to 200 characters.
+    @Description nvarchar(max),  //? The @Description parameter: the ticket's description, of any length.
+    @Priority    nvarchar(20),  //? The @Priority parameter: the ticket's priority.
+    @CreatedAt   datetime2(0),  //? The @CreatedAt parameter: when the ticket was raised, in UTC.
+    @DueAt       datetime2(0)  //? The @DueAt parameter: when an answer is due, in UTC.
 as
 begin
     set nocount on;
 
-    insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description, Priority, CreatedAt, UpdatedAt, DueAt)  //? Adds a ticket…
-    select @CustomerId, CategoryId, @Subject, @Description, @Priority, @CreatedAt, @CreatedAt, @DueAt  //? …with these values, but only for each category row found below.
+    insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description, Priority, CreatedAt, UpdatedAt, DueAt)  //? Adds a ticket, filling these columns.
+    select @CustomerId, CategoryId, @Subject, @Description, @Priority, @CreatedAt, @CreatedAt, @DueAt  //? The values for the new ticket. ¶ They come from a select on the Categories table, so a row is added only if the category is found.
     from dbo.Categories  //? Reads the Categories table.
-    where CategoryId = @CategoryId and IsActive = 1;  //? Only if the category exists and is switched on.
+    where CategoryId = @CategoryId and IsActive = 1;  //? Finds the category only if it exists and is switched on. Otherwise no ticket is added.
 
-    if @@rowcount = 0  //? @@rowcount is the number of rows the last statement changed. 0 means the category was refused…
-        select cast(null as int) as TicketId;  //? …so return no ID.
-    else  //? …otherwise show the table.
-        select cast(scope_identity() as int) as TicketId;  //? Otherwise return the new ticket's ID.
+    if @@rowcount = 0  //? Checks whether no ticket was added. @@rowcount is the number of rows that the last statement changed.
+        select cast(null as int) as TicketId;  //? Returns a null TicketId: the category was refused.
+    else  //? The other choice of an if: what happens when the condition is false.
+        select cast(scope_identity() as int) as TicketId;  //? Returns the new ticket's ID. scope_identity() is the last ID made in this procedure.
 end
 ```
 
@@ -247,15 +247,15 @@ end
 <Box copy create="SupportDesk.Database/StoredProcedures/User_GetById.sql">
 
 ```sql
-create or alter procedure dbo.User_GetById  //? Reads one user, by ID.
-    @UserId int  //? The user to read.
+create or alter procedure dbo.User_GetById  //? Creates the stored procedure dbo.User_GetById, or replaces it. It reads one user, by ID.
+    @UserId int  //? The @UserId parameter: the user to read.
 as
 begin
     set nocount on;
 
-    select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan  //? The user's columns, now with their support plan.
+    select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan  //? Returns the user's columns, with their support plan.
     from dbo.Users  //? Reads the Users table.
-    where UserId = @UserId;  //? Only this user.
+    where UserId = @UserId;  //? Keeps only the user with this ID.
 end
 ```
 
@@ -277,15 +277,15 @@ end
 <Box copy open="SupportDesk.Database/StoredProcedures/User_GetByEmail.sql" note="replace everything in the file">
 
 ```sql
-create or alter procedure dbo.User_GetByEmail  //? Creates the procedure, or replaces it.
-    @Email nvarchar(254)  //? The email address to look for. 254 characters is the longest an email can be.
+create or alter procedure dbo.User_GetByEmail  //? Creates the stored procedure dbo.User_GetByEmail, or replaces it if it exists.
+    @Email nvarchar(254)  //? The @Email parameter: the email address to look for, up to 254 characters, the longest that an email can be.
 as
 begin
     set nocount on;
 
     select UserId, Email, DisplayName, Role, PasswordHash, SupportPlan
     from dbo.Users
-    where Email = @Email;  //? Only the user with this email.
+    where Email = @Email;  //? Keeps only the user with this email.
 end
 ```
 
@@ -302,7 +302,7 @@ end
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -312,11 +312,11 @@ make migrate  //? Runs the migrator, which puts every stored procedure into the 
 <Box sql>
 
 ```sql
-declare @Id int = (select max(TicketId) from dbo.Tickets where AssignedToId is not null);  //? The newest ticket that has an owner, so it has comments.
-declare @Owner int = (select CustomerId from dbo.Tickets where TicketId = @Id);  //? The customer who raised it.
+declare @Id int = (select max(TicketId) from dbo.Tickets where AssignedToId is not null);  //? Makes a variable with the newest ticket that has an owner, so it has comments.
+declare @Owner int = (select CustomerId from dbo.Tickets where TicketId = @Id);  //? Makes a variable with the ID of the customer who raised the ticket.
 
-exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = @Owner;  //? As its owner.
-exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = -1;  //? As somebody else: no user has the ID -1.
+exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = @Owner;  //? Runs dbo.Ticket_GetById as the ticket's own customer, who should see the ticket, but no private notes or history.
+exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = -1;  //? Runs dbo.Ticket_GetById as somebody else, with an ID that no user has, -1. It should return nothing.
 ```
 
 </Box>

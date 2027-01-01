@@ -31,97 +31,97 @@ The API has a customer cookie, and refuses everything with 401. In this step you
 <Box copy create="SupportDesk.Tests/CustomerAccountTests.cs">
 
 ```csharp
-using System.Net;  //? Lets the file use HttpStatusCode.
-using System.Net.Http.Json;  //? Lets the file send and read JSON.
+using System.Net;  //? Lets the file use System.Net, which has WebUtility, for decoding HTML, and HttpStatusCode, the list of HTTP status codes.
+using System.Net.Http.Json;  //? Lets the file use PostAsJsonAsync and ReadFromJsonAsync, which send and read JSON.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? The tests for the account addresses.
-{  //? Opens a block. The matching } closes it.
-    private const string Password = "correct horse battery";  //? One sample password for every test.
+public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? Declares the class for the customer account tests. xUnit passes in the shared fixture.
+{
+    private const string Password = "correct horse battery";  //? The one known password that every test customer gets.
 
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task Registering_signs_the_customer_in()  //? Registering also signs in.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task Registering_signs_the_customer_in()  //? A test that checks registering also signs the customer in.
     {
-        var client = fixture.Api.CreateClient();  //? A client for the API. It keeps its cookie between requests.
+        var client = fixture.Api.CreateClient();  //? Makes an HttpClient for the API. It keeps its cookie between requests, as a browser does.
 
-        var response = await client.PostAsJsonAsync("/api/auth/register",  //? Registers, sending the object as JSON.
-            new { email = NewEmail(), displayName = "Nadia", password = Password });  //? The names the API expects, and an address no other test uses.
+        var response = await client.PostAsJsonAsync("/api/auth/register",  //? Registers a customer, sending the object on the next line as JSON, and keeps the response.
+            new { email = NewEmail(), displayName = "Nadia", password = Password });  //? The details for the new customer: an email that no other test uses, a name and the password. The names match what the API expects.
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);  //? The answer is 200 OK.
-        Assert.Contains("Nadia", await client.GetStringAsync("/api/auth/me"));  //? The same client still has the cookie, so /me knows who it is.
-    }  //? Closes the block opened by the matching {.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);  //? Fails the test unless the answer is 200 OK.
+        Assert.Contains("Nadia", await client.GetStringAsync("/api/auth/me"));  //? Fails the test unless /api/auth/me shows the name Nadia. The same client still has the cookie, so the API knows who it is.
+    }
 
     [Fact]
-    public async Task The_cookie_cannot_be_read_by_scripts_or_sent_by_other_sites()  //? The cookie has both settings from step 47.
+    public async Task The_cookie_cannot_be_read_by_scripts_or_sent_by_other_sites()  //? A test that checks the cookie is HttpOnly and SameSite Strict.
     {
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register",  //? Registers with a fresh client.
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register",  //? Registers a customer with a fresh client, and keeps the response.
             new { email = NewEmail(), displayName = "Nadia", password = Password });
 
-        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));  //? The header that creates the cookie. There must be exactly one.
-        Assert.Contains("httponly", cookie);  //? Scripts cannot read it. The header writes it in small letters.
-        Assert.Contains("samesite=strict", cookie);  //? Other sites cannot send it.
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));  //? Reads the Set-Cookie header, which creates the cookie, and fails the test unless there is exactly one.
+        Assert.Contains("httponly", cookie);  //? Fails the test unless the cookie is HttpOnly, so scripts cannot read it. The header writes it in small letters.
+        Assert.Contains("samesite=strict", cookie);  //? Fails the test unless the cookie is SameSite Strict, so other sites cannot send it.
     }
 
     [Fact]
-    public async Task Without_a_session_the_answer_is_401()  //? A new browser is not signed in.
+    public async Task Without_a_session_the_answer_is_401()  //? A test that checks a client with no cookie gets 401 Unauthorized.
     {
-        var response = await fixture.Api.CreateClient().GetAsync("/api/auth/me");  //? A fresh client, with no cookie, asks who is signed in.
+        var response = await fixture.Api.CreateClient().GetAsync("/api/auth/me");  //? Asks /api/auth/me who is signed in, with a fresh client that has no cookie.
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);  //? The answer is 401.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);  //? Fails the test unless the answer is 401 Unauthorized.
     }
 
     [Fact]
-    public async Task Signing_out_ends_the_session()  //? Signing out really ends the session.
+    public async Task Signing_out_ends_the_session()  //? A test that checks signing out really ends the session.
     {
         var client = fixture.Api.CreateClient();
-        await client.PostAsJsonAsync("/api/auth/register", new { email = NewEmail(), displayName = "Nadia", password = Password });  //? Registers, which signs this client in.
+        await client.PostAsJsonAsync("/api/auth/register", new { email = NewEmail(), displayName = "Nadia", password = Password });  //? Registers a customer, which signs this client in.
 
         await client.PostAsync("/api/auth/logout", null);  //? Signs out. null sends a POST with nothing in it.
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);  //? After signing out, the same client gets 401.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);  //? Fails the test unless the same client now gets 401 from /api/auth/me.
     }
 
-    [Theory]  //? A test that runs once for each [InlineData] line below.
-    [InlineData("not an email", "Nadia", Password, "Enter a valid email address.")]  //? A bad email. The last value is the message to expect.
-    [InlineData("nadia@example.test", "", Password, "Enter your name.")]  //? An empty name.
-    [InlineData("nadia@example.test", "Nadia", "short", "Use at least 12 characters.")]  //? A short password.
-    public async Task Bad_details_are_refused_with_a_reason(string email, string displayName, string password, string reason)  //? Runs once for each row above, with its values.
+    [Theory]  //? Marks the method after it as a theory: a test that xUnit runs once for each [InlineData] line, with those values.
+    [InlineData("not an email", "Nadia", Password, "Enter a valid email address.")]  //? Test data for the theory: an email that is not valid, and the message to expect.
+    [InlineData("nadia@example.test", "", Password, "Enter your name.")]  //? Test data for the theory: an empty name, and the message to expect.
+    [InlineData("nadia@example.test", "Nadia", "short", "Use at least 12 characters.")]  //? Test data for the theory: a password that is too short, and the message to expect.
+    public async Task Bad_details_are_refused_with_a_reason(string email, string displayName, string password, string reason)  //? A test that checks bad details are refused with a reason. It runs once for each [InlineData] line, with its values.
     {
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, displayName, password });  //? Sends the row's values as JSON.
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, displayName, password });  //? Registers with the values from the [InlineData] line, sent as JSON.
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? 400 Bad Request is the answer when the token is missing.
-        Assert.Contains(reason, await response.Content.ReadAsStringAsync());  //? The answer holds the message, so the Vue app can show it.
-    }
-
-    [Fact]
-    public async Task An_email_can_only_be_used_once()  //? Two people cannot register the same address.
-    {
-        var details = new { email = NewEmail(), displayName = "Nadia", password = Password };  //? One set of details, used twice.
-        await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);  //? Registers once.
-
-        var second = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);  //? …and again, with a fresh client.
-
-        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);  //? The second is refused with 400.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request, which is what a missing token gets.
+        Assert.Contains(reason, await response.Content.ReadAsStringAsync());  //? Fails the test unless the answer holds the expected message, so the Vue app can show it.
     }
 
     [Fact]
-    public async Task Wrong_passwords_unknown_emails_and_staff_all_look_the_same()  //? Every failed sign-in gets the same answer.
+    public async Task An_email_can_only_be_used_once()  //? A test that checks an email address can be registered only once.
     {
-        var customer = NewEmail();  //? A customer's address.
-        var staff = NewEmail();  //? A member of staff's address.
-        await fixture.AddUserAsync("Customer", "Customer", customer, Password);  //? Adds a customer…
-        await fixture.AddUserAsync("Staff", "Agent", staff, Password);  //? …and a member of staff.
+        var details = new { email = NewEmail(), displayName = "Nadia", password = Password };  //? Makes one set of details, to register twice.
+        await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);  //? Registers the details once.
 
-        foreach (var (email, password) in new[] { (customer, "wrong password"), (NewEmail(), Password), (staff, Password) })  //? Three ways to fail: a wrong password, an email with no account, and a member of staff.
+        var second = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", details);  //? Registers the same details again with a fresh client, and keeps the response.
+
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);  //? Fails the test unless the second registration is refused with 400 Bad Request.
+    }
+
+    [Fact]
+    public async Task Wrong_passwords_unknown_emails_and_staff_all_look_the_same()  //? A test that checks a wrong password, an unknown email and a member of staff all get the same answer.
+    {
+        var customer = NewEmail();  //? Makes an email address for a customer.
+        var staff = NewEmail();  //? Makes an email address for a member of staff.
+        await fixture.AddUserAsync("Customer", "Customer", customer, Password);  //? Adds a customer with the known password.
+        await fixture.AddUserAsync("Staff", "Agent", staff, Password);  //? Adds a member of staff with the known password.
+
+        foreach (var (email, password) in new[] { (customer, "wrong password"), (NewEmail(), Password), (staff, Password) })  //? Tries three ways to fail, in turn: a wrong password, an email with no account, and a member of staff. Each pair is split into email and password.
         {
-            var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password });  //? Tries to sign in. The variables' names become the JSON names.
+            var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password });  //? Tries to sign in to the API with the pair, and keeps the response. The variables' names become the JSON names.
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
     }
 
-    private static string NewEmail() => $"{Guid.NewGuid():N}@example.test";  //? An email address that no other test uses.
+    private static string NewEmail() => $"{Guid.NewGuid():N}@example.test";  //? A helper that makes an email address that no other test uses.
 }
 ```
 
@@ -140,7 +140,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? The te
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Staff` property">
 
 ```csharp
-    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;  //? The API, running inside the tests. RegisterRequest is a class from it, to say which app.
+    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;  //? The API, running inside the tests. ¶ RegisterRequest is a class from the API project, which tells WebApplicationFactory which app to start.
 ```
 
 </Box>
@@ -152,7 +152,7 @@ The factory needs a class from the API project, to know which app to start. Any 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="in `InitializeAsync`, change the lines from `Staff = new` to `});`">
 
 ```csharp
-        Staff = Configure(new WebApplicationFactory<TicketsController>());  //? Makes the staff app, with the shared settings.
+        Staff = Configure(new WebApplicationFactory<TicketsController>());  //? Makes the staff app for the tests, with the shared settings from Configure.
 ```
 
 </Box>
@@ -164,7 +164,7 @@ The factory needs a class from the API project, to know which app to start. Any 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below `Staff = Configure(new WebApplicationFactory<TicketsController>());`">
 
 ```csharp
-        Api = Configure(new WebApplicationFactory<RegisterRequest>());  //? Makes the API the same way. Any class from the API project names it.
+        Api = Configure(new WebApplicationFactory<RegisterRequest>());  //? Makes the API for the tests in the same way. Any class from the API project names it.
 ```
 
 </Box>
@@ -172,7 +172,7 @@ The factory needs a class from the API project, to know which app to start. Any 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Staff.StartServer();` line">
 
 ```csharp
-        Api.StartServer();  //? Starts the API on a real port.
+        Api.StartServer();  //? Starts the API at once, so several tests asking at the same moment do not each try to start it.
 ```
 
 </Box>
@@ -183,13 +183,13 @@ The factory needs a class from the API project, to know which app to start. Any 
 
 ```csharp
 
-    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>  //? Works for either app. TApp is the class that names it, and must be a class.
-        factory.WithWebHostBuilder(builder =>  //? Gives the app these settings:
+    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>  //? A helper that gives either app the test settings. TApp is the class that names the app, and where TApp : class says it must be a class.
+        factory.WithWebHostBuilder(builder =>  //? Changes the app's settings before it starts, with the lines that follow.
         {
-            builder.UseEnvironment("Testing");  //? Tells the app it is running in a test.
-            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Points the app at the test database, not at yours.
-            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the limit for the tests, which sign in very often.
-        });  //? Closes the block, and the brackets opened above it.
+            builder.UseEnvironment("Testing");  //? Tells the app that it is running in the Testing environment, and not on your computer as usual.
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Gives the app the test database's connection string, so the tests never touch your sample data.
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the sign-in limit for the tests to 10000 a minute, because they sign in very often.
+        });
 ```
 
 </Box>
@@ -201,21 +201,21 @@ The factory needs a class from the API project, to know which app to start. Any 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `DisposeAsync`">
 
 ```csharp
-    public async ValueTask DisposeAsync()  //? Runs after the last test.
+    public async ValueTask DisposeAsync()  //? The method that xUnit runs after the last test, to clean up.
     {
-        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the app, if it was started. If the database could not be created, it never was.
-        if (Api is not null) await Api.DisposeAsync();  //? Stops the API.
+        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the staff app, if it was started. If the test database could not be created, it never was, and Staff is still null.
+        if (Api is not null) await Api.DisposeAsync();  //? Stops the API, if it was started.
     }
 ```
 
 </Box>
 
-**6. Add the `using` line** at the top of the file:
+**6. Add the `using` line.** Rider underlines `RegisterRequest` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
+using SupportDesk.Api.Accounts;  //? Lets the file use the API's account code, such as AddCustomerSignIn and the account endpoints.
 ```
 
 </Box>
@@ -226,45 +226,45 @@ using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything in the file">
 
 ```csharp
-using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
-using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting.
-using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory.
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
+using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting, which change a web app's settings before it starts.
+using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory, from Mvc.Testing, which runs a web app inside the tests.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
 using SupportDesk.Api.Accounts;
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
-using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from step 6.
-using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, to find the staff app.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from the SupportDesk.Database project.
+using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, which WebApplicationFactory uses to find the staff app.
 
-[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? An attribute on the whole project, which .NET calls an assembly. It tells xUnit to create one SupportDeskFixture for the whole run.
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? Tells xUnit to create one SupportDeskFixture for the whole test run, shared by every test class. ¶ [assembly: …] is an attribute on the whole project, which .NET calls an assembly.
 
 namespace SupportDesk.Tests;
 
-public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, from xUnit, is an interface: a list of methods that the class promises to have, here InitializeAsync and DisposeAsync.
+public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixture class. ¶ : IAsyncLifetime says that it has xUnit's InitializeAsync and DisposeAsync methods. An interface is a list of methods that a class promises to have.
 {
-    private const string LocalServer =  //? const is a value fixed when the code is built. This is the local SQL Server's address.
-        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The same server and sign-in as in step 6, without a database.
+    private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? The server for the tests: GitHub's, from TEST_SQL, or else the local one. It is worked out once, when the tests start.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone. $"…{Server}…" puts the server's name in the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
 
-    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. WebApplicationFactory, from Mvc.Testing, finds the app through one of its classes. = null! promises that it is set before use.
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. ¶ WebApplicationFactory finds the app through one of its classes, here TicketsController. private set means only the fixture sets it. = null! promises that it is set before use.
 
     public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync()  //? Runs before the first test. ValueTask is how xUnit 3 asks for an async method.
+    public async ValueTask InitializeAsync()  //? The method that xUnit runs before the first test. ValueTask is the kind of async result that xUnit 3 asks for.
     {
-        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to master, which every SQL Server has, because you cannot delete a database while connected to it. The connection closes at the closing brace.
+        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to the master database, which every SQL Server has. ¶ A database cannot be deleted while you are connected to it, so this connects somewhere else. The connection closes at the closing brace.
         {
-            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? ExecuteAsync, from Dapper, runs SQL that returns no rows. This deletes the old test database, if there is one.
-            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates it again, empty.
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? Deletes the old SupportDeskTests database, if there is one. ExecuteAsync, from Dapper, runs SQL that returns no rows.
+            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates the SupportDeskTests database again, empty.
         }
 
-        DatabaseMigrator.Migrate(ConnectionString);  //? Adds your tables and procedures to the new database, using step 6's class.
+        DatabaseMigrator.Migrate(ConnectionString);  //? Adds the tables and stored procedures to the test database, with the same DatabaseMigrator as make migrate uses.
 
         Staff = Configure(new WebApplicationFactory<TicketsController>());
         Api = Configure(new WebApplicationFactory<RegisterRequest>());
-        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the app now. Otherwise several tests asking at once could each try to start it. // starts a comment.
+        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the staff app at once. ¶ Otherwise, several tests asking for it at the same moment could each try to start it. The text after // is a comment.
         Api.StartServer();
     }
 
@@ -276,39 +276,39 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, fro
             builder.UseSetting("SignInAttemptsPerMinute", "10000");
         });
 
-    public Task<int> AddUserAsync(  //? Adds a user for a test, and returns their ID.
-        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? Two new optional values come last, so every test that calls it still works.
-        InsertAsync(  //? Calls the shared method at the bottom of the class.
-            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? Inserts the user, with a hash.
-            new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+    public Task<int> AddUserAsync(  //? A helper that adds a user for a test, and returns their ID. The parameters follow on the next line.
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? The parameters of AddUserAsync, each with a default. ¶ The two new ones, email and password, come last, so every test that already calls it still works.
+        InsertAsync(  //? Calls InsertAsync, the helper at the bottom of the class that every add method shares.
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? The SQL that adds a user, with a parameter for each value, including the password hash.
+            new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
             {
-                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email given, or a new unique one.
-                name,  //? The name, sent as @name.
-                role,  //? The role, sent as @role.
-                hash = password is null ? null : PasswordHasher.Hash(password),  //? Stores a hash only when there is a password.
+                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email: the one that the test gave, or else a new, unique address.
+                name,  //? The name, sent as the @name parameter. On its own it is short for name = name.
+                role,  //? The role, sent as the @role parameter.
+                hash = password is null ? null : PasswordHasher.Hash(password),  //? The password hash: a hash of the password when the test gave one, or else null, so the user cannot sign in.
             });
 
-    public Task<int> AddCategoryAsync() =>  //? Adds a category and returns its ID.
-        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? A category with a name that is different every time.
+    public Task<int> AddCategoryAsync() =>  //? A helper that adds a category and returns its new ID.
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? Adds a category whose name is different every time, thanks to a new Guid, because no two categories may share a name.
 
-    public async Task<int> AddTicketAsync(  //? Adds a ticket and returns its ID.
-        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? subject has no default, so every test must give one. int? is an int that may be null: here null means "the test did not say".
-        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More values with defaults, for the tests that care.
-        await InsertAsync(  //? Calls the shared method.
-            """  //? Starts or ends a raw string, which can cover several lines.
-            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Every insert must now give a DueAt…
-            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? …so the values…
-                dateadd(day, 2, @createdAt))  //? …end with two days after it was created.
-            """,  //? Ends the raw string. The comma means another value follows.
+    public async Task<int> AddTicketAsync(  //? A helper that adds a ticket and returns its new ID. The parameters follow over the next lines.
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? The first parameters of AddTicketAsync. subject has no default, so every test must give one. ¶ int? is a number that may be null. Here, null means that the test did not say, so the helper chooses.
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More parameters of AddTicketAsync, each with a default, for the tests that care: the status, the priority and when it was created.
+        await InsertAsync(  //? Calls InsertAsync, the helper that every add method shares, and waits for the new ID.
+            """  //? Three double quotes start or end a raw string: text that can cover several lines, with no need to escape quotes.
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Adds a ticket, filling these columns, now including DueAt, which every insert must give.
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? The values for the new test ticket, as parameters. The line carries on with the due time.
+                dateadd(day, 2, @createdAt))  //? The due time of the test ticket: two days after it was created. The bracket closes the values.
+            """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The test's customer, or a new one if it gave none. This is why the method is async.
-                categoryId = categoryId ?? await AddCategoryAsync(),  //? The test's category, or a new one.
-                assignedToId,  //? The owner, or null.
-                subject,  //? The subject.
-                status,  //? The status.
-                priority,  //? The priority.
-                createdAt = createdAt ?? DateTime.UtcNow,  //? The test's time, or now, in UTC. The database stores UTC.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
+                assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
+                subject,  //? The ticket's subject, from the test.
+                status,  //? The ticket's status, from the test or the default, New.
+                priority,  //? The ticket's priority, from the test or the default, Normal.
+                createdAt = createdAt ?? DateTime.UtcNow,  //? The time when the ticket was created: the one that the test gave, or else now. ¶ UtcNow is the time in UTC, which is what the database stores.
             });
 
     public async ValueTask DisposeAsync()
@@ -317,10 +317,10 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, fro
         if (Api is not null) await Api.DisposeAsync();
     }
 
-    private async Task<int> InsertAsync(string sql, object values)  //? The lines that every helper shares. object accepts any values.
+    private async Task<int> InsertAsync(string sql, object values)  //? A private helper that runs an insert and returns the new row's ID. ¶ object values accepts any object of values, such as an anonymous one.
     {
-        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database.
-        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the ID that SQL Server gave the new row.
+        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database, and closes it when the method ends.
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? Runs the insert, then asks for the ID that SQL Server gave the new row, and returns it. ¶ ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the last ID made in this statement.
     }
 }
 ```
@@ -342,20 +342,20 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, fro
 <Box copy create="SupportDesk.Api/Accounts/AccountRequests.cs">
 
 ```csharp
-using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes.
+using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes from System.ComponentModel.DataAnnotations, such as [Required].
 
-namespace SupportDesk.Api.Accounts;  //? Matches the folder.
+namespace SupportDesk.Api.Accounts;  //? Puts the file's types in the SupportDesk.Api.Accounts namespace, which matches the folder.
 
-public sealed record RegisterRequest(  //? What registration may send, and nothing else.
-    [Required, EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(254)] string Email,  //? An email is needed, and must look like one.
-    [Required(ErrorMessage = "Enter your name."), StringLength(100)] string DisplayName,  //? A name is needed, up to 100 characters.
-    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);  //? At least 12 characters, and at most 72, the most that bcrypt reads.
+public sealed record RegisterRequest(  //? Declares RegisterRequest: what a registration may send, and nothing else. Its values follow.
+    [Required, EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(254)] string Email,  //? The email: required, must look like an email address, and at most 254 characters, with a clear message if it is wrong.
+    [Required(ErrorMessage = "Enter your name."), StringLength(100)] string DisplayName,  //? The name: required, with the message Enter your name, and at most 100 characters.
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);  //? The password: at least 12 characters, and at most 72, which is the most that bcrypt reads.
 
-public sealed record LoginRequest(  //? What sign-in may send.
-    [Required, StringLength(254)] string Email,  //? The email.
-    [Required, StringLength(72)] string Password);  //? The password. 72 is the most that bcrypt reads.
+public sealed record LoginRequest(  //? Declares LoginRequest: what a sign-in may send. Its values follow.
+    [Required, StringLength(254)] string Email,  //? The email: required, and at most 254 characters.
+    [Required, StringLength(72)] string Password);  //? The password: required, and at most 72 characters, which is the most that bcrypt reads.
 
-public sealed record CustomerResponse(string DisplayName);  //? What the API sends back: only the name.
+public sealed record CustomerResponse(string DisplayName);  //? Declares CustomerResponse, what the API sends back about a customer: only their name.
 ```
 
 </Box>
@@ -379,36 +379,36 @@ Each request lists exactly what may be sent, and the attributes are checked befo
 <Box copy create="SupportDesk.Api/Accounts/AccountEndpoints.cs">
 
 ```csharp
-using System.Security.Claims;  //? Lets the file use claims.
-using Microsoft.AspNetCore.Authentication;  //? Lets the file use SignInAsync and SignOutAsync.
-using Microsoft.AspNetCore.Http.HttpResults;  //? Lets the file use Results and Ok.
+using System.Security.Claims;  //? Lets the file use claims: facts about the signed-in person, such as their ID and role, kept in the cookie.
+using Microsoft.AspNetCore.Authentication;  //? Lets the file use SignInAsync and SignOutAsync, from ASP.NET Core's authentication.
+using Microsoft.AspNetCore.Http.HttpResults;  //? Lets the file use the typed results of minimal APIs, such as Ok, Results and ValidationProblem.
 using SupportDesk.Core.Accounts;
 
 namespace SupportDesk.Api.Accounts;
 
-public static class AccountEndpoints  //? The account addresses.
+public static class AccountEndpoints  //? Declares AccountEndpoints, a static class with the API's account addresses.
 {
-    public static void MapAccountEndpoints(this IEndpointRouteBuilder app)  //? An extension method, so Program.cs can call app.MapAccountEndpoints().
+    public static void MapAccountEndpoints(this IEndpointRouteBuilder app)  //? An extension method that adds the account addresses, so Program.cs can call app.MapAccountEndpoints().
     {
-        var auth = app.MapGroup("/api/auth");  //? Every address in the group starts with /api/auth.
-        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? A POST to /api/auth/register goes to RegisterAsync. Anyone may use it, but only so many times a minute.
-        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));  //? Answers 200 with the signed-in customer's name, from the cookie.
+        var auth = app.MapGroup("/api/auth");  //? Makes a group of addresses that all start with /api/auth. MapGroup is from ASP.NET Core's minimal APIs.
+        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Sends a POST to /api/auth/register to RegisterAsync. Anyone may use it, signed in or not, but only so many times a minute.
+        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));  //? Answers a GET to /api/auth/me with 200 and the signed-in customer's name, from the cookie. ¶ ! tells C# that you know the values are not null.
     }
 
-    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(  //? Registers. It answers 200 with the customer, or 400 with a problem.
-        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)  //? Filled in for you: the request from the JSON, the service by the app, and the request itself.
+    private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(  //? The method for registering. It answers 200 with the customer, or 400 with the problem.
+        RegisterRequest request, AccountService accounts, HttpContext http, CancellationToken ct)  //? The method's parameters, which ASP.NET Core fills in: the request from the JSON, the AccountService, the HTTP request itself, and the cancellation token.
     {
-        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);  //? The new user, or null if the email is taken.
-        if (user is null)  //? The email is taken…
+        var user = await accounts.RegisterAsync(request.Email, request.DisplayName, request.Password, ct);  //? Registers the customer through the AccountService. user is the new user, or null if the email is taken.
+        if (user is null)  //? Checks whether no user came back, which means the email is taken.
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>  //? …so answer 400, in the same shape as a broken rule.
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>  //? Answers 400 Bad Request in the same shape as a broken rule, with the message that follows.
             {
-                ["Email"] = ["There is already an account with this email."],  //? The field, and its message.
+                ["Email"] = ["There is already an account with this email."],  //? The field, Email, and its message, in the problem's list of errors.
             });
         }
 
-        await http.SignInAsync(user.ToPrincipal());  //? Creates the cookie, as in the staff app.
-        return TypedResults.Ok(new CustomerResponse(user.DisplayName));  //? Answers 200, with only the name.
+        await http.SignInAsync(user.ToPrincipal());  //? Creates the sign-in cookie, as the staff app does.
+        return TypedResults.Ok(new CustomerResponse(user.DisplayName));  //? Answers 200 OK, with only the customer's name.
     }
 }
 ```
@@ -425,7 +425,7 @@ The parameters of `RegisterAsync` are filled in for you: the request from the JS
 
 ```csharp
 
-app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the API does not answer them.
+app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 ```
 
 </Box>
@@ -436,36 +436,36 @@ app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the 
 <Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
 
 ```csharp
-using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter, which writes an enum's name in JSON.
 using SupportDesk.Api.Accounts;
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
 
-var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
-builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
-builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
+builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
+builder.AddCustomerSignIn();  //? Sets up the API's sign-in, with AddCustomerSignIn.
 
-builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
-builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
-builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape, called problem details, so the customer app can read any error in one way.
+builder.Services.AddValidation();  //? Checks the rules on each request, such as [Required], and answers 400 with the reasons if one is broken.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API writes JSON, with the option on the next line.
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? Writes an enum as its name, such as "Waiting", and not as a number.
 
-var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
-if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
-    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseRateLimiter();  //? Turns on the rate limit for each request.
-app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
+app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
 app.MapAccountEndpoints();
 
@@ -481,7 +481,7 @@ app.Run();  //? Starts the app, and waits for requests.
 <Box run in="support-desk">
 
 ```bash
-dotnet test  //? Builds the solution, and runs every test.
+dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
 ```
 
 </Box>
@@ -499,8 +499,8 @@ dotnet test  //? Builds the solution, and runs every test.
 <Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the line for `/register`">
 
 ```csharp
-        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? A POST to /api/auth/login: open to anyone, with a limit.
-        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();  //? A POST to /api/auth/logout: open to anyone.
+        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Sends a POST to /api/auth/login to LoginAsync. Anyone may use it, but only so many times a minute.
+        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();  //? Sends a POST to /api/auth/logout to LogoutAsync. Anyone may use it.
 ```
 
 </Box>
@@ -511,13 +511,13 @@ dotnet test  //? Builds the solution, and runs every test.
 
 ```csharp
 
-    private static async Task<Results<Ok<CustomerResponse>, UnauthorizedHttpResult>> LoginAsync(  //? Signs in. It answers 200 with the customer, or 401.
-        LoginRequest request, AccountService accounts, HttpContext http, CancellationToken ct)  //? Filled in for you: the request from the JSON, the service by the app, and the request itself.
+    private static async Task<Results<Ok<CustomerResponse>, UnauthorizedHttpResult>> LoginAsync(  //? The method for signing in. It answers 200 with the customer, or 401 Unauthorized.
+        LoginRequest request, AccountService accounts, HttpContext http, CancellationToken ct)  //? The method's parameters, which ASP.NET Core fills in: the request from the JSON, the AccountService, the HTTP request itself, and the cancellation token.
     {
-        var user = await accounts.CheckPasswordAsync(request.Email, request.Password, ct);  //? Checks the password, as the staff app does.
-        if (user is not { Role: UserRole.Customer })  //? True when there is no user, or the user is not a customer.
+        var user = await accounts.CheckPasswordAsync(request.Email, request.Password, ct);  //? Checks the email and password with the AccountService, as the staff app does.
+        if (user is not { Role: UserRole.Customer })  //? Checks whether there is no user, or the user is not a customer. is not { Role: … } is pattern matching.
         {
-            return TypedResults.Unauthorized();  //? Answers 401.
+            return TypedResults.Unauthorized();  //? Answers 401 Unauthorized.
         }
 
         await http.SignInAsync(user.ToPrincipal());
@@ -535,10 +535,10 @@ It follows `RegisterAsync`. A member of staff gets the same 401 as a wrong passw
 
 ```csharp
 
-    private static async Task LogoutAsync(HttpContext http)  //? Signs out.
+    private static async Task LogoutAsync(HttpContext http)  //? The method for signing out.
     {
-        await http.SignOutAsync();  //? Deletes the cookie.
-        http.Response.StatusCode = StatusCodes.Status204NoContent;  //? Answers 204: it worked, with nothing to send back.
+        await http.SignOutAsync();  //? Deletes the sign-in cookie.
+        http.Response.StatusCode = StatusCodes.Status204NoContent;  //? Answers 204 No Content: it worked, with nothing to send back.
     }
 ```
 
@@ -624,7 +624,7 @@ public static class AccountEndpoints
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>
@@ -634,7 +634,7 @@ dotnet run  //? Builds and starts the staff app.
 <Box run note="in any folder">
 
 ```bash
-curl -i http://localhost:5200/api/auth/me  //? Asks who is signed in.
+curl -i http://localhost:5200/api/auth/me  //? Asks the API from Terminal who is signed in, and shows the status and headers.
 ```
 
 </Box>
@@ -646,7 +646,7 @@ curl -i http://localhost:5200/api/auth/me  //? Asks who is signed in.
 <Box run note="in any folder">
 
 ```bash
-curl -i -X POST http://localhost:5200/api/auth/logout  //? Sends a POST to an address that anyone may use.
+curl -i -X POST http://localhost:5200/api/auth/logout  //? Sends a POST to /api/auth/logout from Terminal. -X POST chooses the method.
 ```
 
 </Box>

@@ -140,13 +140,24 @@ let pinned = null
 function showNote(line) {
   for (const other of all('.ln.on')) other.classList.remove('on')
   line.classList.add('on')
-  note.textContent = line.dataset.note
+  // A note can have short paragraphs, split by ¶ in the page's source.
+  note.replaceChildren(...line.dataset.note.split(/\s*¶\s*/).map((text) => {
+    const paragraph = document.createElement('p')
+    paragraph.textContent = text
+    return paragraph
+  }))
+  note.style.maxHeight = note.style.pointerEvents = ''
   note.hidden = false
   const box = line.closest('pre').getBoundingClientRect(), row = line.getBoundingClientRect()
-  note.style.left = `${box.left + 8}px`
-  note.style.maxWidth = `${Math.min(box.width - 16, 560)}px`
-  const below = row.bottom + 6, height = note.offsetHeight
-  note.style.top = `${below + height > innerHeight ? row.top - height - 6 : below}px`
+  const width = Math.min(Math.max(box.width, 280) - 16, innerWidth - 16, 560)
+  note.style.width = `${width}px`
+  note.style.left = `${Math.max(8, Math.min(box.left + 8, innerWidth - width - 8))}px`
+  // Below the line if it fits, else above it, else on the side with more room, scrolling inside.
+  const room = { below: innerHeight - row.bottom - 14, above: row.top - 14 }, height = note.offsetHeight
+  const side = height <= room.below || (height > room.above && room.below >= room.above) ? 'below' : 'above'
+  // A note too tall for the screen scrolls, so it must take the touch or the mouse wheel.
+  if (height > room[side]) Object.assign(note.style, { maxHeight: `${room[side]}px`, pointerEvents: 'auto' })
+  note.style.top = `${side === 'below' ? row.bottom + 6 : row.top - Math.min(height, room[side]) - 6}px`
 }
 
 function hideNote() {
@@ -160,7 +171,7 @@ document.addEventListener('mouseover', (event) => {
   if (line) showNote(line)
   else if (!pinned) hideNote()
 })
-document.addEventListener('scroll', () => { if (!note.hidden) hideNote() }, { passive: true, capture: true })
+document.addEventListener('scroll', (event) => { if (!note.hidden && event.target !== note) hideNote() }, { passive: true, capture: true })
 
 // ---------- search
 

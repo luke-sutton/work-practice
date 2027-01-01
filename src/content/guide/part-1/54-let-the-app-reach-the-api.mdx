@@ -18,7 +18,7 @@ You can check the connection without building a sign-in form. Follow the request
 
 ```text
 App.vue on localhost:5173       asks who is signed in
-    ↓  //? Which calls…
+    ↓  //? The filter travels down to the next layer.
 client.ts                       calls fetch with credentials
     ↓
 API on localhost:5200           answers 401 for a signed-out user
@@ -48,25 +48,25 @@ App.vue                         can read the status if allowed
 <Box copy open="customer-app/src/App.vue" fromTemplate note="replace everything in the file. It is temporary">
 
 ```vue
-<script setup lang="ts">  //? The component's TypeScript.
-import { onMounted, ref } from 'vue'  //? The parts of Vue that the page uses.
-import { api, ApiError, messageFrom } from '@/api/client'  //? The client from step 53. @ means src.
+<script setup lang="ts">  //? Starts the component's TypeScript. setup makes everything in it available to the template.
+import { onMounted, ref } from 'vue'  //? Brings in the parts of Vue that the component uses: onMounted and ref.
+import { api, ApiError, messageFrom } from '@/api/client'  //? Brings in the API client: api, ApiError and messageFrom. @ means the src folder.
 
-const answer = ref('asking…')  //? ref, from Vue, holds a value that the page watches.
+const answer = ref('asking…')  //? Makes answer, a value that the page watches, starting as asking…. ref is from Vue: when the value changes, the page updates.
 
-onMounted(async () => {  //? Runs once, when the page appears.
-  try {  //? Tries…
+onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted is from Vue.
+  try {  //? Tries the code in the block that follows.
     await api.get('/api/auth/me')  //? Asks the API who is signed in.
-  } catch (error) {  //? …and if that fails:
-    answer.value = error instanceof ApiError ? `status ${error.status}` : messageFrom(error)  //? Shows the status if the API answered, or the sentence if it could not be reached.
-  }  //? Closes the block opened by the matching {.
-})  //? Ends the list.
-</script>  //? Ends the script.
+  } catch (error) {  //? Runs the block that follows if the code in try failed.
+    answer.value = error instanceof ApiError ? `status ${error.status}` : messageFrom(error)  //? Shows the status code if the API answered, or a sentence if it could not be reached.
+  }
+})
+</script>  //? Ends the component's TypeScript.
 
-<template>  //? The component's HTML.
-  <h1>Support desk</h1>  //? The heading.
-  <p>The API says: {{ answer }}</p>  //? {{ }} shows a value, and updates when it changes.
-</template>  //? Ends the HTML.
+<template>  //? Starts the component's template: the HTML that it shows.
+  <h1>Support desk</h1>  //? The heading Support desk.
+  <p>The API says: {{ answer }}</p>  //? Shows the API's answer. {{ }} shows a value, and updates when the value changes.
+</template>  //? Ends the component's template.
 ```
 
 </Box>
@@ -78,7 +78,7 @@ onMounted(async () => {  //? Runs once, when the page appears.
 <Box run in="customer-app">
 
 ```bash
-npm run dev  //? Starts the app with Vite, and reloads it each time you save.
+npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It updates the page each time you save a file.
 ```
 
 </Box>
@@ -90,7 +90,7 @@ npm run dev  //? Starts the app with Vite, and reloads it each time you save.
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>
@@ -126,21 +126,21 @@ This is what happens:
 <Box copy create="SupportDesk.Tests/CorsTests.cs">
 
 ```csharp
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CorsTests(SupportDeskFixture fixture)  //? The tests for CORS.
-{  //? Opens a block. The matching } closes it.
-    [Theory]  //? A test that runs once for each [InlineData] line below.
-    [InlineData("http://localhost:5173", true)]  //? The customer app: allowed.
-    [InlineData("https://another-site.example", false)]  //? Any other website: not allowed.
-    public async Task Only_the_customer_app_may_read_answers(string origin, bool isAllowed)  //? Runs once for each row above.
+public sealed class CorsTests(SupportDeskFixture fixture)  //? Declares the class for the CORS tests. xUnit passes in the shared fixture.
+{
+    [Theory]  //? Marks the method after it as a theory: a test that xUnit runs once for each [InlineData] line, with those values.
+    [InlineData("http://localhost:5173", true)]  //? Test data for the theory: the customer app's address, which is allowed.
+    [InlineData("https://another-site.example", false)]  //? Test data for the theory: another website's address, which is not allowed.
+    public async Task Only_the_customer_app_may_read_answers(string origin, bool isAllowed)  //? A test that checks only the customer app may read the API's answers. It runs once for each [InlineData] line.
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");  //? A request that you build yourself, so that you can add headers.
-        request.Headers.Add("Origin", origin);  //? Adds the header that a browser would add.
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");  //? Builds a request yourself, a GET to /api/auth/me, so that you can add a header.
+        request.Headers.Add("Origin", origin);  //? Adds the Origin header, which a browser adds to say which site the request came from.
 
-        var response = await fixture.Api.CreateClient().SendAsync(request);  //? Sends it.
+        var response = await fixture.Api.CreateClient().SendAsync(request);  //? Sends the request to the API, and keeps the response.
 
-        Assert.Equal(isAllowed, response.Headers.Contains("Access-Control-Allow-Origin"));  //? The API allows an origin by adding this header to its answer.
+        Assert.Equal(isAllowed, response.Headers.Contains("Access-Control-Allow-Origin"));  //? Fails the test unless the API's answer has the header Access-Control-Allow-Origin only for an allowed origin. That header is how the API allows a site.
     }
 }
 ```
@@ -154,7 +154,7 @@ The first row is the customer app, which must be allowed. The second is any othe
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the line with `SignInAttemptsPerMinute`">
 
 ```csharp
-            builder.UseSetting("CustomerAppUrl", "http://localhost:5173");  //? The customer app's address, for the API in the tests.
+            builder.UseSetting("CustomerAppUrl", "http://localhost:5173");  //? Gives the API in the tests the customer app's address, as the setting CustomerAppUrl.
 ```
 
 </Box>
@@ -165,102 +165,102 @@ The first row is the customer app, which must be allowed. The second is any othe
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything in the file">
 
 ```csharp
-using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
-using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting.
-using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory.
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
-using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
-using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from step 6.
-using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, to find the staff app.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
+using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting, which change a web app's settings before it starts.
+using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory, from Mvc.Testing, which runs a web app inside the tests.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
+using SupportDesk.Api.Accounts;  //? Lets the file use the API's account code, such as AddCustomerSignIn and the account endpoints.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from the SupportDesk.Database project.
+using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, which WebApplicationFactory uses to find the staff app.
 
-[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? An attribute on the whole project, which .NET calls an assembly. It tells xUnit to create one SupportDeskFixture for the whole run.
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? Tells xUnit to create one SupportDeskFixture for the whole test run, shared by every test class. ¶ [assembly: …] is an attribute on the whole project, which .NET calls an assembly.
 
 namespace SupportDesk.Tests;
 
-public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, from xUnit, is an interface: a list of methods that the class promises to have, here InitializeAsync and DisposeAsync.
+public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixture class. ¶ : IAsyncLifetime says that it has xUnit's InitializeAsync and DisposeAsync methods. An interface is a list of methods that a class promises to have.
 {
-    private const string LocalServer =  //? const is a value fixed when the code is built. This is the local SQL Server's address.
-        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The same server and sign-in as in step 6, without a database.
+    private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? The server for the tests: GitHub's, from TEST_SQL, or else the local one. It is worked out once, when the tests start.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone. $"…{Server}…" puts the server's name in the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
 
-    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. WebApplicationFactory, from Mvc.Testing, finds the app through one of its classes. = null! promises that it is set before use.
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. ¶ WebApplicationFactory finds the app through one of its classes, here TicketsController. private set means only the fixture sets it. = null! promises that it is set before use.
 
-    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;  //? The API, running inside the tests. RegisterRequest is a class from it, to say which app.
+    public WebApplicationFactory<RegisterRequest> Api { get; private set; } = null!;  //? The API, running inside the tests. ¶ RegisterRequest is a class from the API project, which tells WebApplicationFactory which app to start.
 
-    public async ValueTask InitializeAsync()  //? Runs before the first test. ValueTask is how xUnit 3 asks for an async method.
+    public async ValueTask InitializeAsync()  //? The method that xUnit runs before the first test. ValueTask is the kind of async result that xUnit 3 asks for.
     {
-        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to master, which every SQL Server has, because you cannot delete a database while connected to it. The connection closes at the closing brace.
+        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to the master database, which every SQL Server has. ¶ A database cannot be deleted while you are connected to it, so this connects somewhere else. The connection closes at the closing brace.
         {
-            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? ExecuteAsync, from Dapper, runs SQL that returns no rows. This deletes the old test database, if there is one.
-            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates it again, empty.
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? Deletes the old SupportDeskTests database, if there is one. ExecuteAsync, from Dapper, runs SQL that returns no rows.
+            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates the SupportDeskTests database again, empty.
         }
 
-        DatabaseMigrator.Migrate(ConnectionString);  //? Adds your tables and procedures to the new database, using step 6's class.
+        DatabaseMigrator.Migrate(ConnectionString);  //? Adds the tables and stored procedures to the test database, with the same DatabaseMigrator as make migrate uses.
 
-        Staff = Configure(new WebApplicationFactory<TicketsController>());  //? Makes the staff app, with the shared settings.
-        Api = Configure(new WebApplicationFactory<RegisterRequest>());  //? Makes the API the same way. Any class from the API project names it.
-        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the app now. Otherwise several tests asking at once could each try to start it. // starts a comment.
-        Api.StartServer();  //? Starts the API on a real port.
+        Staff = Configure(new WebApplicationFactory<TicketsController>());  //? Makes the staff app for the tests, with the shared settings from Configure.
+        Api = Configure(new WebApplicationFactory<RegisterRequest>());  //? Makes the API for the tests in the same way. Any class from the API project names it.
+        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the staff app at once. ¶ Otherwise, several tests asking for it at the same moment could each try to start it. The text after // is a comment.
+        Api.StartServer();  //? Starts the API at once, so several tests asking at the same moment do not each try to start it.
     }
 
-    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>  //? Works for either app. TApp is the class that names it, and must be a class.
-        factory.WithWebHostBuilder(builder =>  //? Gives the app these settings:
+    private WebApplicationFactory<TApp> Configure<TApp>(WebApplicationFactory<TApp> factory) where TApp : class =>  //? A helper that gives either app the test settings. TApp is the class that names the app, and where TApp : class says it must be a class.
+        factory.WithWebHostBuilder(builder =>  //? Changes the app's settings before it starts, with the lines that follow.
         {
-            builder.UseEnvironment("Testing");  //? Tells the app it is running in a test.
-            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Points the app at the test database, not at yours.
-            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the limit for the tests, which sign in very often.
+            builder.UseEnvironment("Testing");  //? Tells the app that it is running in the Testing environment, and not on your computer as usual.
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Gives the app the test database's connection string, so the tests never touch your sample data.
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the sign-in limit for the tests to 10000 a minute, because they sign in very often.
             builder.UseSetting("CustomerAppUrl", "http://localhost:5173");
-        });  //? Closes the block, and the brackets opened above it.
+        });
 
-    public Task<int> AddUserAsync(  //? Adds a user for a test, and returns their ID.
-        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? Two new optional values come last, so every test that calls it still works.
-        InsertAsync(  //? Calls the shared method at the bottom of the class.
-            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? Inserts the user, with a hash.
-            new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+    public Task<int> AddUserAsync(  //? A helper that adds a user for a test, and returns their ID. The parameters follow on the next line.
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? The parameters of AddUserAsync, each with a default. ¶ The two new ones, email and password, come last, so every test that already calls it still works.
+        InsertAsync(  //? Calls InsertAsync, the helper at the bottom of the class that every add method shares.
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? The SQL that adds a user, with a parameter for each value, including the password hash.
+            new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
             {
-                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email given, or a new unique one.
-                name,  //? The name, sent as @name.
-                role,  //? The role, sent as @role.
-                hash = password is null ? null : PasswordHasher.Hash(password),  //? Stores a hash only when there is a password.
+                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email: the one that the test gave, or else a new, unique address.
+                name,  //? The name, sent as the @name parameter. On its own it is short for name = name.
+                role,  //? The role, sent as the @role parameter.
+                hash = password is null ? null : PasswordHasher.Hash(password),  //? The password hash: a hash of the password when the test gave one, or else null, so the user cannot sign in.
             });
 
-    public Task<int> AddCategoryAsync() =>  //? Adds a category and returns its ID.
-        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? A category with a name that is different every time.
+    public Task<int> AddCategoryAsync() =>  //? A helper that adds a category and returns its new ID.
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? Adds a category whose name is different every time, thanks to a new Guid, because no two categories may share a name.
 
-    public async Task<int> AddTicketAsync(  //? Adds a ticket and returns its ID.
-        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? subject has no default, so every test must give one. int? is an int that may be null: here null means "the test did not say".
-        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More values with defaults, for the tests that care.
-        await InsertAsync(  //? Calls the shared method.
-            """  //? Starts or ends a raw string, which can cover several lines.
-            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Every insert must now give a DueAt…
-            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? …so the values…
-                dateadd(day, 2, @createdAt))  //? …end with two days after it was created.
-            """,  //? Ends the raw string. The comma means another value follows.
+    public async Task<int> AddTicketAsync(  //? A helper that adds a ticket and returns its new ID. The parameters follow over the next lines.
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? The first parameters of AddTicketAsync. subject has no default, so every test must give one. ¶ int? is a number that may be null. Here, null means that the test did not say, so the helper chooses.
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More parameters of AddTicketAsync, each with a default, for the tests that care: the status, the priority and when it was created.
+        await InsertAsync(  //? Calls InsertAsync, the helper that every add method shares, and waits for the new ID.
+            """  //? Three double quotes start or end a raw string: text that can cover several lines, with no need to escape quotes.
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Adds a ticket, filling these columns, now including DueAt, which every insert must give.
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? The values for the new test ticket, as parameters. The line carries on with the due time.
+                dateadd(day, 2, @createdAt))  //? The due time of the test ticket: two days after it was created. The bracket closes the values.
+            """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The test's customer, or a new one if it gave none. This is why the method is async.
-                categoryId = categoryId ?? await AddCategoryAsync(),  //? The test's category, or a new one.
-                assignedToId,  //? The owner, or null.
-                subject,  //? The subject.
-                status,  //? The status.
-                priority,  //? The priority.
-                createdAt = createdAt ?? DateTime.UtcNow,  //? The test's time, or now, in UTC. The database stores UTC.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
+                assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
+                subject,  //? The ticket's subject, from the test.
+                status,  //? The ticket's status, from the test or the default, New.
+                priority,  //? The ticket's priority, from the test or the default, Normal.
+                createdAt = createdAt ?? DateTime.UtcNow,  //? The time when the ticket was created: the one that the test gave, or else now. ¶ UtcNow is the time in UTC, which is what the database stores.
             });
 
-    public async ValueTask DisposeAsync()  //? Runs after the last test.
+    public async ValueTask DisposeAsync()  //? The method that xUnit runs after the last test, to clean up.
     {
-        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the app, if it was started. If the database could not be created, it never was.
-        if (Api is not null) await Api.DisposeAsync();  //? Stops the API.
+        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the staff app, if it was started. If the test database could not be created, it never was, and Staff is still null.
+        if (Api is not null) await Api.DisposeAsync();  //? Stops the API, if it was started.
     }
 
-    private async Task<int> InsertAsync(string sql, object values)  //? The lines that every helper shares. object accepts any values.
+    private async Task<int> InsertAsync(string sql, object values)  //? A private helper that runs an insert and returns the new row's ID. ¶ object values accepts any object of values, such as an anonymous one.
     {
-        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database.
-        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the ID that SQL Server gave the new row.
+        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database, and closes it when the method ends.
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? Runs the insert, then asks for the ID that SQL Server gave the new row, and returns it. ¶ ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the last ID made in this statement.
     }
 }
 ```
@@ -280,7 +280,7 @@ It fails, because the API does not allow any other origin yet.
 <Box copy open="SupportDesk.Api/appsettings.Development.json" note="add below the opening `{`">
 
 ```json
-  "CustomerAppUrl": "http://localhost:5173",  //? The address of the customer app, which the API trusts.
+  "CustomerAppUrl": "http://localhost:5173",  //? The setting CustomerAppUrl: the address of the customer app, which the API trusts.
 ```
 
 </Box>
@@ -293,14 +293,14 @@ It fails, because the API does not allow any other origin yet.
 ```json
 {
   "CustomerAppUrl": "http://localhost:5173",
-  "Logging": {  //? From the template: how much the app logs.
-    "LogLevel": {  //? The level of detail for each part.
-      "Default": "Information",  //? Log ordinary information and anything worse.
-      "Microsoft.AspNetCore": "Warning"  //? Only warnings and errors from ASP.NET Core itself.
+  "Logging": {  //? Opens the settings for how much the app writes to its log.
+    "LogLevel": {  //? Opens the log levels: how much detail each part of the app logs.
+      "Default": "Information",  //? Logs ordinary information, and anything more serious, for the app's own code.
+      "Microsoft.AspNetCore": "Warning"  //? Logs only warnings and errors from ASP.NET Core itself, which would otherwise log a lot.
     }
-  },  //? Closes the anonymous object.
-  "ConnectionStrings": {  //? The connection strings for this app on your Mac.
-    "SupportDesk": "Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true"  //? Your own database. Safe in Git, because it is only the practice password. For a real one, use dotnet user-secrets.
+  },
+  "ConnectionStrings": {  //? Opens the connection strings in the settings file: how this app finds its databases on your computer.
+    "SupportDesk": "Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true"  //? The connection string for your own SupportDesk database. ¶ It is safe in Git, because it holds only the practice password. For a real password, use a secret store such as dotnet user-secrets.
   }
 }
 ```
@@ -314,8 +314,8 @@ It fails, because the API does not allow any other origin yet.
 <Box copy open="SupportDesk.Api/Program.cs" note="add above `builder.Services.AddProblemDetails();`">
 
 ```csharp
-var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address…
-    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");  //? …or stop with a clear message if it is missing.
+var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address from the settings.
+    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");  //? Stops the app with a clear message if the setting is missing. ?? throw runs when the value is null.
 
 ```
 
@@ -328,11 +328,11 @@ As with the connection string, a missing setting stops the app with a clear mess
 <Box copy open="SupportDesk.Api/Program.cs" note="add below the `customerAppUrl` lines">
 
 ```csharp
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy  //? AddCors, from ASP.NET Core, sets the CORS policy:
-    .WithOrigins(customerAppUrl)  //? Trusts this one exact origin…
-    .WithMethods("GET", "POST")  //? …for only GET and POST…
-    .WithHeaders("Content-Type")  //? …with only the JSON header…
-    .AllowCredentials()));  //? …and lets the cookie through.
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy  //? Sets the API's CORS policy, with AddCors, from ASP.NET Core. CORS tells the browser which other sites may read the API's answers.
+    .WithOrigins(customerAppUrl)  //? Trusts only the customer app's exact address.
+    .WithMethods("GET", "POST")  //? Allows only GET and POST requests from the customer app.
+    .WithHeaders("Content-Type")  //? Allows only the Content-Type header, which JSON requests need.
+    .AllowCredentials()));  //? Lets the browser send the cookie with its requests. The brackets close the policy.
 ```
 
 </Box>
@@ -344,7 +344,7 @@ It allows one exact origin, and only what the Vue app sends. Never "fix" a CORS 
 <Box copy open="SupportDesk.Api/Program.cs" note="add above `app.UseRateLimiter()`">
 
 ```csharp
-app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and sign-in.
+app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
 ```
 
 </Box>
@@ -355,24 +355,24 @@ app.UseCors();  //? Adds the CORS headers to each answer. It must come before th
 <Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
 
 ```csharp
-using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter, which writes an enum's name in JSON.
 using SupportDesk.Api.Accounts;
-using SupportDesk.Api.Tickets;  //? Lets Program.cs use MapTicketEndpoints.
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+using SupportDesk.Api.Tickets;  //? Lets the file use the API's ticket code, such as MapTicketEndpoints.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
-builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
-builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
-builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
-builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
-builder.Services.AddScoped<CustomerTicketService>();  //? Lets endpoints ask for the customer service.
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
+builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
+builder.AddCustomerSignIn();  //? Sets up the API's sign-in, with AddCustomerSignIn.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
+builder.Services.AddScoped<CustomerTicketService>();  //? Registers CustomerTicketService, so an endpoint can ask for one.
 
 var customerAppUrl = builder.Configuration["CustomerAppUrl"]
     ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");
@@ -383,27 +383,27 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithHeaders("Content-Type")
     .AllowCredentials()));
 
-builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
-builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
-builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape, called problem details, so the customer app can read any error in one way.
+builder.Services.AddValidation();  //? Checks the rules on each request, such as [Required], and answers 400 with the reasons if one is broken.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API writes JSON, with the option on the next line.
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? Writes an enum as its name, such as "Waiting", and not as a number.
 
-var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
-if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
-    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
 }
 
 app.UseCors();
-app.UseRateLimiter();  //? Turns on the rate limit for each request.
-app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
+app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
-app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the API does not answer them.
-app.MapTicketEndpoints();  //? Turns the ticket addresses on.
+app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
+app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.
 
 app.Run();  //? Starts the app, and waits for requests.
 ```
@@ -429,7 +429,7 @@ app.Run();  //? Starts the app, and waits for requests.
 <Box copy open="README.md" note="add to the end">
 
 ```markdown
-| Customer app | `customer-app` | `npm install` once, then `npm run dev` | http://localhost:5173 |  //? A row for the customer app.
+| Customer app | `customer-app` | `npm install` once, then `npm run dev` | http://localhost:5173 |  //? A row in the README's table: the customer app's folder, the commands that start it, and its address.
 ```
 
 </Box>
@@ -440,23 +440,23 @@ app.Run();  //? Starts the app, and waits for requests.
 <Box copy open="README.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title.
+# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
 
-`docs/SPEC.md` says what it does.  //? Points readers to the plan.
+`docs/SPEC.md` says what it does.  //? Tells readers of the README that docs/SPEC.md describes what the project does.
 
-## Start  //? A heading.
-1. `make up` starts Docker and SQL Server, and waits until they are ready  //? A numbered list. Markdown numbers it for you.
-2. `make migrate` brings the database up to date  //? The second thing to run.
+## Start  //? A heading in the README. In Markdown, ## makes a heading.
+1. `make up` starts Docker and SQL Server, and waits until they are ready  //? The first item in a numbered list: make up starts Docker and SQL Server, and waits until they are ready.
+2. `make migrate` brings the database up to date  //? The second item in a numbered list: make migrate brings the database up to date.
 
-## Database  //? A heading.
-- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list.
-- `make db-teardown` deletes it  //? Another item.
+## Database  //? A heading in the README for the database commands.
+- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list: make db-reset deletes the local database, creates it again and adds the sample data.
+- `make db-teardown` deletes it  //? An item in a list: make db-teardown deletes the local database.
 
-## Apps  //? A heading. The table below gets a line for each app as you build it.
-| App | Folder | Command | Address |  //? A table's heading row. | separates the columns.
-|---|---|---|---|  //? The line that marks the row above as headings.
-| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row for the staff app: its folder, how to start it, and its address.
-| API | `SupportDesk.Api` | `dotnet run` | http://localhost:5200 |  //? A row for the API.
+## Apps  //? A heading in the README for the apps. Its table gets a row for each app as you build it.
+| App | Folder | Command | Address |  //? The heading row of a Markdown table. The | characters separate the columns.
+|---|---|---|---|  //? The line that a Markdown table needs under its heading row. Each --- is one column.
+| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row in the README's table: the staff app's folder, the command that starts it, and its address.
+| API | `SupportDesk.Api` | `dotnet run` | http://localhost:5200 |  //? A row in the README's table: the API's folder, the command that starts it, and its address.
 | Customer app | `customer-app` | `npm install` once, then `npm run dev` | http://localhost:5173 |
 ```
 

@@ -42,7 +42,7 @@ One project holds the code that several apps need, and each app uses it. Here, `
 <Box run in="support-desk">
 
 ```bash
-dotnet new classlib -n SupportDesk.Core  //? Creates a class library called SupportDesk.Core, in a folder of that name, with a .csproj file that describes it.
+dotnet new classlib -n SupportDesk.Core  //? Creates a class library called SupportDesk.Core: a project of code for other projects to use, with no screen of its own. It gets a folder and a .csproj file.
 ```
 
 </Box>
@@ -52,7 +52,7 @@ dotnet new classlib -n SupportDesk.Core  //? Creates a class library called Supp
 <Box run in="support-desk">
 
 ```bash
-dotnet sln add SupportDesk.Core  //? Adds it to the solution.
+dotnet sln add SupportDesk.Core  //? Adds the SupportDesk.Core project to the solution, so it opens and builds with the others.
 ```
 
 </Box>
@@ -62,9 +62,9 @@ dotnet sln add SupportDesk.Core  //? Adds it to the solution.
 <Box run in="support-desk">
 
 ```bash
-dotnet add SupportDesk.Core package Dapper  //? Dapper turns rows from SQL Server into C# objects.
-dotnet add SupportDesk.Core package Microsoft.Data.SqlClient  //? Connects .NET to SQL Server.
-dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography  //? Replaces an unsafe version that SqlClient asks for, as in step 6.
+dotnet add SupportDesk.Core package Dapper  //? Adds Dapper, a small library that runs SQL and turns each row that comes back into a C# object.
+dotnet add SupportDesk.Core package Microsoft.Data.SqlClient  //? Adds Microsoft.Data.SqlClient, the library that lets .NET connect to SQL Server.
+dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography  //? Adds a newer version of a package that SqlClient uses, because the version that it asks for has a known security problem.
 ```
 
 </Box>
@@ -76,7 +76,7 @@ dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography  //? Replaces an 
 <Box run in="support-desk">
 
 ```bash
-rm SupportDesk.Core/Class1.cs  //? Deletes the template's empty class. rm does not use the Bin.
+rm SupportDesk.Core/Class1.cs  //? Deletes Class1.cs, the empty class that the template made. rm deletes at once, without using the Bin.
 ```
 
 </Box>
@@ -94,7 +94,7 @@ rm SupportDesk.Core/Class1.cs  //? Deletes the template's empty class. rm does n
 <Box run in="support-desk">
 
 ```bash
-dotnet new xunit --xunit-version v3 -n SupportDesk.Tests  //? Creates an xUnit test project. Without --xunit-version v3, .NET creates the older version 2.
+dotnet new xunit --xunit-version v3 -n SupportDesk.Tests  //? Creates a test project called SupportDesk.Tests that uses xUnit. ¶ Without --xunit-version v3, .NET creates a project for the older xUnit 2.
 ```
 
 </Box>
@@ -106,7 +106,7 @@ dotnet new xunit --xunit-version v3 -n SupportDesk.Tests  //? Creates an xUnit t
 <Box run in="support-desk">
 
 ```bash
-dotnet sln add SupportDesk.Tests  //? Adds it to the solution.
+dotnet sln add SupportDesk.Tests  //? Adds the SupportDesk.Tests project to the solution, so it opens and builds with the others.
 ```
 
 </Box>
@@ -116,7 +116,7 @@ dotnet sln add SupportDesk.Tests  //? Adds it to the solution.
 <Box run in="support-desk">
 
 ```bash
-dotnet add SupportDesk.Tests reference SupportDesk.Core SupportDesk.Database  //? Lets the tests use the code in Core and Database. A project can only use another's code through a reference.
+dotnet add SupportDesk.Tests reference SupportDesk.Core SupportDesk.Database  //? Lets the tests use the code in SupportDesk.Core and SupportDesk.Database. A project can use another project's code only through a reference like this.
 ```
 
 </Box>
@@ -128,7 +128,7 @@ The tests use `Core`, which brings Dapper and `SqlClient` with it. They use `Dat
 <Box run in="support-desk">
 
 ```bash
-rm SupportDesk.Tests/UnitTest1.cs  //? Deletes the template's sample test.
+rm SupportDesk.Tests/UnitTest1.cs  //? Deletes UnitTest1.cs, the sample test that the template made.
 ```
 
 </Box>
@@ -138,10 +138,10 @@ rm SupportDesk.Tests/UnitTest1.cs  //? Deletes the template's sample test.
 <Box copy create="global.json">
 
 ```json
-{  //? Opens a block. The matching } closes it.
-  "test": {  //? Settings for dotnet test.
-    "runner": "Microsoft.Testing.Platform"  //? Uses xUnit's newer test runner.
-  }  //? Closes the block opened by the matching {.
+{
+  "test": {  //? Opens the settings for dotnet test in global.json.
+    "runner": "Microsoft.Testing.Platform"  //? Tells dotnet test to use Microsoft.Testing.Platform, the newer way of running tests, which xUnit 3 is built for.
+  }
 }
 ```
 
@@ -158,7 +158,7 @@ rm SupportDesk.Tests/UnitTest1.cs  //? Deletes the template's sample test.
 <Box run in="support-desk">
 
 ```bash
-dotnet build  //? Builds every project in the solution.
+dotnet build  //? Builds every project in the solution, and lists any errors.
 ```
 
 </Box>

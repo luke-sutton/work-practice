@@ -35,7 +35,7 @@ They share one branch, which joins `main` at the end of step 67.
 <Box copy open="SupportDesk.Core/Accounts/AccountService.cs" note="change the class line">
 
 ```csharp
-public sealed class AccountService(UserRepository users, ILogger<AccountService> logger)  //? Now also asks for a logger, from dependency injection.
+public sealed class AccountService(UserRepository users, ILogger<AccountService> logger)  //? Declares AccountService. It now also asks for a logger, which the app supplies.
 ```
 
 </Box>
@@ -47,25 +47,25 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 <Box copy open="SupportDesk.Core/Accounts/AccountService.cs" note="change the `return` line in `CheckPasswordAsync`">
 
 ```csharp
-        if (PasswordHasher.Verify(password, user?.PasswordHash))  //? If the password is right…
-        {  //? Opens a block. The matching } closes it.
-            return user;  //? …return the user.
-        }  //? Closes the block opened by the matching {.
+        if (PasswordHasher.Verify(password, user?.PasswordHash))  //? Checks whether the password matches the stored hash. If there is no user, the check still runs, and fails.
+        {
+            return user;  //? Returns the user, whose password was right.
+        }
 
-        logger.LogWarning("Sign-in failed for user {UserId}", user?.UserId);  //? Logs a warning with the user's ID, never the email or password.
-        return null;  //? null means the email is taken.
+        logger.LogWarning("Sign-in failed for user {UserId}", user?.UserId);  //? Logs a warning that a sign-in failed, with the user's ID. It never logs the email or the password. ¶ {UserId} is a name for the value, which log tools can search on.
+        return null;  //? Returns null, the value that means "nothing found".
 ```
 
 </Box>
 
 This records a failed sign-in with the user's ID. The email address is left out on purpose.
 
-**3. Add the `using` line** at the top of the file:
+**3. Add the `using` line.** Rider underlines `ILogger` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Core/Accounts/AccountService.cs" note="add at the top of the file, above the `namespace` line">
 
 ```csharp
-using Microsoft.Extensions.Logging;  //? Lets the file use ILogger.
+using Microsoft.Extensions.Logging;  //? Lets the file use ILogger, from Microsoft.Extensions.Logging.
 ```
 
 </Box>
@@ -78,14 +78,14 @@ using Microsoft.Extensions.Logging;  //? Lets the file use ILogger.
 ```csharp
 using Microsoft.Extensions.Logging;
 
-namespace SupportDesk.Core.Accounts;  //? Matches the folder.
+namespace SupportDesk.Core.Accounts;  //? Puts the file's types in the SupportDesk.Core.Accounts namespace, which matches the folder.
 
 public sealed class AccountService(UserRepository users, ILogger<AccountService> logger)
 {
-    /// <summary>Returns null if the email or the password is wrong.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<User?> CheckPasswordAsync(string email, string password, CancellationToken ct)  //? Gives back the user if the password is right, otherwise null.
+    /// <summary>Returns null if the email or the password is wrong.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<User?> CheckPasswordAsync(string email, string password, CancellationToken ct)  //? A method that checks an email and password. It returns the user if they are right, and otherwise null.
     {
-        var user = await users.GetByEmailAsync(email.Trim(), ct);  //? The user with that email, or null. Trim ignores spaces typed by mistake.
+        var user = await users.GetByEmailAsync(email.Trim(), ct);  //? Finds the user with that email, or null. Trim ignores spaces typed by mistake at either end.
         if (PasswordHasher.Verify(password, user?.PasswordHash))
         {
             return user;
@@ -95,9 +95,9 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
         return null;
     }
 
-    /// <summary>Returns null if the email is already taken.</summary>  //? A comment that Rider shows when you point at the method.
-    public Task<User?> RegisterAsync(string email, string displayName, string password, CancellationToken ct) =>  //? Registers a customer…
-        users.RegisterAsync(email.Trim(), displayName.Trim(), PasswordHasher.Hash(password), ct);  //? …after trimming the spaces and hashing the password.
+    /// <summary>Returns null if the email is already taken.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public Task<User?> RegisterAsync(string email, string displayName, string password, CancellationToken ct) =>  //? A method that registers a customer. It returns null if the email is already taken.
+        users.RegisterAsync(email.Trim(), displayName.Trim(), PasswordHasher.Hash(password), ct);  //? Trims the spaces from the email and name, hashes the password, and passes them to the repository.
 }
 ```
 
@@ -110,8 +110,8 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 <Box copy open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the class line">
 
 ```csharp
-public sealed class CustomerTicketService(  //? The class line, now over two lines.
-    TicketRepository tickets, UserRepository users, TimeProvider clock, ILogger<CustomerTicketService> logger)  //? As before, plus a logger.
+public sealed class CustomerTicketService(  //? Declares CustomerTicketService. What it asks for follows on the next line.
+    TicketRepository tickets, UserRepository users, TimeProvider clock, ILogger<CustomerTicketService> logger)  //? What CustomerTicketService asks for: the tickets, the users, the clock, and now a logger.
 ```
 
 </Box>
@@ -121,17 +121,17 @@ public sealed class CustomerTicketService(  //? The class line, now over two lin
 <Box copy open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the `return await tickets.CreateAsync(` statement in `CreateAsync`, both of its lines">
 
 ```csharp
-        var id = await tickets.CreateAsync(  //? Saves the ticket, and keeps its new ID…
-            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);  //? …due by the time that the customer's plan gives, counted from the stored time.
+        var id = await tickets.CreateAsync(  //? Raises the ticket through the service, and keeps its new ID, or null if the category was refused.
+            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);  //? The ticket, its created time, and its due time, which the customer's plan works out from the stored time.
 
-        logger.LogInformation(  //? Logs the new ticket, as normal news.
-            "Customer {CustomerId} raised ticket {TicketId} with priority {Priority}", ticket.CustomerId, id, ticket.Priority);  //? The message, and the values for its three names, in order.
-        return id;  //? Returns the new ID.
+        logger.LogInformation(  //? Logs that a customer raised a ticket, as an ordinary event. The message follows.
+            "Customer {CustomerId} raised ticket {TicketId} with priority {Priority}", ticket.CustomerId, id, ticket.Priority);  //? The log message, and the values for its three names, in order: the customer, the ticket and the priority.
+        return id;  //? Returns the new ticket's ID, or null if it was not raised.
 ```
 
 </Box>
 
-**6. Add the `using` line** at the top of the file:
+**6. Add the `using` line.** Rider underlines `ILogger` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add at the top, with the other `using` lines">
 
@@ -148,29 +148,29 @@ using Microsoft.Extensions.Logging;
 
 ```csharp
 using Microsoft.Extensions.Logging;
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
-using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time classes.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
+using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response time types, such as ResponsePolicy and SupportPlan.
 
-namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Everything a customer chooses for a new ticket. A positional record, as TicketComment is.
+public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Declares NewTicket: everything that a customer chooses for a new ticket. It is a positional record.
 
-/// <summary>Everything that a customer can do with their own tickets.</summary>  //? A comment that Rider shows when you point at the class.
+/// <summary>Everything that a customer can do with their own tickets.</summary>  //? A documentation comment. Rider shows it when you point at the class.
 public sealed class CustomerTicketService(
     TicketRepository tickets, UserRepository users, TimeProvider clock, ILogger<CustomerTicketService> logger)
 {
-    public Task<IReadOnlyList<TicketSummary>> ListAsync(int customerId, CancellationToken ct) =>  //? The customer's own tickets.
-        tickets.ListForCustomerAsync(customerId, ct);  //? Asks the repository, with the customer's ID.
+    public Task<IReadOnlyList<TicketSummary>> ListAsync(int customerId, CancellationToken ct) =>  //? A method that returns the customer's own tickets.
+        tickets.ListForCustomerAsync(customerId, ct);  //? Asks the repository for the tickets of this customer.
 
-    public Task<TicketDetails?> GetAsync(int ticketId, int customerId, CancellationToken ct) =>  //? One ticket, if it is theirs.
-        tickets.GetForCustomerAsync(ticketId, customerId, ct);  //? Asks the repository, with the customer's ID.
+    public Task<TicketDetails?> GetAsync(int ticketId, int customerId, CancellationToken ct) =>  //? A method that returns one ticket, but only if it is the customer's own.
+        tickets.GetForCustomerAsync(ticketId, customerId, ct);  //? Asks the repository for the ticket, with the customer's ID, so it returns null for anybody else's.
 
-    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<int?> CreateAsync(NewTicket ticket, CancellationToken ct)  //? Raises a ticket, and works out when it is due.
+    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<int?> CreateAsync(NewTicket ticket, CancellationToken ct)  //? A method that raises a ticket, and works out when it is due.
     {
-        var customer = await users.GetAsync(ticket.CustomerId, ct);  //? Reads the customer, for their plan.
-        var now = clock.GetUtcNow().UtcDateTime;  //? The time now, read once.
-        var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)); // the column stores whole seconds  //? A tick is a tiny part of a second. % gives the part after the whole seconds, and this takes it away.
+        var customer = await users.GetAsync(ticket.CustomerId, ct);  //? Reads the customer, for their support plan.
+        var now = clock.GetUtcNow().UtcDateTime;  //? Reads the time now from the clock, once.
+        var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)); // the column stores whole seconds  //? Removes the part of a second from the time, because the column stores whole seconds. ¶ A tick is a tiny part of a second. % gives what is left over after the whole seconds, and AddTicks takes it away.
 
         var id = await tickets.CreateAsync(
             ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);
@@ -180,16 +180,16 @@ public sealed class CustomerTicketService(
         return id;
     }
 
-    /// <summary>Returns false if the ticket belongs to somebody else.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<bool> ReplyAsync(int ticketId, int customerId, string body, CancellationToken ct)  //? Adds a reply, only to the customer's own ticket.
+    /// <summary>Returns false if the ticket belongs to somebody else.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<bool> ReplyAsync(int ticketId, int customerId, string body, CancellationToken ct)  //? A method that adds a reply, but only to the customer's own ticket. It returns false for anybody else's.
     {
-        if (await tickets.GetForCustomerAsync(ticketId, customerId, ct) is null)  //? Null means the ticket is somebody else's…
+        if (await tickets.GetForCustomerAsync(ticketId, customerId, ct) is null)  //? Checks whether the ticket is not the customer's own: the repository returns null for it.
         {
-            return false;  //? Someone else changed the ticket first.
+            return false;  //? Returns false.
         }
 
-        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);  //? Adds the reply. A customer's comment is never private.
-        return true;  //? Runs only if the procedure did not throw: the change was saved.
+        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);  //? Adds the reply. A customer's comment is never private, so isInternal is false.
+        return true;  //? Returns true: the change was saved. This line runs only if the procedure did not throw an error.
     }
 }
 ```
@@ -221,36 +221,36 @@ The wrapper has two jobs: pass the email on, and pass any failure on. There is a
 <Box copy create="SupportDesk.Tests/LoggingEmailSenderTests.cs">
 
 ```csharp
-using Microsoft.Extensions.Logging.Abstractions;  //? Lets the file use NullLogger.
-using SupportDesk.Core.Email;  //? Lets the file use the email types.
+using Microsoft.Extensions.Logging.Abstractions;  //? Lets the file use NullLogger, a logger that throws everything away.
+using SupportDesk.Core.Email;  //? Lets the file use the email types, such as IEmailSender and EmailMessage.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class LoggingEmailSenderTests  //? The tests for the wrapper. No database, so no fixture.
+public sealed class LoggingEmailSenderTests  //? Declares the class for the LoggingEmailSender tests. It needs no database, so it has no fixture.
 {
-    private static readonly EmailMessage Message = new("nadia@example.test", "Hello", "Text");  //? An email to send.
+    private static readonly EmailMessage Message = new("nadia@example.test", "Hello", "Text");  //? A sample email for the tests to send.
 
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task The_email_is_passed_on()  //? The email reaches the real sender.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task The_email_is_passed_on()  //? A test that checks the email reaches the real sender.
     {
-        var inner = new RecordingEmailSender();  //? The stand-in from step 63.
+        var inner = new RecordingEmailSender();  //? Makes a RecordingEmailSender, the stand-in that keeps each email.
 
-        await new LoggingEmailSender(inner, NullLogger<LoggingEmailSender>.Instance).SendAsync(Message, default);  //? Wraps it, and sends. NullLogger throws the log away.
+        await new LoggingEmailSender(inner, NullLogger<LoggingEmailSender>.Instance).SendAsync(Message, default);  //? Wraps the stand-in in a LoggingEmailSender, and sends the email. NullLogger throws the log away.
 
-        Assert.Equal(Message, Assert.Single(inner.Sent));  //? Exactly one email reached the real sender, and it is this one.
+        Assert.Equal(Message, Assert.Single(inner.Sent));  //? Fails the test unless exactly one email reached the stand-in, and it is this one.
     }
 
     [Fact]
-    public async Task A_failure_is_not_hidden()  //? A failure comes out of the wrapper.
+    public async Task A_failure_is_not_hidden()  //? A test that checks a failure to send is not hidden by the wrapper.
     {
-        var sender = new LoggingEmailSender(new BrokenEmailSender(), NullLogger<LoggingEmailSender>.Instance);  //? Wraps a sender that fails.
+        var sender = new LoggingEmailSender(new BrokenEmailSender(), NullLogger<LoggingEmailSender>.Instance);  //? Wraps a sender that always fails in a LoggingEmailSender.
 
-        await Assert.ThrowsAsync<IOException>(() => sender.SendAsync(Message, default));  //? Passes only if the error comes out of the wrapper.
+        await Assert.ThrowsAsync<IOException>(() => sender.SendAsync(Message, default));  //? Fails the test unless sending throws an IOException out of the wrapper.
     }
 
-    private sealed class BrokenEmailSender : IEmailSender  //? A sender that always fails. Only these tests use it.
+    private sealed class BrokenEmailSender : IEmailSender  //? Declares BrokenEmailSender, a sender that always fails. It is private, because only these tests use it.
     {
-        public Task SendAsync(EmailMessage message, CancellationToken ct) => throw new IOException("No connection");  //? Throws the error that a lost connection would.
+        public Task SendAsync(EmailMessage message, CancellationToken ct) => throw new IOException("No connection");  //? Always throws an IOException, the error that a lost connection would give.
     }
 }
 ```
@@ -272,21 +272,21 @@ It fails, because there is no `LoggingEmailSender` yet.
 ```csharp
 using Microsoft.Extensions.Logging;
 
-namespace SupportDesk.Core.Email;  //? Matches the folder.
+namespace SupportDesk.Core.Email;  //? Puts the file's types in the SupportDesk.Core.Email namespace, which matches the folder.
 
-public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailSender> logger) : IEmailSender  //? An email sender that wraps another one, and logs.
+public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailSender> logger) : IEmailSender  //? Declares LoggingEmailSender, an email sender that wraps another one and logs each email. It is a decorator.
 {
-    public async Task SendAsync(EmailMessage message, CancellationToken ct)  //? Writes the email to a file.
+    public async Task SendAsync(EmailMessage message, CancellationToken ct)  //? The method that writes the email to a file.
     {
-        try  //? Runs the block. If something in it fails, C# looks for a catch below.
+        try  //? Starts a try block: if something in it throws an error, C# looks for a catch block that matches.
         {
             await inner.SendAsync(message, ct);  //? Passes the email to the real sender.
-            logger.LogInformation("Email sent: {Subject}", message.Subject);  //? Logs it only after it was sent.
+            logger.LogInformation("Email sent: {Subject}", message.Subject);  //? Logs that the email was sent, with its subject. It runs only after the send worked.
         }
-        catch (Exception exception)  //? If sending failed:
+        catch (Exception exception)  //? Runs the block that follows if sending failed.
         {
-            logger.LogError(exception, "Email failed: {Subject}", message.Subject);  //? Logs the error, with its details.
-            throw;  //? Shows the error again.
+            logger.LogError(exception, "Email failed: {Subject}", message.Subject);  //? Logs the error, with its details and the email's subject.
+            throw;  //? Throws the error again, so you still see what went wrong.
         }
     }
 }
@@ -305,9 +305,9 @@ A decorator has the same interface as the thing it wraps, and adds something bef
 <Box copy open="SupportDesk.Api/Program.cs" note="change the lines that add `IEmailSender`">
 
 ```csharp
-builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(  //? The email sender is now the logging wrapper…
-    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")),  //? …around the file sender…
-    services.GetRequiredService<ILogger<LoggingEmailSender>>()));  //? …with a logger from the app.
+builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(  //? Registers the email sender as a LoggingEmailSender, built by the function that follows.
+    new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")),  //? The real sender that it wraps: a FileEmailSender that writes to the sent-emails folder.
+    services.GetRequiredService<ILogger<LoggingEmailSender>>()));  //? A logger for LoggingEmailSender, from the app's services.
 ```
 
 </Box>
@@ -320,62 +320,62 @@ builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender( 
 <Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
 
 ```csharp
-using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
-using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
-using SupportDesk.Api.Tickets;  //? Lets Program.cs use MapTicketEndpoints.
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter, which writes an enum's name in JSON.
+using SupportDesk.Api.Accounts;  //? Lets the file use the API's account code, such as AddCustomerSignIn and the account endpoints.
+using SupportDesk.Api.Tickets;  //? Lets the file use the API's ticket code, such as MapTicketEndpoints.
 using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
 using SupportDesk.Core.Email;
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
-builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
-builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
-builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
-builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
-builder.Services.AddScoped<CustomerTicketService>();  //? Lets endpoints ask for the customer service.
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
+builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
+builder.AddCustomerSignIn();  //? Sets up the API's sign-in, with AddCustomerSignIn.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
+builder.Services.AddScoped<CustomerTicketService>();  //? Registers CustomerTicketService, so an endpoint can ask for one.
 
-var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address…
-    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");  //? …or stop with a clear message if it is missing.
-builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));  //? The customer app's address, for the links.
+var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address from the settings.
+    ?? throw new InvalidOperationException("CustomerAppUrl is not configured.");  //? Stops the app with a clear message if the setting is missing. ?? throw runs when the value is null.
+builder.Services.AddSingleton(new PasswordResetOptions(customerAppUrl));  //? Registers the PasswordResetOptions, with the customer app's address for the links.
 builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender(
     new FileEmailSender(Path.Combine(builder.Environment.ContentRootPath, "sent-emails")),
     services.GetRequiredService<ILogger<LoggingEmailSender>>()));
-builder.Services.AddScoped<PasswordResetService>();  //? Lets endpoints ask for the reset service.
+builder.Services.AddScoped<PasswordResetService>();  //? Registers PasswordResetService, so an endpoint can ask for one.
 
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy  //? AddCors, from ASP.NET Core, sets the CORS policy:
-    .WithOrigins(customerAppUrl)  //? Trusts this one exact origin…
-    .WithMethods("GET", "POST")  //? …for only GET and POST…
-    .WithHeaders("Content-Type")  //? …with only the JSON header…
-    .AllowCredentials()));  //? …and lets the cookie through.
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy  //? Sets the API's CORS policy, with AddCors, from ASP.NET Core. CORS tells the browser which other sites may read the API's answers.
+    .WithOrigins(customerAppUrl)  //? Trusts only the customer app's exact address.
+    .WithMethods("GET", "POST")  //? Allows only GET and POST requests from the customer app.
+    .WithHeaders("Content-Type")  //? Allows only the Content-Type header, which JSON requests need.
+    .AllowCredentials()));  //? Lets the browser send the cookie with its requests. The brackets close the policy.
 
-builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
-builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
-builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape, called problem details, so the customer app can read any error in one way.
+builder.Services.AddValidation();  //? Checks the rules on each request, such as [Required], and answers 400 with the reasons if one is broken.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API writes JSON, with the option on the next line.
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? Writes an enum as its name, such as "Waiting", and not as a number.
 
-var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
-if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
-    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and sign-in.
-app.UseRateLimiter();  //? Turns on the rate limit for each request.
-app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
+app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
+app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
-app.MapAccountEndpoints();  //? Turns the account addresses on. Without it, the API does not answer them.
-app.MapTicketEndpoints();  //? Turns the ticket addresses on.
+app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
+app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.
 
 app.Run();  //? Starts the app, and waits for requests.
 ```

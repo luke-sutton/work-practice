@@ -26,30 +26,30 @@ You have an empty repository. Before writing code, a developer writes down what 
 <Box copy create="docs/SPEC.md" newFolder>
 
 ```markdown
-# Support desk  //? The title. In Markdown, # makes a heading.
+# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
 
-Customers ask for help. Staff answer them.  //? The whole project in one sentence.
+Customers ask for help. Staff answer them.  //? The whole project in one sentence: customers ask for help, and staff answer them.
 
-## Staff app (MVC)  //? The web pages that staff use to work on tickets. ## makes a smaller heading.
-- Staff sign in. They see tickets in a table.  //? Each - starts an item in a list. Steps 13 to 29 build these.
-- Search, filter, sort and page through the tickets.  //? Steps 19 to 24.
-- Open a ticket, reply, add a private note, and change its status, priority  //? Steps 30 to 36. A list item can carry on over the next line.
-  and owner. Every change is recorded.  //? The rest of the item above.
-- Managers can edit categories and see reports.  //? Steps 41 to 44.
+## Staff app (MVC)  //? A heading for the staff app, the web pages that staff use to work on tickets. ## makes a smaller heading than #.
+- Staff sign in. They see tickets in a table.  //? A feature of the staff app: staff sign in, and see the tickets in a table. ¶ In Markdown, a line that starts with - is an item in a list. Steps 13 to 29 build this.
+- Search, filter, sort and page through the tickets.  //? A feature of the staff app: search, filter, sort and page through the tickets. Steps 19 to 24 build it.
+- Open a ticket, reply, add a private note, and change its status, priority  //? A feature of the staff app: work on one ticket. The sentence carries on over the next line, which Markdown allows. Steps 30 to 36 build it.
+  and owner. Every change is recorded.  //? The end of the list item about working on a ticket: staff can change its owner, and every change is recorded.
+- Managers can edit categories and see reports.  //? A feature of the staff app: managers can edit the categories and see reports. Steps 41 to 44 build it.
 
-## Customer app (Vue, using the API)  //? The separate app that customers use. It reaches the database only through the API.
-- Register, sign in and sign out. Reset a forgotten password by email.  //? Steps 45 to 57, and 62 to 64.
-- Raise a ticket, see my own tickets, and reply.  //? Steps 49 to 61.
+## Customer app (Vue, using the API)  //? A heading for the customer app. It is a separate Vue app, which reaches the database only through the API.
+- Register, sign in and sign out. Reset a forgotten password by email.  //? A feature of the customer app: register, sign in, sign out, and reset a forgotten password by email. Steps 45 to 57 and 62 to 64 build it.
+- Raise a ticket, see my own tickets, and reply.  //? A feature of the customer app: raise a ticket, see your own tickets, and reply to them. Steps 49 to 61 build it.
 
-## Rules  //? What must always be true, whichever app is used.
-- Every ticket has a time by which staff must answer. It depends on the  //? The response time rules, built in steps 37 to 40.
-  priority and on the customer's support plan.  //? The rest of the rule above.
-- Customers never see private notes or other people's tickets.  //? A security rule. Step 49 enforces it in SQL.
-- If two people change a ticket at once, the second is told.  //? Built in step 33.
-- All database access goes through stored procedures.  //? No SQL in the C# code: every query is a stored procedure.
+## Rules  //? A heading for the rules: what must always be true, whichever app is used.
+- Every ticket has a time by which staff must answer. It depends on the  //? A rule: every ticket has a time by which staff must answer it. The sentence carries on over the next line. Steps 37 to 40 build it.
+  priority and on the customer's support plan.  //? The end of the rule about response times: the time depends on the ticket's priority and on the customer's support plan.
+- Customers never see private notes or other people's tickets.  //? A security rule: customers never see private notes, or other people's tickets. Step 49 makes the database enforce it.
+- If two people change a ticket at once, the second is told.  //? A rule: if two people change the same ticket at once, the second person is told, and nothing is lost. Step 33 builds it.
+- All database access goes through stored procedures.  //? A rule: every query goes through a stored procedure, so there is no SQL in the C# code.
 
-## Not included  //? What you will not build. This matters, because an AI agent often adds things that you did not ask for.
-- Attachments, live chat, payments, a screen for creating staff accounts.  //? Things to say no to, even if they would be nice.
+## Not included  //? A heading for what you will not build. ¶ It matters, because an AI assistant often adds things that nobody asked for. This list says no in advance.
+- Attachments, live chat, payments, a screen for creating staff accounts.  //? Features that are left out on purpose: attachments, live chat, payments, and a screen for creating staff accounts.
 ```
 
 </Box>
@@ -87,14 +87,14 @@ It is not the only good answer. Some teams put everything behind the API, so tha
 
 ```markdown
 
-## How it is built  //? Where each part of the code lives.
-- `SupportDesk.Database`: the tables and the stored procedures.  //? Created in step 6.
-- `SupportDesk.Core`: a class library with the rules and the calls to the  //? The shared library, created in step 10.
-  procedures. Both apps use it. It knows nothing about web pages.  //? The rest of the item above.
-- `SupportDesk.Staff`: the staff app. `SupportDesk.Api`: the API.  //? The two .NET apps, created in steps 13 and 45.
-- `customer-app`: the Vue app, which uses only the API.  //? Created in step 52.
-- `SupportDesk.Tests`: the .NET tests.  //? Created in step 10.
-- The apps hold pages, addresses and sign-in. They hold no SQL, and no rules.  //? Keeps the apps thin, so the rules are written once, in Core.
+## How it is built  //? A heading for how the code is organised: where each part lives.
+- `SupportDesk.Database`: the tables and the stored procedures.  //? The SupportDesk.Database project holds the tables and the stored procedures. Step 6 creates it. The backticks show a name as code.
+- `SupportDesk.Core`: a class library with the rules and the calls to the  //? The SupportDesk.Core project is a shared class library, with the rules and the calls to the procedures. The sentence carries on over the next line. Step 10 creates it.
+  procedures. Both apps use it. It knows nothing about web pages.  //? The end of the item about SupportDesk.Core: both apps use it, and it knows nothing about web pages.
+- `SupportDesk.Staff`: the staff app. `SupportDesk.Api`: the API.  //? The two .NET apps: SupportDesk.Staff, the staff app, from step 13, and SupportDesk.Api, the API, from step 45.
+- `customer-app`: the Vue app, which uses only the API.  //? The customer-app folder holds the Vue app, which talks only to the API. Step 52 creates it.
+- `SupportDesk.Tests`: the .NET tests.  //? The SupportDesk.Tests project holds the .NET tests. Step 10 creates it.
+- The apps hold pages, addresses and sign-in. They hold no SQL, and no rules.  //? A rule for the apps: they hold pages, addresses and sign-in, but no SQL and no rules. ¶ That keeps the rules in one place, SupportDesk.Core, so they are written once.
 ```
 
 </Box>
@@ -162,12 +162,12 @@ At work, this is usually decided already. Most .NET solutions have a shared libr
 
 ```markdown
 # Support desk
-- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Points Claude at the plan, and stops it adding features.
-- Follow the patterns already in the code.  //? So that new code looks like the code around it.
-- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Stops Claude doing more than you asked.
-- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? A failing test is a message. Claude must not silence it.
-- Ask before adding a package.  //? Every package is code that you then depend on.
-- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? You stay in charge of what goes into Git.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells Claude that docs/SPEC.md says what is being built, and not to add features that are not in it.
+- Follow the patterns already in the code.  //? Tells Claude to copy the patterns already in the code, so that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells Claude to do only what you ask, and not to add projects, files or tests that you did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells Claude never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
+- Ask before adding a package.  //? Tells Claude to ask before adding a package, because every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells Claude not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
 ```
 
 </Box>

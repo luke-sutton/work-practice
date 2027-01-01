@@ -31,7 +31,7 @@ In this step you write and test that file. Then you add the Vue checks to `make 
 <Box copy create="customer-app/.env.development">
 
 ```ini
-VITE_API_URL=http://localhost:5200  //? The API's address on your Mac. Anyone can read a VITE_ value, so never put a secret here.
+VITE_API_URL=http://localhost:5200  //? The API's address on your computer, in a variable called VITE_API_URL. ¶ Anyone can read a VITE_ value in the browser, so never put a secret here.
 ```
 
 </Box>
@@ -51,48 +51,48 @@ Any visitor can read a value that starts with `VITE_`, so never put a password o
 <Box copy create="customer-app/src/api/client.ts" newFolder>
 
 ```ts
-const baseUrl = import.meta.env.VITE_API_URL  //? Reads the API's address from .env.development.
+const baseUrl = import.meta.env.VITE_API_URL  //? Reads the API's address from the VITE_API_URL setting. import.meta.env holds the settings that Vite provides.
 
-export class ApiError extends Error {  //? An error that also carries the status code.
-  readonly status: number  //? The status code. readonly: it cannot change.
+export class ApiError extends Error {  //? Declares ApiError, a kind of error that also carries the HTTP status code. extends Error builds it on JavaScript's own Error.
+  readonly status: number  //? The error's status code, such as 404. readonly means it cannot change after it is set.
 
-  constructor(status: number, message: string) {  //? Made with a status and a message.
-    super(message)  //? Passes the message to Error.
-    this.status = status  //? Keeps the status, so a page can decide what to do.
-  }  //? Closes the block opened by the matching {.
-}
-
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {  //? Sends every request. T is the type of the answer, as a generic in C#.
-  const response = await fetch(`${baseUrl}${path}`, {  //? fetch, from the browser, sends the request to the API…
-    method,  //? GET or POST.
-    credentials: 'include',  //? Sends the cookie. Browsers leave it out between different addresses, unless you ask.
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },  //? Says the body is JSON, only when there is one.
-    body: body === undefined ? undefined : JSON.stringify(body),  //? The body, turned into JSON.
-  })  //? Ends the list.
-
-  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))  //? fetch does not fail on 400 or 500, so check ok, and throw an error with a sentence.
-  return response.status === 204 ? (undefined as T) : await response.json()  //? 204 has nothing to read. Otherwise read the JSON.
-}
-
-async function reasonFor(response: Response): Promise<string> {  //? Turns a refused answer into a sentence.
-  if (response.status === 400) {  //? A broken rule, such as a short password…
-    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))  //? Reads the problem. Record is like a Dictionary in C#. If the JSON is broken, use an empty object.
-    const first = Object.values(problem.errors ?? {})[0]?.[0]  //? The first message, for any field. ?. stops at a missing value instead of failing.
-    if (first) return first  //? If there is one, use it.
+  constructor(status: number, message: string) {  //? The constructor of ApiError. It is made with a status code and a message.
+    super(message)  //? Passes the message to JavaScript's own Error, which keeps it. super calls the parent class's constructor.
+    this.status = status  //? Keeps the status code on the error, so a page can decide what to do.
   }
-  if (response.status === 401) return 'Please sign in.'  //? Not signed in.
-  if (response.status === 404) return 'We could not find that.'  //? Not found.
-  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'  //? The rate limit.
-  return 'Something went wrong. Please try again.'  //? Anything else.
 }
 
-export function messageFrom(error: unknown): string {  //? One sentence for any failure, for the page to show.
-  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'  //? The API's sentence, or one for no answer at all.
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {  //? A function that sends every request to the API. ¶ T is the type of the answer, as a generic is in C#. body? means the body may be left out.
+  const response = await fetch(`${baseUrl}${path}`, {  //? Sends the request to the API with fetch, from the browser, and waits for the answer. The options follow.
+    method,  //? The HTTP method, such as GET or POST. On its own, it means method: method.
+    credentials: 'include',  //? Sends the cookie with the request. Browsers leave it out when the page and the API have different addresses, unless you ask.
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },  //? Tells the API the body is JSON, but only when there is a body.
+    body: body === undefined ? undefined : JSON.stringify(body),  //? The body of the request, turned into JSON text, or nothing when there is no body.
+  })
+
+  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))  //? Throws an ApiError with a clear sentence if the API refused. fetch does not fail by itself on a 400 or a 500, so the code checks ok.
+  return response.status === 204 ? (undefined as T) : await response.json()  //? Returns nothing for a 204, which has nothing to read. Otherwise reads the JSON and returns it.
 }
 
-export const api = {  //? What pages use: get and post.
-  get: <T>(path: string) => request<T>('GET', path),  //? Reads something. api.get<Customer>(…) gives a Customer.
-  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),  //? Sends something. Without a type, it returns nothing.
+async function reasonFor(response: Response): Promise<string> {  //? A function that turns a refused answer into a sentence for the reader.
+  if (response.status === 400) {  //? Checks whether the answer is 400 Bad Request, a broken rule such as a short password.
+    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))  //? Reads the problem's JSON. ¶ Record is like a Dictionary in C#. If the JSON cannot be read, catch gives an empty object instead.
+    const first = Object.values(problem.errors ?? {})[0]?.[0]  //? Finds the first message for any field. ?. stops at a missing value instead of failing, so first may be undefined.
+    if (first) return first  //? Returns the API's own message, if there is one.
+  }
+  if (response.status === 401) return 'Please sign in.'  //? Returns Please sign in. for a 401, when nobody is signed in.
+  if (response.status === 404) return 'We could not find that.'  //? Returns We could not find that. for a 404.
+  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'  //? Returns a message about too many attempts for a 429, when the rate limit refused the request.
+  return 'Something went wrong. Please try again.'  //? Returns a general sentence for any other failure.
+}
+
+export function messageFrom(error: unknown): string {  //? A function that gives one sentence for any failure, for a page to show.
+  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'  //? Returns the API's sentence for an ApiError, or a sentence about not reaching the server when there was no answer at all.
+}
+
+export const api = {  //? Exports api, the object that pages use to call the API, with get and post.
+  get: <T>(path: string) => request<T>('GET', path),  //? api.get reads something from the API. The type in angle brackets, such as api.get<Customer>(…), says what it returns.
+  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),  //? api.post sends something to the API. Without a type in angle brackets, it returns nothing.
 }
 ```
 
@@ -117,43 +117,43 @@ A simple front for something complicated. Here, `api.get` and `api.post` hide th
 <Box copy create="customer-app/src/api/__tests__/client.spec.ts" newFolder>
 
 ```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'  //? The parts of Vitest that the tests use.
-import { api, ApiError, messageFrom } from '../client'  //? The code under test.
+import { beforeEach, describe, expect, it, vi } from 'vitest'  //? Brings in the parts of Vitest that the tests use: describe, it, expect, beforeEach and vi.
+import { api, ApiError, messageFrom } from '../client'  //? Brings in the code under test: api, ApiError and messageFrom.
 
-function answerWith(status: number, body?: unknown) {  //? Replaces fetch with an answer that you choose.
-  const response = new Response(body === undefined ? null : JSON.stringify(body), { status })  //? A made-up answer, with this status and body.
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)  //? vi.spyOn, from Vitest, replaces the browser's fetch. A stand-in like this is a mock.
+function answerWith(status: number, body?: unknown) {  //? A helper that replaces the browser's fetch with an answer that you choose.
+  const response = new Response(body === undefined ? null : JSON.stringify(body), { status })  //? Makes a made-up answer, with this status and body, turned into JSON.
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)  //? Replaces the browser's fetch with one that returns the made-up answer. ¶ vi.spyOn is from Vitest. A stand-in like this is called a mock, and it also records each call.
 }
 
-beforeEach(() => {  //? Before every test…
-  vi.restoreAllMocks()  //? …put the real fetch back.
+beforeEach(() => {  //? Runs the function that follows before every test. beforeEach is from Vitest.
+  vi.restoreAllMocks()  //? Puts back the real fetch, and anything else a test replaced, so each test starts clean.
 })
 
-describe('api client', () => {  //? describe, from Vitest, groups the tests.
-  it('sends the session cookie with every request', async () => {  //? Each it is one test.
-    const fetch = answerWith(200, { displayName: 'Nadia' })  //? The API answers 200. fetch keeps a record of each call.
+describe('api client', () => {  //? Groups the tests for the API client. describe is from Vitest.
+  it('sends the session cookie with every request', async () => {  //? A test that checks the client sends the cookie with every request. Each it is one test.
+    const fetch = answerWith(200, { displayName: 'Nadia' })  //? Makes fetch answer 200 with a name, and keeps the mock, which records each call.
 
-    await api.get('/api/auth/me')  //? Makes a request.
+    await api.get('/api/auth/me')  //? Asks the API who is signed in.
 
-    expect(fetch.mock.calls[0]?.[1]?.credentials).toBe('include')  //? The first call's options asked for the cookie. toBe is like Assert.Equal.
+    expect(fetch.mock.calls[0]?.[1]?.credentials).toBe('include')  //? Fails the test unless the first call's options asked for the cookie. toBe is like Assert.Equal. ¶ mock.calls[0] is the first call, and [1] its second value, the options.
   })
 
-  it('returns nothing when there is nothing to return', async () => {  //? A 204 has no JSON.
-    answerWith(204)  //? The API answers 204, with nothing in it.
+  it('returns nothing when there is nothing to return', async () => {  //? A test that checks a 204 answer returns nothing, and no JSON is read.
+    answerWith(204)  //? Makes fetch answer 204, with nothing in it.
 
-    expect(await api.post('/api/auth/logout')).toBeUndefined()  //? It returns nothing, and does not try to read JSON.
+    expect(await api.post('/api/auth/logout')).toBeUndefined()  //? Fails the test unless signing out returns nothing.
   })
 
-  it('passes on the reason when the API refuses', async () => {  //? The API's message reaches the page.
-    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })  //? The API refuses, in the shape that registration uses.
+  it('passes on the reason when the API refuses', async () => {  //? A test that checks the API's own message reaches the page when it refuses.
+    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })  //? Makes fetch answer 400, with a problem in the shape that registration uses.
 
-    await expect(api.post('/api/auth/register', {})).rejects.toEqual(  //? The call must fail with…
-      new ApiError(400, 'Use at least 12 characters.'),  //? …the status and the API's own message.
-    )  //? Closes the bracket opened by the matching (.
+    await expect(api.post('/api/auth/register', {})).rejects.toEqual(  //? Fails the test unless registering fails with the error on the next line. rejects checks the error that the call throws.
+      new ApiError(400, 'Use at least 12 characters.'),  //? The expected error: status 400, with the API's own message.
+    )
   })
 
-  it('has a sentence for everything else that can go wrong', () => {  //? With no answer at all, there is still a sentence.
-    expect(messageFrom(new TypeError('Failed to fetch'))).toContain('cannot reach the server')  //? A failed connection gets its own sentence.
+  it('has a sentence for everything else that can go wrong', () => {  //? A test that checks there is a sentence even when there is no answer at all.
+    expect(messageFrom(new TypeError('Failed to fetch'))).toContain('cannot reach the server')  //? Fails the test unless a failed connection gets the sentence about not reaching the server.
   })
 })
 ```
@@ -179,7 +179,7 @@ describe('api client', () => {  //? describe, from Vitest, groups the tests.
 <Box copy open="Makefile" note="add below `dotnet test`. Indent with a tab">
 
 ```makefile
-	cd customer-app && npx vitest run  //? Runs the Vue tests once, after the .NET tests.
+	cd customer-app && npx vitest run  //? Goes into the customer-app folder and runs the Vue tests once. && runs the second command only if the first worked.
 ```
 
 </Box>
@@ -189,7 +189,7 @@ describe('api client', () => {  //? describe, from Vitest, groups the tests.
 <Box copy open="Makefile" note="add below `dotnet format --verify-no-changes`. Indent with a tab">
 
 ```makefile
-	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build  //? Looks for mistakes, checks the formatting, and builds, which checks the types.
+	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build  //? Goes into the customer-app folder, looks for mistakes with oxlint and ESLint, checks the formatting with Prettier, and builds the app, which checks the types.
 ```
 
 </Box>
@@ -202,43 +202,43 @@ describe('api client', () => {  //? describe, from Vitest, groups the tests.
 <Box copy open="Makefile" note="replace everything in the file">
 
 ```text
-export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? export gives this setting to every command in the Makefile. It says where SQL Server is, which database, and how to sign in.
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? Gives the connection string to every command that the Makefile runs. ¶ export passes a setting on to the programs that make starts. The text says where SQL Server is, which database to use, and how to sign in.
 
-.PHONY: up down migrate test check  //? test and check are commands too.
+.PHONY: up down migrate test check  //? Tells make that up, down, migrate, test and check are commands, and not the names of files.
 
-up:  //? The target make up. The lines below, starting with a tab, are what it runs.
-	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
-	docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
+up:  //? The make up command. The indented lines after it, which start with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? Starts Docker Desktop only if Docker is not running. ¶ docker info fails when Docker is not running. > /dev/null 2>&1 throws its output away. || runs the next command only if the first one failed.
+	docker compose up -d --wait  //? Starts the containers described in compose.yaml. ¶ -d runs them in the background, so you get the terminal back. --wait waits until the health check passes.
 
-down:  //? The target make down.
-	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
-	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
+down:  //? The make down command. The indented lines after it are what it runs.
+	docker compose down  //? Stops and removes the containers in compose.yaml. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? Stops Docker Desktop, but only if no containers are still running, from any project. ¶ docker ps -q lists running containers. test -n checks whether that list is empty.
 
-migrate:  //? The target make migrate.
-	dotnet run --project SupportDesk.Database  //? Builds and runs the program that runs the SQL files.
+migrate:  //? The make migrate command. The indented line after it is what it runs.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the SupportDesk.Database program, which runs the SQL files against the database.
 
-SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A variable that runs Microsoft's command-line tool, sqlcmd, inside the container.
-LOCAL = SupportDesk.Database/Local  //? A variable for the folder with the three files.
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A Makefile variable called SQLCMD. It runs sqlcmd, Microsoft's command-line tool for SQL, inside the sqlserver container, signed in as sa.
+LOCAL = SupportDesk.Database/Local  //? A Makefile variable called LOCAL, for the folder that holds the local database files.
 
-.PHONY: db-create db-seed db-teardown db-reset  //? These four are commands, and not files.
+.PHONY: db-create db-seed db-teardown db-reset  //? Tells make that these four are commands, and not the names of files.
 
-db-create:  //? The target make db-create.
-	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql. $(…) uses a variable, and < feeds the file in.
+db-create:  //? The make db-create command. The indented line after it is what it runs.
+	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql with sqlcmd. ¶ $(…) uses a Makefile variable. < feeds the file into the command, as if you had typed it.
 
-db-seed:  //? The target make db-seed.
-	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql in the SupportDesk database.
+db-seed:  //? The make db-seed command. The indented line after it is what it runs.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql with sqlcmd, in the SupportDesk database. -d chooses the database.
 
-db-teardown:  //? The target make db-teardown.
-	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql.
+db-teardown:  //? The make db-teardown command. The indented line after it is what it runs.
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql with sqlcmd, which deletes the local database.
 
-db-reset: db-teardown db-create migrate db-seed  //? make db-reset runs these four targets, in order.
+db-reset: db-teardown db-create migrate db-seed  //? The make db-reset command. It runs four other commands, in order: delete the database, create it, add the tables, and add the sample data.
 
-test:  //? The target make test.
-	dotnet test  //? Builds the solution, and runs every test.
+test:  //? The make test command. The indented lines after it are what it runs.
+	dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
 	cd customer-app && npx vitest run
 
-check: test  //? The target make check. test after the colon means it runs make test first.
-	dotnet format --verify-no-changes  //? dotnet format lays out code to the rules in .editorconfig. --verify-no-changes changes nothing, and fails if any file breaks the rules.
+check: test  //? The make check command. test after the colon means that make test runs first.
+	dotnet format --verify-no-changes  //? Checks that every C# file follows the layout rules in .editorconfig. ¶ --verify-no-changes changes nothing, and fails if any file breaks the rules. Without it, dotnet format fixes them.
 	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build
 ```
 
@@ -254,22 +254,22 @@ check: test  //? The target make check. test after the colon means it runs make 
 
 ```yaml
 
-  customer-app:  //? A second job, beside the .NET one.
-    runs-on: ubuntu-latest  //? A fresh Linux machine, every time.
-    defaults:  //? Every step…
-      run:  //? …runs…
-        working-directory: customer-app  //? …in the customer-app folder.
-    steps:  //? The steps of the job, in order.
-      - uses: actions/checkout@v5  //? uses runs an action that someone else wrote. checkout gets your code.
-      - uses: actions/setup-node@v5  //? Installs Node.js…
-        with:  //? Settings for that action.
-          node-version: lts/*  //? …the newest long-term version.
-      - run: npm ci  //? Installs exactly the versions in package-lock.json.
-      - run: npx oxlint . && npx eslint . && npx prettier --check src  //? Looks for mistakes, and checks the formatting.
+  customer-app:  //? A second job in the pipeline, called customer-app, beside the .NET one.
+    runs-on: ubuntu-latest  //? Runs the job on a fresh Linux machine, every time, with the newest Ubuntu.
+    defaults:  //? Starts the settings that every step in this job shares.
+      run:  //? The shared settings for steps that run a command.
+        working-directory: customer-app  //? Runs every command in the customer-app folder.
+    steps:  //? Starts the list of the job's steps, which run in order.
+      - uses: actions/checkout@v5  //? A step that runs actions/checkout, which downloads your code onto the machine. ¶ uses runs an action: a ready-made step that someone else wrote. @v5 chooses its version.
+      - uses: actions/setup-node@v5  //? Installs Node.js on the build machine, with GitHub's setup-node action.
+        with:  //? Starts the settings for the action in this step.
+          node-version: lts/*  //? Chooses the newest long-term support version of Node.js.
+      - run: npm ci  //? Installs exactly the package versions in package-lock.json. npm ci is the install for pipelines.
+      - run: npx oxlint . && npx eslint . && npx prettier --check src  //? Looks for mistakes with oxlint and ESLint, and checks the formatting with Prettier.
       - run: npx vitest run  //? Runs the Vue tests once.
-      - run: npm run build  //? Builds the app, which also checks the types…
-        env:  //? Settings for the commands below.
-          VITE_API_URL: https://api.example.com  //? …with a made-up address, because a build needs one.
+      - run: npm run build  //? Builds the customer app, which also checks the types.
+        env:  //? Starts environment variables for the job's commands.
+          VITE_API_URL: https://api.example.com  //? Gives the build a made-up address for the API, because a build needs one.
 ```
 
 </Box>
@@ -282,39 +282,39 @@ It runs beside the .NET job. `npm ci` installs exactly the versions in `package-
 <Box copy open=".github/workflows/ci.yaml" note="replace everything in the file">
 
 ```yaml
-name: CI  //? The workflow's name, shown on GitHub.
+name: CI  //? The name of the workflow, CI, which GitHub shows on each run. CI stands for continuous integration.
 
-on:  //? When it runs.
-  pull_request:  //? For each pull request: a request to add a set of changes to main. Step 18 explains them.
-  push:  //? And for each push…
-    branches: [main]  //? …to main.
+on:  //? Starts the list of events that make the workflow run.
+  pull_request:  //? Runs the workflow for each pull request: a request to add a set of changes to main.
+  push:  //? Runs the workflow for each push, on the branches listed next.
+    branches: [main]  //? Only for pushes to the main branch.
 
-permissions:  //? What the workflow may do.
-  contents: read  //? Read the code, and nothing else.
+permissions:  //? Starts the list of what the workflow may do on GitHub.
+  contents: read  //? Lets the workflow read the code, and nothing else, so a mistake cannot change the repository.
 
-jobs:  //? The jobs to run.
-  backend:  //? One job, for the .NET code.
+jobs:  //? Starts the list of jobs to run.
+  backend:  //? A job called backend, which builds and tests the .NET code.
     runs-on: ubuntu-latest
     env:
-      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? The setting that your test fixture reads, so the tests use GitHub's server.
-    services:  //? Programs that run beside the job.
-      sqlserver:  //? A real SQL Server for the tests.
-        image: mcr.microsoft.com/mssql/server:2025-latest  //? The ordinary SQL Server 2025, as at work. It runs only on GitHub.
+      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? The connection text that the test fixture reads from TEST_SQL, so that on GitHub the tests use the SQL Server that runs beside the job.
+    services:  //? The list of services: the containers to run. In compose.yaml they run on your Mac. In a GitHub workflow they run beside the job.
+      sqlserver:  //? A service called sqlserver: a container that runs SQL Server. The name is how other commands refer to it.
+        image: mcr.microsoft.com/mssql/server:2025-latest  //? The image for the SQL Server service on GitHub: the ordinary SQL Server 2025, as you may meet at work.
         env:
-          ACCEPT_EULA: "Y"  //? Accepts Microsoft's licence.
-          MSSQL_SA_PASSWORD: Practice-Pass1  //? The practice password, as on your Mac.
-        ports: ["1433:1433"]  //? Lets the tests connect on port 1433.
-        options: >-  //? Extra options for the container. >- joins the next lines into one.
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"  //? Checks that SQL Server answers select 1.
-          --health-interval 10s --health-retries 10 --health-start-period 20s  //? Checks every 10 seconds, up to 10 times, after a 20-second start.
+          ACCEPT_EULA: "Y"  //? Accepts Microsoft's licence. SQL Server will not start without it.
+          MSSQL_SA_PASSWORD: Practice-Pass1  //? The password for SQL Server's main account, sa. ¶ It only protects a practice server, so it can go in Git. A real password must never go in Git.
+        ports: ["1433:1433"]  //? Lets the job's commands reach SQL Server on port 1433.
+        options: >-  //? Extra options for the service's container. >- joins the lines that follow into one long line.
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"  //? The health check for SQL Server on GitHub: it runs select 1 with sqlcmd. When that works, SQL Server is ready.
+          --health-interval 10s --health-retries 10 --health-start-period 20s  //? Runs the health check every 10 seconds, up to 10 times, starting after 20 seconds.
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5  //? Installs .NET.
+      - uses: actions/setup-dotnet@v5  //? A step that runs actions/setup-dotnet, which installs .NET on the machine.
         with:
-          dotnet-version: 11.x  //? The newest .NET 11.
-      - run: dotnet format --verify-no-changes  //? Checks the formatting.
-      - run: dotnet test  //? Runs the tests.
-      - run: dotnet list package --vulnerable --include-transitive  //? Lists packages with known security problems, including the ones that your packages use.
+          dotnet-version: 11.x  //? Installs the newest .NET 11.
+      - run: dotnet format --verify-no-changes  //? A step that checks that every C# file follows the layout rules, and fails if any does not.
+      - run: dotnet test  //? A step that builds the solution and runs every test.
+      - run: dotnet list package --vulnerable --include-transitive  //? A step that lists any package with a known security problem, including the packages that your packages use.
 
   customer-app:
     runs-on: ubuntu-latest
@@ -344,13 +344,13 @@ jobs:  //? The jobs to run.
 
 ```markdown
 
-# Customer app (`customer-app`)  //? A heading for the Vue app's rules.
-- `<script setup lang="ts">`, with typed props and emits. No `any`.  //? The way each component is written.
-- Data goes down through props, and events come up. Never change a prop.  //? How components talk to each other.
-- Only `src/api` calls `fetch`.  //? Keeps every request in one file.
-- Use a Pinia store only for data that several pages share.  //? Keeps the rest of the data in the page that uses it.
-- Every page shows something sensible while loading, when empty, and on an error.  //? The three states that are easy to forget.
-- Never use `v-html`.  //? It would let a script in a ticket run in the page.
+# Customer app (`customer-app`)  //? A heading in CLAUDE.md for the customer app's rules.
+- `<script setup lang="ts">`, with typed props and emits. No `any`.  //? A rule: each component uses script setup with TypeScript, with typed props and emits, and never any.
+- Data goes down through props, and events come up. Never change a prop.  //? A rule: data goes down to a component through props, and events come up. A component never changes a prop.
+- Only `src/api` calls `fetch`.  //? A rule: only the files in src/api call fetch, so every request is in one place.
+- Use a Pinia store only for data that several pages share.  //? A rule: a Pinia store is used only for data that several pages share. Other data stays in the page that uses it.
+- Every page shows something sensible while loading, when empty, and on an error.  //? A rule: every page shows something sensible while loading, when there is nothing, and when there is an error.
+- Never use `v-html`.  //? A rule: never use v-html, because it would let a script in a ticket run on the page.
 ```
 
 </Box>
@@ -361,32 +361,32 @@ jobs:  //? The jobs to run.
 <Box copy open="CLAUDE.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title.
-- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Points Claude at the plan, and stops it adding features.
-- Follow the patterns already in the code.  //? So that new code looks like the code around it.
-- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Stops Claude doing more than you asked.
-- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? A failing test is a message. Claude must not silence it.
-- Ask before adding a package.  //? Every package is code that you then depend on.
-- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? You stay in charge of what goes into Git.
+# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
+- `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells Claude that docs/SPEC.md says what is being built, and not to add features that are not in it.
+- Follow the patterns already in the code.  //? Tells Claude to copy the patterns already in the code, so that new code looks like the code around it.
+- Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells Claude to do only what you ask, and not to add projects, files or tests that you did not mention.
+- Never weaken, skip or delete a test to make a build pass. Stop and ask.  //? Tells Claude never to weaken, skip or delete a test to make the build pass, but to stop and ask. ¶ A failing test is a message about the code. Silencing it hides the problem.
+- Ask before adding a package.  //? Tells Claude to ask before adding a package, because every package is code that you then depend on.
+- Do not commit, push or change branches. I review your changes in Rider, and commit them myself.  //? Tells Claude not to commit, push or change branches. You review its changes in Rider and commit them yourself, so you stay in charge of Git.
 
-# Commands  //? A heading for the commands Claude should use.
-- Check everything before saying work is done: `make check`  //? So Claude never says "done" without running the checks.
-- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? How to run one class of tests, which is quicker.
-- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Saving a SQL file does not change the database.
+# Commands  //? A heading in CLAUDE.md for the commands that Claude should use.
+- Check everything before saying work is done: `make check`  //? Tells Claude to run make check before it says that work is done.
+- One test class: `dotnet test --project SupportDesk.Tests --filter-class "*TicketListTests"`  //? Tells Claude how to run one class of tests, which is quicker than running them all. --filter-class chooses the class by name.
+- After changing `Migrations` or `StoredProcedures`: `make migrate`  //? Tells Claude to run make migrate after changing a SQL file, because saving the file does not change the database.
 
-# Tests  //? A heading.
-- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? A test that never failed proves nothing.
+# Tests  //? A heading in CLAUDE.md for the rules about tests.
+- I write most of the tests. When I ask you for one, show me it failing before you write the code.  //? Tells Claude that you write most tests, and that it must show a new test failing before it writes the code. ¶ A test that never failed may not be testing anything.
 
-# Code  //? A heading.
-- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? The pattern from step 12.
-- Controllers and endpoints hold no SQL and no rules.  //? They only handle requests.
-- Never use `Html.Raw`.  //? It turns off Razor's protection against cross-site scripting.
+# Code  //? A heading in CLAUDE.md for the rules about code.
+- All database access goes through stored procedures, called from repositories in `SupportDesk.Core`.  //? Tells Claude that every query goes through a stored procedure, called from a repository in SupportDesk.Core.
+- Controllers and endpoints hold no SQL and no rules.  //? Tells Claude that controllers and endpoints only handle requests: no SQL and no rules.
+- Never use `Html.Raw`.  //? Tells Claude never to use Html.Raw, which turns off Razor's protection against cross-site scripting.
 
-# Database  //? A heading.
-- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? DbUp never runs a migration twice, so an edit would never reach the database.
-- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Procedures run every time, so they are edited in place.
-- When a table changes, update `Local/seed-data.sql` to match.  //? Otherwise make db-reset would fail.
-- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? They cannot be undone.
+# Database  //? A heading in CLAUDE.md for the rules about the database.
+- Scripts in `Migrations` that are already on `main` are frozen. Add a new numbered script instead.  //? Tells Claude never to change a migration that is already on main, but to add a new numbered one. ¶ DbUp never runs a migration twice, so a change would never reach a database that already ran it.
+- Each stored procedure has one file in `StoredProcedures`. Edit it in place, using `create or alter`.  //? Tells Claude that each stored procedure has one file, which is changed in place with create or alter, because procedures run every time.
+- When a table changes, update `Local/seed-data.sql` to match.  //? Tells Claude to change the sample data when a table changes. Otherwise make db-reset would fail.
+- `make db-reset` and `make db-teardown` delete local data. Ask before running them.  //? Tells Claude to ask before deleting local data with make db-reset or make db-teardown, because that cannot be undone.
 
 # Customer app (`customer-app`)
 - `<script setup lang="ts">`, with typed props and emits. No `any`.
@@ -406,7 +406,7 @@ jobs:  //? The jobs to run.
 <Box run in="support-desk">
 
 ```bash
-make check  //? Runs the tests, then checks the formatting.
+make check  //? Runs make check: the tests, then the formatting check, and in later steps the customer app's checks too.
 ```
 
 </Box>

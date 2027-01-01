@@ -66,54 +66,54 @@ It is much like `SignInExtensions` in the staff app, from step 27, and the expla
 <Box copy create="SupportDesk.Api/Accounts/CustomerSignInExtensions.cs" newFolder>
 
 ```csharp
-using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types.
-using Microsoft.AspNetCore.Authentication;  //? Lets the file use SignInAsync and SignOutAsync.
-using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie settings.
-using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation types, such as [AllowAnonymous].
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types, such as the fixed window limiter.
+using Microsoft.AspNetCore.Authentication;  //? Lets the file use SignInAsync and SignOutAsync, from ASP.NET Core's authentication.
+using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie sign-in settings, from ASP.NET Core.
+using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation attributes, such as [Authorize] and [AllowAnonymous].
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
 
-namespace SupportDesk.Api.Accounts;  //? Matches the folder.
+namespace SupportDesk.Api.Accounts;  //? Puts the file's types in the SupportDesk.Api.Accounts namespace, which matches the folder.
 
-public static class CustomerSignInExtensions  //? The API's sign-in set-up.
-{  //? Opens a block. The matching } closes it.
-    public const string RateLimit = "sign-in";  //? The name of the rate limit. The controller uses the same name, so it is written once.
+public static class CustomerSignInExtensions  //? Declares CustomerSignInExtensions, a static class with the API's sign-in set-up.
+{
+    public const string RateLimit = "sign-in";  //? The name of the sign-in rate limit, sign-in. The controller uses the same constant, so the name is written once.
 
-    public static void AddCustomerSignIn(this WebApplicationBuilder builder)  //? Sets up sign-in. Program.cs calls it as builder.AddCustomerSignIn().
+    public static void AddCustomerSignIn(this WebApplicationBuilder builder)  //? An extension method that sets up the API's sign-in. Program.cs calls it as builder.AddCustomerSignIn().
     {
-        builder.Services.AddScoped<UserRepository>();  //? Lets controllers ask for a UserRepository.
-        builder.Services.AddScoped<AccountService>();  //? Lets controllers ask for an AccountService.
+        builder.Services.AddScoped<UserRepository>();  //? Registers UserRepository, so a controller or service can ask for one. AddScoped makes a new one for each request.
+        builder.Services.AddScoped<AccountService>();  //? Registers AccountService, so a controller can ask for one.
 
-        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? AddAuthentication, from ASP.NET Core, turns on sign-in. The scheme says people sign in with a cookie.
-            .AddCookie(options =>  //? Creates and reads the cookie. Scripts on the page cannot read it.
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? Turns on sign-in with AddAuthentication, from ASP.NET Core. The scheme says that people sign in with a cookie.
+            .AddCookie(options =>  //? Sets up the sign-in cookie, with the options that follow. The browser sends the cookie with every request.
             {
-                options.Cookie.Name = "supportdesk-customer";  //? Its own name, because both apps run on localhost.
-                options.Cookie.HttpOnly = true;  //? JavaScript cannot read the cookie.
-                options.Cookie.SameSite = SameSiteMode.Strict;  //? The browser sends it only from your own site.
-                options.ExpireTimeSpan = TimeSpan.FromHours(8);  //? The cookie lasts 8 hours.
+                options.Cookie.Name = "supportdesk-customer";  //? Names the cookie supportdesk-customer. It needs its own name, because both apps run on localhost.
+                options.Cookie.HttpOnly = true;  //? Makes the cookie HttpOnly: JavaScript on the page cannot read it, so a script that gets in cannot steal it.
+                options.Cookie.SameSite = SameSiteMode.Strict;  //? Makes the cookie SameSite Strict: the browser sends it only with requests that start on your own site.
+                options.ExpireTimeSpan = TimeSpan.FromHours(8);  //? Makes the sign-in last 8 hours.
 
-                // An API answers with a status code. Only a website redirects to a sign-in page.  //? A comment.
-                options.Events.OnRedirectToLogin = context => Answer(context, StatusCodes.Status401Unauthorized);  //? Not signed in: answer 401, instead of redirecting to a page.
-                options.Events.OnRedirectToAccessDenied = context => Answer(context, StatusCodes.Status403Forbidden);  //? Signed in, but not allowed: answer 403.
-            });  //? Closes the block, and the brackets opened above it.
+                // An API answers with a status code. Only a website redirects to a sign-in page.  //? A comment, which C# ignores. It says that an API answers with a status code, because only a website sends people to a sign-in page.
+                options.Events.OnRedirectToLogin = context => Answer(context, StatusCodes.Status401Unauthorized);  //? Answers 401 Unauthorized when nobody is signed in, instead of sending the browser to a sign-in page.
+                options.Events.OnRedirectToAccessDenied = context => Answer(context, StatusCodes.Status403Forbidden);  //? Answers 403 Forbidden when someone is signed in but not allowed, instead of sending them to a page.
+            });
 
-        // Every endpoint needs a signed-in customer unless it says otherwise.  //? A comment.
-        builder.Services.AddAuthorizationBuilder()  //? Sets up the rules for who may do what…
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireRole(nameof(UserRole.Customer)).Build());  //? The fallback policy: every endpoint that says nothing else needs the Customer role, so staff cannot use the API.
+        // Every endpoint needs a signed-in customer unless it says otherwise.  //? A comment, which C# ignores. It says that every endpoint needs a signed-in customer unless it says otherwise.
+        builder.Services.AddAuthorizationBuilder()  //? Starts setting up the rules for who may do what, with AddAuthorizationBuilder.
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireRole(nameof(UserRole.Customer)).Build());  //? Sets a fallback policy: every endpoint that says nothing else needs the Customer role, so staff cannot use the API.
 
-        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads a setting, or uses 10 when there is none. The tests raise it.
-        builder.Services.AddRateLimiter(options =>  //? AddRateLimiter, from ASP.NET Core, counts requests, and turns some away.
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads the SignInAttemptsPerMinute setting, or uses 10 when there is none. The tests raise it, because they sign in very often.
+        builder.Services.AddRateLimiter(options =>  //? Turns on rate limiting with AddRateLimiter, from ASP.NET Core: it counts requests, and turns some away when there are too many.
         {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer when somebody tries too often: 429 Too Many Requests.
-            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? A rule called "sign-in". Only actions marked with that name use it. It counts in fixed windows of time…
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? …separately for each network address…
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? …allowing attempts tries a minute, so guessing passwords is too slow to be useful.
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer for somebody who tries too often: 429 Too Many Requests.
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? Adds a rate limit rule called sign-in. Only actions marked with that name use it. ¶ It counts attempts in fixed windows of time, and starts again at the end of each.
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? Counts the attempts separately for each network address, so one person's guessing does not block everybody else.
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? Allows a set number of attempts in each minute. ¶ That makes guessing passwords far too slow to be useful. _ => means the lambda ignores its value.
         });
-    }  //? Closes the block opened by the matching {.
+    }
 
-    private static Task Answer(RedirectContext<CookieAuthenticationOptions> context, int statusCode)  //? Answers with a status code, instead of a redirect.
+    private static Task Answer(RedirectContext<CookieAuthenticationOptions> context, int statusCode)  //? A private method that answers with a status code, instead of a redirect.
     {
-        context.Response.StatusCode = statusCode;  //? Sets the status code, and sends nothing else.
-        return Task.CompletedTask;  //? A task that is already finished, because there is nothing to wait for.
+        context.Response.StatusCode = statusCode;  //? Sets the response's status code, and sends nothing else.
+        return Task.CompletedTask;  //? Returns a task that has already finished, because there is nothing to wait for.
     }
 }
 ```
@@ -139,36 +139,36 @@ the first time you write something, write it. The second time, repeating it is f
 <Box copy open="SupportDesk.Api/Program.cs" fromTemplate note="replace everything in the file">
 
 ```csharp
-using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter.
-using SupportDesk.Api.Accounts;  //? Lets Program.cs use AddCustomerSignIn.
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter, which writes an enum's name in JSON.
+using SupportDesk.Api.Accounts;  //? Lets the file use the API's account code, such as AddCustomerSignIn and the account endpoints.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
 
-var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
-builder.Services.AddSingleton(TimeProvider.System);  //? Gives the app one clock: the system's. A test could supply another.
-builder.AddCustomerSignIn();  //? The sign-in set-up that you wrote in part 1.
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
+builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
+builder.AddCustomerSignIn();  //? Sets up the API's sign-in, with AddCustomerSignIn.
 
-builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape.
-builder.Services.AddValidation();  //? Checks the attributes on each request, such as [Required], and answers 400 if one fails.
-builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how JSON is written…
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? …so that an enum is sent as its name, such as "Waiting", and not as a number.
+builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape, called problem details, so the customer app can read any error in one way.
+builder.Services.AddValidation();  //? Checks the rules on each request, such as [Required], and answers 400 with the reasons if one is broken.
+builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API writes JSON, with the option on the next line.
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? Writes an enum as its name, such as "Waiting", and not as a number.
 
-var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem-details shape, without the details.
-if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
-    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseRateLimiter();  //? Turns on the rate limit for each request.
-app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks the fallback policy, and the rules on each endpoint.
+app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
 app.Run();  //? Starts the app, and waits for requests.
 ```
@@ -190,7 +190,7 @@ It reads the connection string as the staff app does, and registers the database
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>
@@ -200,7 +200,7 @@ dotnet run  //? Builds and starts the staff app.
 <Box run note="in any folder">
 
 ```bash
-curl -i http://localhost:5200/  //? Sends a request without a browser. -i shows the status line and headers.
+curl -i http://localhost:5200/  //? Sends a request to the API from Terminal, without a browser. -i shows the status line and the headers too.
 ```
 
 </Box>
@@ -214,7 +214,7 @@ curl -i http://localhost:5200/  //? Sends a request without a browser. -i shows 
 <Box copy open="README.md" note="add to the end">
 
 ```markdown
-| API | `SupportDesk.Api` | `dotnet run` | http://localhost:5200 |  //? A row for the API.
+| API | `SupportDesk.Api` | `dotnet run` | http://localhost:5200 |  //? A row in the README's table: the API's folder, the command that starts it, and its address.
 ```
 
 </Box>
@@ -225,22 +225,22 @@ curl -i http://localhost:5200/  //? Sends a request without a browser. -i shows 
 <Box copy open="README.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title.
+# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
 
-`docs/SPEC.md` says what it does.  //? Points readers to the plan.
+`docs/SPEC.md` says what it does.  //? Tells readers of the README that docs/SPEC.md describes what the project does.
 
-## Start  //? A heading.
-1. `make up` starts Docker and SQL Server, and waits until they are ready  //? A numbered list. Markdown numbers it for you.
-2. `make migrate` brings the database up to date  //? The second thing to run.
+## Start  //? A heading in the README. In Markdown, ## makes a heading.
+1. `make up` starts Docker and SQL Server, and waits until they are ready  //? The first item in a numbered list: make up starts Docker and SQL Server, and waits until they are ready.
+2. `make migrate` brings the database up to date  //? The second item in a numbered list: make migrate brings the database up to date.
 
-## Database  //? A heading.
-- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list.
-- `make db-teardown` deletes it  //? Another item.
+## Database  //? A heading in the README for the database commands.
+- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list: make db-reset deletes the local database, creates it again and adds the sample data.
+- `make db-teardown` deletes it  //? An item in a list: make db-teardown deletes the local database.
 
-## Apps  //? A heading. The table below gets a line for each app as you build it.
-| App | Folder | Command | Address |  //? A table's heading row. | separates the columns.
-|---|---|---|---|  //? The line that marks the row above as headings.
-| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row for the staff app: its folder, how to start it, and its address.
+## Apps  //? A heading in the README for the apps. Its table gets a row for each app as you build it.
+| App | Folder | Command | Address |  //? The heading row of a Markdown table. The | characters separate the columns.
+|---|---|---|---|  //? The line that a Markdown table needs under its heading row. Each --- is one column.
+| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row in the README's table: the staff app's folder, the command that starts it, and its address.
 | API | `SupportDesk.Api` | `dotnet run` | http://localhost:5200 |
 ```
 

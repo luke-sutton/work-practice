@@ -31,17 +31,17 @@ The app has a shared loader, and the ticket page is still a placeholder. In this
 
 ```ts
 
-export interface Message {  //? One message in the conversation.
-  id: number  //? The ID.
-  author: string  //? Who wrote it.
-  body: string  //? The text.
-  createdAt: string  //? When it was raised. JSON has no date type, so it is text.
-}  //? Closes the block opened by the matching {.
+export interface Message {  //? Declares Message, one message in a ticket's conversation.
+  id: number  //? The ID, a number.
+  author: string  //? Who wrote the message.
+  body: string  //? The message's text.
+  createdAt: string  //? When the ticket was raised, as text. JSON has no type for dates.
+}
 
-export interface Ticket extends TicketListItem {  //? A whole ticket. extends: everything in TicketListItem, and more.
-  description: string  //? What happened.
-  priority: TicketPriority  //? How urgent it is.
-  messages: Message[]  //? Its public conversation.
+export interface Ticket extends TicketListItem {  //? Declares Ticket, a whole ticket. extends means that it has everything in TicketListItem, and more.
+  description: string  //? The description: what happened.
+  priority: TicketPriority  //? The priority: how urgent the ticket is.
+  messages: Message[]  //? The ticket's public conversation, a list of messages.
 }
 ```
 
@@ -55,32 +55,32 @@ export interface Ticket extends TicketListItem {  //? A whole ticket. extends: e
 <Box copy open="customer-app/src/api/types.ts" note="replace everything in the file">
 
 ```ts
-export interface Customer {  //? The shape of what the API sends. It matches CustomerResponse.
-  displayName: string  //? The only field that the API sends.
+export interface Customer {  //? Declares Customer, the shape of what the API sends about a customer. It matches CustomerResponse in C#.
+  displayName: string  //? The customer's name, the only field that the API sends.
 }
 
-export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'  //? A union type: one of these four. It works like an enum.
+export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'  //? Declares TicketStatus, a type that can only be one of these four words. This is called a union type, and it works like an enum.
 
-export type TicketPriority = 'Low' | 'Normal' | 'High' | 'Urgent'  //? The priorities.
+export type TicketPriority = 'Low' | 'Normal' | 'High' | 'Urgent'  //? Declares TicketPriority, a type that can only be one of the four priorities.
 
-export interface Category {  //? A category, as the API sends it.
+export interface Category {  //? Declares Category, the shape of a category as the API sends it.
   id: number
-  name: string  //? The name.
+  name: string  //? The name, as text.
 }
 
-export interface TicketListItem {  //? A ticket on the list. It matches TicketListItem in C#.
+export interface TicketListItem {  //? Declares TicketListItem, a ticket on the list as the API sends it. It matches TicketListItem in C#.
   id: number
-  reference: string  //? Such as SD-000007.
-  subject: string  //? The subject.
-  status: TicketStatus  //? One of the four statuses.
-  category: string  //? The category's name.
+  reference: string  //? The ticket's reference, such as SD-000007.
+  subject: string  //? The ticket's subject.
+  status: TicketStatus  //? The ticket's status: one of the four in TicketStatus.
+  category: string  //? The name of the ticket's category.
   createdAt: string
 }
 
-export interface NewTicket {  //? What the form sends to raise a ticket.
+export interface NewTicket {  //? Declares NewTicket, what the form sends to raise a ticket.
   subject: string
   description: string
-  categoryId: number  //? The category chosen.
+  categoryId: number  //? The ID of the category that the customer chose.
   priority: TicketPriority
 }
 
@@ -115,62 +115,62 @@ export interface Ticket extends TicketListItem {
 <Box copy create="customer-app/src/views/__tests__/TicketView.spec.ts" newFolder>
 
 ```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'  //? The parts of Vitest that the tests use.
-import { flushPromises, mount } from '@vue/test-utils'  //? From Vue Test Utils.
-import { api } from '@/api/client'  //? The client.
-import type { Ticket } from '@/api/types'  //? The ticket type.
-import TicketView from '../TicketView.vue'  //? The page under test.
+import { beforeEach, describe, expect, it, vi } from 'vitest'  //? Brings in the parts of Vitest that the tests use: describe, it, expect, beforeEach and vi.
+import { flushPromises, mount } from '@vue/test-utils'  //? Brings in flushPromises and mount, from Vue Test Utils.
+import { api } from '@/api/client'  //? Brings in api, the API client.
+import type { Ticket } from '@/api/types'  //? Brings in the Ticket type.
+import TicketView from '../TicketView.vue'  //? Brings in the page under test, TicketView.
 
-function ticket(id: number): Ticket {  //? A sample ticket whose subject contains its ID.
-  return {  //? Returns…
-    id,  //? The ID given.
-    reference: `SD-00000${id}`,  //? A reference with the ID in it.
-    subject: `Ticket number ${id}`,  //? The subject shows which ticket was asked for.
-    description: 'It fell over.',  //? Its description.
-    status: 'New',  //? Its status.
-    priority: 'Normal',  //? Its priority.
-    category: 'Technical',  //? Its category.
-    createdAt: '2027-01-13T10:00:00Z',  //? When it was raised.
-    messages: [{ id: 1, author: 'Sam', body: 'On it', createdAt: '2027-01-13T11:00:00Z' }],  //? One reply.
+function ticket(id: number): Ticket {  //? A helper that makes a sample ticket whose reference and subject contain its ID.
+  return {  //? Returns a sample ticket, with the values that follow.
+    id,  //? The sample ticket's ID: the one given. On its own, it means id: id.
+    reference: `SD-00000${id}`,  //? The sample ticket's reference, with the ID in it.
+    subject: `Ticket number ${id}`,  //? The sample ticket's subject, which shows which ticket was asked for.
+    description: 'It fell over.',  //? The expected description: It fell over.
+    status: 'New',  //? The sample ticket's status: New.
+    priority: 'Normal',  //? The expected priority: Normal, the one that the form starts with.
+    category: 'Technical',  //? The sample ticket's category.
+    createdAt: '2027-01-13T10:00:00Z',  //? When the sample ticket was raised.
+    messages: [{ id: 1, author: 'Sam', body: 'On it', createdAt: '2027-01-13T11:00:00Z' }],  //? The sample ticket's conversation: one reply from Sam.
   }
 }
 
-beforeEach(() => {  //? Before every test…
-  vi.restoreAllMocks()  //? …put the real fetch back.
-  vi.spyOn(api, 'get').mockImplementation(async (path: string) => ticket(Number(path.at(-1))))  //? api.get answers with the ticket whose ID is the last digit of the address.
-})  //? Ends the list.
+beforeEach(() => {  //? Runs the function that follows before every test. beforeEach is from Vitest.
+  vi.restoreAllMocks()  //? Puts back the real fetch, and anything else a test replaced, so each test starts clean.
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => ticket(Number(path.at(-1))))  //? Makes api.get answer with a sample ticket whose ID is the last character of the address. path.at(-1) reads the last character.
+})
 
-describe('TicketView', () => {  //? The tests for the ticket page.
-  it('shows the conversation', async () => {  //? The ticket and its replies appear.
-    const page = mount(TicketView, { props: { id: 1 } })  //? Opens ticket 1.
-    await flushPromises()  //? flushPromises waits for the pretend answers.
+describe('TicketView', () => {  //? Groups the tests for TicketView.
+  it('shows the conversation', async () => {  //? A test that checks the page shows the ticket and its conversation.
+    const page = mount(TicketView, { props: { id: 1 } })  //? Draws the ticket page for ticket 1.
+    await flushPromises()  //? Waits for the pretend answers to arrive. flushPromises is from Vue Test Utils.
 
-    expect(page.text()).toContain('Ticket number 1')  //? Ticket 1 is shown.
-    expect(page.text()).toContain('On it')  //? The reply is shown.
+    expect(page.text()).toContain('Ticket number 1')  //? Fails the test unless the page shows ticket 1's subject.
+    expect(page.text()).toContain('On it')  //? Fails the test unless the page shows the reply On it.
   })
 
-  it('loads the new ticket when the address changes', async () => {  //? The same page, a new ID: it must load again.
+  it('loads the new ticket when the address changes', async () => {  //? A test that checks the same page loads the new ticket when the ID in the address changes.
     const page = mount(TicketView, { props: { id: 1 } })
     await flushPromises()
 
-    await page.setProps({ id: 2 })  //? Changes the ID, as the router does between two tickets.
+    await page.setProps({ id: 2 })  //? Changes the page's ID prop to 2, as the router does when you go from one ticket to another.
     await flushPromises()
 
-    expect(page.text()).toContain('Ticket number 2')  //? Ticket 2 is shown now.
+    expect(page.text()).toContain('Ticket number 2')  //? Fails the test unless the page now shows ticket 2's subject.
   })
 
-  it('sends a reply, clears the box and loads the ticket again', async () => {  //? Replying works, and the page updates.
-    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)  //? api.post succeeds, with nothing back.
+  it('sends a reply, clears the box and loads the ticket again', async () => {  //? A test that checks sending a reply clears the box and loads the ticket again.
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)  //? Makes api.post succeed with nothing back, and keeps the mock.
     const page = mount(TicketView, { props: { id: 1 } })
     await flushPromises()
 
-    await page.get('textarea').setValue('Thank you!')  //? Types a reply.
-    await page.get('form').trigger('submit')  //? Sends the form.
+    await page.get('textarea').setValue('Thank you!')  //? Types Thank you! into the reply box.
+    await page.get('form').trigger('submit')  //? Sends the reply form.
     await flushPromises()
 
-    expect(post).toHaveBeenCalledWith('/api/tickets/1/replies', { body: 'Thank you!' })  //? The reply went to the right address.
-    expect(page.get('textarea').element.value).toBe('')  //? The box is empty again.
-    expect(api.get).toHaveBeenCalledTimes(2)  //? Read once on opening, and once after the reply.
+    expect(post).toHaveBeenCalledWith('/api/tickets/1/replies', { body: 'Thank you!' })  //? Fails the test unless the reply was sent to ticket 1's replies address, with its text.
+    expect(page.get('textarea').element.value).toBe('')  //? Fails the test unless the reply box is empty again.
+    expect(api.get).toHaveBeenCalledTimes(2)  //? Fails the test unless api.get was called twice: once on opening the page, and once after the reply.
   })
 })
 ```
@@ -196,79 +196,79 @@ Each sample ticket's subject contains its ID, and the pretend `api.get` takes th
 <Box copy open="customer-app/src/views/TicketView.vue" note="replace everything in the file">
 
 ```vue
-<script setup lang="ts">  //? The component's TypeScript.
-import { ref, watch } from 'vue'  //? From Vue.
-import { api, messageFrom } from '@/api/client'  //? From the client.
+<script setup lang="ts">  //? Starts the component's TypeScript. setup makes everything in it available to the template.
+import { ref, watch } from 'vue'  //? Brings in ref and watch, from Vue.
+import { api, messageFrom } from '@/api/client'  //? Brings in api and messageFrom, from the API client.
 import type { Ticket } from '@/api/types'
-import StatusBadge from '@/components/StatusBadge.vue'  //? The badge.
-import { useLoader } from '@/composables/useLoader'  //? The loader from this step.
-import { formatTime } from '@/format'  //? The time helper.
+import StatusBadge from '@/components/StatusBadge.vue'  //? Brings in StatusBadge, the component that shows a status.
+import { useLoader } from '@/composables/useLoader'  //? Brings in useLoader, the loader composable.
+import { formatTime } from '@/format'  //? Brings in formatTime, the helper that writes a time in UK time.
 
-const props = defineProps<{ id: number }>()  //? The ticket's ID, from the route.
+const props = defineProps<{ id: number }>()  //? The component's props: the ticket's ID, from the route.
 
-const {  //? Takes from what useLoader returns…
-  data: ticket,  //? …data, named ticket…
-  loading,  //? …loading…
-  error,  //? …the error…
-  load,  //? …and load…
-} = useLoader(() => api.get<Ticket>(`/api/tickets/${props.id}`))  //? …from a loader that asks for this ticket.
-watch(() => props.id, load, { immediate: true })  //? Loads now, and again whenever the ID changes. () => lets Vue read the ID again.
+const {  //? Takes values out of what useLoader returns, with the names that follow.
+  data: ticket,  //? Takes data, and calls it ticket.
+  loading,  //? Takes loading.
+  error,  //? Takes error.
+  load,  //? Takes load.
+} = useLoader(() => api.get<Ticket>(`/api/tickets/${props.id}`))  //? Makes a loader whose request asks the API for this ticket, by the ID in the props.
+watch(() => props.id, load, { immediate: true })  //? Loads the ticket now, and again whenever the ID changes. ¶ watch is from Vue. () => props.id lets Vue read the ID again each time, and immediate: true runs it at once.
 
-const reply = ref('')  //? What is typed in the reply box.
-const replyError = ref('')  //? An error from sending the reply.
-const busy = ref(false)  //? True while the form is being sent.
+const reply = ref('')  //? What is typed in the reply box. It starts empty.
+const replyError = ref('')  //? The error from sending the reply, if any. It starts empty.
+const busy = ref(false)  //? True while the form is being sent. It starts as false.
 
-async function send() {  //? Sends the reply.
-  busy.value = true  //? Disables the button…
-  replyError.value = ''  //? Clears the last error.
-  try {  //? Tries…
-    await api.post(`/api/tickets/${props.id}/replies`, { body: reply.value })  //? Sends the reply to the API.
-    reply.value = ''  //? Clears the box only after the API accepts the reply.
-    await load()  //? Runs it.
-  } catch (problem) {  //? If it fails…
-    replyError.value = messageFrom(problem)  //? Shows why it failed. The draft stays.
-  } finally {  //? Whether it worked or not:
-    busy.value = false  //? The button comes back.
+async function send() {  //? A function that sends the reply.
+  busy.value = true  //? Sets busy to true, which disables the button.
+  replyError.value = ''  //? Clears the last error from sending a reply.
+  try {  //? Tries the code in the block that follows.
+    await api.post(`/api/tickets/${props.id}/replies`, { body: reply.value })  //? Sends the reply to the ticket's replies address.
+    reply.value = ''  //? Clears the reply box. It runs only after the API accepted the reply, so a failed reply is not lost.
+    await load()  //? Runs the loader, and waits for it.
+  } catch (problem) {  //? Runs the block that follows if signing in failed.
+    replyError.value = messageFrom(problem)  //? Shows why the reply failed. The text stays in the box, so the customer can try again.
+  } finally {  //? Runs the block that follows whether signing in worked or not.
+    busy.value = false  //? Sets busy back to false, which brings the button back.
   }
 }
-</script>  //? Ends the script.
+</script>  //? Ends the component's TypeScript.
 
-<template>  //? The component's HTML.
-  <p v-if="error" class="error" role="alert">{{ error }}</p>  //? The error, if there is one. role="alert" makes a screen reader say it.
-  <p v-else-if="loading && !ticket">Loading…</p>  //? Loading, only before the first answer, so a reload keeps the conversation on screen.
-  <template v-else-if="ticket">  //? Once there is a ticket:
-    <h1>{{ ticket.subject }}</h1>  //? The subject, as plain text.
-    <p class="muted">  //? A quieter line…
-      {{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}  //? The reference, category and time.
-      <StatusBadge :status="ticket.status" />  //? The status, in words.
-    </p>  //? Ends the paragraph.
-    <p class="text">{{ ticket.description }}</p>  //? The description.
+<template>  //? Starts the component's template: the HTML that it shows.
+  <p v-if="error" class="error" role="alert">{{ error }}</p>  //? Shows the error, when there is one. role="alert" makes a screen reader read it out.
+  <p v-else-if="loading && !ticket">Loading…</p>  //? Shows Loading… only before the first answer, so loading again keeps the conversation on screen.
+  <template v-else-if="ticket">  //? Shows what is inside once there is a ticket.
+    <h1>{{ ticket.subject }}</h1>  //? The ticket's subject, as the heading. {{ }} writes it as plain text.
+    <p class="muted">  //? Starts a quieter paragraph, in grey, with the class muted.
+      {{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}  //? The ticket's reference, category and time, in UK time.
+      <StatusBadge :status="ticket.status" />  //? Shows the ticket's status, in words, with StatusBadge.
+    </p>  //? Ends a paragraph.
+    <p class="text">{{ ticket.description }}</p>  //? The ticket's description.
 
-    <article v-for="message in ticket.messages" :key="message.id">  //? One block for each public message.
-      <p class="muted">{{ message.author }}, {{ formatTime(message.createdAt) }}</p>  //? Who wrote it, and when, in UK time.
-      <p class="text">{{ message.body }}</p>  //? The message.
-    </article>  //? Ends the comment.
+    <article v-for="message in ticket.messages" :key="message.id">  //? A block for each public message in the conversation. :key gives each block the message's ID.
+      <p class="muted">{{ message.author }}, {{ formatTime(message.createdAt) }}</p>  //? Who wrote the message, and when, in UK time.
+      <p class="text">{{ message.body }}</p>  //? The message's text.
+    </article>  //? Ends the article: one comment.
 
-    <form @submit.prevent="send">  //? The reply form.
-      <label class="field">  //? A label with its box inside, so the two are joined.
-        Reply  //? The label's text.
-        <textarea v-model="reply" rows="4" required maxlength="10000"></textarea>  //? The reply, kept up to date with reply.
+    <form @submit.prevent="send">  //? Starts the reply form. @submit.prevent runs send when it is sent, and stops the browser reloading the page.
+      <label class="field">  //? Starts a label with its box inside, which joins the two. The class field gives it the field's style.
+        Reply  //? The label's text: Reply.
+        <textarea v-model="reply" rows="4" required maxlength="10000"></textarea>  //? The reply box, four lines high. v-model keeps it and reply the same. It is required, up to 10,000 characters.
       </label>  //? Ends the label, and the box inside it.
-      <p v-if="replyError" class="error" role="alert">{{ replyError }}</p>  //? The reply's own error.
-      <button type="submit" :disabled="busy">Send</button>  //? Sends the form. Disabled while busy, so it is not sent twice.
+      <p v-if="replyError" class="error" role="alert">{{ replyError }}</p>  //? Shows the reply's own error, when there is one. role="alert" makes a screen reader read it out.
+      <button type="submit" :disabled="busy">Send</button>  //? The Send button, which sends the form. It is disabled while busy, so the form is not sent twice.
     </form>  //? Closes the form.
-  </template>  //? Ends the HTML.
+  </template>  //? Ends the component's template.
 </template>
 
-<style scoped>  //? Styles for this component only.
-article {  //? Each message…
-  border-top: 1px solid var(--border);  //? …has a line above it.
+<style scoped>  //? Starts the component's styles. scoped means they apply to this component only.
+article {  //? Starts rules for each message, which is an article element.
+  border-top: 1px solid var(--border);  //? Draws a thin line above the element, in the border colour.
 }
 
-.text {  //? Plain text from people…
-  white-space: pre-line;  //? …shows the line breaks that people type.
+.text {  //? Starts rules for text that people wrote, which has the class text.
+  white-space: pre-line;  //? Shows the line breaks that people typed. Without it, HTML joins all the lines into one.
 }
-</style>  //? Ends the styles.
+</style>  //? Ends the component's styles.
 ```
 
 </Box>
@@ -290,7 +290,7 @@ article {  //? Each message…
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>
@@ -298,7 +298,7 @@ dotnet run  //? Builds and starts the staff app.
 <Box run in="customer-app">
 
 ```bash
-npm run dev  //? Starts the app with Vite, and reloads it each time you save.
+npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It updates the page each time you save a file.
 ```
 
 </Box>

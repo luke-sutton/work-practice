@@ -26,9 +26,9 @@ In this step you write the first one. It returns the newest tickets, with people
 <Box sql>
 
 ```sql
-select top (10) TicketId, Reference, Subject, Status, CustomerId, AssignedToId  //? top (10) returns only the first 10 rows, with these columns.
+select top (10) TicketId, Reference, Subject, Status, CustomerId, AssignedToId  //? Returns the first 10 tickets, with these six columns. top (10) stops after 10 rows.
 from dbo.Tickets  //? Reads the Tickets table.
-order by CreatedAt desc;  //? Newest first. desc means descending.
+order by CreatedAt desc;  //? Sorts the rows by the time they were created, newest first. desc means descending: from high to low.
 ```
 
 </Box>
@@ -40,11 +40,11 @@ It works, but it shows ID numbers where people expect names. The names are in th
 <Box sql>
 
 ```sql
-select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo  //? The customer's and the owner's names, instead of their IDs. as names a column in the result.
-from dbo.Tickets t  //? Reads Tickets, and calls it t for short. t is an alias.
-join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer from Users, called c. join keeps only rows that have a match.
-left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
-order by t.CreatedAt desc;  //? Newest first.
+select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo  //? Returns each ticket's reference and subject, with the customer's and the owner's names instead of their numbers. ¶ as gives a column a new name in the result.
+from dbo.Tickets t  //? Reads the Tickets table, and calls it t for short. The short name is an alias.
+join dbo.Users c on c.UserId = t.CustomerId  //? Joins the Users table, called c, to find each ticket's customer. ¶ A join keeps only the tickets that have a matching user.
+left join dbo.Users a on a.UserId = t.AssignedToId  //? Joins the Users table a second time, called a, to find the member of staff who owns the ticket. ¶ A left join keeps a ticket even when nobody owns it yet. Its owner's columns are then null.
+order by t.CreatedAt desc;  //? Sorts the tickets by the time they were created, newest first.
 ```
 
 </Box>
@@ -78,7 +78,7 @@ With the `left join`, both rows appear. With a plain `join` for the agent, SD-00
 select top (10) t.Reference, t.Subject, c.DisplayName as Customer, a.DisplayName as AssignedTo
 from dbo.Tickets t
 join dbo.Users c on c.UserId = t.CustomerId
-join dbo.Users a on a.UserId = t.AssignedToId  //? The mistake: a plain join drops every ticket with no owner, without any warning.
+join dbo.Users a on a.UserId = t.AssignedToId  //? The deliberate mistake: a plain join drops every ticket that has no owner, without any warning.
 order by t.CreatedAt desc;
 ```
 
@@ -99,27 +99,27 @@ Both queries return ten rows, but the two tickets with no agent have gone. Older
 <Box copy create="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" newFolder>
 
 ```sql
-create or alter procedure dbo.Ticket_Search  //? Creates the procedure, or replaces it if it is already in the database.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+create or alter procedure dbo.Ticket_Search  //? Creates the stored procedure dbo.Ticket_Search, or replaces it if it is already in the database.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-    select top (50)  //? At most 50 rows. Each column is listed by name: never select *, or a new column would change what every app receives.
-        t.TicketId,  //? The ticket's number, which links on the page will use.
-        t.Reference,  //? The reference that people see, such as SD-000042.
-        t.Subject,  //? The subject line.
-        t.Status,  //? New, InProgress, Waiting or Resolved.
-        t.Priority,  //? Low, Normal, High or Urgent.
-        cat.Name        as Category,  //? The category's name, from Categories.
-        c.DisplayName   as Customer,  //? The customer's name.
-        a.DisplayName   as AssignedTo,  //? The owner's name, or null if nobody owns it.
-        t.CreatedAt  //? When the ticket was raised.
+    select top (50)  //? Returns at most 50 rows, with the columns listed after it. Step 22 replaces this with paging. ¶ Each column is named, and never select *, so a new column in the table never changes what the apps receive.
+        t.TicketId,  //? Returns the ticket's number, TicketId. The links on the page use it to open the ticket.
+        t.Reference,  //? Returns the ticket's reference, the code that people see, such as SD-000042.
+        t.Subject,  //? Returns the ticket's subject line.
+        t.Status,  //? Returns the ticket's status: New, InProgress, Waiting or Resolved.
+        t.Priority,  //? Returns the ticket's priority: Low, Normal, High or Urgent.
+        cat.Name        as Category,  //? Returns the name of the ticket's category, from the Categories table, in a column called Category.
+        c.DisplayName   as Customer,  //? Returns the name of the customer who raised the ticket, in a column called Customer.
+        a.DisplayName   as AssignedTo,  //? Returns the name of the member of staff who owns the ticket, in a column called AssignedTo. It is null if nobody owns it.
+        t.CreatedAt  //? Returns the time when the ticket was raised. With no comma, it is the last column in the list.
     from dbo.Tickets t
-    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category, called cat.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Joins the Categories table, called cat, to find each ticket's category name. Every ticket has a category, so the join keeps them all.
     join dbo.Users c on c.UserId = t.CustomerId
     left join dbo.Users a on a.UserId = t.AssignedToId
-    order by t.CreatedAt desc, t.TicketId desc;  //? Newest first. TicketId settles ties, so the order is always the same.
-end  //? Closes the body of the procedure.
+    order by t.CreatedAt desc, t.TicketId desc;  //? Sorts the tickets newest first. ¶ When two tickets share a time, the higher TicketId comes first, so the order is always the same.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -129,7 +129,7 @@ end  //? Closes the body of the procedure.
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Puts the procedure in the database. Saving the file does not.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -139,7 +139,7 @@ make migrate  //? Puts the procedure in the database. Saving the file does not.
 <Box sql>
 
 ```sql
-exec dbo.Ticket_Search;  //? Runs the procedure.
+exec dbo.Ticket_Search;  //? Runs the stored procedure dbo.Ticket_Search with its default values, and shows the rows that it returns.
 ```
 
 </Box>

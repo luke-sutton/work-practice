@@ -31,15 +31,15 @@ Managers can see the list of categories. In this step they can add one and renam
 <Box copy create="SupportDesk.Database/StoredProcedures/Category_Create.sql">
 
 ```sql
-create or alter procedure dbo.Category_Create  //? Adds a category.
-    @Name nvarchar(100)  //? Its name.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
+create or alter procedure dbo.Category_Create  //? Creates the stored procedure dbo.Category_Create, or replaces it. It adds a category.
+    @Name nvarchar(100)  //? The @Name parameter: the new category's name, up to 100 characters.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-    insert into dbo.Categories (Name)  //? Adds the row. It does not check whether the name exists: the unique constraint does that.
-    values (@Name);  //? With the name given.
-end  //? Ends the block that begin or case started.
+    insert into dbo.Categories (Name)  //? Adds a row to the Categories table, filling in only the Name. IsActive uses its default. ¶ The unique constraint on Name refuses a name that is already there.
+    values (@Name);  //? The value for the new row: the name from the parameter.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -49,17 +49,17 @@ end  //? Ends the block that begin or case started.
 <Box copy create="SupportDesk.Database/StoredProcedures/Category_Update.sql">
 
 ```sql
-create or alter procedure dbo.Category_Update  //? Renames a category, or switches it on or off.
-    @CategoryId int,  //? The category.
-    @Name       nvarchar(100),  //? Its new name.
-    @IsActive   bit  //? Whether customers can choose it.
+create or alter procedure dbo.Category_Update  //? Creates the stored procedure dbo.Category_Update, or replaces it. It renames a category, or switches it on or off.
+    @CategoryId int,  //? The @CategoryId parameter: the category to change.
+    @Name       nvarchar(100),  //? The @Name parameter: the category's new name.
+    @IsActive   bit  //? The @IsActive parameter: whether customers can choose the category.
 as
 begin
     set nocount on;
 
-    update dbo.Categories  //? Changes the category…
-    set Name = @Name, IsActive = @IsActive  //? …to the new name and setting…
-    where CategoryId = @CategoryId;  //? …for this category only.
+    update dbo.Categories  //? Changes rows in the Categories table.
+    set Name = @Name, IsActive = @IsActive  //? Sets the category's new name and whether it is active.
+    where CategoryId = @CategoryId;  //? Changes only the category with this ID.
 end
 ```
 
@@ -72,7 +72,7 @@ end
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -91,37 +91,37 @@ make migrate  //? Runs the migrator, which puts every stored procedure into the 
 
 ```csharp
 
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task A_manager_can_add_and_rename_a_category()  //? Managers can add and rename.
-    {  //? Opens a block. The matching } closes it.
-        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");  //? Signs in as a manager.
-        var name = $"New {Guid.NewGuid():N}";  //? A name that no other test uses.
-
-        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));  //? Sends the add form.
-        Assert.Contains(name, await manager.ReadAsync("/Categories"));  //? The new name is on the list.
-
-        var id = await fixture.AddCategoryAsync();  //? Another category, to rename.
-        await manager.SubmitAsync($"/Categories/Edit/{id}", $"/Categories/Edit/{id}", ("Name", $"Renamed {name}"), ("IsActive", "true"));  //? Sends the edit form with a new name.
-        Assert.Contains($"Renamed {name}", await manager.ReadAsync("/Categories"));  //? The new name is on the list.
-    }  //? Closes the block opened by the matching {.
-
-    [Fact]
-    public async Task A_name_that_is_taken_gives_a_friendly_message()  //? A taken name gets a message, not an error page.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task A_manager_can_add_and_rename_a_category()  //? A test that checks a manager can add a category and rename another.
     {
-        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
-        var name = $"Twice {Guid.NewGuid():N}";  //? A new name…
-        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");  //? Adds a manager, and returns a TestBrowser signed in as them.
+        var name = $"New {Guid.NewGuid():N}";  //? Makes a category name that no other test uses, with a new Guid.
 
-        var second = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));  //? …added a second time.
-        Assert.Contains("There is already a category with this name.", await second.Content.ReadAsStringAsync());  //? The page shows the message.
+        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));  //? Sends the add form with the new name.
+        Assert.Contains(name, await manager.ReadAsync("/Categories"));  //? Fails the test unless the new name is on the categories page.
+
+        var id = await fixture.AddCategoryAsync();  //? Adds another category, to rename, and keeps its ID.
+        await manager.SubmitAsync($"/Categories/Edit/{id}", $"/Categories/Edit/{id}", ("Name", $"Renamed {name}"), ("IsActive", "true"));  //? Sends the edit form for that category, with a new name, and active.
+        Assert.Contains($"Renamed {name}", await manager.ReadAsync("/Categories"));  //? Fails the test unless the new name is on the categories page.
     }
 
     [Fact]
-    public async Task A_name_is_required()  //? An empty name is refused.
+    public async Task A_name_that_is_taken_gives_a_friendly_message()  //? A test that checks a name that is already taken gets a friendly message, and not an error page.
     {
         var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
-        var response = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", ""));  //? Sends the form with no name.
-        Assert.Contains("The Name field is required.", await response.Content.ReadAsStringAsync());  //? MVC's own message for [Required].
+        var name = $"Twice {Guid.NewGuid():N}";  //? Makes a category name that no other test uses.
+        await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));
+
+        var second = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", name));  //? Sends the add form with the same name a second time, and keeps the response.
+        Assert.Contains("There is already a category with this name.", await second.Content.ReadAsStringAsync());  //? Fails the test unless the page shows There is already a category with this name.
+    }
+
+    [Fact]
+    public async Task A_name_is_required()  //? A test that checks a category must have a name.
+    {
+        var manager = await TestBrowser.SignedInAsync(fixture, "Manager");
+        var response = await manager.SubmitAsync("/Categories/Create", "/Categories/Create", ("Name", ""));  //? Sends the add form with an empty name, and keeps the response.
+        Assert.Contains("The Name field is required.", await response.Content.ReadAsStringAsync());  //? Fails the test unless the page shows The Name field is required, MVC's own message for [Required].
     }
 ```
 
@@ -133,16 +133,16 @@ make migrate  //? Runs the migrator, which puts every stored procedure into the 
 <Box copy open="SupportDesk.Tests/CategoryPageTests.cs" note="replace everything in the file">
 
 ```csharp
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? The tests for the categories pages.
+public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? Declares the class for the categories page tests. xUnit passes in the shared fixture.
 {
     [Fact]
-    public async Task Agents_cannot_open_the_page()  //? Only managers may use the page.
+    public async Task Agents_cannot_open_the_page()  //? A test that checks an agent cannot open the categories page, because only managers may.
     {
-        var agent = await TestBrowser.SignedInAsync(fixture, "Agent");  //? Signs in as a user with the role Agent.
-        Assert.Contains("You do not have access", await agent.ReadAsync("/Categories"));  //? Typing the address gives the no-access page. This is the check that protects the page.
-        Assert.DoesNotContain("href=\"/Categories\"", await agent.ReadAsync("/Tickets"));  //? The ticket list has no link to the categories.
+        var agent = await TestBrowser.SignedInAsync(fixture, "Agent");  //? Adds a member of staff with the role Agent, and returns a TestBrowser signed in as them.
+        Assert.Contains("You do not have access", await agent.ReadAsync("/Categories"));  //? Fails the test unless typing the address /Categories gives the no-access page. This is the check that really protects the page.
+        Assert.DoesNotContain("href=\"/Categories\"", await agent.ReadAsync("/Tickets"));  //? Fails the test if the ticket list has a link to the categories, which an agent should not see.
     }
 
     [Fact]
@@ -227,26 +227,26 @@ changing it.
 
 ```csharp
 
-    /// <summary>Returns false if the name is already taken.</summary>  //? A comment that Rider shows when you point at the method.
-    public Task<bool> CreateAsync(string name, CancellationToken ct) =>  //? Adds a category. true when it saved, false when the name is taken.
-        SaveAsync("dbo.Category_Create", new { Name = name.Trim() }, ct);  //? Passes the procedure and its parameter to SaveAsync.
+    /// <summary>Returns false if the name is already taken.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public Task<bool> CreateAsync(string name, CancellationToken ct) =>  //? A method that adds a category. It returns true when it was saved, and false when the name is taken.
+        SaveAsync("dbo.Category_Create", new { Name = name.Trim() }, ct);  //? Passes the procedure dbo.Category_Create and its @Name parameter to SaveAsync. Trim removes spaces at either end.
 
     /// <summary>Returns false if the name is already taken.</summary>
-    public Task<bool> UpdateAsync(Category category, CancellationToken ct) =>  //? Changes a category.
-        SaveAsync("dbo.Category_Update", new { category.CategoryId, Name = category.Name.Trim(), category.IsActive }, ct);  //? The same, with the other procedure.
+    public Task<bool> UpdateAsync(Category category, CancellationToken ct) =>  //? A method that changes a category. It returns false when the new name is taken.
+        SaveAsync("dbo.Category_Update", new { category.CategoryId, Name = category.Name.Trim(), category.IsActive }, ct);  //? Passes the procedure dbo.Category_Update and its three parameters to SaveAsync.
 
-    private async Task<bool> SaveAsync(string procedure, object parameters, CancellationToken ct)  //? The shared work. object accepts any anonymous object.
+    private async Task<bool> SaveAsync(string procedure, object parameters, CancellationToken ct)  //? A private method that runs either save procedure and catches a taken name. ¶ object parameters accepts any object of values, such as an anonymous one.
     {
-        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
-        try  //? Runs the block. If something in it fails, C# looks for a catch below.
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
+        try  //? Starts a try block: if something in it throws an error, C# looks for a catch block that matches.
         {
-            await connection.ExecuteAsync(new CommandDefinition(  //? ExecuteAsync, from Dapper, runs SQL that returns no rows.
-                procedure, parameters, commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Runs whichever procedure it was given.
-            return true;  //? Runs only if the procedure did not throw: the change was saved.
+            await connection.ExecuteAsync(new CommandDefinition(  //? Runs the command with ExecuteAsync, from Dapper, which runs SQL that returns no rows.
+                procedure, parameters, commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The command's details: whichever procedure it was given, its parameters, the fact that it is a stored procedure, and the cancellation token.
+            return true;  //? Returns true: the change was saved. This line runs only if the procedure did not throw an error.
         }
-        catch (SqlException exception) when (exception.Number is 2601 or 2627)  //? Catches only SQL Server's errors for "this value must be unique".
+        catch (SqlException exception) when (exception.Number is 2601 or 2627)  //? Catches only SQL Server's errors 2601 and 2627, which mean that a value must be unique but is already there. Any other error is not caught.
         {
-            return false;  //? Someone else changed the ticket first.
+            return false;  //? Returns false.
         }
     }
 ```
@@ -255,12 +255,12 @@ changing it.
 
 `CreateAsync` and `UpdateAsync` do the same work, so each passes a procedure's name and its parameters to `SaveAsync`. `object parameters` accepts any anonymous object. 2601 and 2627 are SQL Server's numbers for "this value must be unique", and the `when` catches only these errors, as in `UpdateAsync` for tickets.
 
-**2. Add the `using` line** at the top of the file:
+**2. Add the `using` line.** Rider underlines `SqlException` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
 ```
 
 </Box>
@@ -271,24 +271,24 @@ using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
 <Box copy open="SupportDesk.Core/Categories/CategoryRepository.cs" note="replace everything in the file">
 
 ```csharp
-using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
-using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
 using Microsoft.Data.SqlClient;
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
 
-namespace SupportDesk.Core.Categories;  //? Matches the folder.
+namespace SupportDesk.Core.Categories;  //? Puts the file's types in the SupportDesk.Core.Categories namespace, which matches the folder.
 
-public sealed record Category(int CategoryId, string Name, bool IsActive);  //? The short way to write a record: each value becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
+public sealed record Category(int CategoryId, string Name, bool IsActive);  //? Declares Category, a record with three values. ¶ This is the short way to write a record: each value in brackets becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
 
-public sealed class CategoryRepository(SqlConnectionFactory db)  //? The class that calls the category procedures, given the factory like TicketRepository.
+public sealed class CategoryRepository(SqlConnectionFactory db)  //? Declares CategoryRepository, the class that calls the category stored procedures. It receives the SqlConnectionFactory, as TicketRepository does.
 {
-    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)  //? Returns every category, as a list callers can read but not change.
+    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)  //? A method that returns every category, as a list that callers can read but not change.
     {
         await using var connection = db.Create();
-        var categories = await connection.QueryAsync<Category>(new CommandDefinition(  //? Runs the procedure, and turns each row into a Category.
-            "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure, that it is a procedure, and the token.
+        var categories = await connection.QueryAsync<Category>(new CommandDefinition(  //? Runs the command with Dapper's QueryAsync, and turns each row into a Category.
+            "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The command's details: the procedure dbo.Category_List, the fact that it is a stored procedure, and the cancellation token.
 
-        return categories.AsList();  //? Gives the rows back as a list.
+        return categories.AsList();  //? Returns the categories as a list.
     }
 
     /// <summary>Returns false if the name is already taken.</summary>
@@ -333,17 +333,17 @@ public sealed class CategoryRepository(SqlConnectionFactory db)  //? The class t
 <Box copy create="SupportDesk.Staff/Models/CategoryForm.cs">
 
 ```csharp
-using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes.
+using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes from System.ComponentModel.DataAnnotations, such as [Required].
 
-namespace SupportDesk.Staff.Models;  //? Puts the record with the staff app's other models.
+namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDesk.Staff.Models namespace, with the staff app's other models.
 
-public sealed class CategoryForm  //? What the category form sends.
+public sealed class CategoryForm  //? Declares CategoryForm: what the category form sends.
 {
-    [Required, StringLength(100)]  //? Required, and no longer than the column, so a long name gets a helpful message.
-    public string Name { get; set; } = "";  //? The name typed.
+    [Required, StringLength(100)]  //? Rules: the value is required, and no longer than 100 characters, the size of the column, so a long name gets a helpful message.
+    public string Name { get; set; } = "";  //? The category's name, as typed. = "" starts it empty.
 
-    [Display(Name = "Customers can choose this")]  //? The label for the tick box.
-    public bool IsActive { get; set; } = true;  //? Starts as true.
+    [Display(Name = "Customers can choose this")]  //? Gives the property the label Customers can choose this on the page.
+    public bool IsActive { get; set; } = true;  //? Whether customers can choose the category. It starts as true, so a new category is active.
 }
 ```
 
@@ -357,8 +357,8 @@ public sealed class CategoryForm  //? What the category form sends.
 
 ```csharp
 
-    [HttpGet]  //? Answers when the browser asks for the page.
-    public IActionResult Create() => View(new CategoryForm());  //? Shows an empty form.
+    [HttpGet]  //? Marks the action after it as answering when the browser asks for the page, with GET.
+    public IActionResult Create() => View(new CategoryForm());  //? The action that shows an empty add form.
 ```
 
 </Box>
@@ -371,15 +371,15 @@ It shows an empty form. `IsActive` starts as `true`.
 
 ```csharp
 
-    [HttpPost]  //? Receives a form.
-    public async Task<IActionResult> Create(CategoryForm form, CancellationToken ct)  //? Receives the new category.
+    [HttpPost]  //? Marks the action after it as receiving a form, with POST.
+    public async Task<IActionResult> Create(CategoryForm form, CancellationToken ct)  //? The action that receives the add form.
     {
-        if (ModelState.IsValid && !await categories.CreateAsync(form.Name, ct))  //? Saves only if the form is valid. && stops at the first part if it is false. True when the name is taken…
+        if (ModelState.IsValid && !await categories.CreateAsync(form.Name, ct))  //? Tries to add the category, but only if the form is valid, and checks whether the name was taken. ¶ && stops at the first part if it is false, so an invalid form is never saved.
         {
-            ModelState.AddModelError(nameof(form.Name), NameTaken);  //? …so put the message beside the name box. That also makes the form invalid.
+            ModelState.AddModelError(nameof(form.Name), NameTaken);  //? Puts the "name taken" message beside the name box. That also makes the form invalid.
         }
 
-        return ModelState.IsValid ? RedirectToAction(nameof(Index)) : View(form);  //? Back to the list if all is well, or the form again with its messages.
+        return ModelState.IsValid ? RedirectToAction(nameof(Index)) : View(form);  //? Goes back to the list if all went well, or shows the form again with its messages.
     }
 ```
 
@@ -392,12 +392,12 @@ It shows an empty form. `IsActive` starts as `true`.
 ```csharp
 
     [HttpGet]
-    public async Task<IActionResult> Edit(int id, CancellationToken ct)  //? Shows the edit form.
+    public async Task<IActionResult> Edit(int id, CancellationToken ct)  //? The action that shows the edit form for a category.
     {
-        var category = (await categories.ListAsync(ct)).FirstOrDefault(c => c.CategoryId == id);  //? FirstOrDefault gives the first match, or null.
-        return category is null  //? No category…
-            ? NotFound()  //? …gives 404…
-            : View(new CategoryForm { Name = category.Name, IsActive = category.IsActive });  //? …otherwise the form, with its present values.
+        var category = (await categories.ListAsync(ct)).FirstOrDefault(c => c.CategoryId == id);  //? Finds the category with this ID in the list, or null. FirstOrDefault gives the first match, or null if there is none.
+        return category is null  //? Checks whether no category has this ID.
+            ? NotFound()  //? Returns 404 Not Found.
+            : View(new CategoryForm { Name = category.Name, IsActive = category.IsActive });  //? Otherwise shows the form, filled with the category's present name and setting.
     }
 ```
 
@@ -412,9 +412,9 @@ There are few categories, so reading the whole list is fine.
 ```csharp
 
     [HttpPost]
-    public async Task<IActionResult> Edit(int id, CategoryForm form, CancellationToken ct)  //? Receives the change. id comes from the address.
+    public async Task<IActionResult> Edit(int id, CategoryForm form, CancellationToken ct)  //? The action that receives the edit form. id comes from the address, and form from the fields.
     {
-        if (ModelState.IsValid && !await categories.UpdateAsync(new Category(id, form.Name, form.IsActive), ct))  //? Works like Create, with the ID from the address and the values from the form.
+        if (ModelState.IsValid && !await categories.UpdateAsync(new Category(id, form.Name, form.IsActive), ct))  //? Tries to save the change, but only if the form is valid, and checks whether the name was taken. The ID comes from the address, and the values from the form.
         {
             ModelState.AddModelError(nameof(form.Name), NameTaken);
         }
@@ -432,18 +432,18 @@ It works like `Create`. `new Category(id, …)` combines the ID from the address
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add as the first line inside the class">
 
 ```csharp
-    private const string NameTaken = "There is already a category with this name.";  //? The message, written once.
+    private const string NameTaken = "There is already a category with this name.";  //? The message for a taken name, written once and used by both actions.
 
 ```
 
 </Box>
 
-**7. Add the `using` line** at the top of the file:
+**7. Add the `using` line.** Rider underlines `CategoryForm` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
+using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, such as TicketListPage.
 ```
 
 </Box>
@@ -454,20 +454,20 @@ using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation types, such as [AllowAnonymous].
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation attributes, such as [Authorize] and [AllowAnonymous].
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
 using SupportDesk.Staff.Models;
 
-namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-[Authorize(Roles = nameof(UserRole.Manager))]  //? Only managers may use any action in this class. nameof gives "Manager", and follows if the name changes.
-public class CategoriesController(CategoryRepository categories) : Controller  //? The categories controller. It asks for the repository.
+[Authorize(Roles = nameof(UserRole.Manager))]  //? Lets only managers use the actions in this controller. ¶ nameof(UserRole.Manager) gives the text "Manager", and stays right if the name changes.
+public class CategoriesController(CategoryRepository categories) : Controller  //? Declares CategoriesController, which handles the categories pages. It asks for the CategoryRepository.
 {
     private const string NameTaken = "There is already a category with this name.";
 
-    public async Task<IActionResult> Index(CancellationToken ct) => View(await categories.ListAsync(ct));  //? Shows every category.
+    public async Task<IActionResult> Index(CancellationToken ct) => View(await categories.ListAsync(ct));  //? The action for /Categories: it shows every category.
 
     [HttpGet]
     public IActionResult Create() => View(new CategoryForm());
@@ -522,20 +522,20 @@ public class CategoriesController(CategoryRepository categories) : Controller  /
 <Box copy create="SupportDesk.Staff/Views/Categories/_CategoryForm.cshtml">
 
 ```html
-@model CategoryForm  //? The form shows a CategoryForm.
+@model CategoryForm  //? Says that the view receives a CategoryForm.
 
-<div>  //? Groups one label with its field.
-    <label asp-for="Name"></label>  //? The label.
-    <input asp-for="Name" />  //? The name box.
-    <span asp-validation-for="Name" class="error"></span>  //? Errors about the name.
-</div>  //? Closes the group.
-<div class="checkbox">  //? The tick box and its label, side by side.
-    <input asp-for="IsActive" />  //? A tick box, because IsActive is a bool.
-    <label asp-for="IsActive"></label>  //? Its label, from [Display].
+<div>  //? Starts a div, a box that groups elements, such as one label with its field.
+    <label asp-for="Name"></label>  //? The label for the name box. With no text of its own, it uses the property's name.
+    <input asp-for="Name" />  //? The category name box.
+    <span asp-validation-for="Name" class="error"></span>  //? Shows any error about the name.
+</div>  //? Closes a div, the box that groups elements.
+<div class="checkbox">  //? Starts a div with the class checkbox, which puts a tick box and its label side by side.
+    <input asp-for="IsActive" />  //? The tick box for whether customers can choose the category. asp-for makes a tick box, because IsActive is a bool.
+    <label asp-for="IsActive"></label>  //? The label for the tick box, from [Display].
 </div>
-<div class="actions">  //? Groups the two buttons.
-    <button type="submit">Save</button>  //? Sends the form.
-    <a asp-action="Index">Cancel</a>  //? Back to the list, saving nothing.
+<div class="actions">  //? Starts a div with the class actions, which groups the Search button and the Clear link.
+    <button type="submit">Save</button>  //? The Save button, which sends the form.
+    <a asp-action="Index">Cancel</a>  //? A Cancel link, which goes back to the list and saves nothing.
 </div>
 ```
 
@@ -547,13 +547,13 @@ public class CategoriesController(CategoryRepository categories) : Controller  /
 
 ```html
 @model CategoryForm
-@{  //? Opens a block of C# in the view.
-    ViewData["Title"] = "Add a category";  //? The title in the browser tab.
+@{  //? Opens a block of C# code in a Razor view. The matching } closes it.
+    ViewData["Title"] = "Add a category";  //? Sets the page's title to Add a category.
 }
 
-<h1>Add a category</h1>  //? The heading.
-<form asp-action="Create" class="form">  //? Posts to Create.
-    <partial name="_CategoryForm" model="Model" />  //? Puts the shared form here.
+<h1>Add a category</h1>  //? The heading on the add page.
+<form asp-action="Create" class="form">  //? Starts the add form, which sends to the Create action.
+    <partial name="_CategoryForm" model="Model" />  //? Puts the shared form fields here, from the partial view _CategoryForm.
 </form>  //? Closes the form.
 ```
 
@@ -566,11 +566,11 @@ public class CategoriesController(CategoryRepository categories) : Controller  /
 ```html
 @model CategoryForm
 @{
-    ViewData["Title"] = "Edit a category";  //? The title in the browser tab.
+    ViewData["Title"] = "Edit a category";  //? Sets the page's title to Edit a category.
 }
 
-<h1>Edit a category</h1>  //? The heading.
-<form asp-action="Edit" class="form">  //? Posts to Edit. With no id given, it keeps the id from the page's own address.
+<h1>Edit a category</h1>  //? The heading on the edit page.
+<form asp-action="Edit" class="form">  //? Starts the edit form, which sends to the Edit action. With no id given, it keeps the id from the page's own address.
     <partial name="_CategoryForm" model="Model" />
 </form>
 ```
@@ -584,7 +584,7 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 <Box copy open="SupportDesk.Staff/Views/Categories/Index.cshtml" note="add below `<h1>Categories</h1>`">
 
 ```html
-<p><a asp-action="Create">Add a category</a></p>  //? A link to the add form.
+<p><a asp-action="Create">Add a category</a></p>  //? A link to the add form, Add a category.
 ```
 
 </Box>
@@ -594,7 +594,7 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 <Box copy open="SupportDesk.Staff/Views/Categories/Index.cshtml" note="add below `<th>Customers can choose it</th>`">
 
 ```html
-            <th></th>  //? An empty heading, for the column of links.
+            <th></th>  //? An empty column heading, for the column of Edit links.
 ```
 
 </Box>
@@ -604,7 +604,7 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 <Box copy open="SupportDesk.Staff/Views/Categories/Index.cshtml" note="add below the cell with `category.IsActive`">
 
 ```html
-                <td><a asp-action="Edit" asp-route-id="@category.CategoryId">Edit @category.Name</a></td>  //? A link to the edit form, such as /Categories/Edit/3.
+                <td><a asp-action="Edit" asp-route-id="@category.CategoryId">Edit @category.Name</a></td>  //? A cell with a link to the category's edit form, such as /Categories/Edit/3.
 ```
 
 </Box>
@@ -617,29 +617,29 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 <Box copy open="SupportDesk.Staff/Views/Categories/Index.cshtml" note="replace everything in the file">
 
 ```html
-@model IReadOnlyList<Category>  //? The page shows a list of categories.
+@model IReadOnlyList<Category>  //? Says that the view receives a list of categories.
 @{
-    ViewData["Title"] = "Categories";  //? The title in the browser tab.
+    ViewData["Title"] = "Categories";  //? Sets the page's title to Categories. The layout puts it in the browser tab.
 }
 
-<h1>Categories</h1>  //? The heading.
+<h1>Categories</h1>  //? The heading on the categories page.
 
 <p><a asp-action="Create">Add a category</a></p>
 
 <table>  //? Starts the table of tickets.
-    <thead>  //? The heading row of the table.
-        <tr>  //? Starts a row.
-            <th>Name</th>  //? A column heading.
-            <th>Customers can choose it</th>  //? A column heading.
+    <thead>  //? Starts the heading part of the table.
+        <tr>  //? Starts a row of the table.
+            <th>Name</th>  //? A column heading in the table: Name.
+            <th>Customers can choose it</th>  //? A column heading in the table: Customers can choose it.
             <th></th>
-        </tr>  //? Ends the row.
-    </thead>  //? Ends the heading row.
-    <tbody>  //? The body of the table, with one row for each ticket.
-        @foreach (var category in Model)  //? Once for each category.
+        </tr>  //? Ends a row of the table.
+    </thead>  //? Ends the heading part of the table.
+    <tbody>  //? Starts the body of the table, which has one row for each item.
+        @foreach (var category in Model)  //? Runs the block that follows once for each category.
         {
             <tr>
-                <td>@category.Name</td>  //? Its name.
-                <td>@(category.IsActive ? "Yes" : "No")</td>  //? Yes or No, from IsActive.
+                <td>@category.Name</td>  //? A cell with the category's name.
+                <td>@(category.IsActive ? "Yes" : "No")</td>  //? A cell that says Yes when customers can choose the category, and No when they cannot.
                 <td><a asp-action="Edit" asp-route-id="@category.CategoryId">Edit @category.Name</a></td>
             </tr>
         }
@@ -664,7 +664,7 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>

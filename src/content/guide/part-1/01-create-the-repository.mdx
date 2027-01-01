@@ -26,8 +26,8 @@ Every project at work lives in a **Git repository**: a folder whose history Git 
 <Box run note="in the folder where you keep your projects">
 
 ```bash
-mkdir support-desk  //? mkdir makes a directory, another word for a folder, called support-desk.
-cd support-desk  //? cd changes the folder that Terminal works in. Every command after this runs inside support-desk.
+mkdir support-desk  //? Makes a new folder called support-desk. mkdir is short for "make directory", and a directory is another word for a folder.
+cd support-desk  //? Moves Terminal into the support-desk folder. cd is short for "change directory". Every command after it runs inside that folder.
 ```
 
 </Box>
@@ -45,7 +45,7 @@ cd support-desk  //? cd changes the folder that Terminal works in. Every command
 <Box run in="support-desk">
 
 ```bash
-git init  //? Starts a Git repository here. Git keeps the history in a hidden folder called .git, which you never need to open.
+git init  //? Turns this folder into a Git repository, so Git can record its history. ¶ Git keeps that history in a hidden folder called .git, which you never need to open.
 ```
 
 </Box>
@@ -55,7 +55,7 @@ git init  //? Starts a Git repository here. Git keeps the history in a hidden fo
 <Box run in="support-desk">
 
 ```bash
-dotnet new gitignore  //? Creates .gitignore from the .NET template, which already lists build output such as bin and obj.
+dotnet new gitignore  //? Creates a .gitignore file from the .NET template. ¶ .gitignore lists the files that Git should leave out. This one already lists build output, such as the bin and obj folders.
 ```
 
 </Box>
@@ -79,7 +79,7 @@ This creates `.gitignore`, a list of files that Git should leave out. The .NET v
 <Box copy open=".gitignore" fromTemplate note="add to the end">
 
 ```ini
-.claude/settings.local.json  //? Claude Code's personal settings for you alone. Git now leaves this file out.
+.claude/settings.local.json  //? Tells Git to leave out Claude Code's personal settings file. Those settings are yours alone, so they should not be shared.
 ```
 
 </Box>

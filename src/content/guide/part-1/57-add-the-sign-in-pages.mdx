@@ -32,58 +32,58 @@ The app has a session store and a reusable field, but no pages that use them. In
 <Box copy create="customer-app/src/views/SignInView.vue" newFolder>
 
 ```vue
-<script setup lang="ts">  //? The component's TypeScript.
-import { computed, ref } from 'vue'  //? The parts of Vue that the store uses.
-import { useRoute, useRouter } from 'vue-router'  //? From Vue Router.
-import { ApiError, messageFrom } from '@/api/client'  //? From the client.
-import BaseField from '@/components/BaseField.vue'  //? The field from step 56.
-import { useSessionStore } from '@/stores/session'  //? The session store from step 55.
+<script setup lang="ts">  //? Starts the component's TypeScript. setup makes everything in it available to the template.
+import { computed, ref } from 'vue'  //? Brings in the parts of Vue that the store uses: computed and ref.
+import { useRoute, useRouter } from 'vue-router'  //? Brings in useRoute and useRouter, from Vue Router.
+import { ApiError, messageFrom } from '@/api/client'  //? Brings in ApiError and messageFrom, from the API client.
+import BaseField from '@/components/BaseField.vue'  //? Brings in BaseField, the shared form field.
+import { useSessionStore } from '@/stores/session'  //? Brings in useSessionStore, the session store.
 
-const session = useSessionStore()  //? The store.
-const router = useRouter()  //? useRouter, from Vue Router, moves to another page.
-const route = useRoute()  //? useRoute reads the current address, such as ?next=.
+const session = useSessionStore()  //? Gets the session store.
+const router = useRouter()  //? Gets the router, which moves to another page. useRouter is from Vue Router.
+const route = useRoute()  //? Gets the current route, which reads the address, such as ?next=.
 
-const sessionUnavailable = computed(() => route.query.session === 'unavailable')  //? True when the guard could not check the session.
-const email = ref('')  //? What is typed in the email box.
-const password = ref('')  //? What is typed in the password box.
-const error = ref('')  //? The error to show, if any.
-const busy = ref(false)  //? True while the form is being sent.
+const sessionUnavailable = computed(() => route.query.session === 'unavailable')  //? True when the address has ?session=unavailable, which means that the router could not check the session.
+const email = ref('')  //? What is typed in the email box. It starts empty.
+const password = ref('')  //? What is typed in the password box. It starts empty.
+const error = ref('')  //? The error to show, if any. It starts empty.
+const busy = ref(false)  //? True while the form is being sent. It starts as false.
 
-async function submit() {  //? Runs when the form is sent.
-  busy.value = true  //? Disables the button…
-  error.value = ''  //? …and clears the last error.
-  try {  //? Tries…
-    await session.signIn(email.value, password.value)  //? Signs in, through the store.
-    await router.push(typeof route.query.next === 'string' ? route.query.next : '/')  //? Goes to the page in ?next=, or to the tickets.
-  } catch (problem) {  //? If it fails…
-    error.value =  //? Shows…
-      problem instanceof ApiError && problem.status === 401  //? If the API answered 401…
-        ? 'The email or password is not right.'  //? A 401 here means the email or password is wrong…
-        : messageFrom(problem)  //? …otherwise the client's own sentence.
-  } finally {  //? Whether it worked or not:
-    busy.value = false  //? The button comes back.
-  }  //? Closes the block opened by the matching {.
+async function submit() {  //? A function that runs when the form is sent.
+  busy.value = true  //? Sets busy to true, which disables the button.
+  error.value = ''  //? Clears the last error.
+  try {  //? Tries the code in the block that follows.
+    await session.signIn(email.value, password.value)  //? Signs in through the session store, with what was typed.
+    await router.push(typeof route.query.next === 'string' ? route.query.next : '/')  //? Goes to the page named in ?next=, or to the tickets page if there is none.
+  } catch (problem) {  //? Runs the block that follows if signing in failed.
+    error.value =  //? Sets the error to show, from the condition that follows.
+      problem instanceof ApiError && problem.status === 401  //? Checks whether the API answered 401 Unauthorized.
+        ? 'The email or password is not right.'  //? The message for a 401: the email or password is not right.
+        : messageFrom(problem)  //? Otherwise, the client's own sentence for the failure.
+  } finally {  //? Runs the block that follows whether signing in worked or not.
+    busy.value = false  //? Sets busy back to false, which brings the button back.
+  }
 }
-</script>  //? Ends the script.
+</script>  //? Ends the component's TypeScript.
 
-<template>  //? The component's HTML.
-  <h1>Sign in</h1>  //? The heading.
-  <p v-if="sessionUnavailable" class="error" role="alert">  //? Shown when the guard could not check the session.
-    Could not check whether you are signed in. Check your connection and try again.  //? The message.
-  </p>  //? Ends the paragraph.
-  <form @submit.prevent="submit">  //? Runs submit, and stops the browser reloading the page.
-    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />  //? The email field. v-model keeps email and the box in step.
-    <BaseField  //? The password field, from step 56:
-      v-model="password"  //? Kept up to date with password.
-      label="Password"  //? Its label.
-      type="password"  //? Hides what is typed.
+<template>  //? Starts the component's template: the HTML that it shows.
+  <h1>Sign in</h1>  //? The heading on the sign-in page.
+  <p v-if="sessionUnavailable" class="error" role="alert">  //? A message shown when the router could not check the session. role="alert" makes a screen reader read it out.
+    Could not check whether you are signed in. Check your connection and try again.  //? The text of the message: the app could not check whether you are signed in.
+  </p>  //? Ends a paragraph.
+  <form @submit.prevent="submit">  //? Starts the form. @submit.prevent runs submit when it is sent, and stops the browser reloading the page.
+    <BaseField v-model="email" label="Email" type="email" autocomplete="email" />  //? The email field, a BaseField. v-model keeps email and the box the same. autocomplete lets the browser fill it in.
+    <BaseField  //? Starts the password field, a BaseField. Its attributes follow.
+      v-model="password"  //? Keeps password and the box the same.
+      label="Password"  //? Gives the field the label Password.
+      type="password"  //? Makes the box a password box, which hides what is typed.
       autocomplete="current-password"  //? Lets the browser fill in a saved password.
-    />  //? Closes the tag opened above.
-    <p v-if="error" class="error" role="alert">{{ error }}</p>  //? The error, if there is one. role="alert" makes a screen reader say it.
-    <button type="submit" :disabled="busy">Sign in</button>  //? Sends the form. Disabled while busy, so it is not sent twice.
+    />
+    <p v-if="error" class="error" role="alert">{{ error }}</p>  //? Shows the error, when there is one. role="alert" makes a screen reader read it out.
+    <button type="submit" :disabled="busy">Sign in</button>  //? The Sign in button, which sends the form. It is disabled while busy, so the form is not sent twice.
   </form>  //? Closes the form.
-  <p>New here? <RouterLink :to="{ name: 'register' }">Create an account</RouterLink></p>  //? RouterLink changes page without reloading.
-</template>  //? Ends the HTML.
+  <p>New here? <RouterLink :to="{ name: 'register' }">Create an account</RouterLink></p>  //? A link to the register page. RouterLink, from Vue Router, changes page without reloading.
+</template>  //? Ends the component's template.
 ```
 
 </Box>
@@ -110,54 +110,54 @@ When it is finished, this is what happens when somebody opens the tickets page, 
 <Box copy open="customer-app/src/router/index.ts" fromTemplate note="replace everything in the file">
 
 ```ts
-import { createRouter, createWebHistory } from 'vue-router'  //? From Vue Router.
+import { createRouter, createWebHistory } from 'vue-router'  //? Brings in createRouter and createWebHistory, from Vue Router.
 import { useSessionStore } from '@/stores/session'
 
-declare module 'vue-router' {  //? Tells TypeScript…
-  interface RouteMeta {  //? …that a route's meta…
-    public?: boolean  //? …may have public. ? means optional.
+declare module 'vue-router' {  //? Adds to Vue Router's own types, so TypeScript knows about the meta settings that follow.
+  interface RouteMeta {  //? Adds to RouteMeta, the extra settings that a route may carry.
+    public?: boolean  //? Says that a route may have a setting called public, true or false. The ? means that a route may leave it out.
   }
 }
 
-const router = createRouter({  //? Creates the router:
-  history: createWebHistory(import.meta.env.BASE_URL),  //? Uses ordinary addresses, such as /sign-in.
-  routes: [  //? The pages:
-    { path: '/', name: 'tickets', component: () => import('@/views/TicketsView.vue') },  //? The tickets page, at /. It is private.
-    {  //? Opens a block. The matching } closes it.
-      path: '/sign-in',  //? The address.
-      name: 'sign-in',  //? Its name, which links use.
-      component: () => import('@/views/SignInView.vue'),  //? The view. It is downloaded only when somebody opens it.
-      meta: { public: true },  //? Needs no sign-in.
-    },  //? Closes the anonymous object.
+const router = createRouter({  //? Makes the router, with the settings that follow. createRouter is from Vue Router.
+  history: createWebHistory(import.meta.env.BASE_URL),  //? Uses ordinary addresses, such as /sign-in, without a # in them.
+  routes: [  //? Starts the list of pages in the app, the routes.
+    { path: '/', name: 'tickets', component: () => import('@/views/TicketsView.vue') },  //? The tickets page, at the address /, called tickets. It has no public setting, so it needs a sign-in.
     {
-      path: '/register',  //? The address.
-      name: 'register',  //? Its name, which links use.
-      component: () => import('@/views/RegisterView.vue'),  //? The view. It is downloaded only when somebody opens it.
+      path: '/sign-in',  //? The route's address: /sign-in.
+      name: 'sign-in',  //? The route's name, sign-in, which links and redirects use.
+      component: () => import('@/views/SignInView.vue'),  //? The view for the sign-in page. import() means that it is downloaded only when somebody opens the page.
+      meta: { public: true },  //? Marks the route as public, so it needs no sign-in.
+    },
+    {
+      path: '/register',  //? The route's address: /register.
+      name: 'register',  //? The route's name, register, which links and redirects use.
+      component: () => import('@/views/RegisterView.vue'),  //? The view for the register page. import() means that it is downloaded only when somebody opens the page.
       meta: { public: true },
     },
-    { path: '/:pathMatch(.*)*', redirect: '/' },  //? Any other address goes home.
-  ],  //? Ends the list of claims.
-})  //? Ends the list.
+    { path: '/:pathMatch(.*)*', redirect: '/' },  //? Sends any other address to the home page. /:pathMatch(.*)* matches every address.
+  ],
+})
 
-// This only decides what to show. The API is what protects the data.  //? A comment.
-router.beforeEach(async (to) => {  //? Runs before every change of page. Returning an address goes there instead.
+// This only decides what to show. The API is what protects the data.  //? A comment, which TypeScript ignores. It says that the router only decides what to show, and the API is what protects the data.
+router.beforeEach(async (to) => {  //? Runs the function that follows before every change of page. If it returns an address, the router goes there instead.
   const session = useSessionStore()
   try {
-    await session.load()  //? Finds out who is signed in. After a reload, this asks the API.
-  } catch {  //? The API could not be reached, or failed…
-    if (to.name === 'sign-in' && to.query.session === 'unavailable') return  //? …already on that page: stay.
-    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }  //? Otherwise go to sign-in, and say that the check failed.
+    await session.load()  //? Finds out who is signed in. After the page reloads, this asks the API.
+  } catch {  //? Runs the block that follows if the API could not be reached, or failed.
+    if (to.name === 'sign-in' && to.query.session === 'unavailable') return  //? Stays on the page if it is already the sign-in page with ?session=unavailable, so the router does not loop.
+    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }  //? Goes to the sign-in page, saying that the check failed, and remembering the page to come back to.
   }
-  if (!to.meta.public && !session.isSignedIn) {  //? A private page, and nobody signed in…
-    return { name: 'sign-in', query: { next: to.fullPath } }  //? …so go to sign-in, and come back here afterwards.
+  if (!to.meta.public && !session.isSignedIn) {  //? Checks whether the page is private and nobody is signed in.
+    return { name: 'sign-in', query: { next: to.fullPath } }  //? Goes to the sign-in page, and remembers the page to come back to afterwards in ?next=.
   }
-  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }  //? Signed in, on a public page such as sign-in: go to the tickets.
-  if (to.name === 'sign-in' && to.query.session === 'unavailable') {  //? The API answers again: drop session=unavailable.
-    return { name: 'sign-in', query: { next: to.query.next } }  //? Keeps ?next= only.
+  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }  //? Goes to the tickets page if somebody who is signed in opens a public page, such as the sign-in page.
+  if (to.name === 'sign-in' && to.query.session === 'unavailable') {  //? Checks whether the address still has ?session=unavailable now that the API answers again.
+    return { name: 'sign-in', query: { next: to.query.next } }  //? Goes to the sign-in page again, keeping only ?next=.
   }
 })
 
-export default router  //? Lets main.ts use the router.
+export default router  //? Exports the router, so main.ts can use it.
 ```
 
 </Box>
@@ -213,16 +213,16 @@ session and show the sign-in page.
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'  //? ref, from Vue.
-import { useRouter } from 'vue-router'  //? From Vue Router.
-import { messageFrom } from '@/api/client'  //? From the client.
+import { ref } from 'vue'  //? Brings in ref, from Vue.
+import { useRouter } from 'vue-router'  //? Brings in useRouter, from Vue Router.
+import { messageFrom } from '@/api/client'  //? Brings in messageFrom, from the API client.
 import BaseField from '@/components/BaseField.vue'
 import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
 const router = useRouter()
 
-const displayName = ref('')  //? What is typed in the name box.
+const displayName = ref('')  //? What is typed in the name box. It starts empty.
 const email = ref('')
 const password = ref('')
 const error = ref('')
@@ -232,10 +232,10 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await session.register(email.value, displayName.value, password.value)  //? Registers, which also signs in.
-    await router.push({ name: 'tickets' })  //? Goes to the tickets.
+    await session.register(email.value, displayName.value, password.value)  //? Registers through the session store, which also signs the customer in.
+    await router.push({ name: 'tickets' })  //? Goes to the tickets page.
   } catch (problem) {
-    error.value = messageFrom(problem)  //? Shows the reason, such as a taken email.
+    error.value = messageFrom(problem)  //? Shows the reason for the failure, such as an email that is taken.
   } finally {
     busy.value = false
   }
@@ -243,17 +243,17 @@ async function submit() {
 </script>
 
 <template>
-  <h1>Create an account</h1>  //? The heading.
+  <h1>Create an account</h1>  //? The heading Create an account.
   <form @submit.prevent="submit">
-    <BaseField v-model="displayName" label="Name" autocomplete="name" />  //? The name. autocomplete lets the browser fill it in.
+    <BaseField v-model="displayName" label="Name" autocomplete="name" />  //? The name field, a BaseField. autocomplete lets the browser fill in the name.
     <BaseField v-model="email" label="Email" type="email" autocomplete="email" />
-    <BaseField v-model="password" label="Password" type="password" autocomplete="new-password">  //? The password. new-password lets the browser suggest a strong one.
-      <template #hint>At least 12 characters</template>  //? Fills the field's hint slot.
+    <BaseField v-model="password" label="Password" type="password" autocomplete="new-password">  //? The password field, a BaseField. new-password lets the browser suggest a strong password.
+      <template #hint>At least 12 characters</template>  //? Fills the field's hint slot with the text At least 12 characters. #hint names the slot.
     </BaseField>  //? Ends the password field.
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <button type="submit" :disabled="busy">Create account</button>  //? Sends the form. Disabled while busy, so it is not sent twice.
+    <button type="submit" :disabled="busy">Create account</button>  //? The Create account button, which sends the form. It is disabled while busy, so the form is not sent twice.
   </form>
-  <p>Have an account? <RouterLink :to="{ name: 'sign-in' }">Sign in</RouterLink></p>  //? A link to the sign-in page.
+  <p>Have an account? <RouterLink :to="{ name: 'sign-in' }">Sign in</RouterLink></p>  //? A link to the sign-in page, for someone who has an account.
 </template>
 ```
 
@@ -267,7 +267,7 @@ async function submit() {
 
 ```vue
 <template>
-  <h1>Your tickets</h1>  //? The heading. The next steps fill the page.
+  <h1>Your tickets</h1>  //? The heading Your tickets. The next steps fill in the rest of the page.
 </template>
 ```
 
@@ -285,21 +285,21 @@ import { useSessionStore } from '@/stores/session'
 const session = useSessionStore()
 const router = useRouter()
 
-async function signOut() {  //? Signs out.
-  await session.signOut()  //? Signs out.
-  await router.push({ name: 'sign-in' })  //? …then goes to the sign-in page.
+async function signOut() {  //? A function that signs the customer out.
+  await session.signOut()  //? Signs out through the store.
+  await router.push({ name: 'sign-in' })  //? Goes to the sign-in page.
 }
 </script>
 
 <template>
-  <header>  //? The top of every page.
-    <RouterLink to="/">Support desk</RouterLink>  //? The app's name, which links home.
-    <template v-if="session.customer">  //? Only when somebody is signed in:
-      <span>{{ session.customer.displayName }}</span>  //? The customer's name.
-      <button type="button" @click="signOut">Sign out</button>  //? @click runs signOut when pressed.
+  <header>  //? Starts the header at the top of every page.
+    <RouterLink to="/">Support desk</RouterLink>  //? The app's name, Support desk, as a link to the home page.
+    <template v-if="session.customer">  //? Shows what is inside only when somebody is signed in. A template groups elements without adding one to the page.
+      <span>{{ session.customer.displayName }}</span>  //? The signed-in customer's name.
+      <button type="button" @click="signOut">Sign out</button>  //? The Sign out button. @click runs signOut when it is pressed.
     </template>
-  </header>  //? Ends the top.
-  <main><RouterView /></main>  //? The current page appears here, as in _Layout.cshtml.
+  </header>  //? Ends the header at the top of the page.
+  <main><RouterView /></main>  //? The main part of the page. RouterView shows the current page here, as RenderBody does in _Layout.cshtml.
 </template>
 ```
 
@@ -320,11 +320,11 @@ This is like `_Layout.cshtml`. `<RouterView />` is where the current page appear
 <Box copy open="customer-app/src/api/client.ts" note="add above `async function request`">
 
 ```ts
-let onSignedOut = () => {}  //? What to do when a session ends. Nothing, until the router says.
+let onSignedOut = () => {}  //? What to do when a session ends. It does nothing until the router gives it a handler.
 
-/** Runs the handler when the API says that the session has ended. */  //? A comment that WebStorm shows when you point at the function.
-export function whenSignedOut(handler: () => void) {  //? The router calls this to say what to do when a session ends.
-  onSignedOut = handler  //? Keeps the handler.
+/** Runs the handler when the API says that the session has ended. */  //? A documentation comment. WebStorm shows it when you point at the function.
+export function whenSignedOut(handler: () => void) {  //? Exports a function that the router calls to say what to do when a session ends.
+  onSignedOut = handler  //? Keeps the handler, to run later.
 }
 ```
 
@@ -335,7 +335,7 @@ export function whenSignedOut(handler: () => void) {  //? The router calls this 
 <Box copy open="customer-app/src/api/client.ts" note="add above the line that throws">
 
 ```ts
-  if (response.status === 401 && !path.startsWith('/api/auth/')) onSignedOut()  //? A 401 outside /api/auth/ means the session ended. A wrong password is also a 401, so those are left out.
+  if (response.status === 401 && !path.startsWith('/api/auth/')) onSignedOut()  //? Runs the handler when the API answers 401 outside /api/auth/, which means that the session ended. ¶ A wrong password is also a 401, so the account addresses are left out.
 ```
 
 </Box>
@@ -348,14 +348,14 @@ Addresses under `/api/auth/` are left out, because a wrong password is also a 40
 <Box copy open="customer-app/src/api/client.ts" note="replace everything in the file">
 
 ```ts
-const baseUrl = import.meta.env.VITE_API_URL  //? Reads the API's address from .env.development.
+const baseUrl = import.meta.env.VITE_API_URL  //? Reads the API's address from the VITE_API_URL setting. import.meta.env holds the settings that Vite provides.
 
-export class ApiError extends Error {  //? An error that also carries the status code.
-  readonly status: number  //? The status code. readonly: it cannot change.
+export class ApiError extends Error {  //? Declares ApiError, a kind of error that also carries the HTTP status code. extends Error builds it on JavaScript's own Error.
+  readonly status: number  //? The error's status code, such as 404. readonly means it cannot change after it is set.
 
-  constructor(status: number, message: string) {  //? Made with a status and a message.
-    super(message)  //? Passes the message to Error.
-    this.status = status  //? Keeps the status, so a page can decide what to do.
+  constructor(status: number, message: string) {  //? The constructor of ApiError. It is made with a status code and a message.
+    super(message)  //? Passes the message to JavaScript's own Error, which keeps it. super calls the parent class's constructor.
+    this.status = status  //? Keeps the status code on the error, so a page can decide what to do.
   }
 }
 
@@ -366,38 +366,38 @@ export function whenSignedOut(handler: () => void) {
   onSignedOut = handler
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {  //? Sends every request. T is the type of the answer, as a generic in C#.
-  const response = await fetch(`${baseUrl}${path}`, {  //? fetch, from the browser, sends the request to the API…
-    method,  //? GET or POST.
-    credentials: 'include',  //? Sends the cookie. Browsers leave it out between different addresses, unless you ask.
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },  //? Says the body is JSON, only when there is one.
-    body: body === undefined ? undefined : JSON.stringify(body),  //? The body, turned into JSON.
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {  //? A function that sends every request to the API. ¶ T is the type of the answer, as a generic is in C#. body? means the body may be left out.
+  const response = await fetch(`${baseUrl}${path}`, {  //? Sends the request to the API with fetch, from the browser, and waits for the answer. The options follow.
+    method,  //? The HTTP method, such as GET or POST. On its own, it means method: method.
+    credentials: 'include',  //? Sends the cookie with the request. Browsers leave it out when the page and the API have different addresses, unless you ask.
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },  //? Tells the API the body is JSON, but only when there is a body.
+    body: body === undefined ? undefined : JSON.stringify(body),  //? The body of the request, turned into JSON text, or nothing when there is no body.
   })
 
   if (response.status === 401 && !path.startsWith('/api/auth/')) onSignedOut()
-  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))  //? fetch does not fail on 400 or 500, so check ok, and throw an error with a sentence.
-  return response.status === 204 ? (undefined as T) : await response.json()  //? 204 has nothing to read. Otherwise read the JSON.
+  if (!response.ok) throw new ApiError(response.status, await reasonFor(response))  //? Throws an ApiError with a clear sentence if the API refused. fetch does not fail by itself on a 400 or a 500, so the code checks ok.
+  return response.status === 204 ? (undefined as T) : await response.json()  //? Returns nothing for a 204, which has nothing to read. Otherwise reads the JSON and returns it.
 }
 
-async function reasonFor(response: Response): Promise<string> {  //? Turns a refused answer into a sentence.
-  if (response.status === 400) {  //? A broken rule, such as a short password…
-    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))  //? Reads the problem. Record is like a Dictionary in C#. If the JSON is broken, use an empty object.
-    const first = Object.values(problem.errors ?? {})[0]?.[0]  //? The first message, for any field. ?. stops at a missing value instead of failing.
-    if (first) return first  //? If there is one, use it.
+async function reasonFor(response: Response): Promise<string> {  //? A function that turns a refused answer into a sentence for the reader.
+  if (response.status === 400) {  //? Checks whether the answer is 400 Bad Request, a broken rule such as a short password.
+    const problem: { errors?: Record<string, string[]> } = await response.json().catch(() => ({}))  //? Reads the problem's JSON. ¶ Record is like a Dictionary in C#. If the JSON cannot be read, catch gives an empty object instead.
+    const first = Object.values(problem.errors ?? {})[0]?.[0]  //? Finds the first message for any field. ?. stops at a missing value instead of failing, so first may be undefined.
+    if (first) return first  //? Returns the API's own message, if there is one.
   }
-  if (response.status === 401) return 'Please sign in.'  //? Not signed in.
-  if (response.status === 404) return 'We could not find that.'  //? Not found.
-  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'  //? The rate limit.
-  return 'Something went wrong. Please try again.'  //? Anything else.
+  if (response.status === 401) return 'Please sign in.'  //? Returns Please sign in. for a 401, when nobody is signed in.
+  if (response.status === 404) return 'We could not find that.'  //? Returns We could not find that. for a 404.
+  if (response.status === 429) return 'Too many attempts. Wait a minute and try again.'  //? Returns a message about too many attempts for a 429, when the rate limit refused the request.
+  return 'Something went wrong. Please try again.'  //? Returns a general sentence for any other failure.
 }
 
-export function messageFrom(error: unknown): string {  //? One sentence for any failure, for the page to show.
-  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'  //? The API's sentence, or one for no answer at all.
+export function messageFrom(error: unknown): string {  //? A function that gives one sentence for any failure, for a page to show.
+  return error instanceof ApiError ? error.message : 'We cannot reach the server. Please try again.'  //? Returns the API's sentence for an ApiError, or a sentence about not reaching the server when there was no answer at all.
 }
 
-export const api = {  //? What pages use: get and post.
-  get: <T>(path: string) => request<T>('GET', path),  //? Reads something. api.get<Customer>(…) gives a Customer.
-  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),  //? Sends something. Without a type, it returns nothing.
+export const api = {  //? Exports api, the object that pages use to call the API, with get and post.
+  get: <T>(path: string) => request<T>('GET', path),  //? api.get reads something from the API. The type in angle brackets, such as api.get<Customer>(…), says what it returns.
+  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),  //? api.post sends something to the API. Without a type in angle brackets, it returns nothing.
 }
 ```
 
@@ -410,20 +410,20 @@ export const api = {  //? What pages use: get and post.
 <Box copy open="customer-app/src/router/index.ts" note="add below the guard, above `export default router`">
 
 ```ts
-whenSignedOut(() => {  //? When the API says that the session ended:
-  useSessionStore().clear()  //? Forgets the customer…
-  void router.push({ name: 'sign-in', query: { next: router.currentRoute.value.fullPath } })  //? …and shows the sign-in page, to come back here. void: nothing waits for it.
+whenSignedOut(() => {  //? Tells the API client what to do when the session ends, with the function that follows.
+  useSessionStore().clear()  //? Forgets the customer in the session store.
+  void router.push({ name: 'sign-in', query: { next: router.currentRoute.value.fullPath } })  //? Goes to the sign-in page, and remembers the current page to come back to. void says that nothing waits for it.
 })
 ```
 
 </Box>
 
-**4. Add the `import` line** at the top of the file:
+**4. Add the `import` line.** WebStorm underlines `whenSignedOut` in red. Click it, press **Option+Enter**, and WebStorm adds this line at the top of the file:
 
 <Box copy open="customer-app/src/router/index.ts" note="add at the top, with the other `import` lines">
 
 ```ts
-import { whenSignedOut } from '@/api/client'  //? From the client.
+import { whenSignedOut } from '@/api/client'  //? Brings in whenSignedOut, from the API client.
 ```
 
 </Box>
@@ -509,86 +509,86 @@ export default router
 <Box copy create="customer-app/src/assets/main.css" newFolder>
 
 ```css
-:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
-  --accent: #1d5fbf;  //? The blue for links and buttons.
-  --border: #d5dae1;  //? The grey for borders.
-  --danger: #b3261e;  //? The red for errors.
-  --muted: #59636e;  //? The grey for quieter text.
+:root {  //? Starts rules for the whole page. ¶ The names that start with -- are CSS variables. The other rules use them with var(…), so a colour is set in one place.
+  --accent: #1d5fbf;  //? A variable for the blue of links and buttons.
+  --border: #d5dae1;  //? A variable for the grey of borders.
+  --danger: #b3261e;  //? A variable for the red of errors.
+  --muted: #59636e;  //? A variable for the grey of quieter text.
 }
 
-* {  //? Rules for every element.
-  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
+* {  //? Starts rules for every element on the page. * matches everything.
+  box-sizing: border-box;  //? Makes an element's width include its padding and border, which makes sizes easier to work out.
 }
 
-body {  //? Rules for the page's body.
-  margin: 0;  //? No space outside.
-  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
-  line-height: 1.5;  //? Spaces the lines of text a little apart.
-  color: #1c2128;  //? Near-black text.
+body {  //? Starts rules for the body of the page.
+  margin: 0;  //? Removes the space outside the element, which the browser adds by itself.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font, system-ui, or else any plain font, sans-serif.
+  line-height: 1.5;  //? Spaces the lines of text a little apart: each line is 1.5 times the height of the letters.
+  color: #1c2128;  //? Makes the text near-black.
 }
 
-header {  //? The header…
-  display: flex;  //? Puts the children side by side, in a row.
-  align-items: center;  //? Lines them up through their middles.
-  gap: 1rem;  //? Space between the links.
-  padding: 0.75rem 1.25rem;  //? Space inside.
-  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+header {  //? Starts rules for the page's header.
+  display: flex;  //? Lays out the element's children side by side, in a row. flex is short for flexible box.
+  align-items: center;  //? Lines the children up through their middles.
+  gap: 1rem;  //? Puts 1rem of space between the children.
+  padding: 0.75rem 1.25rem;  //? Adds space inside the element: 0.75rem at the top and bottom, and 1.25rem at the sides.
+  border-bottom: 1px solid var(--border);  //? Draws a thin grey line below the element, in the --border colour.
 }
 
-header a {  //? The app's name…
-  margin-right: auto;  //? …pushes the rest to the right.
-  font-weight: 600;  //? Semi-bold.
+header a {  //? Starts rules for the link in the header, the app's name.
+  margin-right: auto;  //? Pushes everything after the element to the right.
+  font-weight: 600;  //? Makes the text semi-bold. 400 is normal, and 700 is bold.
 }
 
-main {  //? Rules for the main part of the page.
-  max-width: 44rem;  //? A comfortable reading width…
-  margin: 0 auto;  //? Centres it.
-  padding: 1.25rem;  //? Space inside.
+main {  //? Starts rules for the main part of the page.
+  max-width: 44rem;  //? Stops the element becoming wider than 44rem, a comfortable width for reading.
+  margin: 0 auto;  //? Centres it: no space above or below, and equal space on the left and the right.
+  padding: 1.25rem;  //? Adds 1.25rem of space inside the element, on every side.
 }
 
-a {  //? Rules for links.
-  color: var(--accent);  //? Links are blue.
+a {  //? Starts rules for links.
+  color: var(--accent);  //? Colours links with the --accent variable, the blue.
 }
 
-form {  //? Forms…
-  display: grid;  //? Lays the fields out in a grid.
+form {  //? Starts rules for every form.
+  display: grid;  //? Lays out the element's children in a grid of rows and columns.
   gap: 1rem;
-  max-width: 28rem;  //? Not too wide to read.
+  max-width: 28rem;  //? Stops the element growing wider than 28rem, so it stays easy to read.
 }
 
-.field {  //? Each form field…
+.field {  //? Starts rules for each form field, which has the class field.
   display: grid;
-  gap: 0.25rem;  //? A small gap between label and box.
+  gap: 0.25rem;  //? Leaves a small gap between the items, such as a label and its box.
 }
 
-input,  //? Rules for text boxes…
-select,  //? …drop-down lists…
-textarea,  //? …larger text boxes…
-button {  //? Rules for buttons.
-  font: inherit;  //? The same font as the page, not the browser's own.
-  padding: 0.5rem 0.75rem;  //? Space inside each field.
-  border: 1px solid var(--border);  //? A thin grey border.
-  border-radius: 6px;  //? Rounded corners.
+input,  //? Starts rules for text boxes. The comma means the same rules go to the selectors that follow.
+select,  //? Starts rules for drop-down lists. The comma means the same rules go to the selectors that follow.
+textarea,  //? Starts rules for larger text boxes. The comma means the same rules go to the selectors that follow.
+button {  //? Starts rules for buttons, and for any selectors listed before it with commas.
+  font: inherit;  //? Uses the same font as the page, instead of the browser's own font for fields.
+  padding: 0.5rem 0.75rem;  //? Adds space inside the element: 0.5rem at the top and bottom, and 0.75rem at the sides.
+  border: 1px solid var(--border);  //? Draws a thin grey border around the element.
+  border-radius: 6px;  //? Rounds the element's corners.
 }
 
-button[type='submit'] {  //? The main button…
-  justify-self: start;  //? …sits on the left, at its own width…
-  border-color: var(--accent);  //? A blue border.
-  background: var(--accent);  //? A blue background.
-  color: white;  //? White text.
+button[type='submit'] {  //? Starts rules for the button that sends a form.
+  justify-self: start;  //? Puts the element on the left, at its own width, instead of stretching it across.
+  border-color: var(--accent);  //? Makes the border blue, the --accent colour.
+  background: var(--accent);  //? Makes the background blue, the --accent colour.
+  color: white;  //? Makes the text white.
 }
 
-button:disabled {  //? A disabled button…
-  opacity: 0.6;  //? …looks faded.
+button:disabled {  //? Starts rules for a button that is disabled.
+  opacity: 0.6;  //? Makes the element look faded, at 60% of its full strength.
 }
 
-small,  //? Hints…
-.muted {  //? Quieter text…
-  color: var(--muted);  //? …in grey.
+small,  //? Starts rules for hints, in small elements. The comma means that the rules that follow are shared.
+.muted {  //? Starts rules for quieter text, which has the class muted.
+  color: var(--muted);  //? Colours the text grey, with the --muted variable.
 }
 
-.error {  //? Error messages…
-  color: var(--danger);  //? …in the danger colour.
+.error {  //? Starts rules for error messages, which have the class error.
+  color: var(--danger);  //? Colours the text red, with the --danger variable.
 }
 ```
 
@@ -599,7 +599,7 @@ small,  //? Hints…
 <Box copy open="customer-app/src/main.ts" fromTemplate note="add above `import App`">
 
 ```ts
-import './assets/main.css'  //? Loads the styles for every page.
+import './assets/main.css'  //? Loads the styles for every page, from main.css.
 ```
 
 </Box>
@@ -610,19 +610,19 @@ import './assets/main.css'  //? Loads the styles for every page.
 <Box copy open="customer-app/src/main.ts" note="replace everything in the file">
 
 ```ts
-import { createApp } from 'vue'  //? createApp, from Vue.
-import { createPinia } from 'pinia'  //? createPinia, from Pinia.
+import { createApp } from 'vue'  //? Brings in createApp, from Vue.
+import { createPinia } from 'pinia'  //? Brings in createPinia, from Pinia.
 
 import './assets/main.css'
-import App from './App.vue'  //? The frame around every page.
-import router from './router'  //? The router.
+import App from './App.vue'  //? Brings in App, the component that frames every page.
+import router from './router'  //? Brings in the router.
 
-const app = createApp(App)  //? Creates the app, with App.vue as its frame.
+const app = createApp(App)  //? Makes the Vue app, with App.vue as its frame.
 
-app.use(createPinia())  //? Turns on Pinia.
-app.use(router)  //? Turns on the router.
+app.use(createPinia())  //? Turns on Pinia, so the app can use stores.
+app.use(router)  //? Turns on the router, so the app can change pages.
 
-app.mount('#app')  //? Puts the app in the page's #app element.
+app.mount('#app')  //? Puts the app into the page's element with the id app.
 ```
 
 </Box>
@@ -642,7 +642,7 @@ app.mount('#app')  //? Puts the app in the page's #app element.
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>
@@ -650,7 +650,7 @@ dotnet run  //? Builds and starts the staff app.
 <Box run in="customer-app">
 
 ```bash
-npm run dev  //? Starts the app with Vite, and reloads it each time you save.
+npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It updates the page each time you save a file.
 ```
 
 </Box>

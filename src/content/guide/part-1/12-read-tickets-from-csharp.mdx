@@ -38,27 +38,27 @@ You create four things, in this order:
 <Box copy create="SupportDesk.Tests/TicketRepositoryTests.cs">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory.
-using SupportDesk.Core.Tickets;  //? Lets this file use the ticket classes, such as TicketRepository.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-namespace SupportDesk.Tests;  //? Matches the project's name, as in step 6.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? The class for the repository tests. xUnit passes in the shared fixture.
-{  //? Opens a block. The matching } closes it.
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A repository for every test in the class, connected to the test database. readonly means it is set once. new(…) is short for new TicketRepository(…).
+public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? Declares the class for the TicketRepository tests. xUnit passes in the shared fixture through the primary constructor.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
-    [Fact]  //? An attribute: a label that tells xUnit the method below is a test.
-    public async Task A_ticket_comes_back_with_names_and_not_ids()  //? The test. Its name says what it checks.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task A_ticket_comes_back_with_names_and_not_ids()  //? A test that checks the repository returns a ticket with the customer's name, and not their number.
     {
-        var customer = await fixture.AddUserAsync("Priya Customer");  //? Adds a customer, and keeps her ID.
-        var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");  //? Adds her ticket. priority: names the value, so the ones in between keep their defaults.
+        var customer = await fixture.AddUserAsync("Priya Customer");  //? Adds a customer called Priya Customer to the test database, and keeps her ID.
+        var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");  //? Adds a High-priority ticket for that customer, and keeps its ID. ¶ priority: names the argument, so the ones in between keep their defaults.
 
-        var ticket = (await _tickets.SearchAsync(default)).Single(t => t.TicketId == id);  //? Asks the repository for the tickets, then picks the one with this ID. Single fails unless there is exactly one. default is an empty CancellationToken.
+        var ticket = (await _tickets.SearchAsync(default)).Single(t => t.TicketId == id);  //? Asks the repository for the tickets, then keeps the one with this ID. ¶ Single fails unless exactly one ticket matches. default passes an empty CancellationToken.
 
-        Assert.Equal("Priya Customer", ticket.Customer);  //? The customer comes back as a name.
-        Assert.Equal(TicketPriority.High, ticket.Priority);  //? The priority comes back as a choice from a list, not as text.
-        Assert.Null(ticket.AssignedTo);  //? Assert.Null, from xUnit, fails unless the value is null. Nobody owns this ticket.
-    }  //? Closes the block opened by the matching {.
+        Assert.Equal("Priya Customer", ticket.Customer);  //? Fails the test unless the ticket's Customer is the customer's name, Priya Customer.
+        Assert.Equal(TicketPriority.High, ticket.Priority);  //? Fails the test unless the priority came back as the enum value TicketPriority.High, and not as text.
+        Assert.Null(ticket.AssignedTo);  //? Fails the test unless nobody owns the ticket. Assert.Null, from xUnit, fails unless the value is null.
+    }
 }
 ```
 
@@ -83,7 +83,7 @@ Other tests add tickets too, so the test looks for its own ticket by its ID.
 <Box sql>
 
 ```sql
-exec dbo.Ticket_Search;  //? Runs the procedure, to see its column names before writing the C#.
+exec dbo.Ticket_Search;  //? Runs the stored procedure dbo.Ticket_Search with its default values, and shows the rows that it returns.
 ```
 
 </Box>
@@ -95,23 +95,23 @@ The columns are `TicketId`, `Reference`, `Subject`, `Status`, `Priority`, `Categ
 <Box copy create="SupportDesk.Core/Tickets/TicketSummary.cs" newFolder>
 
 ```csharp
-namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public enum TicketStatus { New, InProgress, Waiting, Resolved }  //? The four statuses. An enum is a fixed list of choices.
+public enum TicketStatus { New, InProgress, Waiting, Resolved }  //? An enum called TicketStatus, with the four statuses. An enum is a fixed list of named choices.
 
-public enum TicketPriority { Low, Normal, High, Urgent }  //? The four priorities.
+public enum TicketPriority { Low, Normal, High, Urgent }  //? An enum called TicketPriority, with the four priorities, from lowest to highest.
 
-public sealed record TicketSummary  //? One row of the ticket list. A record is a class made for holding data.
+public sealed record TicketSummary  //? Declares TicketSummary, one row of the ticket list. A record is a class made for holding data.
 {
-    public required int TicketId { get; init; }  //? required means whoever creates one must give it. init means it is set once and never changes. The name matches the procedure's column.
-    public required string Reference { get; init; }  //? The reference, such as SD-000042.
-    public required string Subject { get; init; }  //? The subject.
-    public required TicketStatus Status { get; init; }  //? The status, as an enum. Dapper turns the text into it.
-    public required TicketPriority Priority { get; init; }  //? The priority, as an enum.
-    public required string Category { get; init; }  //? The category's name.
-    public required string Customer { get; init; }  //? The customer's name.
-    public string? AssignedTo { get; init; }  //? string? may be null: nobody owns the ticket yet.
-    public required DateTime CreatedAt { get; init; }  //? When the ticket was raised, in UTC.
+    public required int TicketId { get; init; }  //? The ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
+    public required string Reference { get; init; }  //? The ticket's reference, such as SD-000042. It must be set, and never changes.
+    public required string Subject { get; init; }  //? The ticket's subject line. It must be set, and never changes.
+    public required TicketStatus Status { get; init; }  //? The ticket's status, as a TicketStatus. Dapper turns the text from SQL Server into the enum.
+    public required TicketPriority Priority { get; init; }  //? The ticket's priority, as a TicketPriority. Dapper turns the text into the enum.
+    public required string Category { get; init; }  //? The name of the ticket's category. It must be set, and never changes.
+    public required string Customer { get; init; }  //? The name of the customer who raised the ticket. It must be set, and never changes.
+    public string? AssignedTo { get; init; }  //? The name of the member of staff who owns the ticket. ¶ string? means the value may be null, which it is when nobody owns the ticket yet.
+    public required DateTime CreatedAt { get; init; }  //? The time when the ticket was raised, in UTC. It must be set, and never changes.
 }
 ```
 
@@ -138,13 +138,13 @@ an object that cannot change after it is made. A `record` with only `get` proper
 <Box copy create="SupportDesk.Core/Data/SqlConnectionFactory.cs" newFolder>
 
 ```csharp
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
 
-namespace SupportDesk.Core.Data;  //? Puts the class with the other data classes in SupportDesk.Core.
+namespace SupportDesk.Core.Data;  //? Puts the file's types in the SupportDesk.Core.Data namespace, with the other data types.
 
-public sealed class SqlConnectionFactory(string connectionString)  //? The only class that knows the connection string. The primary constructor takes it, and keeps it.
+public sealed class SqlConnectionFactory(string connectionString)  //? Declares SqlConnectionFactory, the only class that knows the connection string. ¶ The primary constructor receives the connection string, and the class keeps it for later.
 {
-    public SqlConnection Create() => new(connectionString);  //? Returns a new connection each time it is called.
+    public SqlConnection Create() => new(connectionString);  //? A method that makes a new connection to SQL Server each time it is called. => writes the method on one line, and new(…) is short for new SqlConnection(…).
 }
 ```
 
@@ -169,21 +169,21 @@ One class knows how to create something, so nobody else has to. Here, `SqlConnec
 <Box copy create="SupportDesk.Core/Tickets/TicketRepository.cs">
 
 ```csharp
-using System.Data;  //? Lets the file use CommandType.
-using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
 using SupportDesk.Core.Data;
 
 namespace SupportDesk.Core.Tickets;
 
-public sealed class TicketRepository(SqlConnectionFactory db)  //? The class that calls the ticket procedures. It is given the factory, so it can open connections.
+public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares TicketRepository, the class that calls the ticket stored procedures. ¶ It receives the SqlConnectionFactory through its primary constructor, so it can open connections.
 {
-    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(CancellationToken ct)  //? Gives back a list that the caller can read but not change. CancellationToken lets the app stop the query if the visitor closes the page.
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(CancellationToken ct)  //? A method that returns the tickets as a list that the caller can read but not change. ¶ The CancellationToken lets the app stop the query if the visitor closes the page.
     {
-        await using var connection = db.Create();  //? Opens a connection, and closes it when the method ends, even if something fails.
-        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(  //? QueryAsync, from Dapper, runs the command, and turns each row into a TicketSummary by matching column names to property names.
-            "dbo.Ticket_Search", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure's name, that it is a procedure, and the token. Naming the values is clearer than counting them.
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(  //? Runs a command with QueryAsync, from Dapper, and turns each row into a TicketSummary. ¶ Dapper matches each column to the property with the same name.
+            "dbo.Ticket_Search", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The command's details: the procedure dbo.Ticket_Search, the fact that it is a stored procedure, and the cancellation token. ¶ Naming each argument is clearer than relying on their order.
 
-        return tickets.AsList();  //? AsList, from Dapper, gives the rows as a list, as the method promised.
+        return tickets.AsList();  //? Returns the rows as a list. AsList, from Dapper, does this without copying them.
     }
 }
 ```

@@ -27,11 +27,11 @@ The staff app works, with tests. As the project grows, you will run the tests be
 
 ```makefile
 
-test:  //? The target make test.
-	dotnet test  //? Builds the solution, and runs every test.
+test:  //? The make test command. The indented lines after it are what it runs.
+	dotnet test  //? Builds the solution, and runs every test. It lists any test that fails, and why.
 
-check: test  //? The target make check. test after the colon means it runs make test first.
-	dotnet format --verify-no-changes  //? dotnet format lays out code to the rules in .editorconfig. --verify-no-changes changes nothing, and fails if any file breaks the rules.
+check: test  //? The make check command. test after the colon means that make test runs first.
+	dotnet format --verify-no-changes  //? Checks that every C# file follows the layout rules in .editorconfig. ¶ --verify-no-changes changes nothing, and fails if any file breaks the rules. Without it, dotnet format fixes them.
 ```
 
 </Box>
@@ -41,7 +41,7 @@ check: test  //? The target make check. test after the colon means it runs make 
 <Box copy open="Makefile" note="change the first `.PHONY` line">
 
 ```makefile
-.PHONY: up down migrate test check  //? test and check are commands too.
+.PHONY: up down migrate test check  //? Tells make that up, down, migrate, test and check are commands, and not the names of files.
 ```
 
 </Box>
@@ -52,36 +52,36 @@ check: test  //? The target make check. test after the colon means it runs make 
 <Box copy open="Makefile" note="replace everything in the file">
 
 ```makefile
-export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? export gives this setting to every command in the Makefile. It says where SQL Server is, which database, and how to sign in.
+export ConnectionStrings__SupportDesk = Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? Gives the connection string to every command that the Makefile runs. ¶ export passes a setting on to the programs that make starts. The text says where SQL Server is, which database to use, and how to sign in.
 
 .PHONY: up down migrate test check
 
-up:  //? The target make up. The lines below, starting with a tab, are what it runs.
-	docker info > /dev/null 2>&1 || docker desktop start  //? docker info fails when Docker is not running. Its output is thrown away, and || runs the next command only if it failed.
-	docker compose up -d --wait  //? Starts the containers in compose.yaml. -d gives you the terminal back, and --wait waits until the health check passes.
+up:  //? The make up command. The indented lines after it, which start with a tab, are what it runs.
+	docker info > /dev/null 2>&1 || docker desktop start  //? Starts Docker Desktop only if Docker is not running. ¶ docker info fails when Docker is not running. > /dev/null 2>&1 throws its output away. || runs the next command only if the first one failed.
+	docker compose up -d --wait  //? Starts the containers described in compose.yaml. ¶ -d runs them in the background, so you get the terminal back. --wait waits until the health check passes.
 
-down:  //? The target make down.
-	docker compose down  //? Stops and removes the container. The volume, with your data, is kept.
-	test -n "$$(docker ps -q)" || docker desktop stop  //? If no containers are still running, from any project, stops Docker too.
+down:  //? The make down command. The indented lines after it are what it runs.
+	docker compose down  //? Stops and removes the containers in compose.yaml. The volume, with your data, is kept.
+	test -n "$$(docker ps -q)" || docker desktop stop  //? Stops Docker Desktop, but only if no containers are still running, from any project. ¶ docker ps -q lists running containers. test -n checks whether that list is empty.
 
-migrate:  //? The target make migrate.
-	dotnet run --project SupportDesk.Database  //? Builds and runs the program that runs the SQL files.
+migrate:  //? The make migrate command. The indented line after it is what it runs.
+	dotnet run --project SupportDesk.Database  //? Builds and runs the SupportDesk.Database program, which runs the SQL files against the database.
 
-SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A variable that runs Microsoft's command-line tool, sqlcmd, inside the container.
-LOCAL = SupportDesk.Database/Local  //? A variable for the folder with the three files.
+SQLCMD = docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -I -b -S localhost -U sa -P Practice-Pass1  //? A Makefile variable called SQLCMD. It runs sqlcmd, Microsoft's command-line tool for SQL, inside the sqlserver container, signed in as sa.
+LOCAL = SupportDesk.Database/Local  //? A Makefile variable called LOCAL, for the folder that holds the local database files.
 
-.PHONY: db-create db-seed db-teardown db-reset  //? These four are commands, and not files.
+.PHONY: db-create db-seed db-teardown db-reset  //? Tells make that these four are commands, and not the names of files.
 
-db-create:  //? The target make db-create.
-	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql. $(…) uses a variable, and < feeds the file in.
+db-create:  //? The make db-create command. The indented line after it is what it runs.
+	$(SQLCMD) < $(LOCAL)/create-database.sql  //? Runs create-database.sql with sqlcmd. ¶ $(…) uses a Makefile variable. < feeds the file into the command, as if you had typed it.
 
-db-seed:  //? The target make db-seed.
-	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql in the SupportDesk database.
+db-seed:  //? The make db-seed command. The indented line after it is what it runs.
+	$(SQLCMD) -d SupportDesk < $(LOCAL)/seed-data.sql  //? Runs seed-data.sql with sqlcmd, in the SupportDesk database. -d chooses the database.
 
-db-teardown:  //? The target make db-teardown.
-	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql.
+db-teardown:  //? The make db-teardown command. The indented line after it is what it runs.
+	$(SQLCMD) < $(LOCAL)/teardown-database.sql  //? Runs teardown-database.sql with sqlcmd, which deletes the local database.
 
-db-reset: db-teardown db-create migrate db-seed  //? make db-reset runs these four targets, in order.
+db-reset: db-teardown db-create migrate db-seed  //? The make db-reset command. It runs four other commands, in order: delete the database, create it, add the tables, and add the sample data.
 
 test:
 	dotnet test
@@ -107,12 +107,12 @@ check: test
 <Box copy create="Directory.Build.props">
 
 ```xml
-<Project>  //? Settings for every project in this folder and below it.
-  <PropertyGroup>  //? A group of settings.
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>  //? Every warning stops the build, so warnings never pile up.
-    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>  //? Except warnings about unsafe packages. A new one can appear on any day, so they do not stop the build.
-  </PropertyGroup>  //? Closes the group.
-</Project>  //? Closes the settings.
+<Project>  //? Starts settings for every project in this folder and the folders inside it.
+  <PropertyGroup>  //? Opens a group of settings in a project file.
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>  //? Makes every warning stop the build, so warnings never pile up unnoticed.
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>  //? Lets warnings about packages with known security problems through, without stopping the build. ¶ A new one can appear on any day, even when your code has not changed.
+  </PropertyGroup>  //? Closes the group of settings.
+</Project>  //? Closes the project settings.
 ```
 
 </Box>
@@ -132,17 +132,17 @@ check: test
 <Box copy create=".editorconfig">
 
 ```ini
-root = true  //? There are no other settings above this folder.
+root = true  //? Says that there are no more .editorconfig files to read in the folders above this one.
 
-[*.cs]  //? The rules below apply to C# files.
-indent_style = space  //? Indent with spaces, not tabs.
-indent_size = 4  //? Four spaces for each level.
-insert_final_newline = true  //? Every file ends with an empty line.
-csharp_style_namespace_declarations = file_scoped:warning  //? Asks for namespace X; at the top, not a namespace with braces. Breaking it is a warning, which stops the build.
+[*.cs]  //? Starts rules for every C# file.
+indent_style = space  //? Indents with spaces, and not tabs.
+indent_size = 4  //? Indents each level by four spaces.
+insert_final_newline = true  //? Ends every file with a newline.
+csharp_style_namespace_declarations = file_scoped:warning  //? Asks for a file-scoped namespace, namespace X; on one line, instead of a namespace with braces around the file. ¶ Breaking the rule is a warning, which stops the build.
 
-# Passing a cancellation token to every call in a test adds noise, not safety.  //? A comment, which starts with #.
-[SupportDesk.Tests/**.cs]  //? The rule below applies only to the tests.
-dotnet_diagnostic.xUnit1051.severity = none  //? Turns off the xUnit warning that asks for a cancellation token on every call.
+# Passing a cancellation token to every call in a test adds noise, not safety.  //? A comment, which starts with #. It says why the next rule is turned off.
+[SupportDesk.Tests/**.cs]  //? Starts rules for the C# files in the SupportDesk.Tests folder only.
+dotnet_diagnostic.xUnit1051.severity = none  //? Turns off xUnit1051, the xUnit warning that asks for a cancellation token on every call in a test.
 ```
 
 </Box>
@@ -158,7 +158,7 @@ dotnet_diagnostic.xUnit1051.severity = none  //? Turns off the xUnit warning tha
 <Box run in="support-desk">
 
 ```bash
-make check  //? Runs the tests, then checks the formatting.
+make check  //? Runs make check: the tests, then the formatting check, and in later steps the customer app's checks too.
 ```
 
 </Box>

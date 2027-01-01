@@ -49,39 +49,39 @@ each action.
 <Box copy create=".github/workflows/ci.yaml" newFolder>
 
 ```yaml
-name: CI  //? The workflow's name, shown on GitHub.
+name: CI  //? The name of the workflow, CI, which GitHub shows on each run. CI stands for continuous integration.
 
-on:  //? When it runs.
-  pull_request:  //? For each pull request: a request to add a set of changes to main. Step 18 explains them.
-  push:  //? And for each push…
-    branches: [main]  //? …to main.
+on:  //? Starts the list of events that make the workflow run.
+  pull_request:  //? Runs the workflow for each pull request: a request to add a set of changes to main.
+  push:  //? Runs the workflow for each push, on the branches listed next.
+    branches: [main]  //? Only for pushes to the main branch.
 
-permissions:  //? What the workflow may do.
-  contents: read  //? Read the code, and nothing else.
+permissions:  //? Starts the list of what the workflow may do on GitHub.
+  contents: read  //? Lets the workflow read the code, and nothing else, so a mistake cannot change the repository.
 
-jobs:  //? The jobs to run.
-  backend:  //? One job, for the .NET code.
-    runs-on: ubuntu-latest  //? A fresh Linux machine, every time.
-    env:  //? Settings for the commands below.
-      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? The setting that your test fixture reads, so the tests use GitHub's server.
-    services:  //? Programs that run beside the job.
-      sqlserver:  //? A real SQL Server for the tests.
-        image: mcr.microsoft.com/mssql/server:2025-latest  //? The ordinary SQL Server 2025, as at work. It runs only on GitHub.
+jobs:  //? Starts the list of jobs to run.
+  backend:  //? A job called backend, which builds and tests the .NET code.
+    runs-on: ubuntu-latest  //? Runs the job on a fresh Linux machine, every time, with the newest Ubuntu.
+    env:  //? Starts environment variables for the job's commands.
+      TEST_SQL: Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true  //? The connection text that the test fixture reads from TEST_SQL, so that on GitHub the tests use the SQL Server that runs beside the job.
+    services:  //? The list of services: the containers to run. In compose.yaml they run on your Mac. In a GitHub workflow they run beside the job.
+      sqlserver:  //? A service called sqlserver: a container that runs SQL Server. The name is how other commands refer to it.
+        image: mcr.microsoft.com/mssql/server:2025-latest  //? The image for the SQL Server service on GitHub: the ordinary SQL Server 2025, as you may meet at work.
         env:
-          ACCEPT_EULA: "Y"  //? Accepts Microsoft's licence.
-          MSSQL_SA_PASSWORD: Practice-Pass1  //? The practice password, as on your Mac.
-        ports: ["1433:1433"]  //? Lets the tests connect on port 1433.
-        options: >-  //? Extra options for the container. >- joins the next lines into one.
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"  //? Checks that SQL Server answers select 1.
-          --health-interval 10s --health-retries 10 --health-start-period 20s  //? Checks every 10 seconds, up to 10 times, after a 20-second start.
-    steps:  //? The steps of the job, in order.
-      - uses: actions/checkout@v5  //? uses runs an action that someone else wrote. checkout gets your code.
-      - uses: actions/setup-dotnet@v5  //? Installs .NET.
-        with:  //? Settings for that action.
-          dotnet-version: 11.x  //? The newest .NET 11.
-      - run: dotnet format --verify-no-changes  //? Checks the formatting.
-      - run: dotnet test  //? Runs the tests.
-      - run: dotnet list package --vulnerable --include-transitive  //? Lists packages with known security problems, including the ones that your packages use.
+          ACCEPT_EULA: "Y"  //? Accepts Microsoft's licence. SQL Server will not start without it.
+          MSSQL_SA_PASSWORD: Practice-Pass1  //? The password for SQL Server's main account, sa. ¶ It only protects a practice server, so it can go in Git. A real password must never go in Git.
+        ports: ["1433:1433"]  //? Lets the job's commands reach SQL Server on port 1433.
+        options: >-  //? Extra options for the service's container. >- joins the lines that follow into one long line.
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Practice-Pass1 -Q 'select 1'"  //? The health check for SQL Server on GitHub: it runs select 1 with sqlcmd. When that works, SQL Server is ready.
+          --health-interval 10s --health-retries 10 --health-start-period 20s  //? Runs the health check every 10 seconds, up to 10 times, starting after 20 seconds.
+    steps:  //? Starts the list of the job's steps, which run in order.
+      - uses: actions/checkout@v5  //? A step that runs actions/checkout, which downloads your code onto the machine. ¶ uses runs an action: a ready-made step that someone else wrote. @v5 chooses its version.
+      - uses: actions/setup-dotnet@v5  //? A step that runs actions/setup-dotnet, which installs .NET on the machine.
+        with:  //? Starts the settings for the action in this step.
+          dotnet-version: 11.x  //? Installs the newest .NET 11.
+      - run: dotnet format --verify-no-changes  //? A step that checks that every C# file follows the layout rules, and fails if any does not.
+      - run: dotnet test  //? A step that builds the solution and runs every test.
+      - run: dotnet list package --vulnerable --include-transitive  //? A step that lists any package with a known security problem, including the packages that your packages use.
 ```
 
 </Box>

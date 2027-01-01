@@ -42,29 +42,29 @@ They share one branch, which joins `main` at the end of step 59.
 
 ```ts
 
-export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'  //? A union type: one of these four. It works like an enum.
+export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'  //? Declares TicketStatus, a type that can only be one of these four words. This is called a union type, and it works like an enum.
 
-export type TicketPriority = 'Low' | 'Normal' | 'High' | 'Urgent'  //? The priorities.
+export type TicketPriority = 'Low' | 'Normal' | 'High' | 'Urgent'  //? Declares TicketPriority, a type that can only be one of the four priorities.
 
-export interface Category {  //? A category, as the API sends it.
-  id: number  //? The ID.
-  name: string  //? The name.
-}  //? Closes the block opened by the matching {.
-
-export interface TicketListItem {  //? A ticket on the list. It matches TicketListItem in C#.
-  id: number
-  reference: string  //? Such as SD-000007.
-  subject: string  //? The subject.
-  status: TicketStatus  //? One of the four statuses.
-  category: string  //? The category's name.
-  createdAt: string  //? When it was raised. JSON has no date type, so it is text.
+export interface Category {  //? Declares Category, the shape of a category as the API sends it.
+  id: number  //? The ID, a number.
+  name: string  //? The name, as text.
 }
 
-export interface NewTicket {  //? What the form sends to raise a ticket.
+export interface TicketListItem {  //? Declares TicketListItem, a ticket on the list as the API sends it. It matches TicketListItem in C#.
+  id: number
+  reference: string  //? The ticket's reference, such as SD-000007.
+  subject: string  //? The ticket's subject.
+  status: TicketStatus  //? The ticket's status: one of the four in TicketStatus.
+  category: string  //? The name of the ticket's category.
+  createdAt: string  //? When the ticket was raised, as text. JSON has no type for dates.
+}
+
+export interface NewTicket {  //? Declares NewTicket, what the form sends to raise a ticket.
   subject: string
-  description: string  //? What happened.
-  categoryId: number  //? The category chosen.
-  priority: TicketPriority  //? How urgent it is.
+  description: string  //? The description: what happened.
+  categoryId: number  //? The ID of the category that the customer chose.
+  priority: TicketPriority  //? The priority: how urgent the ticket is.
 }
 ```
 
@@ -78,8 +78,8 @@ export interface NewTicket {  //? What the form sends to raise a ticket.
 <Box copy open="customer-app/src/api/types.ts" note="replace everything in the file">
 
 ```ts
-export interface Customer {  //? The shape of what the API sends. It matches CustomerResponse.
-  displayName: string  //? The only field that the API sends.
+export interface Customer {  //? Declares Customer, the shape of what the API sends about a customer. It matches CustomerResponse in C#.
+  displayName: string  //? The customer's name, the only field that the API sends.
 }
 
 export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'
@@ -115,13 +115,13 @@ export interface NewTicket {
 **How a ticket crosses from the API to the page:** the browser does not create the TypeScript type. In step 51, the API's `TicketListItem.From` maps a C# `TicketSummary` into the fields the customer is allowed to receive. ASP.NET serializes those properties as camel-case JSON, including the status as a string and the UTC time with `Z`:
 
 ```json
-{  //? Opens a block. The matching } closes it.
+{
   "id": 7,  //? The ticket's ID.
-  "reference": "SD-000007",  //? Its reference.
-  "subject": "Broken chair",  //? Its subject.
-  "status": "InProgress",  //? The status, as a word, not a number.
+  "reference": "SD-000007",  //? The ticket's reference.
+  "subject": "Broken chair",  //? The ticket's subject.
+  "status": "InProgress",  //? The status, as a word and not a number.
   "category": "Technical",  //? The category's name.
-  "createdAt": "2027-07-15T19:30:00Z"  //? The time in UTC. The Z says so.
+  "createdAt": "2027-07-15T19:30:00Z"  //? The time in UTC. The Z at the end says so.
 }
 ```
 
@@ -142,48 +142,48 @@ The generic `TicketListItem[]` helps TypeScript check how your code uses the res
 <Box copy create="customer-app/src/components/__tests__/TicketList.spec.ts">
 
 ```ts
-import { describe, expect, it } from 'vitest'  //? The parts of Vitest that the tests use.
-import { mount, RouterLinkStub } from '@vue/test-utils'  //? From Vue Test Utils.
-import type { TicketListItem } from '@/api/types'  //? The ticket type.
-import TicketList from '../TicketList.vue'  //? The component under test.
+import { describe, expect, it } from 'vitest'  //? Brings in the parts of Vitest that the tests use: describe, expect and it.
+import { mount, RouterLinkStub } from '@vue/test-utils'  //? Brings in mount and RouterLinkStub, from Vue Test Utils. RouterLinkStub stands in for RouterLink, so the test needs no router.
+import type { TicketListItem } from '@/api/types'  //? Brings in the TicketListItem type.
+import TicketList from '../TicketList.vue'  //? Brings in the component under test, TicketList.
 
-const ticket: TicketListItem = {  //? A sample ticket, in the type from part 2.
-  id: 7,  //? Its ID.
-  reference: 'SD-000007',  //? Its reference.
-  subject: 'Broken chair',  //? Its subject.
-  status: 'InProgress',  //? Its status.
-  category: 'Technical',  //? Its category.
-  createdAt: '2027-07-15T19:30:00Z',  //? A summer time, in UTC.
+const ticket: TicketListItem = {  //? A sample ticket for the tests, of the type TicketListItem. Its values follow.
+  id: 7,  //? The sample ticket's ID.
+  reference: 'SD-000007',  //? The sample ticket's reference.
+  subject: 'Broken chair',  //? The sample ticket's subject.
+  status: 'InProgress',  //? The sample ticket's status.
+  category: 'Technical',  //? The sample ticket's category.
+  createdAt: '2027-07-15T19:30:00Z',  //? When the sample ticket was raised: a time in the summer, in UTC.
 }
 
-function mountList(tickets: TicketListItem[]) {  //? Draws the list with these tickets.
-  return mount(TicketList, {  //? Draws the list…
-    props: { tickets },  //? Passes the tickets in.
-    global: { stubs: { RouterLink: RouterLinkStub } },  //? RouterLinkStub, from Vue Test Utils, stands in for the router's link.
-  })  //? Ends the list.
+function mountList(tickets: TicketListItem[]) {  //? A helper that draws the ticket list with the tickets that it is given.
+  return mount(TicketList, {  //? Draws a TicketList, with the settings that follow, and returns it.
+    props: { tickets },  //? Passes the tickets in as the component's prop.
+    global: { stubs: { RouterLink: RouterLinkStub } },  //? Uses RouterLinkStub, from Vue Test Utils, in place of RouterLink, so the test needs no router.
+  })
 }
 
-describe('TicketList', () => {  //? The tests for the list.
-  it('shows each ticket with a link to it', () => {  //? Each ticket links to its own page.
-    const list = mountList([ticket, { ...ticket, id: 8, subject: 'Lost key' }])  //? Two tickets. ...ticket copies the first, and changes two values.
+describe('TicketList', () => {  //? Groups the tests for TicketList.
+  it('shows each ticket with a link to it', () => {  //? A test that checks each ticket is shown, with a link to its own page.
+    const list = mountList([ticket, { ...ticket, id: 8, subject: 'Lost key' }])  //? Draws the list with two tickets. ¶ { ...ticket, id: 8, subject: 'Lost key' } copies the sample ticket and changes two of its values.
 
-    expect(list.findAll('li')).toHaveLength(2)  //? Two rows.
-    expect(list.text()).toContain('Broken chair')  //? The subject is shown.
-    expect(list.findAllComponents(RouterLinkStub)[1]?.props('to')).toEqual({  //? The second link goes to…
-      name: 'ticket',  //? …the ticket page…
-      params: { id: 8 },  //? …for ticket 8.
+    expect(list.findAll('li')).toHaveLength(2)  //? Fails the test unless the list has two rows.
+    expect(list.text()).toContain('Broken chair')  //? Fails the test unless the list shows the subject Broken chair.
+    expect(list.findAllComponents(RouterLinkStub)[1]?.props('to')).toEqual({  //? Fails the test unless the second link goes to the place that follows. props('to') reads where a link goes.
+      name: 'ticket',  //? The route's name: the ticket page.
+      params: { id: 8 },  //? The route's parameter: ticket 8.
     })
   })
 
-  it('shows the status in words and the time in the UK', () => {  //? Words and times that people read.
-    const text = mountList([ticket]).text()  //? All the text on the list.
+  it('shows the status in words and the time in the UK', () => {  //? A test that checks the status is in words and the time is in UK time.
+    const text = mountList([ticket]).text()  //? Draws the list with the sample ticket, and keeps all its text.
 
-    expect(text).toContain('In progress')  //? The status in words.
-    expect(text).toContain('15 Jul 2027, 20:30')  //? In UK summer time, one hour ahead of UTC.
+    expect(text).toContain('In progress')  //? Fails the test unless the status is shown in words: In progress.
+    expect(text).toContain('15 Jul 2027, 20:30')  //? Fails the test unless the time is 15 Jul 2027, 20:30, UK summer time, which is one hour ahead of UTC.
   })
 
-  it('says so when there are no tickets', () => {  //? An empty list says so.
-    expect(mountList([]).text()).toContain('You have no tickets here.')  //? An empty list says so.
+  it('says so when there are no tickets', () => {  //? A test that checks an empty list says so.
+    expect(mountList([]).text()).toContain('You have no tickets here.')  //? Fails the test unless a list with no tickets says You have no tickets here.
   })
 })
 ```
@@ -209,14 +209,14 @@ describe('TicketList', () => {  //? The tests for the list.
 <Box copy create="customer-app/src/format.ts">
 
 ```ts
-const formatter = new Intl.DateTimeFormat('en-GB', {  //? A formatter for UK dates, made once, because making one is slow:
-  dateStyle: 'medium',  //? Dates such as 15 Jul 2027.
-  timeStyle: 'short',  //? Times such as 20:30.
-  timeZone: 'Europe/London',  //? Always UK time, wherever the visitor is.
+const formatter = new Intl.DateTimeFormat('en-GB', {  //? Makes a formatter for UK dates and times, once, with the settings that follow. Intl is the browser's tool for dates and numbers.
+  dateStyle: 'medium',  //? Writes dates in the medium style, such as 15 Jul 2027.
+  timeStyle: 'short',  //? Writes times in the short style, such as 20:30.
+  timeZone: 'Europe/London',  //? Always uses UK time, wherever the visitor is.
 })
 
-export function formatTime(iso: string): string {  //? Turns a time from the API into UK time.
-  return formatter.format(new Date(iso))  //? Reads the time, and writes it in UK time.
+export function formatTime(iso: string): string {  //? Exports a function that turns a time from the API into UK time.
+  return formatter.format(new Date(iso))  //? Reads the text as a Date, and writes it in UK time.
 }
 ```
 
@@ -237,38 +237,38 @@ It creates the formatter once, because that is slow. The time zone is fixed, so 
 <Box copy create="customer-app/src/components/StatusBadge.vue">
 
 ```vue
-<script setup lang="ts">  //? The component's TypeScript.
-import { computed } from 'vue'  //? computed, from Vue.
-import type { TicketStatus } from '@/api/types'  //? The status type.
+<script setup lang="ts">  //? Starts the component's TypeScript. setup makes everything in it available to the template.
+import { computed } from 'vue'  //? Brings in computed, from Vue.
+import type { TicketStatus } from '@/api/types'  //? Brings in the TicketStatus type.
 
-const props = defineProps<{ status: TicketStatus }>()  //? The status, from the parent.
+const props = defineProps<{ status: TicketStatus }>()  //? The component's props: the ticket's status, which the parent passes in.
 
-const labels: Record<TicketStatus, string> = {  //? Needs a label for every status, so TypeScript flags a missing one.
-  New: 'New',  //? A label for each status.
-  InProgress: 'In progress',  //? The words that customers read.
-  Waiting: 'Waiting for you',  //? Waiting for the customer.
-  Resolved: 'Resolved',  //? Done.
+const labels: Record<TicketStatus, string> = {  //? The words for each status. ¶ Record<TicketStatus, string> needs one for every status, so TypeScript flags a missing one.
+  New: 'New',  //? The words for the status New: New.
+  InProgress: 'In progress',  //? The words for the status InProgress: In progress.
+  Waiting: 'Waiting for you',  //? The words for the status Waiting: Waiting for you, because the desk is waiting for the customer.
+  Resolved: 'Resolved',  //? The words for the status Resolved: Resolved.
 }
 
-const label = computed(() => labels[props.status])  //? The words for the status, worked out again when it changes.
-</script>  //? Ends the script.
+const label = computed(() => labels[props.status])  //? The words for the ticket's status. computed works them out again when the status changes.
+</script>  //? Ends the component's TypeScript.
 
-<template>  //? The component's HTML.
-  <span class="badge" :class="{ 'badge-done': status === 'Resolved' }">{{ label }}</span>  //? The label. :class adds badge-done only when resolved.
-</template>  //? Ends the HTML.
+<template>  //? Starts the component's template: the HTML that it shows.
+  <span class="badge" :class="{ 'badge-done': status === 'Resolved' }">{{ label }}</span>  //? The status badge. :class adds the class badge-done only when the ticket is resolved.
+</template>  //? Ends the component's template.
 
-<style scoped>  //? Styles for this component only.
-.badge {  //? A badge…
-  padding: 0.1rem 0.6rem;  //? A little space inside.
-  border-radius: 999px;  //? Fully rounded ends.
-  background: #e3ecfa;  //? Light blue.
-  font-size: 0.85rem;  //? Slightly smaller text.
+<style scoped>  //? Starts the component's styles. scoped means they apply to this component only.
+.badge {  //? Starts rules for a badge, which has the class badge.
+  padding: 0.1rem 0.6rem;  //? Adds a little space inside the element: 0.1rem at the top and bottom, and 0.6rem at the sides.
+  border-radius: 999px;  //? Rounds the ends of the element fully, like a pill.
+  background: #e3ecfa;  //? Gives the element a light blue background.
+  font-size: 0.85rem;  //? Makes the text slightly smaller: 0.85 times the normal size.
 }
 
-.badge-done {  //? A resolved ticket's badge…
-  background: #e2f2e5;  //? …is green.
+.badge-done {  //? Starts rules for the badge of a resolved ticket, which has the class badge-done.
+  background: #e2f2e5;  //? Gives the element a light green background.
 }
-</style>  //? Ends the styles.
+</style>  //? Ends the component's styles.
 ```
 
 </Box>
@@ -288,39 +288,39 @@ const label = computed(() => labels[props.status])  //? The words for the status
 ```vue
 <script setup lang="ts">
 import type { TicketListItem } from '@/api/types'
-import { formatTime } from '@/format'  //? The time helper.
-import StatusBadge from './StatusBadge.vue'  //? The badge.
+import { formatTime } from '@/format'  //? Brings in formatTime, the helper that writes a time in UK time.
+import StatusBadge from './StatusBadge.vue'  //? Brings in StatusBadge, the component that shows a status.
 
-defineProps<{ tickets: TicketListItem[] }>()  //? The tickets, from the page. The component needs no API.
+defineProps<{ tickets: TicketListItem[] }>()  //? The component's props: the tickets, which the page passes in. The component itself never calls the API.
 </script>
 
 <template>
-  <p v-if="tickets.length === 0">You have no tickets here.</p>  //? When there are none.
-  <ul v-else class="tickets">  //? Otherwise, the list.
-    <li v-for="ticket in tickets" :key="ticket.id">  //? v-for repeats the row for each ticket. :key tells Vue which is which.
-      <RouterLink :to="{ name: 'ticket', params: { id: ticket.id } }">{{  //? A link to this ticket's page…
-        ticket.subject  //? …showing its subject.
-      }}</RouterLink>  //? Ends the link.
-      <StatusBadge :status="ticket.status" />  //? The status, in words.
-      <small  //? The details…
-        >{{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}</small  //? …the reference, category and time. {{ }} always writes plain text.
-      >  //? Ends the opening tag above. Prettier splits long lines like this.
-    </li>  //? Ends the row.
+  <p v-if="tickets.length === 0">You have no tickets here.</p>  //? Says You have no tickets here when the list is empty.
+  <ul v-else class="tickets">  //? Otherwise, starts the list of tickets, with the class tickets. v-else shows it when the v-if before it is false.
+    <li v-for="ticket in tickets" :key="ticket.id">  //? A row for each ticket. ¶ v-for repeats the element for each item. :key gives each row the ticket's ID, so Vue can tell them apart.
+      <RouterLink :to="{ name: 'ticket', params: { id: ticket.id } }">{{  //? Starts a link to the ticket's own page. RouterLink, from Vue Router, changes page without reloading.
+        ticket.subject  //? Shows the ticket's subject, as the link's text.
+      }}</RouterLink>  //? Ends the link. Prettier splits the link over several lines like this.
+      <StatusBadge :status="ticket.status" />  //? Shows the ticket's status, in words, with StatusBadge.
+      <small  //? Starts a small element for the ticket's details. Prettier splits long lines like this.
+        >{{ ticket.reference }}, {{ ticket.category }}, {{ formatTime(ticket.createdAt) }}</small  //? Shows the ticket's reference, category and time, in UK time. {{ }} always writes plain text, never HTML.
+      >
+    </li>  //? Ends a row of the list.
   </ul>  //? Ends the list.
 </template>
 
 <style scoped>
-.tickets {  //? The list…
-  padding: 0;  //? No space inside.
-  list-style: none;  //? No bullets.
+.tickets {  //? Starts rules for the ticket list, which has the class tickets.
+  padding: 0;  //? Removes the space inside the element.
+  list-style: none;  //? Removes the bullets from a list.
 }
 
-.tickets li {  //? Each row…
-  display: grid;  //? Lays the fields out in a grid.
-  grid-template-columns: 1fr auto;  //? The subject takes the space, and the status gets a column.
-  gap: 0.25rem 1rem;  //? Space between rows and columns.
-  padding: 0.75rem 0;  //? Space above and below.
-  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+.tickets li {  //? Starts rules for each row of the ticket list.
+  display: grid;  //? Lays out the element's children in a grid of rows and columns.
+  grid-template-columns: 1fr auto;  //? Makes two columns: the subject takes the space that is left, and the status gets what it needs.
+  gap: 0.25rem 1rem;  //? Leaves 0.25rem between rows and 1rem between columns.
+  padding: 0.75rem 0;  //? Adds 0.75rem of space above and below the element, and none at the sides.
+  border-bottom: 1px solid var(--border);  //? Draws a thin grey line below the element, in the --border colour.
 }
 </style>
 ```
@@ -349,11 +349,11 @@ The component knows nothing about the API. It receives tickets and shows them, w
 
 ```ts
     {
-      path: '/tickets/:id(\\d+)',  //? :id is a route parameter. (\\d+) accepts digits only.
+      path: '/tickets/:id(\\d+)',  //? The route's address: /tickets/ then the ID. ¶ :id is a route parameter. (\\d+) accepts digits only, so /tickets/abc does not match.
       name: 'ticket',
-      component: () => import('@/views/TicketView.vue'),  //? The view, downloaded when opened.
-      props: (route) => ({ id: Number(route.params.id) }),  //? Passes the ID to the view, as a number.
-    },  //? Closes the anonymous object.
+      component: () => import('@/views/TicketView.vue'),  //? The view for the ticket page. import() means that it is downloaded only when somebody opens it.
+      props: (route) => ({ id: Number(route.params.id) }),  //? Passes the ID from the address to the view as a prop, turned into a number.
+    },
 ```
 
 </Box>
@@ -366,20 +366,20 @@ The component knows nothing about the API. It receives tickets and shows them, w
 <Box copy open="customer-app/src/router/index.ts" note="replace everything in the file">
 
 ```ts
-import { createRouter, createWebHistory } from 'vue-router'  //? From Vue Router.
-import { whenSignedOut } from '@/api/client'  //? From the client.
-import { useSessionStore } from '@/stores/session'  //? The session store from step 55.
+import { createRouter, createWebHistory } from 'vue-router'  //? Brings in createRouter and createWebHistory, from Vue Router.
+import { whenSignedOut } from '@/api/client'  //? Brings in whenSignedOut, from the API client.
+import { useSessionStore } from '@/stores/session'  //? Brings in useSessionStore, the session store.
 
-declare module 'vue-router' {  //? Tells TypeScript…
-  interface RouteMeta {  //? …that a route's meta…
-    public?: boolean  //? …may have public. ? means optional.
+declare module 'vue-router' {  //? Adds to Vue Router's own types, so TypeScript knows about the meta settings that follow.
+  interface RouteMeta {  //? Adds to RouteMeta, the extra settings that a route may carry.
+    public?: boolean  //? Says that a route may have a setting called public, true or false. The ? means that a route may leave it out.
   }
 }
 
-const router = createRouter({  //? Creates the router:
-  history: createWebHistory(import.meta.env.BASE_URL),  //? Uses ordinary addresses, such as /sign-in.
-  routes: [  //? The pages:
-    { path: '/', name: 'tickets', component: () => import('@/views/TicketsView.vue') },  //? The tickets page, at /. It is private.
+const router = createRouter({  //? Makes the router, with the settings that follow. createRouter is from Vue Router.
+  history: createWebHistory(import.meta.env.BASE_URL),  //? Uses ordinary addresses, such as /sign-in, without a # in them.
+  routes: [  //? Starts the list of pages in the app, the routes.
+    { path: '/', name: 'tickets', component: () => import('@/views/TicketsView.vue') },  //? The tickets page, at the address /, called tickets. It has no public setting, so it needs a sign-in.
     {
       path: '/tickets/:id(\\d+)',
       name: 'ticket',
@@ -387,47 +387,47 @@ const router = createRouter({  //? Creates the router:
       props: (route) => ({ id: Number(route.params.id) }),
     },
     {
-      path: '/sign-in',  //? The address.
-      name: 'sign-in',  //? Its name, which links use.
-      component: () => import('@/views/SignInView.vue'),  //? The view. It is downloaded only when somebody opens it.
-      meta: { public: true },  //? Needs no sign-in.
+      path: '/sign-in',  //? The route's address: /sign-in.
+      name: 'sign-in',  //? The route's name, sign-in, which links and redirects use.
+      component: () => import('@/views/SignInView.vue'),  //? The view for the sign-in page. import() means that it is downloaded only when somebody opens the page.
+      meta: { public: true },  //? Marks the route as public, so it needs no sign-in.
     },
     {
-      path: '/register',  //? The address.
-      name: 'register',  //? Its name, which links use.
-      component: () => import('@/views/RegisterView.vue'),  //? The view. It is downloaded only when somebody opens it.
+      path: '/register',  //? The route's address: /register.
+      name: 'register',  //? The route's name, register, which links and redirects use.
+      component: () => import('@/views/RegisterView.vue'),  //? The view for the register page. import() means that it is downloaded only when somebody opens the page.
       meta: { public: true },
     },
-    { path: '/:pathMatch(.*)*', redirect: '/' },  //? Any other address goes home.
-  ],  //? Ends the list of claims.
+    { path: '/:pathMatch(.*)*', redirect: '/' },  //? Sends any other address to the home page. /:pathMatch(.*)* matches every address.
+  ],
 })
 
-// This only decides what to show. The API is what protects the data.  //? A comment.
-router.beforeEach(async (to) => {  //? Runs before every change of page. Returning an address goes there instead.
-  const session = useSessionStore()  //? The store.
+// This only decides what to show. The API is what protects the data.  //? A comment, which TypeScript ignores. It says that the router only decides what to show, and the API is what protects the data.
+router.beforeEach(async (to) => {  //? Runs the function that follows before every change of page. If it returns an address, the router goes there instead.
+  const session = useSessionStore()  //? Gets the session store.
 
-  try {  //? Tries…
-    await session.load()  //? Finds out who is signed in. After a reload, this asks the API.
-  } catch {  //? The API could not be reached, or failed…
-    if (to.name === 'sign-in' && to.query.session === 'unavailable') return  //? …already on that page: stay.
-    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }  //? Otherwise go to sign-in, and say that the check failed.
+  try {  //? Tries the code in the block that follows.
+    await session.load()  //? Finds out who is signed in. After the page reloads, this asks the API.
+  } catch {  //? Runs the block that follows if the API could not be reached, or failed.
+    if (to.name === 'sign-in' && to.query.session === 'unavailable') return  //? Stays on the page if it is already the sign-in page with ?session=unavailable, so the router does not loop.
+    return { name: 'sign-in', query: { next: to.fullPath, session: 'unavailable' } }  //? Goes to the sign-in page, saying that the check failed, and remembering the page to come back to.
   }
 
-  if (!to.meta.public && !session.isSignedIn) {  //? A private page, and nobody signed in…
-    return { name: 'sign-in', query: { next: to.fullPath } }  //? …so go to sign-in, and come back here afterwards.
+  if (!to.meta.public && !session.isSignedIn) {  //? Checks whether the page is private and nobody is signed in.
+    return { name: 'sign-in', query: { next: to.fullPath } }  //? Goes to the sign-in page, and remembers the page to come back to afterwards in ?next=.
   }
-  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }  //? Signed in, on a public page such as sign-in: go to the tickets.
-  if (to.name === 'sign-in' && to.query.session === 'unavailable') {  //? The API answers again: drop session=unavailable.
-    return { name: 'sign-in', query: { next: to.query.next } }  //? Keeps ?next= only.
+  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }  //? Goes to the tickets page if somebody who is signed in opens a public page, such as the sign-in page.
+  if (to.name === 'sign-in' && to.query.session === 'unavailable') {  //? Checks whether the address still has ?session=unavailable now that the API answers again.
+    return { name: 'sign-in', query: { next: to.query.next } }  //? Goes to the sign-in page again, keeping only ?next=.
   }
 })
 
-whenSignedOut(() => {  //? When the API says that the session ended:
-  useSessionStore().clear()  //? Forgets the customer…
-  void router.push({ name: 'sign-in', query: { next: router.currentRoute.value.fullPath } })  //? …and shows the sign-in page, to come back here. void: nothing waits for it.
+whenSignedOut(() => {  //? Tells the API client what to do when the session ends, with the function that follows.
+  useSessionStore().clear()  //? Forgets the customer in the session store.
+  void router.push({ name: 'sign-in', query: { next: router.currentRoute.value.fullPath } })  //? Goes to the sign-in page, and remembers the current page to come back to. void says that nothing waits for it.
 })
 
-export default router  //? Lets main.ts use the router.
+export default router  //? Exports the router, so main.ts can use it.
 ```
 
 </Box>
@@ -440,11 +440,11 @@ export default router  //? Lets main.ts use the router.
 
 ```vue
 <script setup lang="ts">
-defineProps<{ id: number }>()  //? The ticket's ID, from the address.
+defineProps<{ id: number }>()  //? The component's props: the ticket's ID, from the address.
 </script>
 
 <template>
-  <h1>Ticket {{ id }}</h1>  //? A heading for now.
+  <h1>Ticket {{ id }}</h1>  //? A heading that shows the ticket's ID, for now.
 </template>
 ```
 
@@ -464,40 +464,40 @@ defineProps<{ id: number }>()  //? The ticket's ID, from the address.
 
 ```vue
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'  //? From Vue.
-import { api, messageFrom } from '@/api/client'  //? From the client.
+import { computed, onMounted, ref } from 'vue'  //? Brings in computed, onMounted and ref, from Vue.
+import { api, messageFrom } from '@/api/client'  //? Brings in api and messageFrom, from the API client.
 import type { TicketListItem } from '@/api/types'
-import TicketList from '@/components/TicketList.vue'  //? The list.
+import TicketList from '@/components/TicketList.vue'  //? Brings in TicketList, the component that shows the tickets.
 
-const tickets = ref<TicketListItem[]>([])  //? The tickets, empty at first.
-const loading = ref(true)  //? True until the tickets arrive, so waiting differs from empty.
-const error = ref('')  //? The error to show, if any.
-const search = ref('')  //? What is typed in the search box.
+const tickets = ref<TicketListItem[]>([])  //? The customer's tickets. It starts as an empty list.
+const loading = ref(true)  //? True until the tickets arrive, so the page can tell waiting from having no tickets.
+const error = ref('')  //? The error to show, if any. It starts empty.
+const search = ref('')  //? What is typed in the search box. It starts empty.
 
-const found = computed(() => {  //? The tickets that match the search, worked out again when either changes.
-  const text = search.value.trim().toLowerCase()  //? The search, without spaces, in small letters.
-  return tickets.value.filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? The tickets whose subject contains it. An empty search matches all.
+const found = computed(() => {  //? The tickets that match the search, worked out again when the tickets or the search change.
+  const text = search.value.trim().toLowerCase()  //? The search text, with spaces trimmed, in small letters.
+  return tickets.value.filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? Keeps the tickets whose subject contains the search text, in small letters too. An empty search matches every ticket.
 })
 
-onMounted(async () => {  //? Runs once, when the page appears.
+onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted is from Vue.
   try {
-    tickets.value = await api.get<TicketListItem[]>('/api/tickets')  //? Asks the API for the customer's tickets.
-  } catch (problem) {  //? If it fails…
-    error.value = messageFrom(problem)  //? Shows the reason, such as a taken email.
-  } finally {  //? Whether it worked or not:
-    loading.value = false  //? …stop loading.
+    tickets.value = await api.get<TicketListItem[]>('/api/tickets')  //? Asks the API for the customer's tickets, and keeps them.
+  } catch (problem) {  //? Runs the block that follows if signing in failed.
+    error.value = messageFrom(problem)  //? Shows the reason for the failure, such as an email that is taken.
+  } finally {  //? Runs the block that follows whether signing in worked or not.
+    loading.value = false  //? Sets loading to false, whether the tickets arrived or not.
   }
 })
 </script>
 
 <template>
-  <h1>Your tickets</h1>  //? The heading. The next steps fill the page.
+  <h1>Your tickets</h1>  //? The heading Your tickets. The next steps fill in the rest of the page.
 
-  <p v-if="loading">Loading…</p>  //? While waiting…
-  <p v-else-if="error" class="error" role="alert">{{ error }}</p>  //? …otherwise the error, if there is one…
-  <template v-else>  //? …otherwise the search and the list.
-    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />  //? The search box, kept up to date with search.
-    <TicketList :tickets="found" />  //? The list, with only the tickets that match.
+  <p v-if="loading">Loading…</p>  //? Shows Loading… while the page waits for the tickets.
+  <p v-else-if="error" class="error" role="alert">{{ error }}</p>  //? Otherwise shows the error, if there is one. v-else-if runs when the v-if before it was false.
+  <template v-else>  //? Otherwise shows the search and the list. A template groups elements without adding one to the page.
+    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />  //? The search box. v-model keeps it and search the same. aria-label gives it a name for screen readers.
+    <TicketList :tickets="found" />  //? Shows the list, with only the tickets that match the search.
   </template>
 </template>
 ```
@@ -515,7 +515,7 @@ onMounted(async () => {  //? Runs once, when the page appears.
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>
@@ -523,7 +523,7 @@ dotnet run  //? Builds and starts the staff app.
 <Box run in="customer-app">
 
 ```bash
-npm run dev  //? Starts the app with Vite, and reloads it each time you save.
+npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It updates the page each time you save a file.
 ```
 
 </Box>

@@ -30,19 +30,19 @@ The C# can save a change safely, and the ticket page shows a timeline of changes
 <Box copy open="SupportDesk.Tests/TicketChangeTests.cs" note="add above the `NewTicketAsync` method, at the end of the class">
 
 ```csharp
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task The_page_says_when_somebody_else_got_there_first()  //? The page tells the second person what happened.
-    {  //? Opens a block. The matching } closes it.
-        var ticket = await NewTicketAsync();  //? The ticket as both people read it, with its version.
-        var browser = await TestBrowser.SignedInAsync(fixture);  //? A browser that is signed in as staff.
-        (string, string)[] change =  //? A list of pairs, for the form's fields…
-            [("Status", "Waiting"), ("Priority", "High"), ("RowVersion", Convert.ToBase64String(ticket.RowVersion))];  //? …with the version turned into text, as the page will send it.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task The_page_says_when_somebody_else_got_there_first()  //? A test that checks the page tells the second person that somebody else changed the ticket first.
+    {
+        var ticket = await NewTicketAsync();  //? Adds a ticket and reads it back, with its version, as both people would see it.
+        var browser = await TestBrowser.SignedInAsync(fixture);  //? Adds a member of staff with the known test password, and returns a TestBrowser that is signed in as them.
+        (string, string)[] change =  //? Makes a list of pairs of text, called change, for the change form's fields. (string, string)[] is a list of pairs.
+            [("Status", "Waiting"), ("Priority", "High"), ("RowVersion", Convert.ToBase64String(ticket.RowVersion))];  //? The form's fields: Waiting, High, and the ticket's version turned into text, as the page will send it. ¶ Convert.ToBase64String turns bytes into letters and digits that can go in a form.
 
-        await browser.SubmitAsync($"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}", change);  //? The first change is saved.
-        var second = await browser.SubmitAsync($"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}", change);  //? The second carries the same old version, as if another person had the page open. It keeps the page that came back.
+        await browser.SubmitAsync($"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}", change);  //? Sends the change form for the ticket. This first change is saved, and gives the ticket a new version.
+        var second = await browser.SubmitAsync($"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}", change);  //? Sends the same change again, with the same old version, as if a second person had the page open, and keeps the page that comes back.
 
-        Assert.Contains("Somebody else changed this ticket", await second.Content.ReadAsStringAsync());  //? The page says what happened.
-    }  //? Closes the block opened by the matching {.
+        Assert.Contains("Somebody else changed this ticket", await second.Content.ReadAsStringAsync());  //? Fails the test unless the page that comes back says Somebody else changed this ticket.
+    }
 
 ```
 
@@ -54,59 +54,59 @@ The C# can save a change safely, and the ticket page shows a timeline of changes
 <Box copy open="SupportDesk.Tests/TicketChangeTests.cs" note="replace everything in the file">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? The tests for changing a ticket.
+public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
-    public async Task Each_change_is_recorded_and_unchanged_fields_are_not()  //? Only real changes are recorded.
+    public async Task Each_change_is_recorded_and_unchanged_fields_are_not()  //? A test that checks each real change is recorded in the history, and unchanged fields are not.
     {
-        var agent = await fixture.AddUserAsync("Ines Agent", "Agent");  //? Ines, who makes the change.
+        var agent = await fixture.AddUserAsync("Ines Agent", "Agent");  //? Adds a member of staff called Ines Agent, who makes the change, and keeps her ID.
         var ticket = await NewTicketAsync();
 
-        var saved = await _tickets.UpdateAsync(  //? Changes the ticket…
-            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), agent, ticket.RowVersion, default);  //? …to InProgress, owned by Ines, with the priority left as Normal.
+        var saved = await _tickets.UpdateAsync(  //? Saves a change to the ticket, with the values on the next line, and keeps whether it worked.
+            ticket.TicketId, new TicketChange(TicketStatus.InProgress, TicketPriority.Normal, agent), agent, ticket.RowVersion, default);  //? The change: InProgress, owned by Ines, with the priority left as Normal, from the version read at the start.
 
-        Assert.True(saved);  //? The change was saved at all.
-        var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);  //? Reads the ticket again, and keeps only each timeline entry's heading.
-        Assert.Equal(  //? Expects exactly these headings, in this order:
-            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],  //? two entries, and not three, because the priority did not change.
-            headings);  //? The headings that came back.
+        Assert.True(saved);  //? Fails the test unless the change was saved.
+        var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);  //? Reads the ticket again, and keeps only the heading of each entry in its timeline.
+        Assert.Equal(  //? Starts an Assert.Equal that compares a list of expected headings with the ones that came back.
+            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],  //? The expected headings: two entries, and not three, because the priority did not change.
+            headings);  //? The headings that came back, to compare with the expected ones.
     }
 
     [Fact]
-    public async Task The_second_of_two_people_is_refused()  //? The story of Sam and Lena.
+    public async Task The_second_of_two_people_is_refused()  //? A test that checks the second of two people who change a ticket from the same version is refused.
     {
-        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Someone to make the changes.
+        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Adds a member of staff who makes the changes, and keeps their ID.
         var ticket = await NewTicketAsync();
-        var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);  //? What Sam saves. null means no owner.
-        var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);  //? What Lena saves.
+        var resolved = new TicketChange(TicketStatus.Resolved, TicketPriority.Normal, null);  //? The first person's change: Resolved, Normal priority, and no owner, which is what null means.
+        var urgent = new TicketChange(TicketStatus.New, TicketPriority.Urgent, null);  //? The second person's change: New, Urgent priority, and no owner.
 
-        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));  //? The first save, from the version both saw, works.
-        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));  //? The second, from the same old version, is refused.
+        Assert.True(await _tickets.UpdateAsync(ticket.TicketId, resolved, agent, ticket.RowVersion, default));  //? Fails the test unless the first save, from the version both people saw, works.
+        Assert.False(await _tickets.UpdateAsync(ticket.TicketId, urgent, agent, ticket.RowVersion, default));  //? Fails the test unless the second save, from the same old version, is refused.
 
-        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);  //? Reads it again: the first change was kept. ! says it is not null.
+        Assert.Equal(TicketStatus.Resolved, (await _tickets.GetAsync(ticket.TicketId, default))!.Status);  //? Reads the ticket again, and fails the test unless the first change, Resolved, was kept. ¶ ! tells C# that you know the ticket is not null.
     }
 
     [Fact]
-    public async Task Comments_and_changes_share_one_timeline_in_order()  //? Comments and changes appear in time order.
+    public async Task Comments_and_changes_share_one_timeline_in_order()  //? A test that checks comments and changes appear together in one timeline, in time order.
     {
-        var agent = await fixture.AddUserAsync("Kofi Agent", "Agent");  //? Kofi, who does both.
+        var agent = await fixture.AddUserAsync("Kofi Agent", "Agent");  //? Adds a member of staff called Kofi Agent, who adds a note and makes a change.
         var ticket = await NewTicketAsync();
-        await _tickets.AddCommentAsync(ticket.TicketId, agent, "On it", isInternal: true, default);  //? First, a private note.
-        ticket = (await _tickets.GetAsync(ticket.TicketId, default))!;  //? Reads the ticket again, because the comment changed its version.
+        await _tickets.AddCommentAsync(ticket.TicketId, agent, "On it", isInternal: true, default);  //? Adds a private note, On it, to the ticket.
+        ticket = (await _tickets.GetAsync(ticket.TicketId, default))!;  //? Reads the ticket again, because adding the comment gave it a new version.
 
-        await _tickets.UpdateAsync(  //? Then a change…
-            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), agent, ticket.RowVersion, default);  //? …to Waiting.
+        await _tickets.UpdateAsync(  //? Saves a change to the ticket, with the values on the next line.
+            ticket.TicketId, new TicketChange(TicketStatus.Waiting, TicketPriority.Normal, null), agent, ticket.RowVersion, default);  //? The change: Waiting, Normal priority, and no owner, from the newest version.
 
-        var timeline = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline;  //? Reads the timeline.
-        Assert.Equal(["Kofi Agent added a private note", "Kofi Agent changed status from New to Waiting"], timeline.Select(e => e.Heading));  //? The note came first, so its heading is first.
-        Assert.Equal("On it", timeline[0].Body);  //? timeline[0] is the first entry. Its Body is the note's text.
+        var timeline = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline;  //? Reads the ticket again, and keeps its timeline.
+        Assert.Equal(["Kofi Agent added a private note", "Kofi Agent changed status from New to Waiting"], timeline.Select(e => e.Heading));  //? Fails the test unless the timeline has the note first and the change second, with these headings.
+        Assert.Equal("On it", timeline[0].Body);  //? Fails the test unless the first entry's text is On it. timeline[0] is the first entry in the list.
     }
 
     [Fact]
@@ -123,8 +123,8 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? The tests
         Assert.Contains("Somebody else changed this ticket", await second.Content.ReadAsStringAsync());
     }
 
-    private async Task<TicketDetails> NewTicketAsync() =>  //? A helper that every test needs…
-        (await _tickets.GetAsync(await fixture.AddTicketAsync("Change me"), default))!;  //? …adds a ticket, and reads it back with its version.
+    private async Task<TicketDetails> NewTicketAsync() =>  //? A helper that adds a ticket and reads it back, because every test in the class needs one.
+        (await _tickets.GetAsync(await fixture.AddTicketAsync("Change me"), default))!;  //? Adds a ticket called Change me, then reads it back with its version. ! tells C# that you know it is not null.
 }
 ```
 
@@ -173,16 +173,16 @@ again.", using `TempData`. Make `TicketChangeTests` pass without changing it.
 <Box copy create="SupportDesk.Database/StoredProcedures/User_ListStaff.sql">
 
 ```sql
-create or alter procedure dbo.User_ListStaff  //? Lists everyone who can own a ticket.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+create or alter procedure dbo.User_ListStaff  //? Creates the stored procedure dbo.User_ListStaff, or replaces it. It lists everyone who can own a ticket.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-    select UserId, DisplayName  //? Only an ID and a name.
+    select UserId, DisplayName  //? Returns only each user's ID and name, which is all that the owner list needs.
     from dbo.Users  //? Reads the Users table.
-    where Role in ('Agent', 'Manager')  //? Agents and managers.
-    order by DisplayName;  //? In order of name.
-end  //? Closes the body of the procedure.
+    where Role in ('Agent', 'Manager')  //? Keeps only agents and managers.
+    order by DisplayName;  //? Sorts the rows by name.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -192,7 +192,7 @@ end  //? Closes the body of the procedure.
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Puts the procedure in the database. It does not change your data.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -202,7 +202,7 @@ make migrate  //? Puts the procedure in the database. It does not change your da
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add above `public sealed class UserRepository`">
 
 ```csharp
-public sealed record StaffMember(int UserId, string DisplayName);  //? Only what the page needs: an ID and a name.
+public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a record with only what the page needs: an ID and a name.
 
 ```
 
@@ -216,13 +216,13 @@ It holds only an ID and a name, because the page needs nothing else.
 
 ```csharp
 
-    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)  //? Returns every member of staff.
+    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)  //? A method that returns every member of staff, as a list.
     {
-        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
-        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(  //? Turns each row into a StaffMember.
-            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure.
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
+        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(  //? Runs the command with Dapper's QueryAsync, and turns each row into a StaffMember.
+            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The command's details: the procedure dbo.User_ListStaff, the fact that it is a stored procedure, and the cancellation token.
 
-        return staff.AsList();  //? Returns them as a list.
+        return staff.AsList();  //? Returns the members of staff as a list.
     }
 ```
 
@@ -234,33 +234,33 @@ It holds only an ID and a name, because the page needs nothing else.
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="replace everything in the file">
 
 ```csharp
-using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
-using Dapper;  //? Lets this file use Dapper's methods, such as QueryAsync and AsList.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
 using SupportDesk.Core.Data;
 
-namespace SupportDesk.Core.Accounts;  //? Matches the folder.
+namespace SupportDesk.Core.Accounts;  //? Puts the file's types in the SupportDesk.Core.Accounts namespace, which matches the folder.
 
-public enum UserRole { Customer, Agent, Manager }  //? The three roles. They match the check on the Role column, so Dapper turns "Agent" into UserRole.Agent.
+public enum UserRole { Customer, Agent, Manager }  //? An enum of the three roles. They match the check on the Role column, so Dapper turns the text "Agent" into UserRole.Agent.
 
-public sealed record User  //? One user, as dbo.User_GetByEmail returns them.
+public sealed record User  //? Declares User: one user, with the columns that the user procedures return.
 {
-    public required int UserId { get; init; }  //? required: whoever makes a User must set it.
-    public required string Email { get; init; }  //? Their email address.
+    public required int UserId { get; init; }  //? The user's ID. required means whoever makes a User must set it.
+    public required string Email { get; init; }  //? The user's email address.
     public required string DisplayName { get; init; }  //? The name shown in the app.
-    public required UserRole Role { get; init; }  //? Customer, Agent or Manager.
-    public string? PasswordHash { get; init; }  //? Not required, and ? means it can be null: a user may have no password yet.
+    public required UserRole Role { get; init; }  //? The user's role: Customer, Agent or Manager.
+    public string? PasswordHash { get; init; }  //? The user's password hash. ¶ It is not required, and string? means it may be null, because a user may have no password yet.
 }
 
 public sealed record StaffMember(int UserId, string DisplayName);
 
-public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, given the factory like TicketRepository.
+public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. It receives the SqlConnectionFactory.
 {
-    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? Gives back a User, or null.
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? A method that finds a user by email. It returns a User, or null if nobody has that email.
     {
         await using var connection = db.Create();
-        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(  //? QuerySingleOrDefaultAsync, from Dapper, returns one row, or null if nobody has this email.
-            "dbo.User_GetByEmail", new { Email = email },  //? The procedure, and its parameter @Email.
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
+        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(  //? Runs the command with QuerySingleOrDefaultAsync, from Dapper, and returns the one row as a User, or null if there is none.
+            "dbo.User_GetByEmail", new { Email = email },  //? The procedure dbo.User_GetByEmail, and its @Email parameter.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that the command is a stored procedure, and passes the cancellation token. The brackets close the call.
     }
 
     public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)
@@ -292,22 +292,22 @@ public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, gi
 
 ```csharp
 
-public sealed class ChangeForm  //? What the change form sends.
+public sealed class ChangeForm  //? Declares ChangeForm: what the change form on a ticket's page sends.
 {
-    public TicketStatus Status { get; set; }  //? The chosen status.
-    public TicketPriority Priority { get; set; }  //? The chosen priority.
-    [Display(Name = "Owner")]  //? The label that the page shows for AssignedToId.
-    public int? AssignedToId { get; set; }  //? The chosen owner, or null.
-    [Required]  //? Must be sent.
-    public byte[] RowVersion { get; set; } = [];  //? The version, so a save without one is refused. MVC turns its text back into bytes.
+    public TicketStatus Status { get; set; }  //? The status that the person chose.
+    public TicketPriority Priority { get; set; }  //? The priority that the person chose.
+    [Display(Name = "Owner")]  //? Gives the property the label Owner on the page, instead of its name, AssignedToId.
+    public int? AssignedToId { get; set; }  //? The owner that the person chose, or null for nobody.
+    [Required]  //? A rule: the value after it must be sent.
+    public byte[] RowVersion { get; set; } = [];  //? The ticket's version when the page was opened. ¶ [Required] refuses a form without one. MVC turns the text from the form back into bytes. = [] starts it empty.
 
-    public static ChangeForm From(TicketDetails ticket) => new()  //? Makes a form filled with the ticket's present values. new() knows the type from the return type.
+    public static ChangeForm From(TicketDetails ticket) => new()  //? A method that makes a ChangeForm filled with the ticket's present values. new() knows the type from the method's return type.
     {
-        Status = ticket.Status,  //? Its status…
-        Priority = ticket.Priority,  //? …priority…
-        AssignedToId = ticket.AssignedToId,  //? …owner…
-        RowVersion = ticket.RowVersion,  //? …and version, so the save can check it.
-    };  //? Closes the braces opened above.
+        Status = ticket.Status,  //? Fills the form's status with the ticket's present status.
+        Priority = ticket.Priority,  //? Fills the form's priority with the ticket's present priority.
+        AssignedToId = ticket.AssignedToId,  //? Fills the form's owner with the ticket's present owner.
+        RowVersion = ticket.RowVersion,  //? Fills the form's version with the ticket's version, so the save can check it.
+    };
 }
 ```
 
@@ -315,12 +315,12 @@ public sealed class ChangeForm  //? What the change form sends.
 
 `RowVersion` is `[Required]`, so a save without a version is refused. MVC turns the version's text back into bytes for you. `From` fills a new form with the ticket's present values, so the page opens with what is there now.
 
-**2. Add the `using` line** at the top of the file:
+**2. Add the `using` line.** Rider underlines `Required` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes.
+using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule attributes from System.ComponentModel.DataAnnotations, such as [Required].
 ```
 
 </Box>
@@ -330,18 +330,18 @@ using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule att
 <Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="replace the `TicketPage` record">
 
 ```csharp
-public sealed record TicketPage(  //? What the ticket page shows…
-    TicketDetails Ticket, ReplyForm Reply, ChangeForm Change, IReadOnlyList<SelectListItem> Staff);  //? …the ticket, the reply form, the change form, and the choices for the owner list.
+public sealed record TicketPage(  //? Declares TicketPage, what the ticket's page shows. Its values follow on the next line.
+    TicketDetails Ticket, ReplyForm Reply, ChangeForm Change, IReadOnlyList<SelectListItem> Staff);  //? The values of TicketPage: the ticket, the reply form, the change form, and the choices for the owner list.
 ```
 
 </Box>
 
-**4. Add the `using` line** at the top of the file:
+**4. Add the `using` line.** Rider underlines `SelectListItem` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets this file use SelectListItem, one choice in a drop-down list.
+using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets the file use SelectListItem, from MVC: one choice in a drop-down list, with its text and its value.
 ```
 
 </Box>
@@ -356,7 +356,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using SupportDesk.Core.Tickets;
 
-namespace SupportDesk.Staff.Models;  //? Puts the record with the staff app's other models.
+namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDesk.Staff.Models namespace, with the staff app's other models.
 
 public sealed record TicketPage(
     TicketDetails Ticket, ReplyForm Reply, ChangeForm Change, IReadOnlyList<SelectListItem> Staff);
@@ -392,17 +392,17 @@ public sealed class ChangeForm
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the class line">
 
 ```csharp
-public class TicketsController(TicketRepository tickets, CategoryRepository categories, UserRepository users) : Controller  //? The controller now asks for a UserRepository too.
+public class TicketsController(TicketRepository tickets, CategoryRepository categories, UserRepository users) : Controller  //? Declares TicketsController, which now asks for a UserRepository as well, to list the staff.
 ```
 
 </Box>
 
-**6. Add the `using` line** at the top of the file:
+**6. Add the `using` line.** Rider underlines `UserRepository` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
 ```
 
 </Box>
@@ -414,9 +414,9 @@ using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="in `ShowAsync`, change the line `return ticket is null ? NotFound() : View(nameof(Details), new TicketPage(ticket, reply));`">
 
 ```csharp
-        if (ticket is null)  //? If there is no ticket…
+        if (ticket is null)  //? Checks whether there was no ticket with that ID.
         {
-            return NotFound();  //? Leaves the method at once, with 404. Below, ticket is not null.
+            return NotFound();  //? Returns 404 Not Found at once. After this line, the code knows the ticket is not null.
         }
 ```
 
@@ -430,10 +430,10 @@ using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
 
 ```csharp
 
-        var staff = await users.ListStaffAsync(ct);  //? Everybody who can own a ticket.
-        return View(nameof(Details), new TicketPage(  //? Shows the Details view…
-            ticket, reply, ChangeForm.From(ticket),  //? …with the ticket, the reply form, and a change form filled from the ticket…
-            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));  //? …and a choice for each member of staff.
+        var staff = await users.ListStaffAsync(ct);  //? Gets everybody who can own a ticket, for the owner list.
+        return View(nameof(Details), new TicketPage(  //? Shows the Details view, with a new TicketPage whose values follow.
+            ticket, reply, ChangeForm.From(ticket),  //? The ticket, the reply form, and a change form filled from the ticket.
+            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));  //? A choice in the owner list for each member of staff: their name, and their ID as the value.
 ```
 
 </Box>
@@ -445,12 +445,12 @@ The last value turns each member of staff into a choice for the owner list, as s
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above the `ShowAsync` method">
 
 ```csharp
-    [HttpPost]  //? Receives a form.
-    public async Task<IActionResult> Change(int id, ChangeForm form, CancellationToken ct)  //? Receives the change form.
+    [HttpPost]  //? Marks the action after it as receiving a form, with POST.
+    public async Task<IActionResult> Change(int id, ChangeForm form, CancellationToken ct)  //? The action that receives the change form. id comes from the address, and form from the fields.
     {
-        if (!ModelState.IsValid)  //? ModelState.IsValid, from MVC, is false if a rule such as [Required] was broken…
+        if (!ModelState.IsValid)  //? Checks whether a rule, such as [Required], was broken. ModelState.IsValid, from MVC, is false if one was.
         {
-            return BadRequest();  //? A form without a version is not one the page sent: 400.
+            return BadRequest();  //? Returns 400 Bad Request. A form that breaks the rules, such as one without a version, was not sent by the page.
         }
     }
 
@@ -466,10 +466,10 @@ A form without a version is not one that the page sent, so it gets `BadRequest`,
 
 ```csharp
 
-        var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);  //? Copies what the form sent into the record UpdateAsync takes.
-        if (!await tickets.UpdateAsync(id, change, User.GetUserId(), form.RowVersion, ct))  //? True when the save was refused. ! means not.
+        var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);  //? Copies what the form sent into a TicketChange, the record that UpdateAsync takes.
+        if (!await tickets.UpdateAsync(id, change, User.GetUserId(), form.RowVersion, ct))  //? Saves the change, and checks whether it was refused because somebody else changed the ticket first. ¶ ! means "not", so the if runs when UpdateAsync returns false.
         {
-            TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";  //? TempData keeps a message for the next page, after the redirect.
+            TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";  //? Keeps a message for the next page. ¶ TempData keeps a value across one redirect, so the ticket's page can show it.
         }
 ```
 
@@ -483,7 +483,7 @@ A form without a version is not one that the page sent, so it gets `BadRequest`,
 
 ```csharp
 
-        return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page: post, redirect, get.
+        return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page. ¶ This is post, redirect, get: refreshing the page then cannot send the reply twice.
 ```
 
 </Box>
@@ -496,39 +496,39 @@ Saved or refused, the person sees the ticket's page again, with its current valu
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
 using Microsoft.AspNetCore.Mvc.Rendering;
 using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
 using SupportDesk.Core.Tickets;
-using SupportDesk.Staff.Extensions;  //? Lets the file use AddSignIn.
-using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
+using SupportDesk.Staff.Extensions;  //? Lets the file use the staff app's extension methods, such as AddSignIn and ToPrincipal.
+using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, such as TicketListPage.
 
-namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
 public class TicketsController(TicketRepository tickets, CategoryRepository categories, UserRepository users) : Controller
 {
-    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets. It has a body now, so no =>.
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets, which receives the filter from the address. Its body is a block, so it has no =>.
     {
-        var found = await tickets.SearchAsync(filter, ct);  //? The tickets that match the filter.
-        var choices = await categories.ListAsync(ct);  //? Every category.
+        var found = await tickets.SearchAsync(filter, ct);  //? Gets the tickets that match the filter, and keeps them.
+        var choices = await categories.ListAsync(ct);  //? Gets every category, for the drop-down list.
 
-        return View(new TicketListPage(  //? Shows the view, with the view model as its Model.
-            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));  //? Select (LINQ) turns each category into a choice: the name people see, and the ID for the address. [.. ] puts the results in a new list.
+        return View(new TicketListPage(  //? Shows the view, with a new TicketListPage as its Model.
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));  //? Passes the filter, the tickets, and a choice for each category. ¶ Select turns each category into a SelectListItem: the name that people see, and the ID for the address. [.. ] collects the results into a new list.
     }
 
-    public async Task<IActionResult> Details(int id, CancellationToken ct) =>  //? Shows a ticket's page…
-        await ShowAsync(id, new ReplyForm(), ct);  //? …through ShowAsync, with an empty reply form.
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>  //? The action for a ticket's page, /Tickets/Details/42.
+        await ShowAsync(id, new ReplyForm(), ct);  //? Shows the page through ShowAsync, with an empty reply form.
 
     [HttpPost]
-    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)  //? Receives the reply. id comes from the address, and form from the fields.
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)  //? The action that receives a reply. id comes from the address, and form from the form's fields.
     {
         if (!ModelState.IsValid)
         {
-            return await ShowAsync(id, form, ct);  //? An invalid reply shows the page again, with what was typed and the message.
+            return await ShowAsync(id, form, ct);  //? Shows the ticket's page again, with what was typed and the error message.
         }
 
-        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves it. The author comes from the cookie, never the form.
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves the reply. The author is the signed-in person, from the cookie, and never a value from the form.
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -549,9 +549,9 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)  //? Shows the page in one place. private: a browser cannot ask for it.
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)  //? A private method that shows a ticket's page, used by more than one action. private means a browser cannot ask for it.
     {
-        var ticket = await tickets.GetAsync(id, ct);  //? Reads the ticket.
+        var ticket = await tickets.GetAsync(id, ct);  //? Reads the ticket with this ID, or null.
         if (ticket is null)
         {
             return NotFound();
@@ -582,32 +582,32 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 <Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace everything from `<dl class=&quot;facts&quot;>` to `</dl>`">
 
 ```html
-<p class="muted">  //? A quieter line…
-    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt)  //? …with the reference, the customer, the category and when.
-</p>  //? Ends the paragraph.
+<p class="muted">  //? Starts a quieter paragraph, in grey, with the class muted.
+    @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt)  //? A line under the heading with the ticket's reference, the customer, the category and when it was raised.
+</p>  //? Ends a paragraph.
 
-@if (TempData["Message"] is string message)  //? If there is a message, name it message…
+@if (TempData["Message"] is string message)  //? Checks whether TempData holds a message, and if it does, names it message.
 {
-    <p class="notice" role="alert">@message</p>  //? …and show it. role="alert" makes a screen reader announce it.
+    <p class="notice" role="alert">@message</p>  //? Shows the message, in the notice style. role="alert" makes screen readers read it out at once.
 }
 
-<form asp-action="Change" asp-route-id="@Model.Ticket.TicketId" class="fields-row">  //? The change form, with its fields in a row.
-    <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Change.RowVersion)" />  //? Carries the version, as text.
-    <div>  //? Groups one label with its field.
-        <label asp-for="Change.Status"></label>  //? The label: Status.
-        <select asp-for="Change.Status" name="Status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()"></select>  //? The status list, showing the present status.
-    </div>  //? Closes the group.
+<form asp-action="Change" asp-route-id="@Model.Ticket.TicketId" class="fields-row">  //? Starts the change form, which sends to the Change action with the ticket's ID. The class fields-row puts its fields in a row.
+    <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.Change.RowVersion)" />  //? A hidden field that carries the ticket's version, turned into text, back with the form.
+    <div>  //? Starts a div, a box that groups elements, such as one label with its field.
+        <label asp-for="Change.Status"></label>  //? The label for the status list. With no text of its own, it uses the property's name, Status.
+        <select asp-for="Change.Status" name="Status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()"></select>  //? The status list, with every status, showing the ticket's present one.
+    </div>  //? Closes a div, the box that groups elements.
     <div>
-        <label asp-for="Change.Priority"></label>  //? The label: Priority.
-        <select asp-for="Change.Priority" name="Priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()"></select>  //? The priority list.
+        <label asp-for="Change.Priority"></label>  //? The label for the priority list: Priority.
+        <select asp-for="Change.Priority" name="Priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()"></select>  //? The priority list, with every priority, showing the ticket's present one.
     </div>
     <div>
-        <label asp-for="Change.AssignedToId"></label>  //? The label: Owner, from [Display].
-        <select asp-for="Change.AssignedToId" name="AssignedToId" asp-items="Model.Staff">  //? The owner list, from the staff.
-            <option value="">Unassigned</option>  //? First, with an empty value: nobody.
+        <label asp-for="Change.AssignedToId"></label>  //? The label for the owner list. It says Owner, because of [Display] on the property.
+        <select asp-for="Change.AssignedToId" name="AssignedToId" asp-items="Model.Staff">  //? The owner list, with a choice for each member of staff, showing the present owner.
+            <option value="">Unassigned</option>  //? An empty first choice, Unassigned, which means nobody owns the ticket.
         </select>  //? Closes the drop-down list.
     </div>
-    <button type="submit">Save changes</button>  //? Sends the form.
+    <button type="submit">Save changes</button>  //? The Save changes button, which sends the form.
 </form>  //? Closes the form.
 ```
 
@@ -619,12 +619,12 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 <Box copy open="SupportDesk.Staff/Views/Tickets/Details.cshtml" note="replace everything in the file">
 
 ```html
-@model TicketPage  //? The page now receives a TicketPage.
-@{  //? Opens a block of C# in the view.
-    ViewData["Title"] = Model.Ticket.Reference;  //? The reference, in the browser tab.
+@model TicketPage  //? Says that the view receives a TicketPage.
+@{  //? Opens a block of C# code in a Razor view. The matching } closes it.
+    ViewData["Title"] = Model.Ticket.Reference;  //? Sets the page's title to the ticket's reference. The layout puts it in the browser tab.
 }
 
-<h1>@Model.Ticket.Subject</h1>  //? The subject, as the heading.
+<h1>@Model.Ticket.Subject</h1>  //? The ticket's subject, as the page's heading.
 <p class="muted">
     @Model.Ticket.Reference from @Model.Ticket.Customer, @Model.Ticket.Category, @UkTime.Format(Model.Ticket.CreatedAt)
 </p>
@@ -653,31 +653,31 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
     <button type="submit">Save changes</button>
 </form>
 
-<p class="preserve-lines">@Model.Ticket.Description</p>  //? The description, with its line breaks.
+<p class="preserve-lines">@Model.Ticket.Description</p>  //? The ticket's description, shown with the line breaks that the customer typed.
 
-<h2>Timeline</h2>  //? A heading for the timeline.
-@foreach (var entry in Model.Ticket.Timeline)  //? Once for each entry. No if about comments or changes: each answers for itself.
+<h2>Timeline</h2>  //? A heading for the ticket's timeline: Timeline.
+@foreach (var entry in Model.Ticket.Timeline)  //? Runs the block that follows once for each entry in the timeline. ¶ There is no if for comments or changes, because each entry supplies its own heading and text.
 {
-    <article class="entry @(entry.IsPrivate ? "entry-private" : "")">  //? One entry. Private ones get a yellow background.
-        <p class="muted">@entry.Heading, @UkTime.Format(entry.At)</p>  //? The heading, and when.
-        @if (entry.Body is not null)  //? Only when there is text…
+    <article class="entry @(entry.IsPrivate ? "entry-private" : "")">  //? Starts one timeline entry, as an article. A private entry also gets the class entry-private, which gives it a yellow background.
+        <p class="muted">@entry.Heading, @UkTime.Format(entry.At)</p>  //? The entry's heading, and when it happened, in UK time.
+        @if (entry.Body is not null)  //? Checks whether the entry has text to show.
         {
-            <p class="preserve-lines">@entry.Body</p>  //? …show it, with its line breaks.
+            <p class="preserve-lines">@entry.Body</p>  //? The entry's text, shown with the line breaks that were typed.
         }
-    </article>  //? Ends the comment.
+    </article>  //? Ends the article: one comment.
 }
 
-<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">  //? The reply form. It posts to Reply, with the ticket's ID in the address.
+<form asp-action="Reply" asp-route-id="@Model.Ticket.TicketId" class="form">  //? Starts the reply form. It sends to the Reply action, with the ticket's ID in the address.
     <div>
-        <label for="Body">Reply</label>  //? The label for the text box.
-        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>  //? A larger text box. Its name matches ReplyForm.Body, and it puts back what was typed after an error.
-        <span class="error">@Html.ValidationMessage("Body")</span>  //? The error message for Body, if there is one.
+        <label for="Body">Reply</label>  //? The label for the reply box. for="Body" links it to the box with that id.
+        <textarea id="Body" name="Body" rows="4">@Model.Reply.Body</textarea>  //? A larger text box for the reply. ¶ Its name matches ReplyForm's Body. After an error, it puts back what was typed.
+        <span class="error">@Html.ValidationMessage("Body")</span>  //? Shows the error message for Body, if there is one.
     </div>
-    <div class="checkbox">  //? The tick box and its label, side by side.
-        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />  //? A tick box. It sends true only when it is ticked.
-        <label for="IsInternal">Private note</label>  //? Its label.
+    <div class="checkbox">  //? Starts a div with the class checkbox, which puts a tick box and its label side by side.
+        <input id="IsInternal" name="IsInternal" type="checkbox" value="true" checked="@Model.Reply.IsInternal" />  //? A tick box for a private note. It sends true only when it is ticked, and keeps its tick after an error.
+        <label for="IsInternal">Private note</label>  //? The label for the Private note tick box.
     </div>
-    <button type="submit">Send</button>  //? Sends the form.
+    <button type="submit">Send</button>  //? The Send button, which sends the form.
 </form>
 ```
 
@@ -691,22 +691,22 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 ```css
 
-.fields-row {  //? Fields in a row…
-  display: flex;  //? Puts the children side by side, in a row.
-  flex-wrap: wrap;  //? Moves items to a new line when they no longer fit.
+.fields-row {  //? Starts rules for fields in a row, which have the class fields-row.
+  display: flex;  //? Lays out the element's children side by side, in a row. flex is short for flexible box.
+  flex-wrap: wrap;  //? Moves items onto a new line when they no longer fit in one.
   align-items: end;  //? Lines the fields up along their bottom edges.
-  gap: 0.75rem;  //? Space between the fields.
-  margin-bottom: 1.5rem;  //? Space below the form.
+  gap: 0.75rem;  //? Puts 0.75rem of space between the children.
+  margin-bottom: 1.5rem;  //? Adds 1.5rem of space below the element.
 }
 
-.fields-row > div {  //? Each field in the row…
-  min-width: 12rem;  //? …is at least this wide.
+.fields-row > div {  //? Starts rules for each field in a row. > means a div directly inside it.
+  min-width: 12rem;  //? Stops the element becoming narrower than 12rem.
 }
 
-.notice {  //? A message to notice…
-  padding: 0.75rem 1rem;  //? Space inside it.
-  border-left: 4px solid #d99a00;  //? …with a thick amber line on the left…
-  background: #fff6dd;  //? …has a pale yellow background.
+.notice {  //? Starts rules for a message to notice, which has the class notice.
+  padding: 0.75rem 1rem;  //? Adds space inside the element: 0.75rem at the top and bottom, and 1rem at the sides.
+  border-left: 4px solid #d99a00;  //? Draws a thick amber line on the element's left side.
+  background: #fff6dd;  //? Gives the element a pale yellow background, so private notes stand out.
 }
 ```
 
@@ -718,207 +718,207 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 <Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="replace everything in the file">
 
 ```css
-/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores.
-:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
-  --accent: #1d5fbf;  //? The blue for links and buttons.
-  --border: #d5dae1;  //? The grey for borders.
-  --danger: #b3261e;  //? The red for errors.
-  --muted: #59636e;  //? The grey for quieter text.
-  --subtle: #f4f6f9;  //? The pale grey for a row under the pointer.
-  --text: #1c2128;  //? The colour of the text.
+/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores. In CSS a comment goes between /* and */.
+:root {  //? Starts rules for the whole page. ¶ The names that start with -- are CSS variables. The other rules use them with var(…), so a colour is set in one place.
+  --accent: #1d5fbf;  //? A variable for the blue of links and buttons.
+  --border: #d5dae1;  //? A variable for the grey of borders.
+  --danger: #b3261e;  //? A variable for the red of errors.
+  --muted: #59636e;  //? A variable for the grey of quieter text.
+  --subtle: #f4f6f9;  //? A variable for the pale grey of a row under the pointer.
+  --text: #1c2128;  //? A variable for the colour of ordinary text.
 }
 
-* {  //? Rules for every element.
-  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
+* {  //? Starts rules for every element on the page. * matches everything.
+  box-sizing: border-box;  //? Makes an element's width include its padding and border, which makes sizes easier to work out.
 }
 
-body {  //? Rules for the page's body.
-  margin: 0;  //? No space outside.
-  color: var(--text);  //? Ordinary text colour.
-  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
-  line-height: 1.5;  //? Spaces the lines of text a little apart.
+body {  //? Starts rules for the body of the page.
+  margin: 0;  //? Removes the space outside the element, which the browser adds by itself.
+  color: var(--text);  //? Colours the text with the --text variable.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font, system-ui, or else any plain font, sans-serif.
+  line-height: 1.5;  //? Spaces the lines of text a little apart: each line is 1.5 times the height of the letters.
 }
 
-main {  //? Rules for the main part of the page.
-  max-width: 80rem;  //? Stops it growing too wide on a big screen.
-  margin: 0 auto;  //? Centres it.
-  padding: 1.5rem;  //? Space inside its edges.
+main {  //? Starts rules for the main part of the page.
+  max-width: 80rem;  //? Stops it growing wider than 80rem on a big screen. A rem is the size of the page's text, so the width grows if the text does.
+  margin: 0 auto;  //? Centres it: no space above or below, and equal space on the left and the right.
+  padding: 1.5rem;  //? Adds 1.5rem of space inside its edges.
 }
 
-a {  //? Rules for links.
-  color: var(--accent);  //? Links are blue.
+a {  //? Starts rules for links.
+  color: var(--accent);  //? Colours links with the --accent variable, the blue.
 }
 
-.page-header {  //? Rules for the bar at the top.
+.page-header {  //? Starts rules for the bar at the top of the page, which has the class page-header.
   display: flex;
-  align-items: center;  //? Lines them up through their middles.
-  gap: 1.25rem;  //? Space between the items.
-  padding: 0.75rem 1.5rem;  //? Space inside: top and bottom, then left and right.
-  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+  align-items: center;  //? Lines the children up through their middles.
+  gap: 1.25rem;  //? Puts 1.25rem of space between the children.
+  padding: 0.75rem 1.5rem;  //? Adds space inside the element: 0.75rem at the top and bottom, and 1.5rem at the left and right.
+  border-bottom: 1px solid var(--border);  //? Draws a thin grey line below the element, in the --border colour.
 }
 
-.brand {  //? Rules for the app's name in the top bar.
+.brand {  //? Starts rules for the app's name in the top bar, which has the class brand.
   color: var(--text);
-  font-weight: 600;  //? Semi-bold.
-  text-decoration: none;  //? No underline.
+  font-weight: 600;  //? Makes the text semi-bold. 400 is normal, and 700 is bold.
+  text-decoration: none;  //? Removes the underline from a link.
 }
 
-table {  //? Rules for tables.
-  width: 100%;  //? …fills the width.
-  border-collapse: collapse;  //? Cells share one border, instead of a double one.
+table {  //? Starts rules for tables.
+  width: 100%;  //? Makes the element as wide as the space that it is in.
+  border-collapse: collapse;  //? Makes neighbouring cells share one border, instead of drawing two.
 }
 
-th,  //? Rules for heading cells…
-td {  //? …and ordinary cells.
-  padding: 0.6rem 0.75rem;  //? Space inside each cell.
+th,  //? Starts rules for heading cells. The comma means the same rules go to the next selector too.
+td {  //? Starts rules for ordinary table cells.
+  padding: 0.6rem 0.75rem;  //? Adds space inside each cell: 0.6rem at the top and bottom, and 0.75rem at the sides.
   border-bottom: 1px solid var(--border);
-  text-align: left;  //? Text starts at the left.
-  vertical-align: top;  //? Text starts at the top of the cell.
+  text-align: left;  //? Lines the text up on the left.
+  vertical-align: top;  //? Lines the text up at the top of the cell.
 }
 
-tbody tr:hover {  //? A row in the body, while the pointer is over it.
-  background: var(--subtle);  //? Gets a pale grey background.
+tbody tr:hover {  //? Starts rules for a row in the body of a table, while the pointer is over it.
+  background: var(--subtle);  //? Gives the element a pale grey background, from the --subtle variable.
 }
 
-label {  //? Rules for labels.
-  display: block;  //? Puts the label on its own line, above its field.
-  margin-bottom: 0.25rem;  //? A little space below the label.
-  font-weight: 500;  //? Slightly bold.
+label {  //? Starts rules for labels.
+  display: block;  //? Makes the element take a whole line, so a label sits above its field.
+  margin-bottom: 0.25rem;  //? Adds a little space below the element.
+  font-weight: 500;  //? Makes the text slightly bold.
 }
 
-input,  //? Rules for text boxes…
-select,  //? …drop-down lists…
-textarea,  //? …larger text boxes…
-button {  //? Rules for buttons.
-  padding: 0.5rem 0.75rem;  //? Space inside each field.
-  border: 1px solid var(--border);  //? A thin grey border.
-  border-radius: 6px;  //? Rounded corners.
-  font: inherit;  //? The same font as the page, not the browser's own.
+input,  //? Starts rules for text boxes. The comma means the same rules go to the selectors that follow.
+select,  //? Starts rules for drop-down lists. The comma means the same rules go to the selectors that follow.
+textarea,  //? Starts rules for larger text boxes. The comma means the same rules go to the selectors that follow.
+button {  //? Starts rules for buttons, and for any selectors listed before it with commas.
+  padding: 0.5rem 0.75rem;  //? Adds space inside the element: 0.5rem at the top and bottom, and 0.75rem at the sides.
+  border: 1px solid var(--border);  //? Draws a thin grey border around the element.
+  border-radius: 6px;  //? Rounds the element's corners.
+  font: inherit;  //? Uses the same font as the page, instead of the browser's own font for fields.
 }
 
-input:not([type='checkbox']),  //? Every input except a checkbox…
+input:not([type='checkbox']),  //? Starts rules for every input except a checkbox. The comma means the same rules go to the next selector too.
 select,
-textarea {  //? …and larger text boxes…
+textarea {  //? Starts rules for larger text boxes.
   width: 100%;
 }
 
 button {
-  border-color: var(--accent);  //? A blue border.
-  background: var(--accent);  //? A blue background.
-  color: white;  //? White text.
-  cursor: pointer;  //? A hand as the pointer, to show that it can be clicked.
+  border-color: var(--accent);  //? Makes the border blue, the --accent colour.
+  background: var(--accent);  //? Makes the background blue, the --accent colour.
+  color: white;  //? Makes the text white.
+  cursor: pointer;  //? Shows a hand as the pointer, to say that the element can be clicked.
 }
 
-.filters {  //? Rules for the filter form.
-  display: grid;  //? Lays the fields out in a grid.
-  grid-template-columns: 2fr 1fr 1fr 1fr auto;  //? Five columns: the search twice as wide, then three lists, then the buttons.
+.filters {  //? Starts rules for the filter form, which has the class filters.
+  display: grid;  //? Lays out the element's children in a grid of rows and columns.
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;  //? Makes five columns: the search box twice as wide as each of the three lists, then the buttons. ¶ fr is a share of the free space. auto is as wide as its content.
   align-items: end;
   gap: 0.75rem;
   margin-bottom: 1.5rem;
 }
 
-.actions {  //? Rules for the Search button and the Clear link.
+.actions {  //? Starts rules for the Search button and the Clear link, which have the class actions.
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 
-@media (max-width: 50rem) {  //? Only on a narrow screen…
+@media (max-width: 50rem) {  //? Starts rules that apply only on a screen narrower than 50rem, such as a phone.
   .filters {
-    grid-template-columns: 1fr 1fr;  //? …use two columns instead.
+    grid-template-columns: 1fr 1fr;  //? On a narrow screen, lays the fields out in two columns instead of five.
   }
 }
 
-.pages {  //? Rules for the page links below the table.
+.pages {  //? Starts rules for the bar of page links, which has the class pages.
   display: flex;
-  gap: 1rem;  //? Space between the links.
-  margin-top: 1rem;  //? Space above them.
+  gap: 1rem;  //? Puts 1rem of space between the children.
+  margin-top: 1rem;  //? Adds 1rem of space above the element.
 }
 
 
-.form {  //? Forms on their own page.
+.form {  //? Starts rules for a form on its own page, which has the class form.
   display: grid;
-  justify-items: start;  //? Each item keeps its own width, on the left.
+  justify-items: start;  //? Keeps each item at its own width, lined up on the left, instead of stretching it.
   gap: 1rem;
-  max-width: 28rem;  //? Not too wide to read.
+  max-width: 28rem;  //? Stops the element growing wider than 28rem, so it stays easy to read.
 }
 
-.form > div {  //? Each field in such a form…
+.form > div {  //? Starts rules for each field in a form with the class form. > means a div directly inside the form.
   width: 100%;
 }
 
-.error {  //? Error messages…
-  color: var(--danger);  //? …in the danger colour.
+.error {  //? Starts rules for error messages, which have the class error.
+  color: var(--danger);  //? Colours the text red, with the --danger variable.
 }
 
-.error ul {  //? The list of errors…
+.error ul {  //? Starts rules for a list of errors inside an element with the class error.
   margin: 0;
-  padding: 0;  //? No space inside.
-  list-style: none;  //? No bullets.
+  padding: 0;  //? Removes the space inside the element.
+  list-style: none;  //? Removes the bullets from a list.
 }
 
-.push-right {  //? Something pushed to the right…
-  margin-left: auto;  //? …by taking all the free space on its left.
+.push-right {  //? Starts rules for something pushed to the right, which has the class push-right.
+  margin-left: auto;  //? Pushes the element to the right, by giving it all the free space on its left.
 }
 
-.button-quiet {  //? A quiet button, such as Sign out.
-  border-color: var(--border);  //? A plain border.
-  background: none;  //? No background.
+.button-quiet {  //? Starts rules for a quiet button, such as Sign out, which has the class button-quiet.
+  border-color: var(--border);  //? Gives the element a plain grey border.
+  background: none;  //? Removes the element's background.
   color: var(--text);
 }
 
 
-.facts {  //? The list of facts…
+.facts {  //? Starts rules for the list of facts about a ticket, which has the class facts.
   display: grid;
-  grid-template-columns: max-content 1fr;  //? …in two columns: the names as wide as they need, and the values in the rest.
-  gap: 0.25rem 1.5rem;  //? Space between rows, then between columns.
+  grid-template-columns: max-content 1fr;  //? Makes two columns: the names as wide as they need, and the values in the rest of the space.
+  gap: 0.25rem 1.5rem;  //? Puts 0.25rem of space between rows, and 1.5rem between columns.
 }
 
-.facts dt {  //? The names…
+.facts dt {  //? Starts rules for the names in the list of facts.
   font-weight: 500;
 }
 
-.facts dd {  //? The values…
+.facts dd {  //? Starts rules for the values in the list of facts.
   margin: 0;
 }
 
-.entry {  //? Each comment…
-  margin-bottom: 0.75rem;  //? Space below it.
+.entry {  //? Starts rules for each comment, which has the class entry.
+  margin-bottom: 0.75rem;  //? Adds 0.75rem of space below the element.
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
 
-.entry p {  //? Paragraphs inside a comment…
+.entry p {  //? Starts rules for paragraphs inside a comment.
   margin: 0;
 }
 
-.entry-private {  //? A private note…
+.entry-private {  //? Starts rules for a private note, which has the class entry-private.
   background: #fff6dd;
 }
 
-.muted {  //? Quieter text…
-  color: var(--muted);  //? …in grey.
+.muted {  //? Starts rules for quieter text, which has the class muted.
+  color: var(--muted);  //? Colours the text grey, with the --muted variable.
 }
 
-.nowrap {  //? Text that must stay on one line…
-  white-space: nowrap;  //? …never breaks.
+.nowrap {  //? Starts rules for text that must stay on one line, which has the class nowrap.
+  white-space: nowrap;  //? Stops the text breaking onto a second line.
 }
 
-.preserve-lines {  //? Text with line breaks…
-  white-space: pre-line;  //? …shows the line breaks that people type.
+.preserve-lines {  //? Starts rules for text that keeps its line breaks, which has the class preserve-lines.
+  white-space: pre-line;  //? Shows the line breaks that people typed. Without it, HTML joins all the lines into one.
 }
 
 
-.checkbox {  //? A tick box with its label…
+.checkbox {  //? Starts rules for a tick box with its label, which has the class checkbox.
   display: flex;
   align-items: center;
-  gap: 0.5rem;  //? A little space between the items.
+  gap: 0.5rem;  //? Puts 0.5rem of space between the children.
 }
 
-.checkbox label {  //? The label beside a tick box…
+.checkbox label {  //? Starts rules for the label beside a tick box.
   margin: 0;
-  font-weight: normal;  //? …is not bold.
+  font-weight: normal;  //? Makes the text normal weight, not bold.
 }
 
 
@@ -958,7 +958,7 @@ button {
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>

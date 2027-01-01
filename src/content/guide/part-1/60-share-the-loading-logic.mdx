@@ -43,45 +43,45 @@ There is a trap here. A customer opens ticket 1, which is slow, and then ticket 
 <Box copy create="customer-app/src/composables/__tests__/useLoader.spec.ts" newFolder>
 
 ```ts
-import { describe, expect, it } from 'vitest'  //? The parts of Vitest that the tests use.
-import { ApiError } from '@/api/client'  //? ApiError, to make a failure.
-import { useLoader } from '../useLoader'  //? The composable under test.
+import { describe, expect, it } from 'vitest'  //? Brings in the parts of Vitest that the tests use: describe, expect and it.
+import { ApiError } from '@/api/client'  //? Brings in ApiError, so a test can make a failure.
+import { useLoader } from '../useLoader'  //? Brings in the composable under test, useLoader.
 
-describe('useLoader', () => {  //? The tests for the loader.
-  it('shows that it is loading, and then the data', async () => {  //? Loading, then the data.
-    const { data, loading, load } = useLoader(async () => 'hello')  //? A loader whose request returns hello.
+describe('useLoader', () => {  //? Groups the tests for useLoader.
+  it('shows that it is loading, and then the data', async () => {  //? A test that checks the loader says it is loading, and then has the data.
+    const { data, loading, load } = useLoader(async () => 'hello')  //? Makes a loader whose request returns hello, and takes out data, loading and load.
 
-    const finished = load()  //? Starts loading, without waiting.
-    expect(loading.value).toBe(true)  //? Loading, while waiting.
-    await finished  //? Waits for it to finish.
+    const finished = load()  //? Starts loading without waiting, and keeps the promise.
+    expect(loading.value).toBe(true)  //? Fails the test unless the loader says it is loading.
+    await finished  //? Waits for the loading to finish.
 
-    expect(loading.value).toBe(false)  //? No longer loading.
-    expect(data.value).toBe('hello')  //? The data has arrived.
-  })  //? Ends the list.
-
-  it('keeps the reason when it fails', async () => {  //? A failure keeps its reason.
-    const { data, error, load } = useLoader(async () => {  //? A loader whose request fails:
-      throw new ApiError(404, 'We could not find that.')  //? Fails, as the API would.
-    })
-
-    await load()  //? Runs it.
-
-    expect(error.value).toBe('We could not find that.')  //? The reason is kept.
-    expect(data.value).toBeNull()  //? There is no data.
+    expect(loading.value).toBe(false)  //? Fails the test unless the loader no longer says it is loading.
+    expect(data.value).toBe('hello')  //? Fails the test unless the data is hello.
   })
 
-  it('ignores an old answer that arrives late', async () => {  //? An old answer must not replace a newer one.
-    const answers: ((value: string) => void)[] = []  //? Keeps each request's finish function, so the test decides when each one ends.
-    const { data, load } = useLoader(() => new Promise<string>((resolve) => answers.push(resolve)))  //? A loader whose requests finish only when the test says.
+  it('keeps the reason when it fails', async () => {  //? A test that checks a failure keeps its reason.
+    const { data, error, load } = useLoader(async () => {  //? Makes a loader whose request fails, and takes out data, error and load.
+      throw new ApiError(404, 'We could not find that.')  //? Fails with a 404, as the API would.
+    })
 
-    const first = load()  //? The first request…
-    const second = load()  //? …and a second, before the first finishes.
-    answers[1]?.('second')  //? Finishes the second request first…
-    await second  //? Waits for the second.
-    answers[0]?.('first')  //? …then the first, late.
-    await first  //? Waits for the first.
+    await load()  //? Runs the loader, and waits for it.
 
-    expect(data.value).toBe('second')  //? The newer answer stays.
+    expect(error.value).toBe('We could not find that.')  //? Fails the test unless the loader kept the reason, We could not find that.
+    expect(data.value).toBeNull()  //? Fails the test unless there is no data.
+  })
+
+  it('ignores an old answer that arrives late', async () => {  //? A test that checks an old answer that arrives late does not replace a newer one.
+    const answers: ((value: string) => void)[] = []  //? A list that keeps each request's finish function, so the test decides when each request ends.
+    const { data, load } = useLoader(() => new Promise<string>((resolve) => answers.push(resolve)))  //? Makes a loader whose requests finish only when the test says. resolve is the function that finishes a promise.
+
+    const first = load()  //? Starts a first request, and keeps its promise.
+    const second = load()  //? Starts a second request before the first has finished, and keeps its promise.
+    answers[1]?.('second')  //? Finishes the second request first, with the answer second.
+    await second  //? Waits for the second request.
+    answers[0]?.('first')  //? Finishes the first request late, with the answer first.
+    await first  //? Waits for the first request.
+
+    expect(data.value).toBe('second')  //? Fails the test unless the data is still second, the newer answer.
   })
 })
 ```
@@ -107,30 +107,30 @@ The first test saves the promise, and checks `loading` on both sides of `await`.
 <Box copy create="customer-app/src/composables/useLoader.ts">
 
 ```ts
-import { ref, shallowRef } from 'vue'  //? From Vue.
-import { messageFrom } from '@/api/client'  //? From the client.
+import { ref, shallowRef } from 'vue'  //? Brings in ref and shallowRef, from Vue.
+import { messageFrom } from '@/api/client'  //? Brings in messageFrom, from the API client.
 
-export function useLoader<T>(fetchData: () => Promise<T>) {  //? A composable. Each page that calls it gets its own values. T is the type of the data.
-  const data = shallowRef<T | null>(null)  //? The data, or null. shallowRef watches only the whole value.
-  const loading = ref(false)  //? True while loading.
-  const error = ref('')  //? The error to show, if any.
-  let latest = 0  //? The number of the latest call.
+export function useLoader<T>(fetchData: () => Promise<T>) {  //? Exports useLoader, a composable: a function that holds state for a page. ¶ Each page that calls it gets its own values. T is the type of the data.
+  const data = shallowRef<T | null>(null)  //? The data, or null before it arrives. shallowRef watches only the whole value, which is enough here.
+  const loading = ref(false)  //? True while a request is in progress. It starts as false.
+  const error = ref('')  //? The error to show, if any. It starts empty.
+  let latest = 0  //? The number of the latest call, so an old answer can be ignored.
 
-  async function load() {  //? Loads the categories…
-    const current = ++latest  //? Takes the next number. ++ adds one first.
-    loading.value = true  //? Loading…
-    error.value = ''  //? …and clears the last error.
-    try {  //? Tries…
-      const answer = await fetchData()  //? Waits for the data.
-      if (current === latest) data.value = answer  //? Keeps the answer only if no newer call has started.
-    } catch (problem) {  //? If it fails…
-      if (current === latest) error.value = messageFrom(problem)  //? The same for an error.
-    } finally {  //? Whether it worked or not:
-      if (current === latest) loading.value = false  //? The same for the loading flag.
-    }  //? Closes the block opened by the matching {.
+  async function load() {  //? A function that loads the categories from the API.
+    const current = ++latest  //? Gives this call the next number. ++ before the name adds one first, and then gives the new value.
+    loading.value = true  //? Sets loading to true.
+    error.value = ''  //? Clears the last error.
+    try {  //? Tries the code in the block that follows.
+      const answer = await fetchData()  //? Calls the request, and waits for its data.
+      if (current === latest) data.value = answer  //? Keeps the data, but only if no newer call has started since.
+    } catch (problem) {  //? Runs the block that follows if signing in failed.
+      if (current === latest) error.value = messageFrom(problem)  //? Keeps the reason for the failure, but only if no newer call has started since.
+    } finally {  //? Runs the block that follows whether signing in worked or not.
+      if (current === latest) loading.value = false  //? Sets loading back to false, but only if no newer call has started since.
+    }
   }
 
-  return { data, loading, error, load }  //? What the page may use. The number stays private.
+  return { data, loading, error, load }  //? Returns what the page may use: data, loading, error and load. The call number stays private.
 }
 ```
 
@@ -155,28 +155,28 @@ Every component that calls `useLoader` gets its own values, while a store is sha
 <Box copy open="customer-app/src/views/TicketsView.vue" note="replace the `<script>` section">
 
 ```vue
-<script setup lang="ts">  //? The component's TypeScript.
-import { computed, onMounted, ref } from 'vue'  //? From Vue.
-import { api } from '@/api/client'  //? The client.
-import type { TicketListItem } from '@/api/types'  //? The ticket type.
-import TicketList from '@/components/TicketList.vue'  //? The list.
-import { useLoader } from '@/composables/useLoader'  //? The loader from this step.
+<script setup lang="ts">  //? Starts the component's TypeScript. setup makes everything in it available to the template.
+import { computed, onMounted, ref } from 'vue'  //? Brings in computed, onMounted and ref, from Vue.
+import { api } from '@/api/client'  //? Brings in api, the API client.
+import type { TicketListItem } from '@/api/types'  //? Brings in the TicketListItem type.
+import TicketList from '@/components/TicketList.vue'  //? Brings in TicketList, the component that shows the tickets.
+import { useLoader } from '@/composables/useLoader'  //? Brings in useLoader, the loader composable.
 
-const {  //? Takes from what useLoader returns…
-  data: tickets,  //? …data, named tickets…
-  loading,  //? …loading…
-  error,  //? …the error…
-  load,  //? …and load…
-} = useLoader(() => api.get<TicketListItem[]>('/api/tickets'))  //? …from a loader that asks for the tickets.
-const search = ref('')  //? What is typed in the search box.
+const {  //? Takes values out of what useLoader returns, with the names that follow.
+  data: tickets,  //? Takes data, and calls it tickets.
+  loading,  //? Takes loading.
+  error,  //? Takes error.
+  load,  //? Takes load.
+} = useLoader(() => api.get<TicketListItem[]>('/api/tickets'))  //? Makes a loader whose request asks the API for the customer's tickets.
+const search = ref('')  //? What is typed in the search box. It starts empty.
 
-const found = computed(() => {  //? The tickets that match the search, worked out again when either changes.
-  const text = search.value.trim().toLowerCase()  //? The search, without spaces, in small letters.
-  return (tickets.value ?? []).filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? An empty list until the tickets arrive.
+const found = computed(() => {  //? The tickets that match the search, worked out again when the tickets or the search change.
+  const text = search.value.trim().toLowerCase()  //? The search text, with spaces trimmed, in small letters.
+  return (tickets.value ?? []).filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? Keeps the tickets whose subject contains the search text. ?? [] uses an empty list until the tickets arrive.
 })
 
 onMounted(load)  //? Runs load when the page appears.
-</script>  //? Ends the script.
+</script>  //? Ends the component's TypeScript.
 ```
 
 </Box>
@@ -210,16 +210,16 @@ const found = computed(() => {
 onMounted(load)
 </script>
 
-<template>  //? The component's HTML.
-  <h1>Your tickets</h1>  //? The heading. The next steps fill the page.
-  <p><RouterLink :to="{ name: 'new-ticket' }">Raise a ticket</RouterLink></p>  //? A link to the new-ticket page.
+<template>  //? Starts the component's template: the HTML that it shows.
+  <h1>Your tickets</h1>  //? The heading Your tickets. The next steps fill in the rest of the page.
+  <p><RouterLink :to="{ name: 'new-ticket' }">Raise a ticket</RouterLink></p>  //? A link to the new ticket page, Raise a ticket.
 
-  <p v-if="loading">Loading…</p>  //? While waiting…
-  <p v-else-if="error" class="error" role="alert">{{ error }}</p>  //? …otherwise the error, if there is one…
-  <template v-else>  //? …otherwise the search and the list.
-    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />  //? The search box, kept up to date with search.
-    <TicketList :tickets="found" />  //? The list, with only the tickets that match.
-  </template>  //? Ends the HTML.
+  <p v-if="loading">Loading…</p>  //? Shows Loading… while the page waits for the tickets.
+  <p v-else-if="error" class="error" role="alert">{{ error }}</p>  //? Otherwise shows the error, if there is one. v-else-if runs when the v-if before it was false.
+  <template v-else>  //? Otherwise shows the search and the list. A template groups elements without adding one to the page.
+    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />  //? The search box. v-model keeps it and search the same. aria-label gives it a name for screen readers.
+    <TicketList :tickets="found" />  //? Shows the list, with only the tickets that match the search.
+  </template>  //? Ends the component's template.
 </template>
 ```
 

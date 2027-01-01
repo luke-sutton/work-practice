@@ -28,23 +28,23 @@ The response time rule works in C#, with tests. But the database knows nothing a
 <Box copy create="SupportDesk.Database/Migrations/0005_add_response_times.sql">
 
 ```sql
-alter table dbo.Users add  //? Adds a column to Users…
-    SupportPlan nvarchar(20) not null  //? …for the customer's plan. Required…
-        constraint DF_Users_SupportPlan default 'Standard'  //? …so existing users get Standard…
-        constraint CK_Users_SupportPlan check (SupportPlan in ('Standard', 'Premium'));  //? …and only these two values are allowed.
+alter table dbo.Users add  //? Adds a column to the Users table, which already exists. The column follows.
+    SupportPlan nvarchar(20) not null  //? The SupportPlan column: the customer's support plan, as text. It is required.
+        constraint DF_Users_SupportPlan default 'Standard'  //? Gives SupportPlan the default Standard, so the users already in the table get Standard.
+        constraint CK_Users_SupportPlan check (SupportPlan in ('Standard', 'Premium'));  //? A check constraint: it refuses any plan except Standard and Premium.
 
--- 1. Add the column. Existing tickets have no value yet, so it must allow null.  //? A comment.
-alter table dbo.Tickets add  //? Adds two columns to Tickets.
-    DueAt           datetime2(0) null,  //? When staff must answer.
-    FirstResponseAt datetime2(0) null;  //? When they first did.
-go  //? Ends a batch. SQL Server checks a whole batch before it runs it, so a later batch can use a column that this one adds.
+-- 1. Add the column. Existing tickets have no value yet, so it must allow null.  //? A comment, which SQL Server ignores. It says that the new column must allow null at first, because the existing tickets have no value yet.
+alter table dbo.Tickets add  //? Adds columns to the Tickets table, which already exists. The two columns follow.
+    DueAt           datetime2(0) null,  //? The DueAt column: when staff must answer the ticket.
+    FirstResponseAt datetime2(0) null;  //? The FirstResponseAt column: when staff first answered the ticket, or null if they have not.
+go  //? Ends a batch: a group of statements that SQL Server checks and runs together. ¶ Everything before go runs first, so a later batch can use something that this one creates.
 
--- 2. Fill it in for the tickets that already exist.  //? A comment.
+-- 2. Fill it in for the tickets that already exist.  //? A comment, which SQL Server ignores. It says that the next statement fills in the new column for the tickets that already exist.
 update dbo.Tickets set DueAt = dateadd(day, 2, CreatedAt) where DueAt is null;  //? Gives every existing ticket a due time, two days after it was raised.
 go
 
--- 3. Now that every row has a value, make it required.  //? A comment.
-alter table dbo.Tickets alter column DueAt datetime2(0) not null;  //? Now every row has one, so it can be required.
+-- 3. Now that every row has a value, make it required.  //? A comment, which SQL Server ignores. It says that the column can now be made required, because every row has a value.
+alter table dbo.Tickets alter column DueAt datetime2(0) not null;  //? Makes DueAt required, now that every ticket has one.
 ```
 
 </Box>
@@ -64,9 +64,9 @@ This is the safe way to add a required column to a table in use: **add it, fill 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="change the two lines of SQL in `AddTicketAsync`">
 
 ```csharp
-            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Every insert must now give a DueAt…
-            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? …so the values…
-                dateadd(day, 2, @createdAt))  //? …end with two days after it was created.
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)  //? Adds a ticket, filling these columns, now including DueAt, which every insert must give.
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,  //? The values for the new test ticket, as parameters. The line carries on with the due time.
+                dateadd(day, 2, @createdAt))  //? The due time of the test ticket: two days after it was created. The bracket closes the values.
 ```
 
 </Box>
@@ -79,92 +79,92 @@ Two days after it was created is a simple default. Tests that care about the tim
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything in the file">
 
 ```csharp
-using Dapper;  //? Lets this file use Dapper's methods, such as QueryAsync and AsList.
-using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting.
-using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory.
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlException.
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
-using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from step 6.
-using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, to find the staff app.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
+using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting, which change a web app's settings before it starts.
+using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory, from Mvc.Testing, which runs a web app inside the tests.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from the SupportDesk.Database project.
+using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, which WebApplicationFactory uses to find the staff app.
 
-[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? An attribute on the whole project, which .NET calls an assembly. It tells xUnit to create one SupportDeskFixture for the whole run.
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? Tells xUnit to create one SupportDeskFixture for the whole test run, shared by every test class. ¶ [assembly: …] is an attribute on the whole project, which .NET calls an assembly.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, from xUnit, is an interface: a list of methods that the class promises to have, here InitializeAsync and DisposeAsync.
-{  //? Opens a block. The matching } closes it.
-    private const string LocalServer =  //? const is a value fixed when the code is built. This is the local SQL Server's address.
-        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The same server and sign-in as in step 6, without a database.
+public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixture class. ¶ : IAsyncLifetime says that it has xUnit's InitializeAsync and DisposeAsync methods. An interface is a list of methods that a class promises to have.
+{
+    private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? The server for the tests: GitHub's, from TEST_SQL, or else the local one. It is worked out once, when the tests start.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone. $"…{Server}…" puts the server's name in the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
 
-    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. WebApplicationFactory, from Mvc.Testing, finds the app through one of its classes. = null! promises that it is set before use.
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. ¶ WebApplicationFactory finds the app through one of its classes, here TicketsController. private set means only the fixture sets it. = null! promises that it is set before use.
 
-    public async ValueTask InitializeAsync()  //? Runs before the first test. ValueTask is how xUnit 3 asks for an async method.
+    public async ValueTask InitializeAsync()  //? The method that xUnit runs before the first test. ValueTask is the kind of async result that xUnit 3 asks for.
     {
-        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to master, which every SQL Server has, because you cannot delete a database while connected to it. The connection closes at the closing brace.
+        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to the master database, which every SQL Server has. ¶ A database cannot be deleted while you are connected to it, so this connects somewhere else. The connection closes at the closing brace.
         {
-            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? ExecuteAsync, from Dapper, runs SQL that returns no rows. This deletes the old test database, if there is one.
-            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates it again, empty.
-        }  //? Closes the block opened by the matching {.
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? Deletes the old SupportDeskTests database, if there is one. ExecuteAsync, from Dapper, runs SQL that returns no rows.
+            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates the SupportDeskTests database again, empty.
+        }
 
-        DatabaseMigrator.Migrate(ConnectionString);  //? Adds your tables and procedures to the new database, using step 6's class.
+        DatabaseMigrator.Migrate(ConnectionString);  //? Adds the tables and stored procedures to the test database, with the same DatabaseMigrator as make migrate uses.
 
-        Staff = new WebApplicationFactory<TicketsController>().WithWebHostBuilder(builder =>  //? Prepares the staff app. WithWebHostBuilder changes its settings before it starts.
+        Staff = new WebApplicationFactory<TicketsController>().WithWebHostBuilder(builder =>  //? Prepares the staff app for the tests. WithWebHostBuilder changes its settings before it starts.
         {
-            builder.UseEnvironment("Testing");  //? Tells the app it is running in a test.
-            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Points the app at the test database, not at yours.
-            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the limit for the tests, which sign in very often.
-        });  //? Closes the block, and the brackets opened above it.
-        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the app now. Otherwise several tests asking at once could each try to start it. // starts a comment.
+            builder.UseEnvironment("Testing");  //? Tells the app that it is running in the Testing environment, and not on your computer as usual.
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Gives the app the test database's connection string, so the tests never touch your sample data.
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the sign-in limit for the tests to 10000 a minute, because they sign in very often.
+        });
+        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the staff app at once. ¶ Otherwise, several tests asking for it at the same moment could each try to start it. The text after // is a comment.
     }
 
-    public Task<int> AddUserAsync(  //? Adds a user for a test, and returns their ID.
-        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? Two new optional values come last, so every test that calls it still works.
-        InsertAsync(  //? Calls the shared method at the bottom of the class.
-            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? Inserts the user, with a hash.
-            new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+    public Task<int> AddUserAsync(  //? A helper that adds a user for a test, and returns their ID. The parameters follow on the next line.
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? The parameters of AddUserAsync, each with a default. ¶ The two new ones, email and password, come last, so every test that already calls it still works.
+        InsertAsync(  //? Calls InsertAsync, the helper at the bottom of the class that every add method shares.
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? The SQL that adds a user, with a parameter for each value, including the password hash.
+            new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
             {
-                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email given, or a new unique one.
-                name,  //? The name, sent as @name.
-                role,  //? The role, sent as @role.
-                hash = password is null ? null : PasswordHasher.Hash(password),  //? Stores a hash only when there is a password.
+                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email: the one that the test gave, or else a new, unique address.
+                name,  //? The name, sent as the @name parameter. On its own it is short for name = name.
+                role,  //? The role, sent as the @role parameter.
+                hash = password is null ? null : PasswordHasher.Hash(password),  //? The password hash: a hash of the password when the test gave one, or else null, so the user cannot sign in.
             });
 
-    public Task<int> AddCategoryAsync() =>  //? Adds a category and returns its ID.
-        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? A category with a name that is different every time.
+    public Task<int> AddCategoryAsync() =>  //? A helper that adds a category and returns its new ID.
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? Adds a category whose name is different every time, thanks to a new Guid, because no two categories may share a name.
 
-    public async Task<int> AddTicketAsync(  //? Adds a ticket and returns its ID.
-        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? subject has no default, so every test must give one. int? is an int that may be null: here null means "the test did not say".
-        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More values with defaults, for the tests that care.
-        await InsertAsync(  //? Calls the shared method.
-            """  //? Starts or ends a raw string, which can cover several lines.
+    public async Task<int> AddTicketAsync(  //? A helper that adds a ticket and returns its new ID. The parameters follow over the next lines.
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? The first parameters of AddTicketAsync. subject has no default, so every test must give one. ¶ int? is a number that may be null. Here, null means that the test did not say, so the helper chooses.
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More parameters of AddTicketAsync, each with a default, for the tests that care: the status, the priority and when it was created.
+        await InsertAsync(  //? Calls InsertAsync, the helper that every add method shares, and waits for the new ID.
+            """  //? Three double quotes start or end a raw string: text that can cover several lines, with no need to escape quotes.
             insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, DueAt)
             values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt,
                 dateadd(day, 2, @createdAt))
-            """,  //? Ends the raw string. The comma means another value follows.
+            """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The test's customer, or a new one if it gave none. This is why the method is async.
-                categoryId = categoryId ?? await AddCategoryAsync(),  //? The test's category, or a new one.
-                assignedToId,  //? The owner, or null.
-                subject,  //? The subject.
-                status,  //? The status.
-                priority,  //? The priority.
-                createdAt = createdAt ?? DateTime.UtcNow,  //? The test's time, or now, in UTC. The database stores UTC.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
+                assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
+                subject,  //? The ticket's subject, from the test.
+                status,  //? The ticket's status, from the test or the default, New.
+                priority,  //? The ticket's priority, from the test or the default, Normal.
+                createdAt = createdAt ?? DateTime.UtcNow,  //? The time when the ticket was created: the one that the test gave, or else now. ¶ UtcNow is the time in UTC, which is what the database stores.
             });
 
-    public async ValueTask DisposeAsync()  //? Runs after the last test.
+    public async ValueTask DisposeAsync()  //? The method that xUnit runs after the last test, to clean up.
     {
-        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the app, if it was started. If the database could not be created, it never was.
+        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the staff app, if it was started. If the test database could not be created, it never was, and Staff is still null.
     }
 
-    private async Task<int> InsertAsync(string sql, object values)  //? The lines that every helper shares. object accepts any values.
+    private async Task<int> InsertAsync(string sql, object values)  //? A private helper that runs an insert and returns the new row's ID. ¶ object values accepts any object of values, such as an anonymous one.
     {
-        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database.
-        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the ID that SQL Server gave the new row.
+        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database, and closes it when the method ends.
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? Runs the insert, then asks for the ID that SQL Server gave the new row, and returns it. ¶ ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the last ID made in this statement.
     }
 }
 ```
@@ -178,27 +178,27 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, fro
 <Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace everything from `insert into dbo.Tickets` down to `from Numbers`">
 
 ```sql
-insert into dbo.Tickets  //? Adds the sample tickets…
-    (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority,  //? …filling these columns…
-     CreatedAt, UpdatedAt, DueAt, FirstResponseAt, ResolvedAt)  //? …and the new times.
-select  //? Starts the list of columns to return.
-    (select UserId from dbo.Users where Email = choose(N % 4 + 1,  //? The customer. N % 4 is the remainder after dividing by 4, so choose picks each of the four customers in turn.
-        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),  //? The four customers that choose picks from.
-    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),  //? The category, taking the three in turn.
-    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,  //? Every fifth ticket has no owner. The others go to one of the two agents.
-        'sam@supportdesk.test', 'lena@supportdesk.test')) end,  //? The two agents.
-    choose(N % 6 + 1,  //? The subject, taking six in turn.
-        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',  //? Three of the subjects.
-        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),  //? The other three.
-    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',  //? The description, with the number in it. cast turns the number into text.
-    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,  //? Tickets with no owner are New. The rest are spread between the other statuses.
-    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),  //? The priority. Normal is the most common, as in real life.
-    dateadd(hour, -7 * N, sysutcdatetime()),  //? Created 7 hours apart, going back into the past.
-    dateadd(hour, -7 * N + 1, sysutcdatetime()),  //? Updated an hour after it was raised.
-    dateadd(hour, -7 * N + 24, sysutcdatetime()),  //? Due a day after it was raised.
-    case when N % 5 <> 0 then dateadd(hour, -7 * N + 1, sysutcdatetime()) end,  //? Answered an hour later, if it has an owner. <> means not equal.
-    case when N % 5 <> 0 and N / 3 % 3 = 2 then dateadd(hour, -7 * N + 1 + N % 48, sysutcdatetime()) end  //? Resolved some hours later, for the resolved tickets.
-from Numbers  //? One row for each number in the CTE.
+insert into dbo.Tickets  //? Adds rows to the Tickets table.
+    (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority,  //? The first columns to fill in the Tickets table.
+     CreatedAt, UpdatedAt, DueAt, FirstResponseAt, ResolvedAt)  //? The last columns to fill in the Tickets table: the created, updated, due, first response and resolved times.
+select  //? Starts a select: the list of values or columns that the query returns.
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,  //? Picks the ticket's customer. ¶ N % 4 is the remainder after dividing N by 4, so it goes 0, 1, 2, 3 and round again. choose picks the item at that position, so each customer gets a ticket in turn.
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),  //? The four customers' email addresses, for choose to pick from.
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),  //? Picks the ticket's category, taking Billing, Technical and Account in turn, using the remainder after dividing N by 3.
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,  //? Picks the ticket's owner: every fifth ticket has none, which is null. The others go to one of the two agents in turn. ¶ case when … then … else … end gives one value or another, like an if.
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,  //? The two agents' email addresses, for choose to pick from. end closes the case.
+    choose(N % 6 + 1,  //? Picks the ticket's subject from six, taking them in turn, using the remainder after dividing N by 6.
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',  //? Three of the six sample subjects.
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),  //? The other three sample subjects. The bracket closes the choose.
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',  //? The ticket's description, with its number in it. ¶ cast turns the number into text, so + can join it to the other text.
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,  //? Picks the status: tickets with no owner are New, and the rest are spread between InProgress, Waiting and Resolved.
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),  //? Picks the priority. Normal appears three times in the list, so it is the most common, as in real life.
+    dateadd(hour, -7 * N, sysutcdatetime()),  //? The time when the ticket was created: 7 hours before now for each number, so the tickets go back into the past. ¶ dateadd adds an amount of time. A negative amount goes back.
+    dateadd(hour, -7 * N + 1, sysutcdatetime()),  //? The time when the sample ticket was last updated: an hour after it was created.
+    dateadd(hour, -7 * N + 24, sysutcdatetime()),  //? The time when the sample ticket is due: a day after it was created.
+    case when N % 5 <> 0 then dateadd(hour, -7 * N + 1, sysutcdatetime()) end,  //? The time of the first response: an hour after the ticket was created, for tickets that have an owner. ¶ <> means "not equal". Without an else, case gives null.
+    case when N % 5 <> 0 and N / 3 % 3 = 2 then dateadd(hour, -7 * N + 1 + N % 48, sysutcdatetime()) end  //? The time when the ticket was resolved, some hours after it was created, for the resolved sample tickets only.
+from Numbers  //? Reads the Numbers CTE, so the select runs once for each number.
 ```
 
 </Box>
@@ -211,8 +211,8 @@ Tickets without an owner have no answer, so the old ones are overdue.
 
 ```sql
 
--- Alex pays for faster answers.  //? A comment.
-update dbo.Users set SupportPlan = 'Premium' where Email = 'alex@example.test';  //? Makes Alex a Premium customer.
+-- Alex pays for faster answers.  //? A comment, which SQL Server ignores. It says that Alex pays for faster answers.
+update dbo.Users set SupportPlan = 'Premium' where Email = 'alex@example.test';  //? Moves Alex to the Premium plan.
 ```
 
 </Box>
@@ -223,35 +223,35 @@ update dbo.Users set SupportPlan = 'Premium' where Email = 'alex@example.test'; 
 <Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace everything in the file">
 
 ```sql
--- Sample data for local use. Replaces everything in the database.  //? A comment, which SQL Server ignores.
-set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+-- Sample data for local use. Replaces everything in the database.  //? A comment, which SQL Server ignores. It says that the file replaces all the data with sample data.
+set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-delete from dbo.TicketHistory;  //? Deletes the history first, because it points to tickets.
-delete from dbo.TicketComments;  //? Deletes the comments first, because they point to tickets.
-delete from dbo.Tickets;  //? Empties the tables first, children before parents, so the foreign keys allow it.
-delete from dbo.Categories;  //? Then the categories…
-delete from dbo.Users;  //? …and the users.
+delete from dbo.TicketHistory;  //? Deletes every history row. It goes first, because it points to tickets and users.
+delete from dbo.TicketComments;  //? Deletes every comment. ¶ The comments go first, because they point to tickets and users. A foreign key refuses to delete a row that another row still points to.
+delete from dbo.Tickets;  //? Deletes every ticket. ¶ Tickets go first, because they point to users and categories. A foreign key refuses to delete a row that another row still points to.
+delete from dbo.Categories;  //? Deletes every category. The tickets that pointed to them have already gone.
+delete from dbo.Users;  //? Deletes every user. The tickets that pointed to them have already gone.
 
-insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling these three columns. The others use their defaults.
-values  //? …with these values.
-    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),  //? A manager. .test addresses can never belong to a real person.
-    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),  //? An agent: a member of staff who answers tickets.
-    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),  //? Another agent.
-    ('alex@example.test',     'Alex Morgan',  'Customer'),  //? A customer.
-    ('priya@example.test',    'Priya Shah',   'Customer'),  //? A customer.
-    ('tom@example.test',      'Tom Evans',    'Customer'),  //? A customer.
-    ('grace@example.test',    'Grace Lee',    'Customer');  //? The last customer. The semicolon ends the insert.
+insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling in the Email, DisplayName and Role columns. The other columns use their defaults.
+values  //? Starts the list of rows to add. Each row is in brackets, with its values in the same order as the columns.
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),  //? Adds Maya Patel, a manager. ¶ Addresses that end in .test can never belong to a real person, so they are safe in sample data.
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),  //? Adds Sam Okafor, an agent: a member of staff who answers tickets.
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),  //? Adds Lena Fischer, a second agent.
+    ('alex@example.test',     'Alex Morgan',  'Customer'),  //? Adds Alex Morgan, a customer.
+    ('priya@example.test',    'Priya Shah',   'Customer'),  //? Adds Priya Shah, a customer.
+    ('tom@example.test',      'Tom Evans',    'Customer'),  //? Adds Tom Evans, a customer.
+    ('grace@example.test',    'Grace Lee',    'Customer');  //? Adds Grace Lee, the last customer. The semicolon ends the insert statement.
 
-insert into dbo.Categories (Name)  //? Adds the categories.
-values ('Billing'), ('Technical'), ('Account'), ('Feature request');  //? Four categories. No ticket uses Feature request: an empty category is a good test for a report later.
+insert into dbo.Categories (Name)  //? Adds a row to the Categories table, filling in only the Name. IsActive uses its default. ¶ The unique constraint on Name refuses a name that is already there.
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');  //? The four category names. No ticket uses Feature request, so an empty category is ready for testing the reports later.
 
--- 300 tickets, spread across people, categories, statuses and the last few months.  //? A comment, which SQL Server ignores.
-with Numbers as  //? Numbers is a common table expression (CTE): a named query that the next statement can use.
-(  //? Opens a bracket. The matching ) closes it.
-    select 1 as N  //? Starts at 1…
-    union all  //? Joins two lists of rows.
-    select N + 1 from Numbers where N < 300  //? …which refers to Numbers itself, adding 1 each time, until 300. This is a recursive CTE.
-)  //? Closes the bracket opened by the matching (.
+-- 300 tickets, spread across people, categories, statuses and the last few months.  //? A comment, which SQL Server ignores. It says that the next statement makes 300 sample tickets.
+with Numbers as  //? Starts a common table expression, or CTE, called Numbers: a named query that the next statement can read like a table.
+(
+    select 1 as N  //? The first row of the Numbers query: the number 1, in a column called N.
+    union all  //? union all joins two lists of rows into one, keeping every row.
+    select N + 1 from Numbers where N < 300  //? Adds the next number, N + 1, until N reaches 300. ¶ It reads Numbers itself, which makes it a recursive CTE: it keeps adding rows until the where stops it.
+)
 insert into dbo.Tickets
     (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority,
      CreatedAt, UpdatedAt, DueAt, FirstResponseAt, ResolvedAt)
@@ -273,20 +273,20 @@ select
     case when N % 5 <> 0 then dateadd(hour, -7 * N + 1, sysutcdatetime()) end,
     case when N % 5 <> 0 and N / 3 % 3 = 2 then dateadd(hour, -7 * N + 1 + N % 48, sysutcdatetime()) end
 from Numbers
-option (maxrecursion 300);  //? SQL Server stops a recursive CTE after 100 rounds unless you allow more.
+option (maxrecursion 300);  //? Allows the recursive CTE to run 300 times. By default SQL Server stops one after 100 rounds, in case it never ends.
 
--- Everybody's password is password1234. Only its hash is ever stored.  //? A comment, which SQL Server ignores.
-update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';  //? Gives every user the hash of password1234. $2b$12$ at the start says how it was made.
+-- Everybody's password is password1234. Only its hash is ever stored.  //? A comment, which SQL Server ignores. It says that every sample password is password1234, and that only its hash is stored.
+update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';  //? Gives every user the bcrypt hash of password1234. ¶ $2b$12$ at the start says how the hash was made: bcrypt, with a work factor of 12.
 
--- A reply on every ticket that somebody owns, and a private note on some of them.  //? A comment.
-insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)  //? Adds comments, from the rows below.
-select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt  //? A reply from the owner…
+-- A reply on every ticket that somebody owns, and a private note on some of them.  //? A comment, which SQL Server ignores. It says that the next statement adds a reply to every owned ticket, and a private note to some.
+insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)  //? Adds comments from the rows that the select returns, filling in these five columns.
+select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt  //? A reply from the ticket's owner, at the time the ticket was last updated. The 0 means that it is not private.
 from dbo.Tickets  //? Reads the Tickets table.
-where AssignedToId is not null  //? …on every ticket that somebody owns.
+where AssignedToId is not null  //? Only for tickets that somebody owns.
 union all
-select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt  //? A private note…
+select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt  //? A private note from the ticket's owner. The 1 means that it is private.
 from dbo.Tickets
-where AssignedToId is not null and TicketId % 4 = 0;  //? …on every fourth owned ticket. % gives the remainder.
+where AssignedToId is not null and TicketId % 4 = 0;  //? Only for every fourth ticket that somebody owns. % gives the remainder after dividing.
 
 -- Alex pays for faster answers.
 update dbo.Users set SupportPlan = 'Premium' where Email = 'alex@example.test';
@@ -304,7 +304,7 @@ go
 <Box run in="support-desk">
 
 ```bash
-make db-reset  //? Deletes the local database, builds it again, and adds the sample data.
+make db-reset  //? Deletes the local database and builds it again from nothing: the tables, the procedures and the sample data.
 ```
 
 </Box>
@@ -326,29 +326,29 @@ make db-reset  //? Deletes the local database, builds it again, and adds the sam
 <Box copy create="SupportDesk.Tests/TicketServiceTests.cs">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
-using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time classes.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response time types, such as ResponsePolicy and SupportPlan.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
 namespace SupportDesk.Tests;
 
-public sealed class TicketServiceTests(SupportDeskFixture fixture)  //? The tests for the ticket rules.
+public sealed class TicketServiceTests(SupportDeskFixture fixture)  //? Declares the class for the TicketService and response time tests. xUnit passes in the shared fixture.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A TicketRepository that connects to the test database, for every test in the class to use.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task Only_a_public_reply_from_staff_counts_as_a_response()  //? Only staff's public replies count.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task Only_a_public_reply_from_staff_counts_as_a_response()  //? A test that checks only a public reply from staff counts as the first response.
     {
-        var customer = await fixture.AddUserAsync();  //? A customer.
-        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Someone to make the changes.
-        var id = await fixture.AddTicketAsync("First response", customer);  //? Their ticket.
+        var customer = await fixture.AddUserAsync();  //? Adds a customer, and keeps their ID.
+        var agent = await fixture.AddUserAsync("Agent", "Agent");  //? Adds a member of staff who makes the changes, and keeps their ID.
+        var id = await fixture.AddTicketAsync("First response", customer);  //? Adds a ticket from that customer, and keeps its ID.
 
-        await _tickets.AddCommentAsync(id, customer, "Any news?", isInternal: false, default);  //? A comment from the customer: not an answer.
-        await _tickets.AddCommentAsync(id, agent, "Tricky one", isInternal: true, default);  //? A private note from the agent: not an answer either.
-        Assert.Null((await _tickets.GetAsync(id, default))!.FirstResponseAt);  //? Still no first response.
+        await _tickets.AddCommentAsync(id, customer, "Any news?", isInternal: false, default);  //? Adds a comment from the customer. It is not a response from staff.
+        await _tickets.AddCommentAsync(id, agent, "Tricky one", isInternal: true, default);  //? Adds a private note from the agent. It is not a response either, because the customer cannot see it.
+        Assert.Null((await _tickets.GetAsync(id, default))!.FirstResponseAt);  //? Fails the test unless the ticket still has no first response.
 
-        await _tickets.AddCommentAsync(id, agent, "Hello!", isInternal: false, default);  //? A public reply from the agent.
-        Assert.NotNull((await _tickets.GetAsync(id, default))!.FirstResponseAt);  //? Now there is one.
+        await _tickets.AddCommentAsync(id, agent, "Hello!", isInternal: false, default);  //? Adds a public reply from the agent.
+        Assert.NotNull((await _tickets.GetAsync(id, default))!.FirstResponseAt);  //? Fails the test unless the ticket now has a first response. Assert.NotNull fails if the value is null.
     }
 }
 ```
@@ -368,14 +368,14 @@ It does not compile, because `TicketDetails` has no `FirstResponseAt` yet.
 <Box copy open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `CreatedAt` property">
 
 ```csharp
-    public required DateTime DueAt { get; init; }  //? When staff must answer.
-    public DateTime? FirstResponseAt { get; init; }  //? When they first did, or null.
-    public required SupportPlan SupportPlan { get; init; }  //? The customer's plan.
+    public required DateTime DueAt { get; init; }  //? When staff must answer the ticket.
+    public DateTime? FirstResponseAt { get; init; }  //? When staff first answered the ticket, or null if they have not. DateTime? is a time that may be null.
+    public required SupportPlan SupportPlan { get; init; }  //? The customer's support plan, Standard or Premium.
 ```
 
 </Box>
 
-**4. Add the `using` line** at the top of the file:
+**4. Add the `using` line.** Rider underlines `SupportPlan` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add at the top of the file, above the `namespace` line">
 
@@ -393,41 +393,41 @@ using SupportDesk.Core.ResponseTimes;
 ```csharp
 using SupportDesk.Core.ResponseTimes;
 
-namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? One comment. A positional record: its values go in brackets after the name, which is shorter when there are few.
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? Declares TicketComment, one comment. ¶ It is a positional record: its values go in brackets after the name, which is shorter when there are few.
 
-public sealed record TicketHistory(string ChangedBy, string Field, string? OldValue, string? NewValue, DateTime ChangedAt);  //? One row of the history.
+public sealed record TicketHistory(string ChangedBy, string Field, string? OldValue, string? NewValue, DateTime ChangedAt);  //? Declares TicketHistory, one change in a ticket's history: who made it, the field, the old and new values, and when.
 
-public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);  //? What a person chose: a status, a priority, and an owner or null.
+public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);  //? Declares TicketChange, what a person chose on the page: a status, a priority, and an owner or null.
 
-public sealed record TicketDetails  //? Everything about one ticket: more than TicketSummary holds.
+public sealed record TicketDetails  //? Declares TicketDetails: everything about one ticket, which is more than TicketSummary holds.
 {
-    public required int TicketId { get; init; }  //? The ticket's ID.
-    public required string Reference { get; init; }  //? Its reference, such as SD-000042.
-    public required string Subject { get; init; }  //? Its subject.
-    public required string Description { get; init; }  //? What the customer wrote.
-    public required TicketStatus Status { get; init; }  //? Its status.
-    public required TicketPriority Priority { get; init; }  //? Its priority.
-    public required string Category { get; init; }  //? The category's name.
-    public required int CustomerId { get; init; }  //? The customer's ID.
-    public required string Customer { get; init; }  //? The customer's name.
-    public int? AssignedToId { get; init; }  //? The owner's ID, or null.
-    public string? AssignedTo { get; init; }  //? The owner's name, or null.
-    public required DateTime CreatedAt { get; init; }  //? When it was raised, in UTC.
+    public required int TicketId { get; init; }  //? The ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
+    public required string Reference { get; init; }  //? The ticket's reference, such as SD-000042. It must be set, and never changes.
+    public required string Subject { get; init; }  //? The ticket's subject line. It must be set, and never changes.
+    public required string Description { get; init; }  //? The ticket's description: what the customer wrote.
+    public required TicketStatus Status { get; init; }  //? The ticket's status, as a TicketStatus. Dapper turns the text from SQL Server into the enum.
+    public required TicketPriority Priority { get; init; }  //? The ticket's priority, as a TicketPriority. Dapper turns the text into the enum.
+    public required string Category { get; init; }  //? The name of the ticket's category. It must be set, and never changes.
+    public required int CustomerId { get; init; }  //? The ID of the customer who raised the ticket.
+    public required string Customer { get; init; }  //? The name of the customer who raised the ticket. It must be set, and never changes.
+    public int? AssignedToId { get; init; }  //? The ID of the member of staff who owns the ticket, or null if nobody does.
+    public string? AssignedTo { get; init; }  //? The name of the member of staff who owns the ticket. ¶ string? means the value may be null, which it is when nobody owns the ticket yet.
+    public required DateTime CreatedAt { get; init; }  //? The time when the ticket was raised, in UTC. It must be set, and never changes.
     public required DateTime DueAt { get; init; }
     public DateTime? FirstResponseAt { get; init; }
     public required SupportPlan SupportPlan { get; init; }
-    public required byte[] RowVersion { get; init; }  //? The ticket's version. A rowversion is eight bytes, and byte[] holds them.
-    public IReadOnlyList<TicketComment> Comments { get; init; } = [];  //? The conversation. = [] starts it empty.
-    public IReadOnlyList<TicketHistory> History { get; init; } = [];  //? The changes, starting empty.
+    public required byte[] RowVersion { get; init; }  //? The ticket's version. A rowversion is 8 bytes, and byte[] holds a list of bytes.
+    public IReadOnlyList<TicketComment> Comments { get; init; } = [];  //? The ticket's conversation, as a list of comments. = [] starts it as an empty list.
+    public IReadOnlyList<TicketHistory> History { get; init; } = [];  //? The ticket's history, as a list of changes. = [] starts it empty.
 
-    public IReadOnlyList<TimelineEntry> Timeline =>  //? Worked out each time it is read, from Comments and History.
-    [  //? Starts a list.
-        .. Comments.Select(comment => new CommentEntry(comment))  //? Each comment, as an entry…
-            .Concat<TimelineEntry>(History.Select(change => new ChangeEntry(change)))  //? …and each change. <TimelineEntry> treats both kinds as the base type, so they fit in one list…
-            .OrderBy(entry => entry.At),  //? …sorted by time.
-    ];  //? Closes the list.
+    public IReadOnlyList<TimelineEntry> Timeline =>  //? The timeline, worked out each time it is read, from Comments and History together.
+    [
+        .. Comments.Select(comment => new CommentEntry(comment))  //? Turns each comment into a CommentEntry. .. spreads the results into the new list.
+            .Concat<TimelineEntry>(History.Select(change => new ChangeEntry(change)))  //? Adds each change, as a ChangeEntry. ¶ <TimelineEntry> treats both kinds as the base type, so they fit in one list.
+            .OrderBy(entry => entry.At),  //? Sorts the entries by time, oldest first.
+    ];
 }
 ```
 
@@ -440,10 +440,10 @@ public sealed record TicketDetails  //? Everything about one ticket: more than T
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `t.CreatedAt,` into these four">
 
 ```sql
-        t.CreatedAt,  //? When it was raised, now with a comma.
-        t.DueAt,  //? When it is due.
-        t.FirstResponseAt,  //? When it was first answered.
-        c.SupportPlan,  //? The customer's plan.
+        t.CreatedAt,  //? Returns the time when the ticket was raised. The comma means another column follows.
+        t.DueAt,  //? Returns the ticket's due time.
+        t.FirstResponseAt,  //? Returns when the ticket was first answered, or null.
+        c.SupportPlan,  //? Returns the customer's support plan.
 ```
 
 </Box>
@@ -454,42 +454,42 @@ public sealed record TicketDetails  //? Everything about one ticket: more than T
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="replace everything in the file">
 
 ```sql
-create or alter procedure dbo.Ticket_GetById  //? Returns one ticket and its comments: two results in one call.
-    @TicketId int  //? The ticket to read.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
+create or alter procedure dbo.Ticket_GetById  //? Creates the stored procedure dbo.Ticket_GetById, or replaces it. It returns one ticket and its comments: two results in one call.
+    @TicketId int  //? The @TicketId parameter: the number of the ticket to read.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
     set nocount on;
 
     select
-        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? The ticket's own columns.
-        cat.Name        as Category,  //? The category's name, from Categories.
-        t.CustomerId,  //? The customer's ID, as well as their name.
-        c.DisplayName   as Customer,  //? The customer's name.
-        t.AssignedToId,  //? The owner's ID, as well as their name.
-        a.DisplayName   as AssignedTo,  //? The owner's name, or null if nobody owns it.
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? Returns the ticket's own columns: its number, reference, subject, description, status and priority.
+        cat.Name        as Category,  //? Returns the name of the ticket's category, from the Categories table, in a column called Category.
+        t.CustomerId,  //? Returns the customer's ID, as well as their name.
+        c.DisplayName   as Customer,  //? Returns the name of the customer who raised the ticket, in a column called Customer.
+        t.AssignedToId,  //? Returns the owner's ID, as well as their name. It is null if nobody owns the ticket.
+        a.DisplayName   as AssignedTo,  //? Returns the name of the member of staff who owns the ticket, in a column called AssignedTo. It is null if nobody owns it.
         t.CreatedAt,
         t.DueAt,
         t.FirstResponseAt,
         c.SupportPlan,
-        t.RowVersion  //? The version, so the page can send it back with a change.
-    from dbo.Tickets t  //? update … from lets the update look at a second table…
-    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category, called cat.
-    join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer from Users, called c. join keeps only rows that have a match.
-    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
-    where t.TicketId = @TicketId;  //? Only this ticket.
+        t.RowVersion  //? Returns the ticket's version, so the page can send it back with a change.
+    from dbo.Tickets t  //? Reads the Tickets table, and calls it t for short. The short name is an alias.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Joins the Categories table, called cat, to find each ticket's category name. Every ticket has a category, so the join keeps them all.
+    join dbo.Users c on c.UserId = t.CustomerId  //? Joins the Users table, called c, to find each ticket's customer. ¶ A join keeps only the tickets that have a matching user.
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Joins the Users table a second time, called a, to find the member of staff who owns the ticket. ¶ A left join keeps a ticket even when nobody owns it yet. Its owner's columns are then null.
+    where t.TicketId = @TicketId;  //? Keeps only the ticket with this number.
 
-    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the comments, with the author's name.
-    from dbo.TicketComments tc  //? Reads the comments, called tc.
-    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the author.
-    where tc.TicketId = @TicketId  //? Only this ticket's comments…
-    order by tc.CreatedAt, tc.CommentId;  //? …oldest first.
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the ticket's comments, with each author's name, the text, whether it is private, and when it was written.
+    from dbo.TicketComments tc  //? Reads the TicketComments table, and calls it tc for short.
+    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the Users table, called u, to find each comment's author.
+    where tc.TicketId = @TicketId  //? Keeps only the comments on this ticket.
+    order by tc.CreatedAt, tc.CommentId;  //? Sorts the comments oldest first, and by CommentId when two share a time.
 
-    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt  //? The third result: the history, with who made each change.
-    from dbo.TicketHistory h  //? Reads the history, called h.
-    join dbo.Users u on u.UserId = h.ChangedById  //? Joins who made the change.
-    where h.TicketId = @TicketId  //? Only this ticket's history…
-    order by h.ChangedAt, h.HistoryId;  //? …oldest first.
-end  //? Ends the block that begin or case started.
+    select u.DisplayName as ChangedBy, h.Field, h.OldValue, h.NewValue, h.ChangedAt  //? The third result: the ticket's history, with the name of who made each change.
+    from dbo.TicketHistory h  //? Reads the TicketHistory table, and calls it h for short.
+    join dbo.Users u on u.UserId = h.ChangedById  //? Joins the Users table, called u, to find who made each change.
+    where h.TicketId = @TicketId  //? Keeps only this ticket's history.
+    order by h.ChangedAt, h.HistoryId;  //? Sorts the history oldest first, and by HistoryId when two changes share a time.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -501,14 +501,14 @@ end  //? Ends the block that begin or case started.
 <Box copy open="SupportDesk.Database/StoredProcedures/TicketComment_Add.sql" note="replace the `update` statement">
 
 ```sql
-    update t  //? Changes the ticket, called t below…
-    set UpdatedAt = sysutcdatetime(),  //? …to say it changed now…
-        FirstResponseAt = case  //? …and sets the first response…
-            when t.FirstResponseAt is null and @IsInternal = 0 and u.Role <> 'Customer' then sysutcdatetime()  //? …to now, only if there was none, it is public, and the author is staff…
-            else t.FirstResponseAt  //? …otherwise keeps it as it is.
+    update t  //? Changes the ticket, which is called t in the from and join that follow.
+    set UpdatedAt = sysutcdatetime(),  //? Sets the ticket's UpdatedAt to now, to record that it changed.
+        FirstResponseAt = case  //? Sets FirstResponseAt with a case, on the lines that follow.
+            when t.FirstResponseAt is null and @IsInternal = 0 and u.Role <> 'Customer' then sysutcdatetime()  //? Sets the first response to now, but only if there was none, the comment is public, and the author is a member of staff.
+            else t.FirstResponseAt  //? Otherwise keeps the first response as it is.
         end
     from dbo.Tickets t
-    join dbo.Users u on u.UserId = @AuthorId  //? …here, the author's role.
+    join dbo.Users u on u.UserId = @AuthorId  //? Joins the Users table, called u, to find the author's role.
     where t.TicketId = @TicketId;
 ```
 
@@ -520,20 +520,20 @@ end  //? Ends the block that begin or case started.
 <Box copy open="SupportDesk.Database/StoredProcedures/TicketComment_Add.sql" note="replace everything in the file">
 
 ```sql
-create or alter procedure dbo.TicketComment_Add  //? Adds a comment, and changes the ticket's UpdatedAt.
-    @TicketId   int,  //? The ticket.
-    @AuthorId   int,  //? Who wrote it.
-    @Body       nvarchar(max),  //? The text.
-    @IsInternal bit  //? Whether it is a private note.
+create or alter procedure dbo.TicketComment_Add  //? Creates the stored procedure dbo.TicketComment_Add, or replaces it. It adds a comment, and changes the ticket's UpdatedAt.
+    @TicketId   int,  //? The @TicketId parameter: the ticket to comment on.
+    @AuthorId   int,  //? The @AuthorId parameter: the user who wrote the comment.
+    @Body       nvarchar(max),  //? The @Body parameter: the comment's text, of any length.
+    @IsInternal bit  //? The @IsInternal parameter: 1 for a private note, 0 for a reply.
 as
 begin
     set nocount on;
-    set xact_abort on;  //? Any error undoes the whole transaction. Use it in every procedure that changes data.
+    set xact_abort on;  //? Makes any error undo the whole transaction. Use it in every procedure that changes data, so a half-finished change never stays.
 
-    begin transaction;  //? Starts a transaction, so the changes can be undone, or saved together.
+    begin transaction;  //? Starts a transaction. The changes in it are saved together with commit, or undone together with rollback.
 
-    insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal)  //? Adds the comment…
-    values (@TicketId, @AuthorId, @Body, @IsInternal);  //? …with these values.
+    insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal)  //? Adds a comment, filling in these four columns.
+    values (@TicketId, @AuthorId, @Body, @IsInternal);  //? The values for the new comment, from the parameters.
 
     update t
     set UpdatedAt = sysutcdatetime(),
@@ -545,7 +545,7 @@ begin
     join dbo.Users u on u.UserId = @AuthorId
     where t.TicketId = @TicketId;
 
-    commit transaction;  //? Saves both changes together.
+    commit transaction;  //? Saves every change in the transaction together.
 end
 ```
 
@@ -558,7 +558,7 @@ end
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Puts the procedure in the database. It does not change your data.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -592,8 +592,8 @@ make migrate  //? Puts the procedure in the database. It does not change your da
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line that lists the columns of the second `select`">
 
 ```sql
-        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,  //? The columns from Matches…
-        CreatedAt, DueAt, FirstResponseAt,  //? …with the two new times.
+        TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,  //? Returns the first columns from the Matches CTE.
+        CreatedAt, DueAt, FirstResponseAt,  //? Returns the ticket's created time, due time and first response time.
 ```
 
 </Box>
@@ -604,66 +604,66 @@ make migrate  //? Puts the procedure in the database. It does not change your da
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="replace everything in the file">
 
 ```sql
-create or alter procedure dbo.Ticket_Search  //? Creates the procedure, or replaces it if it is already in the database.
-    @Search         nvarchar(100) = null,  //? Words to search for, up to 100 characters. null means no search.
-    @Status         nvarchar(20)  = null,  //? Show only tickets with this status. null means any status.
-    @Priority       nvarchar(20)  = null,  //? Show only tickets with this priority. null means any priority.
-    @CategoryId     int           = null,  //? Show only tickets in this category. null means any category. The comma is new, because more parameters follow.
-    @SortBy         nvarchar(20)  = 'CreatedAt',  //? The column to sort by: Subject, Priority or CreatedAt. If the caller leaves it out, the tickets are sorted by when they were created.
-    @SortDescending bit           = 1,  //? bit holds 0 or 1. 1 sorts from the biggest or newest down, 0 from the smallest or oldest up.
-    @Page           int           = 1,  //? Which page to return, counting from 1.
-    @PageSize       int           = 25  //? How many tickets one page holds. There is no comma, because this is the last parameter.
+create or alter procedure dbo.Ticket_Search  //? Creates the stored procedure dbo.Ticket_Search, or replaces it if it is already in the database.
+    @Search         nvarchar(100) = null,  //? The @Search parameter: words to search for, up to 100 characters. The default, null, means no search.
+    @Status         nvarchar(20)  = null,  //? The @Status parameter: show only tickets with this status. The default, null, means any status.
+    @Priority       nvarchar(20)  = null,  //? The @Priority parameter: show only tickets with this priority. The default, null, means any priority.
+    @CategoryId     int           = null,  //? The @CategoryId parameter: show only tickets in this category. The default, null, means any category. The comma means more parameters follow.
+    @SortBy         nvarchar(20)  = 'CreatedAt',  //? The @SortBy parameter: the column to sort by, Subject, Priority or CreatedAt. If the caller leaves it out, the tickets are sorted by when they were created.
+    @SortDescending bit           = 1,  //? The @SortDescending parameter. bit holds 0 or 1: 1 sorts from the biggest or newest down, and 0 from the smallest or oldest up. The default is 1.
+    @Page           int           = 1,  //? The @Page parameter: which page to return, counting from 1. The default is the first page.
+    @PageSize       int           = 25  //? The @PageSize parameter: how many tickets one page holds. The default is 25. It has no comma, because it is the last parameter.
 as
 begin
     set nocount on;
 
-    -- Treat %, _ and [ as ordinary characters, because people type them in searches.  //? A comment, which SQL Server ignores.
-    declare @Pattern nvarchar(400) =  //? A variable for the search, ready for like.
-        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';  //? Makes the pattern: % at each end finds the words anywhere. Any %, _ or [ that was typed goes in brackets, so it counts as an ordinary character.
+    -- Treat %, _ and [ as ordinary characters, because people type them in searches.  //? A comment, which SQL Server ignores. It says that %, _ and [ in a search are treated as ordinary characters, because people type them.
+    declare @Pattern nvarchar(400) =  //? Makes a variable called @Pattern that holds the search text, ready for like.
+        '%' + replace(replace(replace(@Search, '[', '[[]'), '%', '[%]'), '_', '[_]') + '%';  //? Builds the pattern for like. ¶ % at each end finds the words anywhere in the text. replace puts any %, _ or [ that was typed in brackets, so like treats it as an ordinary character and not as a wildcard.
 
-    with Matches as  //? Starts a common table expression (CTE): a query with a name, Matches, that the next query can read from.
+    with Matches as  //? Starts a common table expression, or CTE, called Matches: a named query that the next query reads like a table. It holds the tickets that match the filters.
     (
         select
-            t.TicketId,  //? The ticket's number, which links on the page will use.
-            t.Reference,  //? The reference that people see, such as SD-000042.
-            t.Subject,  //? The subject line.
-            t.Status,  //? New, InProgress, Waiting or Resolved.
-            t.Priority,  //? Low, Normal, High or Urgent.
+            t.TicketId,  //? Returns the ticket's number, TicketId. The links on the page use it to open the ticket.
+            t.Reference,  //? Returns the ticket's reference, the code that people see, such as SD-000042.
+            t.Subject,  //? Returns the ticket's subject line.
+            t.Status,  //? Returns the ticket's status: New, InProgress, Waiting or Resolved.
+            t.Priority,  //? Returns the ticket's priority: Low, Normal, High or Urgent.
             cat.Name        as Category,
             c.DisplayName   as Customer,
             a.DisplayName   as AssignedTo,
             t.CreatedAt,
             t.DueAt,
             t.FirstResponseAt,
-            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder  //? Turns each priority into a number, so they sort in the right order. Urgent, the only other value, becomes 4.
+            case t.Priority when 'Low' then 1 when 'Normal' then 2 when 'High' then 3 else 4 end as PriorityOrder  //? Turns each priority into a number, Low 1, Normal 2, High 3 and Urgent 4, in a column called PriorityOrder. ¶ Sorting the text would put them in alphabetical order, with High first. The numbers sort in order of importance.
         from dbo.Tickets t
         join dbo.Categories cat on cat.CategoryId = t.CategoryId
         join dbo.Users c on c.UserId = t.CustomerId
         left join dbo.Users a on a.UserId = t.AssignedToId
-        where (@Status is null or t.Status = @Status)  //? @Status is null when the caller chose no status, so every row passes. Otherwise only rows with that status.
-          and (@Priority is null or t.Priority = @Priority)  //? and means a row must pass every filter that has a value. The same pattern, for priority.
-          and (@CategoryId is null or t.CategoryId = @CategoryId)  //? The same, for category.
-          and (@Search is null  //? With no search, every row passes. Otherwise one of the three lines below must match. The brackets group them.
-               or t.Subject like @Pattern  //? The words appear in the subject…
-               or t.Reference like @Pattern  //? …or in the reference…
-               or c.DisplayName like @Pattern)  //? …or in the customer's name.
+        where (@Status is null or t.Status = @Status)  //? The status filter: if @Status is null, no status was chosen, so every ticket passes. Otherwise only tickets with that status pass.
+          and (@Priority is null or t.Priority = @Priority)  //? The priority filter: if @Priority is null, every ticket passes. Otherwise only tickets with that priority. ¶ and means that a ticket must pass every filter.
+          and (@CategoryId is null or t.CategoryId = @CategoryId)  //? The category filter: if @CategoryId is null, every ticket passes. Otherwise only tickets in that category.
+          and (@Search is null  //? The search filter: if @Search is null, every ticket passes. Otherwise one of the three like conditions must match. The bracket groups them.
+               or t.Subject like @Pattern  //? Matches a ticket whose subject contains the words.
+               or t.Reference like @Pattern  //? Matches a ticket whose reference contains the words.
+               or c.DisplayName like @Pattern)  //? Matches a ticket whose customer's name contains the words. The bracket closes the search filter.
     )
     select
         TicketId, Reference, Subject, Status, Priority, Category, Customer, AssignedTo,
         CreatedAt, DueAt, FirstResponseAt,
-        count(*) over () as TotalCount  //? A window function: it counts every matching row, and adds the total to each row, before paging.
-    from Matches  //? Reads the matching tickets from the CTE.
-    order by  //? Sorts the rows by the lines below.
-        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,  //? When sorting by subject, A to Z, this gives the subject. Otherwise it gives null, which changes nothing.
-        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,  //? When sorting by subject, Z to A. desc reverses the order.
-        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,  //? When sorting by priority, lowest first, using the number from PriorityOrder.
-        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,  //? When sorting by priority, most urgent first.
-        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,  //? When sorting by date, oldest first.
-        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,  //? When sorting by date, newest first. This is the default.
-        TicketId desc  //? Settles ties, such as two tickets with the same priority, so that each row has one fixed place and pages never overlap.
-    offset (@Page - 1) * @PageSize rows  //? Skips the earlier pages. Page 3 of 25 skips 50 rows.
-    fetch next @PageSize rows only  //? Then returns one page of rows.
-    option (recompile);  //? Makes SQL Server plan the query again for each call, so the plan suits the filters used.
+        count(*) over () as TotalCount  //? Counts every matching ticket, and puts the total on each row, in a column called TotalCount. ¶ count(*) over () is a window function: it counts all the rows before the page is cut out, so the page knows the total.
+    from Matches  //? Reads the matching tickets from the Matches CTE.
+    order by  //? Starts the sort order. Each case line sorts by one column, but only when that column was chosen.
+        case when @SortBy = 'Subject'   and @SortDescending = 0 then Subject end,  //? Sorts by subject, A to Z, when @SortBy is Subject and @SortDescending is 0. ¶ Otherwise the case gives null for every row, which does not change the order.
+        case when @SortBy = 'Subject'   and @SortDescending = 1 then Subject end desc,  //? Sorts by subject, Z to A, when @SortBy is Subject and @SortDescending is 1. desc reverses the order.
+        case when @SortBy = 'Priority'  and @SortDescending = 0 then PriorityOrder end,  //? Sorts by priority, least important first, when @SortBy is Priority and @SortDescending is 0. It uses the numbers in PriorityOrder.
+        case when @SortBy = 'Priority'  and @SortDescending = 1 then PriorityOrder end desc,  //? Sorts by priority, most urgent first, when @SortBy is Priority and @SortDescending is 1.
+        case when @SortBy = 'CreatedAt' and @SortDescending = 0 then CreatedAt end,  //? Sorts by the time created, oldest first, when @SortBy is CreatedAt and @SortDescending is 0.
+        case when @SortBy = 'CreatedAt' and @SortDescending = 1 then CreatedAt end desc,  //? Sorts by the time created, newest first, when @SortBy is CreatedAt and @SortDescending is 1. This is the default.
+        TicketId desc  //? Sorts by ticket number, highest first, as a last step. ¶ It settles ties, such as two tickets with the same priority, so each row has one fixed place and no ticket appears on two pages.
+    offset (@Page - 1) * @PageSize rows  //? Skips the rows on the earlier pages. On page 3, with 25 to a page, it skips 50 rows.
+    fetch next @PageSize rows only  //? Returns one page of rows, @PageSize of them, after the ones skipped.
+    option (recompile);  //? Makes SQL Server plan the query again for each call, so that its plan suits the filters that were used this time.
 end
 ```
 
@@ -680,8 +680,8 @@ end
     public required DateTime DueAt { get; init; }
     public DateTime? FirstResponseAt { get; init; }
 
-    public bool IsOverdue(DateTime now) =>  //? The rule for overdue, written once. now is passed in, so a test can choose the time.
-        FirstResponseAt is null && Status != TicketStatus.Resolved && now > DueAt;  //? Not answered, not resolved, and past its due time.
+    public bool IsOverdue(DateTime now) =>  //? The rule for an overdue ticket, written once. ¶ now is passed in, instead of reading the clock, so a test can choose the time.
+        FirstResponseAt is null && Status != TicketStatus.Resolved && now > DueAt;  //? A ticket is overdue when it has no response, is not resolved, and its due time has passed.
 ```
 
 </Box>
@@ -696,11 +696,11 @@ end
 ```csharp
 namespace SupportDesk.Core.Tickets;
 
-public enum TicketStatus { New, InProgress, Waiting, Resolved }  //? The four statuses. An enum is a fixed list of choices.
+public enum TicketStatus { New, InProgress, Waiting, Resolved }  //? An enum called TicketStatus, with the four statuses. An enum is a fixed list of named choices.
 
-public enum TicketPriority { Low, Normal, High, Urgent }  //? The four priorities.
+public enum TicketPriority { Low, Normal, High, Urgent }  //? An enum called TicketPriority, with the four priorities, from lowest to highest.
 
-public sealed record TicketSummary  //? One row of the ticket list. A record is a class made for holding data.
+public sealed record TicketSummary  //? Declares TicketSummary, one row of the ticket list. A record is a class made for holding data.
 {
     public required int TicketId { get; init; }
     public required string Reference { get; init; }

@@ -36,17 +36,17 @@ They share one branch, which joins `main` at the end of step 42.
 <Box copy create="SupportDesk.Tests/CategoryPageTests.cs">
 
 ```csharp
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? The tests for the categories pages.
-{  //? Opens a block. The matching } closes it.
-    [Fact]  //? Tells xUnit that the method below is a test.
-    public async Task Agents_cannot_open_the_page()  //? Only managers may use the page.
+public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? Declares the class for the categories page tests. xUnit passes in the shared fixture.
+{
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task Agents_cannot_open_the_page()  //? A test that checks an agent cannot open the categories page, because only managers may.
     {
-        var agent = await TestBrowser.SignedInAsync(fixture, "Agent");  //? Signs in as a user with the role Agent.
-        Assert.Contains("You do not have access", await agent.ReadAsync("/Categories"));  //? Typing the address gives the no-access page. This is the check that protects the page.
-        Assert.DoesNotContain("href=\"/Categories\"", await agent.ReadAsync("/Tickets"));  //? The ticket list has no link to the categories.
-    }  //? Closes the block opened by the matching {.
+        var agent = await TestBrowser.SignedInAsync(fixture, "Agent");  //? Adds a member of staff with the role Agent, and returns a TestBrowser signed in as them.
+        Assert.Contains("You do not have access", await agent.ReadAsync("/Categories"));  //? Fails the test unless typing the address /Categories gives the no-access page. This is the check that really protects the page.
+        Assert.DoesNotContain("href=\"/Categories\"", await agent.ReadAsync("/Tickets"));  //? Fails the test if the ticket list has a link to the categories, which an agent should not see.
+    }
 }
 ```
 
@@ -71,17 +71,17 @@ The first check asks for the page itself, and expects the "no access" page inste
 <Box copy create="SupportDesk.Staff/Controllers/CategoriesController.cs">
 
 ```csharp
-using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation types, such as [AllowAnonymous].
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation attributes, such as [Authorize] and [AllowAnonymous].
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
 
-namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-[Authorize(Roles = nameof(UserRole.Manager))]  //? Only managers may use any action in this class. nameof gives "Manager", and follows if the name changes.
-public class CategoriesController(CategoryRepository categories) : Controller  //? The categories controller. It asks for the repository.
+[Authorize(Roles = nameof(UserRole.Manager))]  //? Lets only managers use the actions in this controller. ¶ nameof(UserRole.Manager) gives the text "Manager", and stays right if the name changes.
+public class CategoriesController(CategoryRepository categories) : Controller  //? Declares CategoriesController, which handles the categories pages. It asks for the CategoryRepository.
 {
-    public async Task<IActionResult> Index(CancellationToken ct) => View(await categories.ListAsync(ct));  //? Shows every category.
+    public async Task<IActionResult> Index(CancellationToken ct) => View(await categories.ListAsync(ct));  //? The action for /Categories: it shows every category.
 }
 ```
 
@@ -98,26 +98,26 @@ hiding a link only changes what people see. It does not stop them. Here, the lay
 <Box copy create="SupportDesk.Staff/Views/Categories/Index.cshtml" newFolder>
 
 ```html
-@model IReadOnlyList<Category>  //? The page shows a list of categories.
-@{  //? Opens a block of C# in the view.
-    ViewData["Title"] = "Categories";  //? The title in the browser tab.
+@model IReadOnlyList<Category>  //? Says that the view receives a list of categories.
+@{  //? Opens a block of C# code in a Razor view. The matching } closes it.
+    ViewData["Title"] = "Categories";  //? Sets the page's title to Categories. The layout puts it in the browser tab.
 }
 
-<h1>Categories</h1>  //? The heading.
+<h1>Categories</h1>  //? The heading on the categories page.
 
 <table>  //? Starts the table of tickets.
-    <thead>  //? The heading row of the table.
-        <tr>  //? Starts a row.
-            <th>Name</th>  //? A column heading.
-            <th>Customers can choose it</th>  //? A column heading.
-        </tr>  //? Ends the row.
-    </thead>  //? Ends the heading row.
-    <tbody>  //? The body of the table, with one row for each ticket.
-        @foreach (var category in Model)  //? Once for each category.
+    <thead>  //? Starts the heading part of the table.
+        <tr>  //? Starts a row of the table.
+            <th>Name</th>  //? A column heading in the table: Name.
+            <th>Customers can choose it</th>  //? A column heading in the table: Customers can choose it.
+        </tr>  //? Ends a row of the table.
+    </thead>  //? Ends the heading part of the table.
+    <tbody>  //? Starts the body of the table, which has one row for each item.
+        @foreach (var category in Model)  //? Runs the block that follows once for each category.
         {
             <tr>
-                <td>@category.Name</td>  //? Its name.
-                <td>@(category.IsActive ? "Yes" : "No")</td>  //? Yes or No, from IsActive.
+                <td>@category.Name</td>  //? A cell with the category's name.
+                <td>@(category.IsActive ? "Yes" : "No")</td>  //? A cell that says Yes when customers can choose the category, and No when they cannot.
             </tr>
         }
     </tbody>  //? Ends the body of the table.
@@ -126,13 +126,13 @@ hiding a link only changes what people see. It does not stop them. Here, the lay
 
 </Box>
 
-**3. Let views use `Category`.** In `_ViewImports.cshtml`, change the first line:
+**3. Let views use `Category`.** Rider underlines `Category` in red, in the view's `@model` line. Instead of a `@using` in this one view, change the first line of `_ViewImports.cshtml`, so that every view can use it:
 
 <Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="change the first line">
 
 ```html
-@using SupportDesk.Core.Categories  //? Lets every view use Category.
-@using SupportDesk.Core.Tickets  //? Lets every view use the ticket classes.
+@using SupportDesk.Core.Categories  //? Lets every view use the category types, such as Category.
+@using SupportDesk.Core.Tickets  //? Lets every view use the ticket types in SupportDesk.Core.Tickets, without a using line of its own.
 ```
 
 </Box>
@@ -145,8 +145,8 @@ hiding a link only changes what people see. It does not stop them. Here, the lay
 ```html
 @using SupportDesk.Core.Categories
 @using SupportDesk.Core.Tickets
-@using SupportDesk.Staff.Models  //? Lets every view use the staff app's models, such as UkTime.
-@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers  //? Turns on tag helpers, such as asp-controller, which write links for you.
+@using SupportDesk.Staff.Models  //? Lets every view use the staff app's models, such as UkTime, without a using line of its own.
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers  //? Turns on tag helpers, such as asp-controller, which write the right addresses into links and forms for you.
 ```
 
 </Box>
@@ -158,9 +158,9 @@ hiding a link only changes what people see. It does not stop them. Here, the lay
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="add above `<span class=&quot;push-right&quot;>`">
 
 ```html
-                @if (User.IsInRole("Manager"))  //? Only for managers. IsInRole reads the role from the cookie.
+                @if (User.IsInRole("Manager"))  //? Checks whether the signed-in person is a manager. IsInRole reads the role claim from the cookie.
                 {
-                    <a asp-controller="Categories" asp-action="Index">Categories</a>  //? The link to the categories page.
+                    <a asp-controller="Categories" asp-action="Index">Categories</a>  //? A link to the categories page, which only managers see.
                 }
 ```
 
@@ -174,36 +174,36 @@ hiding a link only changes what people see. It does not stop them. Here, the lay
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" note="replace everything in the file">
 
 ```html
-<!DOCTYPE html>  //? Says that this is a modern HTML page.
-<html lang="en">  //? The page, in English.
-<head>  //? Information about the page, not shown on it.
-    <meta charset="utf-8" />  //? The text is UTF-8, so any language shows correctly.
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />  //? Makes the page fit a phone's screen.
-    <title>@ViewData["Title"] - Support desk</title>  //? The browser tab's title. Each view sets ViewData["Title"] for itself.
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />  //? Loads site.css from wwwroot. asp-append-version adds a code to the address, so browsers fetch it again when it changes.
-</head>  //? Ends the head.
-<body>  //? What is shown on the page.
-    <header>  //? The top of every page.
-        <nav class="page-header">  //? A bar of links.
-            <a class="brand" asp-controller="Tickets" asp-action="Index">Support desk</a>  //? A link to the ticket list. asp-controller and asp-action write its address, so it never goes out of date.
-            @if (User.Identity?.IsAuthenticated == true)  //? Only when someone is signed in.
+<!DOCTYPE html>  //? Says that the page is a modern HTML page.
+<html lang="en">  //? Starts the HTML page, and says that it is in English, which helps screen readers.
+<head>  //? Starts the head: information about the page, which is not shown on it.
+    <meta charset="utf-8" />  //? Says that the text is UTF-8, so every language shows correctly.
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />  //? Makes the page fit the width of a phone's screen, instead of shrinking a desktop page.
+    <title>@ViewData["Title"] - Support desk</title>  //? The title in the browser tab. Each view sets ViewData["Title"] for itself, and the layout adds " - Support desk".
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />  //? Loads the styles in wwwroot/css/site.css. ¶ asp-append-version adds a code to the address that changes with the file, so browsers fetch a new copy after a change.
+</head>  //? Ends the head of the page.
+<body>  //? Starts the body: what is shown on the page.
+    <header>  //? Starts the header at the top of every page.
+        <nav class="page-header">  //? Starts a bar of links, a nav, with the class page-header for the styles.
+            <a class="brand" asp-controller="Tickets" asp-action="Index">Support desk</a>  //? A link to the ticket list, with the text Support desk. ¶ asp-controller and asp-action write its address for you, so it never goes out of date.
+            @if (User.Identity?.IsAuthenticated == true)  //? Checks whether someone is signed in, so the header shows their name and a Sign out button. == true also covers an Identity that is null.
             {
                 @if (User.IsInRole("Manager"))
                 {
                     <a asp-controller="Categories" asp-action="Index">Categories</a>
                 }
-                <span class="push-right">@User.Identity.Name</span>  //? Their name, from the cookie, on the right.
-                <form asp-controller="Account" asp-action="SignOut">  //? Sign out is a form, because it changes something.
-                    <button type="submit" class="button-quiet">Sign out</button>  //? The button.
+                <span class="push-right">@User.Identity.Name</span>  //? Shows the signed-in person's name, from the cookie, on the right of the header.
+                <form asp-controller="Account" asp-action="SignOut">  //? Starts a form that sends to AccountController's SignOut action. Signing out is a form, because it changes something.
+                    <button type="submit" class="button-quiet">Sign out</button>  //? The Sign out button, in the quiet style.
                 </form>  //? Closes the form.
             }
-        </nav>  //? Closes the page links.
-    </header>  //? Ends the top.
-    <main>  //? The main part of the page.
-        @RenderBody()  //? Each view appears here.
-    </main>  //? Ends the main part.
-</body>  //? Ends the body.
-</html>  //? Ends the page.
+        </nav>  //? Ends the bar of links.
+    </header>  //? Ends the header at the top of the page.
+    <main>  //? Starts the main part of the page.
+        @RenderBody()  //? Shows the view for the current page here, inside the layout.
+    </main>  //? Ends the main part of the page.
+</body>  //? Ends the body of the page.
+</html>  //? Ends the HTML page.
 ```
 
 </Box>

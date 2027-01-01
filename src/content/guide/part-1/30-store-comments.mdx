@@ -37,17 +37,17 @@ They share one branch, which joins `main` at the end of step 32.
 <Box copy create="SupportDesk.Database/Migrations/0003_create_ticket_comments.sql">
 
 ```sql
-create table dbo.TicketComments  //? The conversation on each ticket.
-(  //? Opens a bracket. The matching ) closes it.
-    CommentId  int           not null identity constraint PK_TicketComments primary key,  //? Each comment's ID, numbered by SQL Server.
-    TicketId   int           not null constraint FK_TicketComments_Ticket references dbo.Tickets (TicketId),  //? The ticket it belongs to. The foreign key means it must be a real ticket.
-    AuthorId   int           not null constraint FK_TicketComments_Author references dbo.Users (UserId),  //? Who wrote it.
-    Body       nvarchar(max) not null,  //? The text. max allows any length.
-    IsInternal bit           not null constraint DF_TicketComments_IsInternal default 0,  //? 1 for a private note, which customers must never see. 0 by default.
-    CreatedAt  datetime2(0)  not null constraint DF_TicketComments_CreatedAt default sysutcdatetime()  //? When it was written, in UTC.
-);  //? Closes the bracket, and ends the statement.
+create table dbo.TicketComments  //? Creates the TicketComments table: the conversation on each ticket.
+(
+    CommentId  int           not null identity constraint PK_TicketComments primary key,  //? The CommentId column: each comment's number, given by SQL Server. It is the primary key.
+    TicketId   int           not null constraint FK_TicketComments_Ticket references dbo.Tickets (TicketId),  //? The TicketId column: the ticket that the comment belongs to. The foreign key means it must be a real ticket.
+    AuthorId   int           not null constraint FK_TicketComments_Author references dbo.Users (UserId),  //? The AuthorId column: the user who wrote the comment. The foreign key means it must be a real user.
+    Body       nvarchar(max) not null,  //? The Body column: the comment's text. max allows any length.
+    IsInternal bit           not null constraint DF_TicketComments_IsInternal default 0,  //? The IsInternal column: 1 for a private note, which customers must never see, and 0 for a reply. The default is 0.
+    CreatedAt  datetime2(0)  not null constraint DF_TicketComments_CreatedAt default sysutcdatetime()  //? The CreatedAt column: when the comment was written, in UTC.
+);
 
-create index IX_TicketComments_TicketId on dbo.TicketComments (TicketId, CreatedAt);  //? An index, to find one ticket's comments quickly, in order. SQL Server does not make one for a foreign key by itself.
+create index IX_TicketComments_TicketId on dbo.TicketComments (TicketId, CreatedAt);  //? Creates an index on the comments, by ticket and time, so one ticket's comments are found quickly, in order. ¶ SQL Server does not make an index for a foreign key by itself.
 ```
 
 </Box>
@@ -65,32 +65,32 @@ create index IX_TicketComments_TicketId on dbo.TicketComments (TicketId, Created
 <Box copy create="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql">
 
 ```sql
-create or alter procedure dbo.Ticket_GetById  //? Returns one ticket and its comments: two results in one call.
-    @TicketId int  //? The ticket to read.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+create or alter procedure dbo.Ticket_GetById  //? Creates the stored procedure dbo.Ticket_GetById, or replaces it. It returns one ticket and its comments: two results in one call.
+    @TicketId int  //? The @TicketId parameter: the number of the ticket to read.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-    select  //? Starts the list of columns to return.
-        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? The ticket's own columns.
-        cat.Name        as Category,  //? The category's name, from Categories.
-        t.CustomerId,  //? The customer's ID, as well as their name.
-        c.DisplayName   as Customer,  //? The customer's name.
-        t.AssignedToId,  //? The owner's ID, as well as their name.
-        a.DisplayName   as AssignedTo,  //? The owner's name, or null if nobody owns it.
-        t.CreatedAt  //? When the ticket was raised.
-    from dbo.Tickets t  //? Reads Tickets, and calls it t for short. t is an alias.
-    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Adds each ticket's category, called cat.
-    join dbo.Users c on c.UserId = t.CustomerId  //? Adds the customer from Users, called c. join keeps only rows that have a match.
-    left join dbo.Users a on a.UserId = t.AssignedToId  //? Adds the owner from Users again, called a. left join keeps a ticket even when it has no owner.
-    where t.TicketId = @TicketId;  //? Only this ticket. The first result.
+    select  //? Starts a select: the list of values or columns that the query returns.
+        t.TicketId, t.Reference, t.Subject, t.Description, t.Status, t.Priority,  //? Returns the ticket's own columns: its number, reference, subject, description, status and priority.
+        cat.Name        as Category,  //? Returns the name of the ticket's category, from the Categories table, in a column called Category.
+        t.CustomerId,  //? Returns the customer's ID, as well as their name.
+        c.DisplayName   as Customer,  //? Returns the name of the customer who raised the ticket, in a column called Customer.
+        t.AssignedToId,  //? Returns the owner's ID, as well as their name. It is null if nobody owns the ticket.
+        a.DisplayName   as AssignedTo,  //? Returns the name of the member of staff who owns the ticket, in a column called AssignedTo. It is null if nobody owns it.
+        t.CreatedAt  //? Returns the time when the ticket was raised. With no comma, it is the last column in the list.
+    from dbo.Tickets t  //? Reads the Tickets table, and calls it t for short. The short name is an alias.
+    join dbo.Categories cat on cat.CategoryId = t.CategoryId  //? Joins the Categories table, called cat, to find each ticket's category name. Every ticket has a category, so the join keeps them all.
+    join dbo.Users c on c.UserId = t.CustomerId  //? Joins the Users table, called c, to find each ticket's customer. ¶ A join keeps only the tickets that have a matching user.
+    left join dbo.Users a on a.UserId = t.AssignedToId  //? Joins the Users table a second time, called a, to find the member of staff who owns the ticket. ¶ A left join keeps a ticket even when nobody owns it yet. Its owner's columns are then null.
+    where t.TicketId = @TicketId;  //? Keeps only the ticket with this number.
 
-    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the comments, with the author's name.
-    from dbo.TicketComments tc  //? Reads the comments, called tc.
-    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the author.
-    where tc.TicketId = @TicketId  //? Only this ticket's comments…
-    order by tc.CreatedAt, tc.CommentId;  //? …oldest first.
-end  //? Closes the body of the procedure.
+    select tc.CommentId, u.DisplayName as Author, tc.Body, tc.IsInternal, tc.CreatedAt  //? The second result: the ticket's comments, with each author's name, the text, whether it is private, and when it was written.
+    from dbo.TicketComments tc  //? Reads the TicketComments table, and calls it tc for short.
+    join dbo.Users u on u.UserId = tc.AuthorId  //? Joins the Users table, called u, to find each comment's author.
+    where tc.TicketId = @TicketId  //? Keeps only the comments on this ticket.
+    order by tc.CreatedAt, tc.CommentId;  //? Sorts the comments oldest first, and by CommentId when two share a time.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -108,26 +108,26 @@ end  //? Closes the body of the procedure.
 <Box copy create="SupportDesk.Database/StoredProcedures/TicketComment_Add.sql">
 
 ```sql
-create or alter procedure dbo.TicketComment_Add  //? Adds a comment, and changes the ticket's UpdatedAt.
-    @TicketId   int,  //? The ticket.
-    @AuthorId   int,  //? Who wrote it.
-    @Body       nvarchar(max),  //? The text.
-    @IsInternal bit  //? Whether it is a private note.
+create or alter procedure dbo.TicketComment_Add  //? Creates the stored procedure dbo.TicketComment_Add, or replaces it. It adds a comment, and changes the ticket's UpdatedAt.
+    @TicketId   int,  //? The @TicketId parameter: the ticket to comment on.
+    @AuthorId   int,  //? The @AuthorId parameter: the user who wrote the comment.
+    @Body       nvarchar(max),  //? The @Body parameter: the comment's text, of any length.
+    @IsInternal bit  //? The @IsInternal parameter: 1 for a private note, 0 for a reply.
 as
 begin
     set nocount on;
-    set xact_abort on;  //? Any error undoes the whole transaction. Use it in every procedure that changes data.
+    set xact_abort on;  //? Makes any error undo the whole transaction. Use it in every procedure that changes data, so a half-finished change never stays.
 
-    begin transaction;  //? Starts a transaction: both changes happen, or neither.
+    begin transaction;  //? Starts a transaction. The changes in it are saved together with commit, or undone together with rollback.
 
-    insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal)  //? Adds the comment…
-    values (@TicketId, @AuthorId, @Body, @IsInternal);  //? …with these values.
+    insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal)  //? Adds a comment, filling in these four columns.
+    values (@TicketId, @AuthorId, @Body, @IsInternal);  //? The values for the new comment, from the parameters.
 
-    update dbo.Tickets  //? Changes the ticket…
-    set UpdatedAt = sysutcdatetime()  //? …to say it changed now…
-    where TicketId = @TicketId;  //? …for this ticket only.
+    update dbo.Tickets  //? Changes rows in the Tickets table.
+    set UpdatedAt = sysutcdatetime()  //? Sets the ticket's UpdatedAt to now, to record that it changed.
+    where TicketId = @TicketId;  //? Changes only the ticket with this number.
 
-    commit transaction;  //? Saves both changes together.
+    commit transaction;  //? Saves every change in the transaction together.
 end
 ```
 
@@ -156,8 +156,8 @@ Changes that belong together are saved as one. Here, the comment and the ticket'
 <Box copy open="SupportDesk.Database/Local/seed-data.sql" note="change the line `delete from dbo.Tickets;` into these two">
 
 ```sql
-delete from dbo.TicketComments;  //? Deletes the comments first, because they point to tickets.
-delete from dbo.Tickets;  //? Empties the tables first, children before parents, so the foreign keys allow it.
+delete from dbo.TicketComments;  //? Deletes every comment. ¶ The comments go first, because they point to tickets and users. A foreign key refuses to delete a row that another row still points to.
+delete from dbo.Tickets;  //? Deletes every ticket. ¶ Tickets go first, because they point to users and categories. A foreign key refuses to delete a row that another row still points to.
 ```
 
 </Box>
@@ -168,15 +168,15 @@ delete from dbo.Tickets;  //? Empties the tables first, children before parents,
 
 ```sql
 
--- A reply on every ticket that somebody owns, and a private note on some of them.  //? A comment.
-insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)  //? Adds comments, from the rows below.
-select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt  //? A reply from the owner…
+-- A reply on every ticket that somebody owns, and a private note on some of them.  //? A comment, which SQL Server ignores. It says that the next statement adds a reply to every owned ticket, and a private note to some.
+insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)  //? Adds comments from the rows that the select returns, filling in these five columns.
+select TicketId, AssignedToId, 'Thank you for getting in touch. I am looking into this now.', 0, UpdatedAt  //? A reply from the ticket's owner, at the time the ticket was last updated. The 0 means that it is not private.
 from dbo.Tickets  //? Reads the Tickets table.
-where AssignedToId is not null  //? …on every ticket that somebody owns.
-union all  //? Joins two lists of rows.
-select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt  //? A private note…
+where AssignedToId is not null  //? Only for tickets that somebody owns.
+union all  //? union all joins two lists of rows into one, keeping every row.
+select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt  //? A private note from the ticket's owner. The 1 means that it is private.
 from dbo.Tickets
-where AssignedToId is not null and TicketId % 4 = 0;  //? …on every fourth owned ticket. % gives the remainder.
+where AssignedToId is not null and TicketId % 4 = 0;  //? Only for every fourth ticket that somebody owns. % gives the remainder after dividing.
 ```
 
 </Box>
@@ -187,54 +187,54 @@ where AssignedToId is not null and TicketId % 4 = 0;  //? …on every fourth own
 <Box copy open="SupportDesk.Database/Local/seed-data.sql" note="replace everything in the file">
 
 ```sql
--- Sample data for local use. Replaces everything in the database.  //? A comment, which SQL Server ignores.
+-- Sample data for local use. Replaces everything in the database.  //? A comment, which SQL Server ignores. It says that the file replaces all the data with sample data.
 set nocount on;
 
 delete from dbo.TicketComments;
 delete from dbo.Tickets;
-delete from dbo.Categories;  //? Then the categories…
-delete from dbo.Users;  //? …and the users.
+delete from dbo.Categories;  //? Deletes every category. The tickets that pointed to them have already gone.
+delete from dbo.Users;  //? Deletes every user. The tickets that pointed to them have already gone.
 
-insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling these three columns. The others use their defaults.
-values  //? …with these values.
-    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),  //? A manager. .test addresses can never belong to a real person.
-    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),  //? An agent: a member of staff who answers tickets.
-    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),  //? Another agent.
-    ('alex@example.test',     'Alex Morgan',  'Customer'),  //? A customer.
-    ('priya@example.test',    'Priya Shah',   'Customer'),  //? A customer.
-    ('tom@example.test',      'Tom Evans',    'Customer'),  //? A customer.
-    ('grace@example.test',    'Grace Lee',    'Customer');  //? The last customer. The semicolon ends the insert.
+insert into dbo.Users (Email, DisplayName, Role)  //? Adds users, filling in the Email, DisplayName and Role columns. The other columns use their defaults.
+values  //? Starts the list of rows to add. Each row is in brackets, with its values in the same order as the columns.
+    ('maya@supportdesk.test', 'Maya Patel',   'Manager'),  //? Adds Maya Patel, a manager. ¶ Addresses that end in .test can never belong to a real person, so they are safe in sample data.
+    ('sam@supportdesk.test',  'Sam Okafor',   'Agent'),  //? Adds Sam Okafor, an agent: a member of staff who answers tickets.
+    ('lena@supportdesk.test', 'Lena Fischer', 'Agent'),  //? Adds Lena Fischer, a second agent.
+    ('alex@example.test',     'Alex Morgan',  'Customer'),  //? Adds Alex Morgan, a customer.
+    ('priya@example.test',    'Priya Shah',   'Customer'),  //? Adds Priya Shah, a customer.
+    ('tom@example.test',      'Tom Evans',    'Customer'),  //? Adds Tom Evans, a customer.
+    ('grace@example.test',    'Grace Lee',    'Customer');  //? Adds Grace Lee, the last customer. The semicolon ends the insert statement.
 
-insert into dbo.Categories (Name)  //? Adds the categories.
-values ('Billing'), ('Technical'), ('Account'), ('Feature request');  //? Four categories. No ticket uses Feature request: an empty category is a good test for a report later.
+insert into dbo.Categories (Name)  //? Adds a row to the Categories table, filling in only the Name. IsActive uses its default. ¶ The unique constraint on Name refuses a name that is already there.
+values ('Billing'), ('Technical'), ('Account'), ('Feature request');  //? The four category names. No ticket uses Feature request, so an empty category is ready for testing the reports later.
 
--- 300 tickets, spread across people, categories, statuses and the last few months.  //? A comment, which SQL Server ignores.
-with Numbers as  //? Numbers is a common table expression (CTE): a named query that the next statement can use.
+-- 300 tickets, spread across people, categories, statuses and the last few months.  //? A comment, which SQL Server ignores. It says that the next statement makes 300 sample tickets.
+with Numbers as  //? Starts a common table expression, or CTE, called Numbers: a named query that the next statement can read like a table.
 (
-    select 1 as N  //? Starts at 1…
+    select 1 as N  //? The first row of the Numbers query: the number 1, in a column called N.
     union all
-    select N + 1 from Numbers where N < 300  //? …which refers to Numbers itself, adding 1 each time, until 300. This is a recursive CTE.
-)  //? Closes the bracket opened by the matching (.
-insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)  //? Adds one ticket for each number, filling these columns in this order.
+    select N + 1 from Numbers where N < 300  //? Adds the next number, N + 1, until N reaches 300. ¶ It reads Numbers itself, which makes it a recursive CTE: it keeps adding rows until the where stops it.
+)
+insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt, UpdatedAt)  //? Adds one ticket for each row that the select returns, filling in these columns in this order.
 select
-    (select UserId from dbo.Users where Email = choose(N % 4 + 1,  //? The customer. N % 4 is the remainder after dividing by 4, so choose picks each of the four customers in turn.
-        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),  //? The four customers that choose picks from.
-    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),  //? The category, taking the three in turn.
-    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,  //? Every fifth ticket has no owner. The others go to one of the two agents.
-        'sam@supportdesk.test', 'lena@supportdesk.test')) end,  //? The two agents.
-    choose(N % 6 + 1,  //? The subject, taking six in turn.
-        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',  //? Three of the subjects.
-        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),  //? The other three.
-    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',  //? The description, with the number in it. cast turns the number into text.
-    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,  //? Tickets with no owner are New. The rest are spread between the other statuses.
-    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),  //? The priority. Normal is the most common, as in real life.
-    dateadd(hour, -7 * N, sysutcdatetime()),  //? Created 7 hours apart, going back into the past.
-    dateadd(hour, -7 * N + 1, sysutcdatetime())  //? Updated an hour after it was created.
-from Numbers  //? One row for each number in the CTE.
-option (maxrecursion 300);  //? SQL Server stops a recursive CTE after 100 rounds unless you allow more.
+    (select UserId from dbo.Users where Email = choose(N % 4 + 1,  //? Picks the ticket's customer. ¶ N % 4 is the remainder after dividing N by 4, so it goes 0, 1, 2, 3 and round again. choose picks the item at that position, so each customer gets a ticket in turn.
+        'alex@example.test', 'priya@example.test', 'tom@example.test', 'grace@example.test')),  //? The four customers' email addresses, for choose to pick from.
+    (select CategoryId from dbo.Categories where Name = choose(N % 3 + 1, 'Billing', 'Technical', 'Account')),  //? Picks the ticket's category, taking Billing, Technical and Account in turn, using the remainder after dividing N by 3.
+    case when N % 5 = 0 then null else (select UserId from dbo.Users where Email = choose(N % 2 + 1,  //? Picks the ticket's owner: every fifth ticket has none, which is null. The others go to one of the two agents in turn. ¶ case when … then … else … end gives one value or another, like an if.
+        'sam@supportdesk.test', 'lena@supportdesk.test')) end,  //? The two agents' email addresses, for choose to pick from. end closes the case.
+    choose(N % 6 + 1,  //? Picks the ticket's subject from six, taking them in turn, using the remainder after dividing N by 6.
+        'Invoice shows the wrong amount', 'Cannot sign in on my phone', 'Please update my address',  //? Three of the six sample subjects.
+        'I was charged twice', 'The app is very slow today', 'How do I change my email?'),  //? The other three sample subjects. The bracket closes the choose.
+    'Sample ticket number ' + cast(N as varchar(10)) + '. Please can you help?',  //? The ticket's description, with its number in it. ¶ cast turns the number into text, so + can join it to the other text.
+    case when N % 5 = 0 then 'New' else choose(N / 3 % 3 + 1, 'InProgress', 'Waiting', 'Resolved') end,  //? Picks the status: tickets with no owner are New, and the rest are spread between InProgress, Waiting and Resolved.
+    choose(N % 7 + 1, 'Low', 'Normal', 'Normal', 'Normal', 'High', 'High', 'Urgent'),  //? Picks the priority. Normal appears three times in the list, so it is the most common, as in real life.
+    dateadd(hour, -7 * N, sysutcdatetime()),  //? The time when the ticket was created: 7 hours before now for each number, so the tickets go back into the past. ¶ dateadd adds an amount of time. A negative amount goes back.
+    dateadd(hour, -7 * N + 1, sysutcdatetime())  //? The time when the ticket was last updated: one hour after it was created.
+from Numbers  //? Reads the Numbers CTE, so the select runs once for each number.
+option (maxrecursion 300);  //? Allows the recursive CTE to run 300 times. By default SQL Server stops one after 100 rounds, in case it never ends.
 
--- Everybody's password is password1234. Only its hash is ever stored.  //? A comment, which SQL Server ignores.
-update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';  //? Gives every user the hash of password1234. $2b$12$ at the start says how it was made.
+-- Everybody's password is password1234. Only its hash is ever stored.  //? A comment, which SQL Server ignores. It says that every sample password is password1234, and that only its hash is stored.
+update dbo.Users set PasswordHash = '$2b$12$l3T2Xe1Yh6YvW9pItyBgwuRXaqWDzmaRbuHNEc/y3YQD3ZMnCtISG';  //? Gives every user the bcrypt hash of password1234. ¶ $2b$12$ at the start says how the hash was made: bcrypt, with a work factor of 12.
 
 -- A reply on every ticket that somebody owns, and a private note on some of them.
 insert into dbo.TicketComments (TicketId, AuthorId, Body, IsInternal, CreatedAt)
@@ -245,7 +245,7 @@ union all
 select TicketId, AssignedToId, 'This customer has asked about this before.', 1, UpdatedAt
 from dbo.Tickets
 where AssignedToId is not null and TicketId % 4 = 0;
-go  //? Tells the tool to run everything above it before it carries on.
+go  //? Ends a batch: a group of statements that SQL Server checks and runs together. ¶ Everything before go runs first, so a later batch can use something that this one creates.
 ```
 
 </Box>
@@ -259,7 +259,7 @@ go  //? Tells the tool to run everything above it before it carries on.
 <Box run in="support-desk">
 
 ```bash
-make db-reset  //? Deletes the local database, builds it again, and adds the sample data.
+make db-reset  //? Deletes the local database and builds it again from nothing: the tables, the procedures and the sample data.
 ```
 
 </Box>
@@ -269,8 +269,8 @@ make db-reset  //? Deletes the local database, builds it again, and adds the sam
 <Box sql>
 
 ```sql
-declare @Id int = (select max(TicketId) from dbo.Tickets where AssignedToId is not null);  //? The newest ticket that has an owner, so it has comments.
-exec dbo.Ticket_GetById @TicketId = @Id;  //? Shows two results: the ticket, and its comments.
+declare @Id int = (select max(TicketId) from dbo.Tickets where AssignedToId is not null);  //? Makes a variable with the newest ticket that has an owner, so it has comments.
+exec dbo.Ticket_GetById @TicketId = @Id;  //? Runs dbo.Ticket_GetById for that ticket. It shows two results: the ticket, and its comments.
 ```
 
 </Box>

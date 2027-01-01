@@ -35,17 +35,17 @@ The SQL and C# do not change. The form only puts the right values in the address
 
 ```csharp
 
-    [Fact]  //? An attribute: a label that tells xUnit the method below is a test.
-    public async Task The_page_keeps_the_filters_that_were_chosen()  //? The new test: after a search, the page keeps the choices in the form.
-    {  //? Opens a block. The matching } closes it.
-        await fixture.AddTicketAsync("Purple stapler");  //? A ticket to search for.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task The_page_keeps_the_filters_that_were_chosen()  //? A test that checks the page keeps the filters that were chosen, so the form shows them after a search.
+    {
+        await fixture.AddTicketAsync("Purple stapler");  //? Adds a ticket called Purple stapler, to search for.
 
-        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=purple&priority=Normal");  //? Asks for the page with what the form will put in the address, without clicking anything.
+        var html = await fixture.Staff.CreateClient().GetStringAsync("/Tickets?search=purple&priority=Normal");  //? Asks for the ticket list with a search and a priority in the address, as the form will send them, without clicking anything.
 
-        Assert.Contains("Purple stapler", html);  //? The matching ticket is listed.
-        Assert.Contains("value=\"purple\"", html);  //? The search box shows what was typed. \" is a " inside C# text.
-        Assert.Contains("selected=\"selected\" value=\"Normal\"", html);  //? The priority list shows what was chosen.
-    }  //? Closes the block opened by the matching {.
+        Assert.Contains("Purple stapler", html);  //? Fails the test unless the page lists the Purple stapler ticket.
+        Assert.Contains("value=\"purple\"", html);  //? Fails the test unless the search box shows what was typed, purple. ¶ \" is a double quote inside C# text.
+        Assert.Contains("selected=\"selected\" value=\"Normal\"", html);  //? Fails the test unless the priority list shows Normal as the chosen option.
+    }
 ```
 
 </Box>
@@ -56,54 +56,54 @@ The SQL and C# do not change. The form only puts the right values in the address
 <Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="replace everything in the file">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory.
-using SupportDesk.Core.Tickets;  //? Lets this file use the ticket classes, such as TicketRepository.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-namespace SupportDesk.Tests;  //? Matches the project's name, as in step 6.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? The class for the filter tests. They call the repository directly, without the web page.
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A repository for every test in the class, connected to the test database. readonly means it is set once. new(…) is short for new TicketRepository(…).
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
-    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? The first test: a search looks in three places.
+    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? A test that checks the search looks in three places: the subject, the reference and the customer's name.
     {
-        var customer = await fixture.AddUserAsync("Zebedee Quill");  //? A customer with an unusual name, so no other ticket can match by accident.
-        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);  //? Adds her ticket. The ID is kept, because the reference is made from it.
+        var customer = await fixture.AddUserAsync("Zebedee Quill");  //? Adds a customer with an unusual name, Zebedee Quill, so that no other ticket can match by accident.
+        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);  //? Adds a ticket from that customer, and keeps its ID, because the reference is made from the ID.
 
-        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })  //? Tries three searches in turn: part of the subject in capitals, the reference (D6 writes six digits), and part of the name.
+        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })  //? Tries three searches in turn: part of the subject in capitals, the ticket's reference, and part of the name. ¶ new[] { … } is a list. foreach runs the block once for each item. :D6 writes the number with six digits, such as 000042.
         {
-            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);  //? Searches with only the search text set.
+            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);  //? Searches with only the search text set in the filter, and keeps what comes back.
 
-            Assert.Equal(ticketId, Assert.Single(found).TicketId);  //? Assert.Single checks that exactly one ticket came back, and gives it to you. Then check it is the right one.
+            Assert.Equal(ticketId, Assert.Single(found).TicketId);  //? Checks that exactly one ticket came back, and that it is the right one. ¶ Assert.Single fails unless the list has exactly one item, and then gives you that item.
         }
     }
 
     [Fact]
-    public async Task A_percent_sign_is_an_ordinary_character()  //? The second test: % in a search is not a wildcard.
+    public async Task A_percent_sign_is_an_ordinary_character()  //? A test that checks a % in a search is an ordinary character, and not a wildcard that matches anything.
     {
-        await fixture.AddTicketAsync("Discount of 15% missing");  //? A ticket with a % in its subject.
+        await fixture.AddTicketAsync("Discount of 15% missing");  //? Adds a ticket with a % in its subject, Discount of 15% missing.
 
-        Assert.Single(await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default));  //? "15% miss" must find it. The await inside the brackets runs first.
-        Assert.Empty(await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default));  //? This only matches if % means "anything", so it must find nothing.
+        Assert.Single(await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default));  //? Fails the test unless a search for 15% miss finds exactly one ticket. ¶ The await inside the brackets runs first, and Assert.Single checks its result.
+        Assert.Empty(await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default));  //? Fails the test unless a search for Discount%missing finds nothing. ¶ It would only match if % meant "any text", so finding nothing proves that % is an ordinary character.
     }
 
     [Fact]
-    public async Task Filters_are_combined()  //? The third test: a ticket must match every filter.
+    public async Task Filters_are_combined()  //? A test that checks a ticket must match every filter at once, and not only one of them.
     {
-        var category = await fixture.AddCategoryAsync();  //? A new category, so other tests' tickets never get mixed in.
-        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");  //? The only ticket that is both Waiting and High.
-        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");  //? Wrong in one way only: the status.
-        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");  //? Wrong in one way only: the priority.
+        var category = await fixture.AddCategoryAsync();  //? Adds a new category, so the test sees only its own tickets, and never those of other tests.
+        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");  //? Adds the only ticket that is both Waiting and High in the new category. It should be found.
+        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");  //? Adds a ticket that is wrong in one way only: its status is New, not Waiting. It should not be found.
+        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");  //? Adds a ticket that is wrong in one way only: its priority is Low, not High. It should not be found.
 
-        var found = await _tickets.SearchAsync(new TicketFilter  //? Searches with three filters, set on the lines below.
+        var found = await _tickets.SearchAsync(new TicketFilter  //? Searches with a filter, set on the lines that follow, and keeps what comes back.
         {
-            CategoryId = category,  //? Only this test's category.
-            Status = TicketStatus.Waiting,  //? Only Waiting tickets.
-            Priority = TicketPriority.High,  //? Only High tickets.
-        }, default);  //? Closes the filter. The search is left null, so it does not filter.
+            CategoryId = category,  //? Sets the filter's CategoryId, so only tickets in the test's own category match.
+            Status = TicketStatus.Waiting,  //? Sets the filter's Status, so only Waiting tickets match.
+            Priority = TicketPriority.High,  //? Sets the filter's Priority, so only High tickets match.
+        }, default);  //? Closes the filter, and passes default as the cancellation token. The search text is left null, so it does not filter.
 
-        Assert.Equal("Match", Assert.Single(found).Subject);  //? Only the match came back.
+        Assert.Equal("Match", Assert.Single(found).Subject);  //? Fails the test unless exactly one ticket came back, and its subject is Match.
     }
 
     [Fact]
@@ -143,15 +143,15 @@ public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? The class
 <Box copy create="SupportDesk.Database/StoredProcedures/Category_List.sql">
 
 ```sql
-create or alter procedure dbo.Category_List  //? Creates the procedure, or replaces it.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Goes at the top of every procedure. It stops messages such as "50 rows affected".
+create or alter procedure dbo.Category_List  //? Creates the stored procedure dbo.Category_List, or replaces it if it exists.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-    select CategoryId, Name, IsActive  //? Every category, including inactive ones, because staff still need to find old tickets.
+    select CategoryId, Name, IsActive  //? Returns every category, with its ID, name and whether it is active. ¶ Inactive categories are included, because staff still need to find old tickets in them.
     from dbo.Categories  //? Reads the Categories table.
-    order by Name;  //? In order of name, for the drop-down list.
-end  //? Closes the body of the procedure.
+    order by Name;  //? Sorts the rows by name, for the drop-down list.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -161,7 +161,7 @@ end  //? Closes the body of the procedure.
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Puts the procedure in the database. It does not change your data.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -169,7 +169,7 @@ make migrate  //? Puts the procedure in the database. It does not change your da
 <Box sql>
 
 ```sql
-exec dbo.Category_List;  //? Runs it, to see the categories.
+exec dbo.Category_List;  //? Runs dbo.Category_List, to see the categories that it returns.
 ```
 
 </Box>
@@ -179,23 +179,23 @@ exec dbo.Category_List;  //? Runs it, to see the categories.
 <Box copy create="SupportDesk.Core/Categories/CategoryRepository.cs" newFolder>
 
 ```csharp
-using System.Data;  //? Lets the file use CommandType.
-using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
 using SupportDesk.Core.Data;
 
-namespace SupportDesk.Core.Categories;  //? Matches the folder.
+namespace SupportDesk.Core.Categories;  //? Puts the file's types in the SupportDesk.Core.Categories namespace, which matches the folder.
 
-public sealed record Category(int CategoryId, string Name, bool IsActive);  //? The short way to write a record: each value becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
+public sealed record Category(int CategoryId, string Name, bool IsActive);  //? Declares Category, a record with three values. ¶ This is the short way to write a record: each value in brackets becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
 
-public sealed class CategoryRepository(SqlConnectionFactory db)  //? The class that calls the category procedures, given the factory like TicketRepository.
+public sealed class CategoryRepository(SqlConnectionFactory db)  //? Declares CategoryRepository, the class that calls the category stored procedures. It receives the SqlConnectionFactory, as TicketRepository does.
 {
-    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)  //? Returns every category, as a list callers can read but not change.
+    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)  //? A method that returns every category, as a list that callers can read but not change.
     {
-        await using var connection = db.Create();  //? Opens a connection, and closes it when the method ends, even if something fails.
-        var categories = await connection.QueryAsync<Category>(new CommandDefinition(  //? Runs the procedure, and turns each row into a Category.
-            "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure, that it is a procedure, and the token.
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
+        var categories = await connection.QueryAsync<Category>(new CommandDefinition(  //? Runs the command with Dapper's QueryAsync, and turns each row into a Category.
+            "dbo.Category_List", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The command's details: the procedure dbo.Category_List, the fact that it is a stored procedure, and the cancellation token.
 
-        return categories.AsList();  //? Gives the rows back as a list.
+        return categories.AsList();  //? Returns the categories as a list.
     }
 }
 ```
@@ -209,17 +209,17 @@ The record is in the same file as the repository, because nothing else uses it y
 <Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<TicketRepository>();`">
 
 ```csharp
-builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
 ```
 
 </Box>
 
-**5. Add its `using` line** at the top of `Program.cs`. Rider offers it with **Option+Enter**:
+**5. Add the `using` line.** Rider underlines `CategoryRepository` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add with the other `using` lines">
 
 ```csharp
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
 ```
 
 </Box>
@@ -234,35 +234,35 @@ using SupportDesk.Core.Categories;
 using SupportDesk.Core.Data;
 using SupportDesk.Core.Tickets;
 
-var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
-builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
 builder.Services.AddScoped<CategoryRepository>();
-builder.Services.AddControllersWithViews();  //? From the template. Turns on controllers and views.
+builder.Services.AddControllersWithViews();  //? Turns on MVC's controllers and views. It comes from the template.
 
-var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseExceptionHandler("/Error");  //? Sends errors to your own error page.
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
-    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+    app.UseExceptionHandler("/Error");  //? Sends any error to the error page at /Error, instead of showing its details.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
 }
 
 app.UseRouting();  //? Works out which controller and action each address belongs to.
 
-app.UseAuthorization();  //? Checks permissions. It does nothing until step 29.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
 app.MapStaticAssets();  //? Serves the files in wwwroot, such as site.css.
 
-app.MapControllerRoute(  //? Turns an address into a controller and an action.
-    name: "default",  //? The route's name.
-    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? / on its own goes to TicketsController.Index. {id?} is an optional value at the end.
-    .WithStaticAssets();  //? Lets views find the static files by their versioned names.
+app.MapControllerRoute(  //? Adds the rule that turns an address into a controller and an action.
+    name: "default",  //? Names the rule default.
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? The pattern for addresses: controller, then action, then an optional id. ¶ Without them, / goes to TicketsController's Index action. The ? makes id optional.
+    .WithStaticAssets();  //? Lets views find the files in wwwroot by their versioned names.
 
 app.Run();  //? Starts the app, and waits for requests.
 ```
@@ -282,13 +282,13 @@ app.Run();  //? Starts the app, and waits for requests.
 <Box copy create="SupportDesk.Staff/Models/TicketListPage.cs">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets the file use SelectListItem, one choice in a drop-down list.
+using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets the file use SelectListItem, from MVC: one choice in a drop-down list, with its text and its value.
 using SupportDesk.Core.Tickets;
 
-namespace SupportDesk.Staff.Models;  //? Puts the record with the staff app's models.
+namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDesk.Staff.Models namespace, with the staff app's other models.
 
-public sealed record TicketListPage(  //? A view model: everything the ticket list page shows, in one object.
-    TicketFilter Filter, IReadOnlyList<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories);  //? What was searched for (to show the choices again), the tickets that matched, and the choices for the category list.
+public sealed record TicketListPage(  //? Declares TicketListPage, a view model: everything that the ticket list page shows, in one object.
+    TicketFilter Filter, IReadOnlyList<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories);  //? The three values of the view model: the filter that was chosen, the tickets that matched, and the choices for the category list.
 ```
 
 </Box>
@@ -302,23 +302,23 @@ A class that is shaped for one page, and not for the database. A view receives o
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use Controller, IActionResult and the other MVC types.
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
 using Microsoft.AspNetCore.Mvc.Rendering;
 using SupportDesk.Core.Categories;
 using SupportDesk.Core.Tickets;
-using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
+using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, such as TicketListPage.
 
-namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller  //? The controller now asks for a CategoryRepository too.
+public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller  //? Declares TicketsController, which now asks for a CategoryRepository as well as a TicketRepository.
 {
-    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets. It has a body now, so no =>.
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets, which receives the filter from the address. Its body is a block, so it has no =>.
     {
-        var found = await tickets.SearchAsync(filter, ct);  //? The tickets that match the filter.
-        var choices = await categories.ListAsync(ct);  //? Every category.
+        var found = await tickets.SearchAsync(filter, ct);  //? Gets the tickets that match the filter, and keeps them.
+        var choices = await categories.ListAsync(ct);  //? Gets every category, for the drop-down list.
 
-        return View(new TicketListPage(  //? Shows the view, with the view model as its Model.
-            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));  //? Select (LINQ) turns each category into a choice: the name people see, and the ID for the address. [.. ] puts the results in a new list.
+        return View(new TicketListPage(  //? Shows the view, with a new TicketListPage as its Model.
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));  //? Passes the filter, the tickets, and a choice for each category. ¶ Select turns each category into a SelectListItem: the name that people see, and the ID for the address. [.. ] collects the results into a new list.
     }
 }
 ```
@@ -344,11 +344,11 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SupportDesk.Staff.Models;
 
-public static class HtmlExtensions  //? static: nobody makes an object of it. An extension method must be in a class like this.
+public static class HtmlExtensions  //? Declares HtmlExtensions, a static class. An extension method must be in a static class.
 {
-    public static IEnumerable<SelectListItem> GetEnumSelectListByName<TEnum>(this IHtmlHelper html)  //? Makes the choices for a drop-down from any enum. The word this lets a view call it on Html, like a built-in method.
-        where TEnum : struct, Enum =>  //? TEnum must be an enum.
-        Enum.GetNames<TEnum>().Select(name => new SelectListItem(name, name));  //? Gets the names, such as "New", and turns each into a choice. The name is both the text and the value, so ?status=Waiting matches.
+    public static IEnumerable<SelectListItem> GetEnumSelectListByName<TEnum>(this IHtmlHelper html)  //? A method that makes the choices for a drop-down list from any enum. ¶ TEnum stands for whichever enum you pass. The word this makes it an extension method, so a view can call it on Html, like a built-in method.
+        where TEnum : struct, Enum =>  //? Says that TEnum must be an enum, so the method cannot be given any other type.
+        Enum.GetNames<TEnum>().Select(name => new SelectListItem(name, name));  //? Gets the names of the enum's values, such as New and Waiting, and turns each into a choice. ¶ The name is both the text and the value, so ?status=Waiting in the address matches.
 }
 ```
 
@@ -394,7 +394,7 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the first line">
 
 ```html
-@model TicketListPage  //? The page now receives a TicketListPage.
+@model TicketListPage  //? Says that the view receives a TicketListPage, which it reads as Model.
 ```
 
 </Box>
@@ -405,32 +405,32 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 ```html
 
-<form method="get" class="filters">  //? The filter form. method="get" puts the choices in the address, so a search can be bookmarked. A form that changes something uses POST.
-    <div>  //? Groups one label with its field.
-        <label asp-for="Filter.Search">Search</label>  //? The label. asp-for is a tag helper that links it to the field.
-        <input asp-for="Filter.Search" name="search" type="search" />  //? The search box. asp-for fills it with what was chosen. name sets the name in the address, to match TicketFilter.
-    </div>  //? Closes the group.
+<form method="get" class="filters">  //? Starts the filter form. ¶ method="get" puts the choices in the address, so a search can be bookmarked or shared. A form that changes something uses post instead.
+    <div>  //? Starts a div, a box that groups elements, such as one label with its field.
+        <label asp-for="Filter.Search">Search</label>  //? The label for the search box. asp-for is a tag helper that links the label to the field, so clicking the label moves to the field.
+        <input asp-for="Filter.Search" name="search" type="search" />  //? The search box. ¶ asp-for fills it with what was searched last time. name="search" sets the name in the address, to match TicketFilter's Search.
+    </div>  //? Closes a div, the box that groups elements.
     <div>
         <label asp-for="Filter.Status">Status</label>  //? The label for the status list.
-        <select asp-for="Filter.Status" name="status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()">  //? A drop-down list. asp-items fills it with every status.
-            <option value="">Any</option>  //? Comes first, with an empty value, for "no filter".
-        </select>  //? Closes the list.
+        <select asp-for="Filter.Status" name="status" asp-items="Html.GetEnumSelectListByName<TicketStatus>()">  //? A drop-down list of every status, with the chosen one selected. ¶ asp-items fills it with the choices from GetEnumSelectListByName. name="status" matches TicketFilter's Status.
+            <option value="">Any</option>  //? An empty first choice, Any, which means no filter. Its empty value sends nothing.
+        </select>  //? Closes the drop-down list.
     </div>
     <div>
         <label asp-for="Filter.Priority">Priority</label>  //? The label for the priority list.
-        <select asp-for="Filter.Priority" name="priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()">  //? A drop-down list of every priority.
+        <select asp-for="Filter.Priority" name="priority" asp-items="Html.GetEnumSelectListByName<TicketPriority>()">  //? A drop-down list of every priority, with the chosen one selected. name="priority" matches TicketFilter's Priority.
             <option value="">Any</option>
         </select>
     </div>
     <div>
         <label asp-for="Filter.CategoryId">Category</label>  //? The label for the category list.
-        <select asp-for="Filter.CategoryId" name="categoryId" asp-items="Model.Categories">  //? A drop-down list of the categories, from the view model.
+        <select asp-for="Filter.CategoryId" name="categoryId" asp-items="Model.Categories">  //? A drop-down list of the categories, from the view model's Categories. name="categoryId" matches TicketFilter's CategoryId.
             <option value="">Any</option>
         </select>
     </div>
-    <div class="actions">  //? Groups the two buttons.
-        <button type="submit">Search</button>  //? Sends the form.
-        <a asp-action="Index">Clear</a>  //? A link to the page with no filters.
+    <div class="actions">  //? Starts a div with the class actions, which groups the Search button and the Clear link.
+        <button type="submit">Search</button>  //? The Search button, which sends the form.
+        <a asp-action="Index">Clear</a>  //? A Clear link, which opens the list with no filters. asp-action writes its address.
     </div>
 </form>  //? Closes the form.
 ```
@@ -442,7 +442,7 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change `@if (Model.Count == 0)`">
 
 ```html
-@if (Model.Tickets.Count == 0)  //? The tickets are now in Model.Tickets.
+@if (Model.Tickets.Count == 0)  //? Checks whether there are no tickets to show. The tickets are in the view model's Tickets list.
 ```
 
 </Box>
@@ -450,7 +450,7 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change `@foreach (var ticket in Model)`">
 
 ```html
-            @foreach (var ticket in Model.Tickets)  //? Runs the block once for each ticket.
+            @foreach (var ticket in Model.Tickets)  //? Runs the block that follows once for each ticket in the view model's Tickets list.
 ```
 
 </Box>
@@ -462,11 +462,11 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 ```html
 @model TicketListPage
-@{  //? Opens a block of C# in the view.
-    ViewData["Title"] = "Tickets";  //? Sets the page's title, which the layout puts in the browser tab.
+@{  //? Opens a block of C# code in a Razor view. The matching } closes it.
+    ViewData["Title"] = "Tickets";  //? Sets the page's title to Tickets. The layout puts it in the browser tab.
 }
 
-<h1>Tickets</h1>  //? The heading at the top of the page.
+<h1>Tickets</h1>  //? The heading at the top of the ticket list: Tickets.
 
 <form method="get" class="filters">
     <div>
@@ -499,35 +499,35 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 @if (Model.Tickets.Count == 0)
 {
-    <p>There are no tickets to show.</p>  //? …say so…
+    <p>There are no tickets to show.</p>  //? The message shown when there are no tickets.
 }
-else  //? …otherwise show the table.
+else  //? The other choice of an if: what happens when the condition is false.
 {
     <table>  //? Starts the table of tickets.
-        <thead>  //? The heading row of the table.
-            <tr>  //? Starts a row.
-                <th>Reference</th>  //? A column heading.
-                <th>Subject</th>  //? A column heading.
-                <th>Customer</th>  //? A column heading.
-                <th>Category</th>  //? A column heading.
-                <th>Priority</th>  //? A column heading.
-                <th>Status</th>  //? A column heading.
-                <th>Owner</th>  //? A column heading.
-                <th>Created</th>  //? A column heading.
-            </tr>  //? Ends the row.
-        </thead>  //? Ends the heading row.
-        <tbody>  //? The body of the table, with one row for each ticket.
+        <thead>  //? Starts the heading part of the table.
+            <tr>  //? Starts a row of the table.
+                <th>Reference</th>  //? A column heading in the table: Reference. th is a heading cell.
+                <th>Subject</th>  //? A column heading in the table: Subject.
+                <th>Customer</th>  //? A column heading in the table: Customer.
+                <th>Category</th>  //? A column heading in the table: Category.
+                <th>Priority</th>  //? A column heading in the table: Priority.
+                <th>Status</th>  //? A column heading in the table: Status.
+                <th>Owner</th>  //? A column heading in the table: Owner.
+                <th>Created</th>  //? A column heading in the table: Created.
+            </tr>  //? Ends a row of the table.
+        </thead>  //? Ends the heading part of the table.
+        <tbody>  //? Starts the body of the table, which has one row for each item.
             @foreach (var ticket in Model.Tickets)
             {
                 <tr>
-                    <td>@ticket.Reference</td>  //? A cell with the ticket's reference. @ writes a C# value into the page, as safe text.
-                    <td>@ticket.Subject</td>  //? The subject.
-                    <td>@ticket.Customer</td>  //? The customer's name.
-                    <td>@ticket.Category</td>  //? The category.
-                    <td>@ticket.Priority</td>  //? The priority.
-                    <td>@ticket.Status</td>  //? The status.
-                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? The owner's name, or "Unassigned" when it is null. ?? gives the right-hand value when the left is null.
-                    <td>@UkTime.Format(ticket.CreatedAt)</td>  //? When the ticket was created, in UK time.
+                    <td>@ticket.Reference</td>  //? A cell with the ticket's reference. ¶ @ writes a C# value into the page. Razor writes it as safe text, so any HTML in it is shown and never runs.
+                    <td>@ticket.Subject</td>  //? A cell with the ticket's subject, written as safe text.
+                    <td>@ticket.Customer</td>  //? A cell with the name of the customer who raised the ticket.
+                    <td>@ticket.Category</td>  //? A cell with the ticket's category.
+                    <td>@ticket.Priority</td>  //? A cell with the ticket's priority.
+                    <td>@ticket.Status</td>  //? A cell with the ticket's status.
+                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? A cell with the owner's name, or Unassigned when nobody owns the ticket. ¶ ?? gives the right side when the left side is null. The brackets after @ let Razor read the whole expression.
+                    <td>@UkTime.Format(ticket.CreatedAt)</td>  //? A cell with the time when the ticket was created, in UK time, written by UkTime.Format.
                 </tr>
             }
         </tbody>  //? Ends the body of the table.
@@ -557,52 +557,52 @@ else  //? …otherwise show the table.
 
 ```css
 
-label {  //? Rules for labels.
-  display: block;  //? Puts the label on its own line, above its field.
-  margin-bottom: 0.25rem;  //? A little space below the label.
-  font-weight: 500;  //? Slightly bold.
+label {  //? Starts rules for labels.
+  display: block;  //? Makes the element take a whole line, so a label sits above its field.
+  margin-bottom: 0.25rem;  //? Adds a little space below the element.
+  font-weight: 500;  //? Makes the text slightly bold.
 }
 
-input,  //? Rules for text boxes…
-select,  //? …drop-down lists…
-textarea,  //? …larger text boxes…
-button {  //? Rules for buttons.
-  padding: 0.5rem 0.75rem;  //? Space inside each field.
-  border: 1px solid var(--border);  //? A thin grey border.
-  border-radius: 6px;  //? Rounded corners.
-  font: inherit;  //? The same font as the page, not the browser's own.
+input,  //? Starts rules for text boxes. The comma means the same rules go to the selectors that follow.
+select,  //? Starts rules for drop-down lists. The comma means the same rules go to the selectors that follow.
+textarea,  //? Starts rules for larger text boxes. The comma means the same rules go to the selectors that follow.
+button {  //? Starts rules for buttons, and for any selectors listed before it with commas.
+  padding: 0.5rem 0.75rem;  //? Adds space inside the element: 0.5rem at the top and bottom, and 0.75rem at the sides.
+  border: 1px solid var(--border);  //? Draws a thin grey border around the element.
+  border-radius: 6px;  //? Rounds the element's corners.
+  font: inherit;  //? Uses the same font as the page, instead of the browser's own font for fields.
 }
 
-input:not([type='checkbox']),  //? Every input except a checkbox…
+input:not([type='checkbox']),  //? Starts rules for every input except a checkbox. The comma means the same rules go to the next selector too.
 select,
-textarea {  //? …and larger text boxes…
-  width: 100%;  //? As wide as the space it is in.
+textarea {  //? Starts rules for larger text boxes.
+  width: 100%;  //? Makes the element as wide as the space that it is in.
 }
 
 button {
-  border-color: var(--accent);  //? A blue border.
-  background: var(--accent);  //? A blue background.
-  color: white;  //? White text.
-  cursor: pointer;  //? A hand as the pointer, to show that it can be clicked.
+  border-color: var(--accent);  //? Makes the border blue, the --accent colour.
+  background: var(--accent);  //? Makes the background blue, the --accent colour.
+  color: white;  //? Makes the text white.
+  cursor: pointer;  //? Shows a hand as the pointer, to say that the element can be clicked.
 }
 
-.filters {  //? Rules for the filter form.
-  display: grid;  //? Lays the fields out in a grid.
-  grid-template-columns: 2fr 1fr 1fr 1fr auto;  //? Five columns: the search twice as wide, then three lists, then the buttons.
+.filters {  //? Starts rules for the filter form, which has the class filters.
+  display: grid;  //? Lays out the element's children in a grid of rows and columns.
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;  //? Makes five columns: the search box twice as wide as each of the three lists, then the buttons. ¶ fr is a share of the free space. auto is as wide as its content.
   align-items: end;  //? Lines the fields up along their bottom edges.
-  gap: 0.75rem;  //? Space between the fields.
-  margin-bottom: 1.5rem;  //? Space below the form.
+  gap: 0.75rem;  //? Puts 0.75rem of space between the children.
+  margin-bottom: 1.5rem;  //? Adds 1.5rem of space below the element.
 }
 
-.actions {  //? Rules for the Search button and the Clear link.
-  display: flex;  //? Puts the children side by side, in a row.
-  align-items: center;  //? Lines them up through their middles.
+.actions {  //? Starts rules for the Search button and the Clear link, which have the class actions.
+  display: flex;  //? Lays out the element's children side by side, in a row. flex is short for flexible box.
+  align-items: center;  //? Lines the children up through their middles.
   gap: 0.75rem;
 }
 
-@media (max-width: 50rem) {  //? Only on a narrow screen…
+@media (max-width: 50rem) {  //? Starts rules that apply only on a screen narrower than 50rem, such as a phone.
   .filters {
-    grid-template-columns: 1fr 1fr;  //? …use two columns instead.
+    grid-template-columns: 1fr 1fr;  //? On a narrow screen, lays the fields out in two columns instead of five.
   }
 }
 ```
@@ -615,66 +615,66 @@ button {
 <Box copy open="SupportDesk.Staff/wwwroot/css/site.css" note="replace everything in the file">
 
 ```css
-/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores.
-:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
-  --accent: #1d5fbf;  //? The blue for links and buttons.
-  --border: #d5dae1;  //? The grey for borders.
-  --danger: #b3261e;  //? The red for errors.
-  --muted: #59636e;  //? The grey for quieter text.
-  --subtle: #f4f6f9;  //? The pale grey for a row under the pointer.
-  --text: #1c2128;  //? The colour of the text.
+/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores. In CSS a comment goes between /* and */.
+:root {  //? Starts rules for the whole page. ¶ The names that start with -- are CSS variables. The other rules use them with var(…), so a colour is set in one place.
+  --accent: #1d5fbf;  //? A variable for the blue of links and buttons.
+  --border: #d5dae1;  //? A variable for the grey of borders.
+  --danger: #b3261e;  //? A variable for the red of errors.
+  --muted: #59636e;  //? A variable for the grey of quieter text.
+  --subtle: #f4f6f9;  //? A variable for the pale grey of a row under the pointer.
+  --text: #1c2128;  //? A variable for the colour of ordinary text.
 }
 
-* {  //? Rules for every element.
-  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
+* {  //? Starts rules for every element on the page. * matches everything.
+  box-sizing: border-box;  //? Makes an element's width include its padding and border, which makes sizes easier to work out.
 }
 
-body {  //? Rules for the page's body.
-  margin: 0;  //? Removes the browser's own space around the page.
-  color: var(--text);  //? Uses the text colour from :root.
-  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
-  line-height: 1.5;  //? Spaces the lines of text a little apart.
+body {  //? Starts rules for the body of the page.
+  margin: 0;  //? Removes the space outside the element, which the browser adds by itself.
+  color: var(--text);  //? Colours the text with the --text variable.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font, system-ui, or else any plain font, sans-serif.
+  line-height: 1.5;  //? Spaces the lines of text a little apart: each line is 1.5 times the height of the letters.
 }
 
-main {  //? Rules for the main part of the page.
-  max-width: 80rem;  //? Stops it growing too wide on a big screen.
-  margin: 0 auto;  //? Centres it.
-  padding: 1.5rem;  //? Space inside its edges.
+main {  //? Starts rules for the main part of the page.
+  max-width: 80rem;  //? Stops it growing wider than 80rem on a big screen. A rem is the size of the page's text, so the width grows if the text does.
+  margin: 0 auto;  //? Centres it: no space above or below, and equal space on the left and the right.
+  padding: 1.5rem;  //? Adds 1.5rem of space inside its edges.
 }
 
-a {  //? Rules for links.
-  color: var(--accent);  //? Links are blue.
+a {  //? Starts rules for links.
+  color: var(--accent);  //? Colours links with the --accent variable, the blue.
 }
 
-.page-header {  //? Rules for the bar at the top.
+.page-header {  //? Starts rules for the bar at the top of the page, which has the class page-header.
   display: flex;
   align-items: center;
-  gap: 1.25rem;  //? Space between the items.
-  padding: 0.75rem 1.5rem;  //? Space inside: top and bottom, then left and right.
-  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+  gap: 1.25rem;  //? Puts 1.25rem of space between the children.
+  padding: 0.75rem 1.5rem;  //? Adds space inside the element: 0.75rem at the top and bottom, and 1.5rem at the left and right.
+  border-bottom: 1px solid var(--border);  //? Draws a thin grey line below the element, in the --border colour.
 }
 
-.brand {  //? Rules for the app's name in the top bar.
+.brand {  //? Starts rules for the app's name in the top bar, which has the class brand.
   color: var(--text);
-  font-weight: 600;  //? Semi-bold.
-  text-decoration: none;  //? No underline.
+  font-weight: 600;  //? Makes the text semi-bold. 400 is normal, and 700 is bold.
+  text-decoration: none;  //? Removes the underline from a link.
 }
 
-table {  //? Rules for tables.
+table {  //? Starts rules for tables.
   width: 100%;
-  border-collapse: collapse;  //? Cells share one border, instead of a double one.
+  border-collapse: collapse;  //? Makes neighbouring cells share one border, instead of drawing two.
 }
 
-th,  //? Rules for heading cells…
-td {  //? …and ordinary cells.
-  padding: 0.6rem 0.75rem;  //? Space inside each cell.
+th,  //? Starts rules for heading cells. The comma means the same rules go to the next selector too.
+td {  //? Starts rules for ordinary table cells.
+  padding: 0.6rem 0.75rem;  //? Adds space inside each cell: 0.6rem at the top and bottom, and 0.75rem at the sides.
   border-bottom: 1px solid var(--border);
-  text-align: left;  //? Text starts at the left.
-  vertical-align: top;  //? Text starts at the top of the cell.
+  text-align: left;  //? Lines the text up on the left.
+  vertical-align: top;  //? Lines the text up at the top of the cell.
 }
 
-tbody tr:hover {  //? A row in the body, while the pointer is over it.
-  background: var(--subtle);  //? Gets a pale grey background.
+tbody tr:hover {  //? Starts rules for a row in the body of a table, while the pointer is over it.
+  background: var(--subtle);  //? Gives the element a pale grey background, from the --subtle variable.
 }
 
 label {
@@ -736,7 +736,7 @@ button {
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>

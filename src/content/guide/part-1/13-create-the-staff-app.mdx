@@ -28,7 +28,7 @@ leaveOutOfGit: "`bin` and `obj` in the new project. They are already ignored."
 <Box run in="support-desk">
 
 ```bash
-dotnet new mvc -n SupportDesk.Staff  //? Creates an MVC web app from the template. It is a working app with a sample page, which you will replace.
+dotnet new mvc -n SupportDesk.Staff  //? Creates a web app called SupportDesk.Staff from the MVC template. ¶ MVC stands for model, view and controller. The template is a working app with a sample page, which you replace.
 ```
 
 </Box>
@@ -40,7 +40,7 @@ The template is a working web app with a sample page. You will replace most of i
 <Box run in="support-desk">
 
 ```bash
-dotnet sln add SupportDesk.Staff  //? Adds it to the solution.
+dotnet sln add SupportDesk.Staff  //? Adds the SupportDesk.Staff project to the solution, so it opens and builds with the others.
 ```
 
 </Box>
@@ -50,7 +50,7 @@ dotnet sln add SupportDesk.Staff  //? Adds it to the solution.
 <Box run in="support-desk">
 
 ```bash
-dotnet add SupportDesk.Staff reference SupportDesk.Core  //? Lets the staff app use the shared library, such as TicketRepository.
+dotnet add SupportDesk.Staff reference SupportDesk.Core  //? Lets the staff app use the shared library, SupportDesk.Core, such as its TicketRepository.
 ```
 
 </Box>
@@ -60,9 +60,9 @@ The projects now depend on each other like this:
 <Box read>
 
 ```text
-SupportDesk.Staff (MVC) ──┐  //? The staff app uses Core…
-                          ├──> SupportDesk.Core ──> stored procedures  //? …and Core calls the stored procedures. Only Core knows about SQL.
-SupportDesk.Api (later) ──┘  //? The API, from step 45, will use Core in the same way.
+SupportDesk.Staff (MVC) ──┐  //? The staff app, SupportDesk.Staff, uses SupportDesk.Core.
+                          ├──> SupportDesk.Core ──> stored procedures  //? SupportDesk.Core calls the stored procedures. Only Core knows about SQL.
+SupportDesk.Api (later) ──┘  //? The API, SupportDesk.Api, built later in step 45, uses SupportDesk.Core in the same way.
 ```
 
 </Box>
@@ -84,8 +84,8 @@ each part of a program deals with one kind of job, and knows as little as possib
 <Box copy open="SupportDesk.Staff/Properties/launchSettings.json" fromTemplate note="in the `http` section, change these two lines">
 
 ```json
-      "launchBrowser": false,  //? Stops a browser opening each time the app starts.
-      "applicationUrl": "http://localhost:5100",  //? Always uses port 5100, instead of the template's random one.
+      "launchBrowser": false,  //? Stops a browser window opening every time the app starts.
+      "applicationUrl": "http://localhost:5100",  //? Makes the app always use the address http://localhost:5100, instead of the random port that the template chose.
 ```
 
 </Box>
@@ -101,7 +101,7 @@ each part of a program deals with one kind of job, and knows as little as possib
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run  //? Builds and starts the app. Control+C stops it.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>

@@ -28,18 +28,18 @@ The database procedures only ever return a customer's own tickets. In this step 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="replace the `PasswordHash` property with these two">
 
 ```csharp
-    public string? PasswordHash { get; init; }  //? Not required, and ? means it can be null: a user may have no password yet.
-    public SupportPlan SupportPlan { get; init; }  //? The customer's plan, which decides when an answer is due.
+    public string? PasswordHash { get; init; }  //? The user's password hash. ¶ It is not required, and string? means it may be null, because a user may have no password yet.
+    public SupportPlan SupportPlan { get; init; }  //? The customer's support plan, which decides when an answer is due.
 ```
 
 </Box>
 
-**2. Add the `using` line** at the top of the file:
+**2. Add the `using` line.** Rider underlines `SupportPlan` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time classes.
+using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response time types, such as ResponsePolicy and SupportPlan.
 ```
 
 </Box>
@@ -49,12 +49,12 @@ using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time c
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add above the `/// <summary>` comment of `RegisterAsync`">
 
 ```csharp
-    public async Task<User> GetAsync(int userId, CancellationToken ct)  //? Reads one user, by ID.
-    {  //? Opens a block. The matching } closes it.
-        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
-        return await connection.QuerySingleAsync<User>(new CommandDefinition(  //? Reads the one row the procedure returns: the new user.
-            "dbo.User_GetById", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure from step 49.
-    }  //? Closes the block opened by the matching {.
+    public async Task<User> GetAsync(int userId, CancellationToken ct)  //? A method that reads one user by their ID.
+    {
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
+        return await connection.QuerySingleAsync<User>(new CommandDefinition(  //? Runs the command with QuerySingleAsync, from Dapper, and reads the one row that the procedure returns: the new user.
+            "dbo.User_GetById", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure dbo.User_GetById and its @UserId parameter, the fact that it is a stored procedure, and the cancellation token.
+    }
 ```
 
 </Box>
@@ -67,36 +67,36 @@ using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time c
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="replace everything in the file">
 
 ```csharp
-using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
-using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
 using SupportDesk.Core.ResponseTimes;
 
-namespace SupportDesk.Core.Accounts;  //? Matches the folder.
+namespace SupportDesk.Core.Accounts;  //? Puts the file's types in the SupportDesk.Core.Accounts namespace, which matches the folder.
 
-public enum UserRole { Customer, Agent, Manager }  //? The three roles. They match the check on the Role column, so Dapper turns "Agent" into UserRole.Agent.
+public enum UserRole { Customer, Agent, Manager }  //? An enum of the three roles. They match the check on the Role column, so Dapper turns the text "Agent" into UserRole.Agent.
 
-public sealed record User  //? One user, as dbo.User_GetByEmail returns them.
+public sealed record User  //? Declares User: one user, with the columns that the user procedures return.
 {
-    public required int UserId { get; init; }  //? required: whoever makes a User must set it.
-    public required string Email { get; init; }  //? Their email address.
+    public required int UserId { get; init; }  //? The user's ID. required means whoever makes a User must set it.
+    public required string Email { get; init; }  //? The user's email address.
     public required string DisplayName { get; init; }  //? The name shown in the app.
-    public required UserRole Role { get; init; }  //? Customer, Agent or Manager.
+    public required UserRole Role { get; init; }  //? The user's role: Customer, Agent or Manager.
     public string? PasswordHash { get; init; }
     public SupportPlan SupportPlan { get; init; }
 }
 
-public sealed record StaffMember(int UserId, string DisplayName);  //? Only what the page needs: an ID and a name.
+public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a record with only what the page needs: an ID and a name.
 
-public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, given the factory like TicketRepository.
+public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. It receives the SqlConnectionFactory.
 {
-    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? Gives back a User, or null.
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? A method that finds a user by email. It returns a User, or null if nobody has that email.
     {
         await using var connection = db.Create();
-        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(  //? QuerySingleOrDefaultAsync, from Dapper, returns one row, or null if nobody has this email.
-            "dbo.User_GetByEmail", new { Email = email },  //? The procedure, and its parameter @Email.
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
+        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(  //? Runs the command with QuerySingleOrDefaultAsync, from Dapper, and returns the one row as a User, or null if there is none.
+            "dbo.User_GetByEmail", new { Email = email },  //? The procedure dbo.User_GetByEmail, and its @Email parameter.
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that the command is a stored procedure, and passes the cancellation token. The brackets close the call.
     }
 
     public async Task<User> GetAsync(int userId, CancellationToken ct)
@@ -106,29 +106,29 @@ public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, gi
             "dbo.User_GetById", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 
-    /// <summary>Returns null if the email is already taken.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<User?> RegisterAsync(string email, string displayName, string passwordHash, CancellationToken ct)  //? Adds a customer. It takes the hash, so the repository never sees a password.
+    /// <summary>Returns null if the email is already taken.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<User?> RegisterAsync(string email, string displayName, string passwordHash, CancellationToken ct)  //? A method that adds a customer. It takes the password's hash, so the repository never sees a password. It returns null if the email is taken.
     {
         await using var connection = db.Create();
-        try  //? Runs the block. If something in it fails, C# looks for a catch below.
+        try  //? Starts a try block: if something in it throws an error, C# looks for a catch block that matches.
         {
             return await connection.QuerySingleAsync<User>(new CommandDefinition(
-                "dbo.User_Register", new { Email = email, DisplayName = displayName, PasswordHash = passwordHash },  //? The procedure, and its three inputs.
+                "dbo.User_Register", new { Email = email, DisplayName = displayName, PasswordHash = passwordHash },  //? The procedure dbo.User_Register, and its three parameters.
                 commandType: CommandType.StoredProcedure, cancellationToken: ct));
         }
-        catch (SqlException exception) when (exception.Number is 2601 or 2627)  //? Catches only SQL Server's errors for "this value must be unique": the email is taken.
+        catch (SqlException exception) when (exception.Number is 2601 or 2627)  //? Catches only SQL Server's errors 2601 and 2627, which mean that a value must be unique but is already there. Any other error is not caught.
         {
-            return null;  //? null means the email is taken.
+            return null;  //? Returns null, the value that means "nothing found".
         }
     }
 
-    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)  //? Returns every member of staff.
+    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)  //? A method that returns every member of staff, as a list.
     {
         await using var connection = db.Create();
-        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(  //? Turns each row into a StaffMember.
-            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure.
+        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(  //? Runs the command with Dapper's QueryAsync, and turns each row into a StaffMember.
+            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The command's details: the procedure dbo.User_ListStaff, the fact that it is a stored procedure, and the cancellation token.
 
-        return staff.AsList();  //? Returns them as a list.
+        return staff.AsList();  //? Returns the members of staff as a list.
     }
 }
 ```
@@ -150,13 +150,13 @@ public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, gi
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the first line of `GetAsync` into these. The rest of the method stays, and now belongs to `ReadAsync`">
 
 ```csharp
-    public Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct) => ReadAsync(ticketId, null, ct);  //? For staff: no customer, so every ticket and note.
+    public Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct) => ReadAsync(ticketId, null, ct);  //? The method for staff. It passes no customer, so it returns any ticket, with every note.
 
-    /// <summary>Returns null if the ticket belongs to somebody else. Leaves out private notes.</summary>  //? A comment that Rider shows when you point at the method.
-    public Task<TicketDetails?> GetForCustomerAsync(int ticketId, int customerId, CancellationToken ct) =>  //? For customers. Nobody can forget to pass the ID…
-        ReadAsync(ticketId, customerId, ct);  //? …which passes the customer's ID.
+    /// <summary>Returns null if the ticket belongs to somebody else. Leaves out private notes.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public Task<TicketDetails?> GetForCustomerAsync(int ticketId, int customerId, CancellationToken ct) =>  //? The method for customers. It needs the customer's ID, so nobody can forget to pass it.
+        ReadAsync(ticketId, customerId, ct);  //? Passes the customer's ID to ReadAsync, so the procedure checks that the ticket is theirs.
 
-    private async Task<TicketDetails?> ReadAsync(int ticketId, int? customerId, CancellationToken ct)  //? The shared work. The rest of the old GetAsync follows unchanged.
+    private async Task<TicketDetails?> ReadAsync(int ticketId, int? customerId, CancellationToken ct)  //? A private method that reads a ticket, for staff or for a customer. customerId is null for staff.
 ```
 
 </Box>
@@ -168,7 +168,7 @@ Staff and customers get a method each, and both use the private `ReadAsync`.
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the line that calls `Ticket_GetById`">
 
 ```csharp
-            "dbo.Ticket_GetById", new { TicketId = ticketId, CustomerId = customerId },  //? Passes the customer too. Staff pass null, and see everything.
+            "dbo.Ticket_GetById", new { TicketId = ticketId, CustomerId = customerId },  //? The procedure dbo.Ticket_GetById, with the ticket and the customer. Staff pass null, and see everything.
 ```
 
 </Box>
@@ -184,44 +184,44 @@ using Dapper;
 using Microsoft.Data.SqlClient;
 using SupportDesk.Core.Data;
 
-namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed class TicketRepository(SqlConnectionFactory db)  //? The class that reads tickets. It is given the factory that opens connections.
+public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares TicketRepository, the class that calls the ticket stored procedures. ¶ It receives the SqlConnectionFactory through its primary constructor, so it can open connections.
 {
-    // Matches the number that dbo.Ticket_Update throws.  //? A comment.
-    private const int ChangedBySomebodyElse = 50001;  //? The error number, with a name.
-    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The method now returns one page of tickets, with the total, instead of a plain list.
+    // Matches the number that dbo.Ticket_Update throws.  //? A comment, which C# ignores. It says that the next number matches the one that dbo.Ticket_Update throws.
+    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means.
+    public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The SearchAsync method, which now returns one page of tickets with the total, as a PagedResult, instead of a plain list.
     {
-        var page = Math.Max(1, filter.Page);  //? Somebody can type ?page=0 into the address. This makes the page at least 1 before it reaches SQL.
+        var page = Math.Max(1, filter.Page);  //? Makes the page number at least 1, because somebody could type ?page=0 into the address.
 
         await using var connection = db.Create();
-        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(  //? QueryAsync, from Dapper, reads a TicketSummary and an int from each row, and keeps them together as a tuple: two values without a class.
-            new CommandDefinition(  //? Describes the command to run: its name, its parameters and its options.
-                "dbo.Ticket_Search",  //? The stored procedure to call.
-                new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+        var rows = await connection.QueryAsync<TicketSummary, int, (TicketSummary Ticket, int TotalCount)>(  //? Runs the procedure with QueryAsync, from Dapper, and reads two things from each row: a TicketSummary and an int, the total. ¶ It keeps them together as a tuple: two values held together without a class.
+            new CommandDefinition(  //? Starts describing the command to run: its name, its parameters and its options.
+                "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
+                new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty, and otherwise the words without spaces at either end.
-                    Status = filter.Status?.ToString(),  //? Sends the status as text, or null if none was chosen.
-                    Priority = filter.Priority?.ToString(),  //? Sends the priority as text, or null.
-                    filter.CategoryId,  //? Sends the category. The property name is used as the parameter name.
-                    SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name, such as "Priority".
-                    SortDescending = filter.Descending,  //? Sends the direction. true becomes 1 in SQL.
-                    Page = page,  //? Sends the page, which is at least 1.
-                    TicketFilter.PageSize,  //? Sends the page size, 25.
-                },  //? Closes the anonymous object.
-                commandType: CommandType.StoredProcedure, cancellationToken: ct),  //? Says that the command is a stored procedure, and lets the caller cancel it.
-            (ticket, totalCount) => (ticket, totalCount),  //? A lambda that puts the two values from each row into the tuple.
-            splitOn: "TotalCount");  //? Says where the second thing starts: the columns before TotalCount fill the ticket, and TotalCount fills the int.
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                    Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
+                    filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
+                    SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name as text, such as "Priority".
+                    SortDescending = filter.Descending,  //? Sends the sort direction. true becomes 1 in SQL.
+                    Page = page,  //? Sends the page number, which is at least 1.
+                    TicketFilter.PageSize,  //? Sends the page size, 25. On its own it becomes a parameter called PageSize.
+                },
+                commandType: CommandType.StoredProcedure, cancellationToken: ct),  //? Says that the command is a stored procedure, and passes the cancellation token. The bracket closes the CommandDefinition.
+            (ticket, totalCount) => (ticket, totalCount),  //? A lambda that Dapper calls for each row, with the ticket and the total, and that puts them into the tuple.
+            splitOn: "TotalCount");  //? Tells Dapper where the second value starts: the columns before TotalCount fill the ticket, and TotalCount fills the int.
 
-        var list = rows.AsList();  //? AsList, from Dapper, gives the rows as a list, so the code can count them and read the first.
-        if (list.Count == 0 && page > 1)  //? True when a later page came back empty, which means it is past the end. && means "and".
+        var list = rows.AsList();  //? Keeps the rows as a list, so the code can count them and read the first one.
+        if (list.Count == 0 && page > 1)  //? Checks whether a later page came back empty, which means it was past the end. && means "and".
         {
-            var first = await SearchAsync(filter with { Page = 1 }, ct);  //? filter with { Page = 1 } is a copy of the filter on page 1. The method calls itself, to learn the total and the number of pages.
-            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);  //? If there is only one page, return it. Otherwise ask for the last page.
+            var first = await SearchAsync(filter with { Page = 1 }, ct);  //? Reads page 1 with a copy of the filter, to learn the total and the number of pages. ¶ filter with { Page = 1 } copies the record with one value changed. The method calls itself.
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct);  //? Returns page 1 if there is only one page. Otherwise it reads and returns the last page.
         }
 
-        return new PagedResult<TicketSummary>(  //? Makes the page from part 2, with its four values in order.
-            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);  //? The tickets from each tuple in a new list, the page number, the page size, and the total from the first row, or 0 if there are no rows.
+        return new PagedResult<TicketSummary>(  //? Returns a new PagedResult of tickets, with its four values on the next line.
+            [.. list.Select(row => row.Ticket)], page, TicketFilter.PageSize, list.Count == 0 ? 0 : list[0].TotalCount);  //? The four values of the page: the tickets, taken from each tuple into a new list; the page number; the page size; and the total from the first row, or 0 if there are no rows.
     }
 
     public Task<TicketDetails?> GetAsync(int ticketId, CancellationToken ct) => ReadAsync(ticketId, null, ct);
@@ -233,57 +233,57 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? The class tha
     private async Task<TicketDetails?> ReadAsync(int ticketId, int? customerId, CancellationToken ct)
     {
         await using var connection = db.Create();
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(  //? QueryMultipleAsync, from Dapper, runs the procedure, ready to read its results in order. await using closes them at the end.
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(  //? Runs the procedure with QueryMultipleAsync, from Dapper, ready to read its results one after another. ¶ await using closes them at the end.
             "dbo.Ticket_GetById", new { TicketId = ticketId, CustomerId = customerId },
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
-        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();  //? Reads the first result: exactly one row, or null.
-        if (ticket is null)  //? If there is no ticket…
+        var ticket = await results.ReadSingleOrDefaultAsync<TicketDetails>();  //? Reads the first result: one ticket, or null if there is no row.
+        if (ticket is null)  //? Checks whether there was no ticket with that ID.
         {
             return null;
         }
 
-        return ticket with  //? Returns a copy of the ticket…
+        return ticket with  //? Returns a copy of the ticket, with the values in the braces that follow.
         {
-            Comments = (await results.ReadAsync<TicketComment>()).AsList(),  //? …with the second result, the comments…
-            History = (await results.ReadAsync<TicketHistory>()).AsList(),  //? …and the third, the history.
-        };  //? Closes the braces opened above.
+            Comments = (await results.ReadAsync<TicketComment>()).AsList(),  //? Reads the second result, the comments, into the copy's Comments.
+            History = (await results.ReadAsync<TicketHistory>()).AsList(),  //? Reads the third result, the history, into the copy's History.
+        };
     }
 
-    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)  //? Task on its own: it returns nothing, but can be awaited.
+    public async Task AddCommentAsync(int ticketId, int authorId, string body, bool isInternal, CancellationToken ct)  //? A method that adds a comment to a ticket. ¶ Task on its own means that it returns nothing, but the caller can still await it.
     {
         await using var connection = db.Create();
-        await connection.ExecuteAsync(new CommandDefinition(  //? ExecuteAsync, from Dapper, runs SQL that returns no rows.
-            "dbo.TicketComment_Add",  //? The procedure from step 30.
-            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },  //? One name for each of its parameters. Trim removes spaces at the start and the end.
+        await connection.ExecuteAsync(new CommandDefinition(  //? Runs the command with ExecuteAsync, from Dapper, which runs SQL that returns no rows.
+            "dbo.TicketComment_Add",  //? The name of the stored procedure to call, dbo.TicketComment_Add.
+            new { TicketId = ticketId, AuthorId = authorId, Body = body.Trim(), IsInternal = isInternal },  //? The procedure's four parameters, by name. Trim removes spaces at the start and end of the text.
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 
-    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<bool> UpdateAsync(  //? Gives back true or false.
-        int ticketId, TicketChange change, DateTime dueAt, int changedById, byte[] rowVersion, CancellationToken ct)  //? The due time is now the third value.
+    /// <summary>Returns false if somebody else has changed the ticket since it was read.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<bool> UpdateAsync(  //? A method that saves a change to a ticket. It returns true if it was saved, and false if somebody else changed the ticket first.
+        int ticketId, TicketChange change, DateTime dueAt, int changedById, byte[] rowVersion, CancellationToken ct)  //? The parameters of UpdateAsync, with the due time as the third value.
     {
         await using var connection = db.Create();
         try
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                "dbo.Ticket_Update",  //? The procedure from step 33.
+                "dbo.Ticket_Update",  //? The name of the stored procedure to call, dbo.Ticket_Update.
                 new
                 {
-                    TicketId = ticketId,  //? The ticket.
-                    Status = change.Status.ToString(),  //? The status, as text.
-                    Priority = change.Priority.ToString(),  //? The priority, as text.
-                    change.AssignedToId,  //? The owner, or null.
-                    DueAt = dueAt,  //? The due time, sent as @DueAt.
-                    ChangedById = changedById,  //? Who made the change, for the history.
-                    RowVersion = rowVersion,  //? The version the person saw.
+                    TicketId = ticketId,  //? Sends the ticket's number as the @TicketId parameter.
+                    Status = change.Status.ToString(),  //? Sends the new status as text, such as "Resolved".
+                    Priority = change.Priority.ToString(),  //? Sends the new priority as text, such as "High".
+                    change.AssignedToId,  //? Sends the new owner's ID, or null. On its own, it becomes a parameter called AssignedToId.
+                    DueAt = dueAt,  //? Sends the due time as the @DueAt parameter.
+                    ChangedById = changedById,  //? Sends who made the change, for the history.
+                    RowVersion = rowVersion,  //? Sends the version that the person saw.
                 },
                 commandType: CommandType.StoredProcedure, cancellationToken: ct));
-            return true;  //? Runs only if the procedure did not throw: the change was saved.
+            return true;  //? Returns true: the change was saved. This line runs only if the procedure did not throw an error.
         }
-        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)  //? Catches only this one SQL Server error. Any other error still stops the app.
+        catch (SqlException exception) when (exception.Number == ChangedBySomebodyElse)  //? Catches only SQL Server's error 50001, changed by somebody else. ¶ when adds a condition to a catch. Any other error is not caught, and still stops the request.
         {
-            return false;  //? Someone else changed the ticket first.
+            return false;  //? Returns false.
         }
     }
 }
@@ -308,7 +308,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? The class tha
 ```csharp
 namespace SupportDesk.Core.Tickets;
 
-public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Everything a customer chooses for a new ticket. A positional record, as TicketComment is.
+public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Declares NewTicket: everything that a customer chooses for a new ticket. It is a positional record.
 ```
 
 </Box>
@@ -321,14 +321,14 @@ A record with its values in brackets is a positional record, as `TicketComment` 
 
 ```csharp
 
-    public async Task<IReadOnlyList<TicketSummary>> ListForCustomerAsync(int customerId, CancellationToken ct)  //? One customer's tickets, in the type the staff list uses.
+    public async Task<IReadOnlyList<TicketSummary>> ListForCustomerAsync(int customerId, CancellationToken ct)  //? A method that returns one customer's tickets, as the same TicketSummary type that the staff list uses.
     {
         await using var connection = db.Create();
-        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(  //? QueryAsync, from Dapper, runs the command, and turns each row into a TicketSummary by matching column names to property names.
-            "dbo.Ticket_ListForCustomer", new { CustomerId = customerId },  //? The procedure, and the customer.
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(  //? Runs a command with QueryAsync, from Dapper, and turns each row into a TicketSummary. ¶ Dapper matches each column to the property with the same name.
+            "dbo.Ticket_ListForCustomer", new { CustomerId = customerId },  //? The procedure dbo.Ticket_ListForCustomer, and the customer's ID.
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
-        return tickets.AsList();  //? AsList, from Dapper, gives the rows as a list, as the method promised.
+        return tickets.AsList();  //? Returns the rows as a list. AsList, from Dapper, does this without copying them.
     }
 ```
 
@@ -339,20 +339,20 @@ A record with its values in brackets is a positional record, as `TicketComment` 
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="inside the class, below `ListForCustomerAsync`">
 
 ```csharp
-    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<int?> CreateAsync(NewTicket ticket, DateTime createdAt, DateTime dueAt, CancellationToken ct)  //? Saves a new ticket, with the times the service worked out.
+    /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<int?> CreateAsync(NewTicket ticket, DateTime createdAt, DateTime dueAt, CancellationToken ct)  //? A method that saves a new ticket, with the created and due times that the service worked out.
     {
         await using var connection = db.Create();
-        return await connection.ExecuteScalarAsync<int?>(new CommandDefinition(  //? Reads one value: the new ID, or null if the category was refused.
-            "dbo.Ticket_Create",  //? The procedure from step 49.
+        return await connection.ExecuteScalarAsync<int?>(new CommandDefinition(  //? Runs the command with ExecuteScalarAsync, from Dapper, and reads one value: the new ID, or null if the category was refused.
+            "dbo.Ticket_Create",  //? The name of the stored procedure to call, dbo.Ticket_Create.
             new
             {
-                ticket.CustomerId,  //? The customer.
-                ticket.CategoryId,  //? The category.
-                Subject = ticket.Subject.Trim(),  //? The subject, without spaces at the ends.
-                Description = ticket.Description.Trim(),  //? The description, without spaces at the ends.
-                Priority = ticket.Priority.ToString(),  //? The priority, as text.
-                CreatedAt = createdAt,  //? When it was raised.
+                ticket.CustomerId,  //? Sends the customer's ID. On its own, it becomes a parameter called CustomerId.
+                ticket.CategoryId,  //? Sends the chosen category's ID.
+                Subject = ticket.Subject.Trim(),  //? Sends the subject, with spaces trimmed from each end.
+                Description = ticket.Description.Trim(),  //? Sends the description, with spaces trimmed from each end.
+                Priority = ticket.Priority.ToString(),  //? Sends the priority as text, such as "High".
+                CreatedAt = createdAt,  //? Sends when the ticket was raised.
                 DueAt = dueAt,
             },
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
@@ -527,35 +527,35 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 
 ```csharp
 
-/// <summary>Everything that a customer can do with their own tickets.</summary>  //? A comment that Rider shows when you point at the class.
-public sealed class CustomerTicketService(TicketRepository tickets, UserRepository users, TimeProvider clock)  //? The customer's service. The API is never given the staff one.
+/// <summary>Everything that a customer can do with their own tickets.</summary>  //? A documentation comment. Rider shows it when you point at the class.
+public sealed class CustomerTicketService(TicketRepository tickets, UserRepository users, TimeProvider clock)  //? Declares CustomerTicketService, the service for customers' tickets. The API is only ever given this one, and never the staff service.
 {
-    public Task<IReadOnlyList<TicketSummary>> ListAsync(int customerId, CancellationToken ct) =>  //? The customer's own tickets.
-        tickets.ListForCustomerAsync(customerId, ct);  //? Asks the repository, with the customer's ID.
+    public Task<IReadOnlyList<TicketSummary>> ListAsync(int customerId, CancellationToken ct) =>  //? A method that returns the customer's own tickets.
+        tickets.ListForCustomerAsync(customerId, ct);  //? Asks the repository for the tickets of this customer.
 
-    public Task<TicketDetails?> GetAsync(int ticketId, int customerId, CancellationToken ct) =>  //? One ticket, if it is theirs.
-        tickets.GetForCustomerAsync(ticketId, customerId, ct);  //? Asks the repository, with the customer's ID.
+    public Task<TicketDetails?> GetAsync(int ticketId, int customerId, CancellationToken ct) =>  //? A method that returns one ticket, but only if it is the customer's own.
+        tickets.GetForCustomerAsync(ticketId, customerId, ct);  //? Asks the repository for the ticket, with the customer's ID, so it returns null for anybody else's.
 
     /// <summary>Returns the new ID, or null if the category cannot be chosen.</summary>
-    public async Task<int?> CreateAsync(NewTicket ticket, CancellationToken ct)  //? Raises a ticket, and works out when it is due.
+    public async Task<int?> CreateAsync(NewTicket ticket, CancellationToken ct)  //? A method that raises a ticket, and works out when it is due.
     {
-        var customer = await users.GetAsync(ticket.CustomerId, ct);  //? Reads the customer, for their plan.
-        var now = clock.GetUtcNow().UtcDateTime;  //? The time now, read once.
-        var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)); // the column stores whole seconds  //? A tick is a tiny part of a second. % gives the part after the whole seconds, and this takes it away.
+        var customer = await users.GetAsync(ticket.CustomerId, ct);  //? Reads the customer, for their support plan.
+        var now = clock.GetUtcNow().UtcDateTime;  //? Reads the time now from the clock, once.
+        var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)); // the column stores whole seconds  //? Removes the part of a second from the time, because the column stores whole seconds. ¶ A tick is a tiny part of a second. % gives what is left over after the whole seconds, and AddTicks takes it away.
 
-        return await tickets.CreateAsync(  //? Saves it…
-            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);  //? …due by the time that the customer's plan gives, counted from the stored time.
+        return await tickets.CreateAsync(  //? Saves the new ticket through the repository, with the values on the next line.
+            ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);  //? The ticket, its created time, and its due time, which the customer's plan works out from the stored time.
     }
 
-    /// <summary>Returns false if the ticket belongs to somebody else.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<bool> ReplyAsync(int ticketId, int customerId, string body, CancellationToken ct)  //? Adds a reply, only to the customer's own ticket.
+    /// <summary>Returns false if the ticket belongs to somebody else.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<bool> ReplyAsync(int ticketId, int customerId, string body, CancellationToken ct)  //? A method that adds a reply, but only to the customer's own ticket. It returns false for anybody else's.
     {
-        if (await tickets.GetForCustomerAsync(ticketId, customerId, ct) is null)  //? Null means the ticket is somebody else's…
+        if (await tickets.GetForCustomerAsync(ticketId, customerId, ct) is null)  //? Checks whether the ticket is not the customer's own: the repository returns null for it.
         {
             return false;
         }
 
-        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);  //? Adds the reply. A customer's comment is never private.
+        await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);  //? Adds the reply. A customer's comment is never private, so isInternal is false.
         return true;
     }
 }
@@ -565,12 +565,12 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 
 Every method takes the customer's ID, so none can be called without saying who is asking. `CreateAsync` works out the due time from the customer's plan, with the policy from step 37. It reads the clock once, and cuts the time to whole seconds, because the column stores whole seconds. The same `createdAt` then goes to the policy and to the repository, so the due time is counted from the time that is stored. `ReplyAsync` returns `false` for somebody else's ticket, which becomes a 404 in the API. A customer's comment is never private, so `isInternal` is always `false`.
 
-**2. Add the `using` lines** at the top of the file:
+**2. Add the `using` lines.** Rider underlines `UserRepository` and `ResponsePolicies` in red. Click each one, press **Option+Enter**, and Rider adds its `using` line at the top of the file:
 
 <Box copy open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add at the top of the file, above the `namespace` line">
 
 ```csharp
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
 using SupportDesk.Core.ResponseTimes;
 ```
 

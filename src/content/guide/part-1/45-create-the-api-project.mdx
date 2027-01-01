@@ -21,16 +21,16 @@ These are the two routes to the same data. The customer app runs in a browser, s
 <Box read>
 
 ```text
-Staff browser                 Customer browser (Vue)  //? Staff use a browser. Customers use the Vue app in theirs.
-      ↓                                  ↓  //? Each sends requests down to its own app.
-Staff app (MVC)                  Customer API (JSON)  //? The staff app sends pages. The API sends JSON.
+Staff browser                 Customer browser (Vue)  //? Staff use the staff app in a browser, and customers use the Vue app in theirs.
+      ↓                                  ↓  //? Each browser sends its requests to its own app.
+Staff app (MVC)                  Customer API (JSON)  //? The staff app sends web pages, and the customer API sends JSON.
       └─────────────────┬────────────────┘  //? Both apps use the same shared code.
-                        ↓  //? Which calls…
-                 SupportDesk.Core  //? The shared library: the rules and the repositories.
+                        ↓  //? The filter travels down to the next layer.
+                 SupportDesk.Core  //? SupportDesk.Core, the shared library with the rules and the repositories.
                         ↓
-           Dapper and stored procedures  //? …the procedures, through Dapper…
+           Dapper and stored procedures  //? Core reaches the stored procedures through Dapper.
                         ↓
-               SupportDesk database  //? …in the one database.
+               SupportDesk database  //? Everything uses the one SupportDesk database.
 ```
 
 </Box>
@@ -58,10 +58,10 @@ Staff app (MVC)                  Customer API (JSON)  //? The staff app sends pa
 <Box run in="support-desk">
 
 ```bash
-dotnet new web -n SupportDesk.Api  //? Creates an almost empty web app called SupportDesk.Api.
-dotnet sln add SupportDesk.Api  //? Adds it to the solution.
-dotnet add SupportDesk.Api reference SupportDesk.Core  //? Lets the API use the shared library.
-dotnet add SupportDesk.Tests reference SupportDesk.Api  //? Lets the tests start the API.
+dotnet new web -n SupportDesk.Api  //? Creates an almost empty web app called SupportDesk.Api, from the web template.
+dotnet sln add SupportDesk.Api  //? Adds the SupportDesk.Api project to the solution.
+dotnet add SupportDesk.Api reference SupportDesk.Core  //? Lets the API use the shared library, SupportDesk.Core.
+dotnet add SupportDesk.Tests reference SupportDesk.Api  //? Lets the test project use the API's code, so the tests can start the API.
 ```
 
 </Box>
@@ -73,8 +73,8 @@ The API uses `Core`, so the rules and the procedures are already there, and it n
 <Box copy open="SupportDesk.Api/Properties/launchSettings.json" fromTemplate note="in the `http` section, change these two lines">
 
 ```json
-      "launchBrowser": false,  //? Stops a browser opening each time the app starts.
-      "applicationUrl": "http://localhost:5200",  //? Always uses port 5200. The staff app uses 5100.
+      "launchBrowser": false,  //? Stops a browser window opening every time the app starts.
+      "applicationUrl": "http://localhost:5200",  //? Makes the API always use the address http://localhost:5200. The staff app uses 5100.
 ```
 
 </Box>
@@ -84,9 +84,9 @@ The API uses `Core`, so the rules and the procedures are already there, and it n
 <Box copy open="SupportDesk.Api/appsettings.Development.json" fromTemplate note="add inside the outer `{ }`, with a comma after the section before it">
 
 ```json
-  "ConnectionStrings": {  //? The connection strings for this app on your Mac.
-    "SupportDesk": "Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true"  //? Your own database. Safe in Git, because it is only the practice password. For a real one, use dotnet user-secrets.
-  }  //? Closes the block opened by the matching {.
+  "ConnectionStrings": {  //? Opens the connection strings in the settings file: how this app finds its databases on your computer.
+    "SupportDesk": "Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true"  //? The connection string for your own SupportDesk database. ¶ It is safe in Git, because it holds only the practice password. For a real password, use a secret store such as dotnet user-secrets.
+  }
 ```
 
 </Box>
@@ -97,13 +97,13 @@ The API uses `Core`, so the rules and the procedures are already there, and it n
 <Box copy open="SupportDesk.Api/appsettings.Development.json" note="replace everything in the file">
 
 ```json
-{  //? Opens a block. The matching } closes it.
-  "Logging": {  //? From the template: how much the app logs.
-    "LogLevel": {  //? The level of detail for each part.
-      "Default": "Information",  //? Log ordinary information and anything worse.
-      "Microsoft.AspNetCore": "Warning"  //? Only warnings and errors from ASP.NET Core itself.
+{
+  "Logging": {  //? Opens the settings for how much the app writes to its log.
+    "LogLevel": {  //? Opens the log levels: how much detail each part of the app logs.
+      "Default": "Information",  //? Logs ordinary information, and anything more serious, for the app's own code.
+      "Microsoft.AspNetCore": "Warning"  //? Logs only warnings and errors from ASP.NET Core itself, which would otherwise log a lot.
     }
-  },  //? Closes the anonymous object.
+  },
   "ConnectionStrings": {
     "SupportDesk": "Server=localhost,1433;Database=SupportDesk;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true"
   }
@@ -119,7 +119,7 @@ The API uses `Core`, so the rules and the procedures are already there, and it n
 <Box run in="SupportDesk.Api">
 
 ```bash
-dotnet run  //? Builds and starts the staff app.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>

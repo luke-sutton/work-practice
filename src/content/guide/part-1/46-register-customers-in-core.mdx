@@ -27,17 +27,17 @@ The API project exists, but it does nothing yet. Before it can register customer
 <Box delete open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="the last two methods of the class, above its final `}`">
 
 ```csharp
-    public static ClaimsPrincipal ToPrincipal(this User user) =>  //? Turns a user into the signed-in person that goes in the cookie.
-        new(new ClaimsIdentity(  //? An identity made of claims: facts about the user.
-            [  //? Starts a list.
-                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),  //? The user's ID.
-                new Claim(ClaimTypes.Name, user.DisplayName),  //? Their name, for the header.
-                new Claim(ClaimTypes.Role, user.Role.ToString()),  //? Their role, which [Authorize] checks.
-            ],  //? Ends the list of claims.
-            CookieAuthenticationDefaults.AuthenticationScheme));  //? Says the identity was signed in with the cookie.
+    public static ClaimsPrincipal ToPrincipal(this User user) =>  //? An extension method that turns a user into the signed-in person that goes in the cookie, so the controller can write user.ToPrincipal().
+        new(new ClaimsIdentity(  //? Makes the ClaimsPrincipal, the signed-in person, from a ClaimsIdentity: a set of claims, or facts, about the user.
+            [
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),  //? A claim with the user's ID. ClaimTypes holds the usual names for claims, such as NameIdentifier.
+                new Claim(ClaimTypes.Name, user.DisplayName),  //? A claim with the user's display name, which the page header shows.
+                new Claim(ClaimTypes.Role, user.Role.ToString()),  //? A claim with the user's role, which [Authorize] checks, such as Agent or Manager.
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme));  //? Says that the identity was signed in with the cookie scheme. The brackets close the calls.
 
-    public static int GetUserId(this ClaimsPrincipal user) =>  //? Reads the user's ID back from the cookie.
-        int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);  //? Finds the ID claim, and turns it into a number.
+    public static int GetUserId(this ClaimsPrincipal user) =>  //? An extension method that reads the signed-in person's ID from the cookie.
+        int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);  //? Finds the ID claim that ToPrincipal put in the cookie, and turns it into a number. ¶ ! tells C# that you know the claim is there, because everyone here is signed in.
 ```
 
 </Box>
@@ -47,7 +47,7 @@ The API project exists, but it does nothing yet. Before it can register customer
 <Box delete open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="at the top of the file">
 
 ```csharp
-using System.Security.Claims;  //? Lets the file use claims.
+using System.Security.Claims;  //? Lets the file use claims: facts about the signed-in person, such as their ID and role, kept in the cookie.
 ```
 
 </Box>
@@ -58,44 +58,44 @@ using System.Security.Claims;  //? Lets the file use claims.
 <Box copy open="SupportDesk.Staff/Extensions/SignInExtensions.cs" note="replace everything in the file">
 
 ```csharp
-using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types.
-using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie settings.
-using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation types, such as [AllowAnonymous].
-using SupportDesk.Core.Accounts;  //? Lets the file use UserRepository.
+using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types, such as the fixed window limiter.
+using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie sign-in settings, from ASP.NET Core.
+using Microsoft.AspNetCore.Authorization;  //? Lets the file use the authorisation attributes, such as [Authorize] and [AllowAnonymous].
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
 
-namespace SupportDesk.Staff.Extensions;  //? Matches the folder.
+namespace SupportDesk.Staff.Extensions;  //? Puts the file's types in the SupportDesk.Staff.Extensions namespace, which matches the folder.
 
-public static class SignInExtensions  //? A static class, because it holds extension methods.
-{  //? Opens a block. The matching } closes it.
-    public const string RateLimit = "sign-in";  //? The name of the rate limit. The controller uses the same name, so it is written once.
+public static class SignInExtensions  //? Declares SignInExtensions, a static class, because it holds extension methods.
+{
+    public const string RateLimit = "sign-in";  //? The name of the sign-in rate limit, sign-in. The controller uses the same constant, so the name is written once.
 
-    public static void AddSignIn(this WebApplicationBuilder builder)  //? An extension method, so Program.cs can call builder.AddSignIn(). It keeps the sign-in settings together.
+    public static void AddSignIn(this WebApplicationBuilder builder)  //? An extension method, so Program.cs can call builder.AddSignIn(). It keeps all the sign-in settings together in one place.
     {
-        builder.Services.AddScoped<UserRepository>();  //? Lets controllers ask for a UserRepository.
-        builder.Services.AddScoped<AccountService>();  //? Lets controllers ask for an AccountService.
+        builder.Services.AddScoped<UserRepository>();  //? Registers UserRepository, so a controller or service can ask for one. AddScoped makes a new one for each request.
+        builder.Services.AddScoped<AccountService>();  //? Registers AccountService, so a controller can ask for one.
 
-        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? AddAuthentication, from ASP.NET Core, turns on sign-in. The scheme says people sign in with a cookie.
-            .AddCookie(options =>  //? Creates and reads the cookie. Scripts on the page cannot read it.
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? Turns on sign-in with AddAuthentication, from ASP.NET Core. The scheme says that people sign in with a cookie.
+            .AddCookie(options =>  //? Sets up the sign-in cookie, with the options that follow. The browser sends the cookie with every request.
             {
-                options.Cookie.Name = "supportdesk-staff";  //? The cookie's name, so you can find it in the browser's tools.
-                options.LoginPath = "/Account/SignIn";  //? Where a visitor who is not signed in is sent.
-                options.AccessDeniedPath = "/Account/NotAllowed";  //? Where the cookie sends someone who is signed in, but not allowed.
-                options.ExpireTimeSpan = TimeSpan.FromHours(10);  //? Signs people out after 10 hours, about one working day.
-            });  //? Closes the block, and the brackets opened above it.
+                options.Cookie.Name = "supportdesk-staff";  //? Names the cookie supportdesk-staff, so you can find it in the browser's tools.
+                options.LoginPath = "/Account/SignIn";  //? The sign-in page, /Account/SignIn, where a visitor who is not signed in is sent.
+                options.AccessDeniedPath = "/Account/NotAllowed";  //? The Not allowed page, where the cookie sends someone who is signed in but may not open a page.
+                options.ExpireTimeSpan = TimeSpan.FromHours(10);  //? Makes the sign-in last 10 hours, about one working day. After that the person must sign in again.
+            });
 
-        // Every page needs sign-in unless it says otherwise.  //? A comment.
-        builder.Services.AddAuthorizationBuilder()  //? Sets up the rules for who may do what…
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());  //? …with a fallback policy: every page that says nothing needs a signed-in user.
+        // Every page needs sign-in unless it says otherwise.  //? A comment, which C# ignores. It says that every page needs a sign-in unless it says otherwise.
+        builder.Services.AddAuthorizationBuilder()  //? Starts setting up the rules for who may do what, with AddAuthorizationBuilder.
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());  //? Sets a fallback policy: every page that has no rule of its own needs a signed-in user. ¶ Then a new page is safe by default, even if someone forgets to protect it.
 
-        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads a setting, or uses 10 when there is none. The tests raise it.
-        builder.Services.AddRateLimiter(options =>  //? AddRateLimiter, from ASP.NET Core, counts requests, and turns some away.
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads the SignInAttemptsPerMinute setting, or uses 10 when there is none. The tests raise it, because they sign in very often.
+        builder.Services.AddRateLimiter(options =>  //? Turns on rate limiting with AddRateLimiter, from ASP.NET Core: it counts requests, and turns some away when there are too many.
         {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer when somebody tries too often: 429 Too Many Requests.
-            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? A rule called "sign-in". Only actions marked with that name use it. It counts in fixed windows of time…
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? …separately for each network address…
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? …allowing attempts tries a minute, so guessing passwords is too slow to be useful.
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer for somebody who tries too often: 429 Too Many Requests.
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? Adds a rate limit rule called sign-in. Only actions marked with that name use it. ¶ It counts attempts in fixed windows of time, and starts again at the end of each.
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? Counts the attempts separately for each network address, so one person's guessing does not block everybody else.
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? Allows a set number of attempts in each minute. ¶ That makes guessing passwords far too slow to be useful. _ => means the lambda ignores its value.
         });
-    }  //? Closes the block opened by the matching {.
+    }
 }
 ```
 
@@ -110,9 +110,9 @@ public static class SignInExtensions  //? A static class, because it holds exten
 ```csharp
 using System.Security.Claims;
 
-namespace SupportDesk.Core.Accounts;  //? Matches the folder.
+namespace SupportDesk.Core.Accounts;  //? Puts the file's types in the SupportDesk.Core.Accounts namespace, which matches the folder.
 
-public static class UserClaims  //? The claims code, shared by both apps.
+public static class UserClaims  //? Declares UserClaims, a static class with the claims code that both apps share.
 {
     public static ClaimsPrincipal ToPrincipal(this User user) =>
         new(new ClaimsIdentity(
@@ -121,10 +121,10 @@ public static class UserClaims  //? The claims code, shared by both apps.
                 new Claim(ClaimTypes.Name, user.DisplayName),
                 new Claim(ClaimTypes.Role, user.Role.ToString()),
             ],
-            authenticationType: "password"));  //? Says how they signed in. Core does not use ASP.NET Core, so it names the type itself.
+            authenticationType: "password"));  //? Names how the person signed in, password. ¶ Core does not use ASP.NET Core's cookie types, so it names the type itself. An identity with a type counts as signed in.
 
     public static int GetUserId(this ClaimsPrincipal user) =>
-        int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);  //? Finds the ID claim, and turns it into a number. FindFirst(…)!.Value replaces FindFirstValue.
+        int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);  //? Finds the ID claim and turns it into a number. ¶ FindFirst(…)!.Value does what FindFirstValue did, without needing ASP.NET Core.
 }
 ```
 
@@ -137,7 +137,7 @@ public static class UserClaims  //? The claims code, shared by both apps.
 <Box delete open="SupportDesk.Staff/Controllers/TicketsController.cs" note="at the top of the file">
 
 ```csharp
-using SupportDesk.Staff.Extensions;  //? No longer needed here: the methods moved to Core.
+using SupportDesk.Staff.Extensions;  //? Lets the file use the staff app's extension methods, such as AddSignIn and ToPrincipal.
 ```
 
 </Box>
@@ -148,75 +148,75 @@ using SupportDesk.Staff.Extensions;  //? No longer needed here: the methods move
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
-using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets this file use SelectListItem, one choice in a drop-down list.
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
+using Microsoft.AspNetCore.Mvc.Rendering;  //? Lets the file use SelectListItem, from MVC: one choice in a drop-down list, with its text and its value.
 using SupportDesk.Core.Accounts;
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
-using SupportDesk.Staff.Models;  //? Lets the file use TicketListPage.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
+using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, such as TicketListPage.
 
-namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-public class TicketsController(  //? The controller asks for…
-    TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller  //? …the repository, the new service, the categories and the users.
+public class TicketsController(  //? Declares TicketsController. What it asks for follows on the next line.
+    TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller  //? What TicketsController asks for: the ticket repository, the ticket service, the categories and the users.
 {
-    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets. It has a body now, so no =>.
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets, which receives the filter from the address. Its body is a block, so it has no =>.
     {
-        var found = await tickets.SearchAsync(filter, ct);  //? The tickets that match the filter.
-        var choices = await categories.ListAsync(ct);  //? Every category.
+        var found = await tickets.SearchAsync(filter, ct);  //? Gets the tickets that match the filter, and keeps them.
+        var choices = await categories.ListAsync(ct);  //? Gets every category, for the drop-down list.
 
-        return View(new TicketListPage(  //? Shows the view, with the view model as its Model.
-            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));  //? Select (LINQ) turns each category into a choice: the name people see, and the ID for the address. [.. ] puts the results in a new list.
+        return View(new TicketListPage(  //? Shows the view, with a new TicketListPage as its Model.
+            filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));  //? Passes the filter, the tickets, and a choice for each category. ¶ Select turns each category into a SelectListItem: the name that people see, and the ID for the address. [.. ] collects the results into a new list.
     }
 
-    public async Task<IActionResult> Details(int id, CancellationToken ct) =>  //? Shows a ticket's page…
-        await ShowAsync(id, new ReplyForm(), ct);  //? …through ShowAsync, with an empty reply form.
+    public async Task<IActionResult> Details(int id, CancellationToken ct) =>  //? The action for a ticket's page, /Tickets/Details/42.
+        await ShowAsync(id, new ReplyForm(), ct);  //? Shows the page through ShowAsync, with an empty reply form.
 
-    [HttpPost]  //? Receives a form.
-    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)  //? Receives the reply. id comes from the address, and form from the fields.
+    [HttpPost]  //? Marks the action after it as receiving a form, with POST.
+    public async Task<IActionResult> Reply(int id, ReplyForm form, CancellationToken ct)  //? The action that receives a reply. id comes from the address, and form from the form's fields.
     {
-        if (!ModelState.IsValid)  //? ModelState.IsValid, from MVC, is false if a rule such as [Required] was broken…
+        if (!ModelState.IsValid)  //? Checks whether a rule, such as [Required], was broken. ModelState.IsValid, from MVC, is false if one was.
         {
-            return await ShowAsync(id, form, ct);  //? An invalid reply shows the page again, with what was typed and the message.
+            return await ShowAsync(id, form, ct);  //? Shows the ticket's page again, with what was typed and the error message.
         }
 
-        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves it. The author comes from the cookie, never the form.
-        return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page: post, redirect, get.
+        await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves the reply. The author is the signed-in person, from the cookie, and never a value from the form.
+        return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page. ¶ This is post, redirect, get: refreshing the page then cannot send the reply twice.
     }
 
     [HttpPost]
-    public async Task<IActionResult> Change(int id, ChangeForm form, CancellationToken ct)  //? Receives the change form.
+    public async Task<IActionResult> Change(int id, ChangeForm form, CancellationToken ct)  //? The action that receives the change form. id comes from the address, and form from the fields.
     {
         if (!ModelState.IsValid)
         {
-            return BadRequest();  //? A form without a version is not one the page sent: 400.
+            return BadRequest();  //? Returns 400 Bad Request. A form that breaks the rules, such as one without a version, was not sent by the page.
         }
 
-        var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);  //? Copies what the form sent into the record UpdateAsync takes.
-        switch (await service.ChangeAsync(id, change, User.GetUserId(), form.RowVersion, ct))  //? A switch statement runs the case that matches the service's answer.
+        var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);  //? Copies what the form sent into a TicketChange, the record that UpdateAsync takes.
+        switch (await service.ChangeAsync(id, change, User.GetUserId(), form.RowVersion, ct))  //? Saves the change through the service, and runs the case that matches its answer. A switch statement picks one case.
         {
-            case ChangeResult.NotFound:  //? No ticket…
-                return NotFound();  //? Leaves the method at once, with 404. Below, ticket is not null.
-            case ChangeResult.ChangedBySomebodyElse:  //? Somebody got there first…
-                TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";  //? TempData keeps a message for the next page, after the redirect.
+            case ChangeResult.NotFound:  //? The case for a ticket that does not exist.
+                return NotFound();  //? Returns 404 Not Found at once. After this line, the code knows the ticket is not null.
+            case ChangeResult.ChangedBySomebodyElse:  //? The case for a ticket that somebody else changed first.
+                TempData["Message"] = "Somebody else changed this ticket. Please check it and try again.";  //? Keeps a message for the next page. ¶ TempData keeps a value across one redirect, so the ticket's page can show it.
                 break;  //? Leaves the switch. Saved has no case, because there is nothing extra to do.
         }
 
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)  //? Shows the page in one place. private: a browser cannot ask for it.
+    private async Task<IActionResult> ShowAsync(int id, ReplyForm reply, CancellationToken ct)  //? A private method that shows a ticket's page, used by more than one action. private means a browser cannot ask for it.
     {
-        var ticket = await tickets.GetAsync(id, ct);  //? Reads the ticket.
-        if (ticket is null)  //? If there is no ticket…
+        var ticket = await tickets.GetAsync(id, ct);  //? Reads the ticket with this ID, or null.
+        if (ticket is null)  //? Checks whether there was no ticket with that ID.
         {
             return NotFound();
         }
 
-        var staff = await users.ListStaffAsync(ct);  //? Everybody who can own a ticket.
-        return View(nameof(Details), new TicketPage(  //? Shows the Details view…
-            ticket, reply, ChangeForm.From(ticket),  //? …with the ticket, the reply form, and a change form filled from the ticket…
-            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));  //? …and a choice for each member of staff.
+        var staff = await users.ListStaffAsync(ct);  //? Gets everybody who can own a ticket, for the owner list.
+        return View(nameof(Details), new TicketPage(  //? Shows the Details view, with a new TicketPage whose values follow.
+            ticket, reply, ChangeForm.From(ticket),  //? The ticket, the reply form, and a change form filled from the ticket.
+            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));  //? A choice in the owner list for each member of staff: their name, and their ID as the value.
     }
 }
 ```
@@ -248,19 +248,19 @@ This is [Don't repeat yourself](/part-1/24-add-sort-and-page-links/#don-t-repeat
 <Box copy create="SupportDesk.Database/StoredProcedures/User_Register.sql">
 
 ```sql
-create or alter procedure dbo.User_Register  //? Adds a customer.
-    @Email        nvarchar(254),  //? Their email.
-    @DisplayName  nvarchar(100),  //? Their name.
-    @PasswordHash nvarchar(100)  //? The hash of their password, never the password.
-as  //? The body of the procedure follows.
-begin  //? Opens the body.
-    set nocount on;  //? Stops SQL Server sending a "rows affected" message, which the C# code does not need.
+create or alter procedure dbo.User_Register  //? Creates the stored procedure dbo.User_Register, or replaces it. It adds a customer.
+    @Email        nvarchar(254),  //? The @Email parameter: the new customer's email.
+    @DisplayName  nvarchar(100),  //? The @DisplayName parameter: the new customer's name.
+    @PasswordHash nvarchar(100)  //? The @PasswordHash parameter: the hash of their password. The password itself never reaches the database.
+as  //? Marks where the procedure's parameters end and its body begins.
+begin  //? Opens the body of the procedure, or a block of statements. The matching end closes it.
+    set nocount on;  //? Stops SQL Server sending a "rows affected" message for each statement. Nobody reads those messages, and they slow things down a little.
 
-    insert into dbo.Users (Email, DisplayName, Role, PasswordHash)  //? Adds the user…
-    values (@Email, @DisplayName, 'Customer', @PasswordHash);  //? …always as a customer. The request cannot choose the role.
+    insert into dbo.Users (Email, DisplayName, Role, PasswordHash)  //? Adds a user, filling these four columns.
+    values (@Email, @DisplayName, 'Customer', @PasswordHash);  //? The values for the new user. The role is always Customer, so a request can never choose its own role.
 
-    exec dbo.User_GetByEmail @Email = @Email;  //? Returns the new user, with the procedure you already have.
-end  //? Ends the block that begin or case started.
+    exec dbo.User_GetByEmail @Email = @Email;  //? Returns the new user, by running dbo.User_GetByEmail, the procedure that already does that.
+end  //? Closes the block that begin opened, such as the body of a procedure. It also ends a case expression.
 ```
 
 </Box>
@@ -276,7 +276,7 @@ a program copies every field that a request sends into the data that it saves, i
 <Box run in="support-desk">
 
 ```bash
-make migrate  //? Runs the migrator, which puts every stored procedure into the database again.
+make migrate  //? Runs the migrator program. It runs any new migration, and puts every stored procedure into the database again. ¶ Saving a .sql file in Rider does not change the database. This command does.
 ```
 
 </Box>
@@ -295,19 +295,19 @@ make migrate  //? Runs the migrator, which puts every stored procedure into the 
 
 ```csharp
 
-    /// <summary>Returns null if the email is already taken.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<User?> RegisterAsync(string email, string displayName, string passwordHash, CancellationToken ct)  //? Adds a customer. It takes the hash, so the repository never sees a password.
+    /// <summary>Returns null if the email is already taken.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<User?> RegisterAsync(string email, string displayName, string passwordHash, CancellationToken ct)  //? A method that adds a customer. It takes the password's hash, so the repository never sees a password. It returns null if the email is taken.
     {
-        await using var connection = db.Create();  //? Opens a connection, and closes it at the end of the method.
-        try  //? Runs the block. If something in it fails, C# looks for a catch below.
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
+        try  //? Starts a try block: if something in it throws an error, C# looks for a catch block that matches.
         {
-            return await connection.QuerySingleAsync<User>(new CommandDefinition(  //? Reads the one row the procedure returns: the new user.
-                "dbo.User_Register", new { Email = email, DisplayName = displayName, PasswordHash = passwordHash },  //? The procedure, and its three inputs.
-                commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
+            return await connection.QuerySingleAsync<User>(new CommandDefinition(  //? Runs the command with QuerySingleAsync, from Dapper, and reads the one row that the procedure returns: the new user.
+                "dbo.User_Register", new { Email = email, DisplayName = displayName, PasswordHash = passwordHash },  //? The procedure dbo.User_Register, and its three parameters.
+                commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that the command is a stored procedure, and passes the cancellation token. The brackets close the call.
         }
-        catch (SqlException exception) when (exception.Number is 2601 or 2627)  //? Catches only SQL Server's errors for "this value must be unique": the email is taken.
+        catch (SqlException exception) when (exception.Number is 2601 or 2627)  //? Catches only SQL Server's errors 2601 and 2627, which mean that a value must be unique but is already there. Any other error is not caught.
         {
-            return null;  //? null means the email is taken.
+            return null;  //? Returns null, the value that means "nothing found".
         }
     }
 ```
@@ -316,12 +316,12 @@ make migrate  //? Runs the migrator, which puts every stored procedure into the 
 
 It takes the hash, and not the password: the repository never sees a password. `dbo.User_Register` returns the new user, and `QuerySingleAsync<User>` reads it. As with category names in step 42, 2601 and 2627 mean that a unique value is taken. Here, the value is the email address.
 
-**2. Add the `using` line** at the top of the file:
+**2. Add the `using` line.** Rider underlines `SqlException` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
 ```
 
 </Box>
@@ -332,33 +332,33 @@ using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="replace everything in the file">
 
 ```csharp
-using System.Data;  //? Lets this file use CommandType, which says that the command is a stored procedure.
-using Dapper;  //? Lets the file use Dapper's ExecuteAsync.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
 using Microsoft.Data.SqlClient;
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
 
 namespace SupportDesk.Core.Accounts;
 
-public enum UserRole { Customer, Agent, Manager }  //? The three roles. They match the check on the Role column, so Dapper turns "Agent" into UserRole.Agent.
+public enum UserRole { Customer, Agent, Manager }  //? An enum of the three roles. They match the check on the Role column, so Dapper turns the text "Agent" into UserRole.Agent.
 
-public sealed record User  //? One user, as dbo.User_GetByEmail returns them.
+public sealed record User  //? Declares User: one user, with the columns that the user procedures return.
 {
-    public required int UserId { get; init; }  //? required: whoever makes a User must set it.
-    public required string Email { get; init; }  //? Their email address.
+    public required int UserId { get; init; }  //? The user's ID. required means whoever makes a User must set it.
+    public required string Email { get; init; }  //? The user's email address.
     public required string DisplayName { get; init; }  //? The name shown in the app.
-    public required UserRole Role { get; init; }  //? Customer, Agent or Manager.
-    public string? PasswordHash { get; init; }  //? Not required, and ? means it can be null: a user may have no password yet.
+    public required UserRole Role { get; init; }  //? The user's role: Customer, Agent or Manager.
+    public string? PasswordHash { get; init; }  //? The user's password hash. ¶ It is not required, and string? means it may be null, because a user may have no password yet.
 }
 
-public sealed record StaffMember(int UserId, string DisplayName);  //? Only what the page needs: an ID and a name.
+public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a record with only what the page needs: an ID and a name.
 
-public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, given the factory like TicketRepository.
+public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. It receives the SqlConnectionFactory.
 {
-    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? Gives back a User, or null.
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? A method that finds a user by email. It returns a User, or null if nobody has that email.
     {
         await using var connection = db.Create();
-        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(  //? QuerySingleOrDefaultAsync, from Dapper, returns one row, or null if nobody has this email.
-            "dbo.User_GetByEmail", new { Email = email },  //? The procedure, and its parameter @Email.
+        return await connection.QuerySingleOrDefaultAsync<User>(new CommandDefinition(  //? Runs the command with QuerySingleOrDefaultAsync, from Dapper, and returns the one row as a User, or null if there is none.
+            "dbo.User_GetByEmail", new { Email = email },  //? The procedure dbo.User_GetByEmail, and its @Email parameter.
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 
@@ -378,13 +378,13 @@ public sealed class UserRepository(SqlConnectionFactory db)  //? Reads users, gi
         }
     }
 
-    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)  //? Returns every member of staff.
+    public async Task<IReadOnlyList<StaffMember>> ListStaffAsync(CancellationToken ct)  //? A method that returns every member of staff, as a list.
     {
         await using var connection = db.Create();
-        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(  //? Turns each row into a StaffMember.
-            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The procedure.
+        var staff = await connection.QueryAsync<StaffMember>(new CommandDefinition(  //? Runs the command with Dapper's QueryAsync, and turns each row into a StaffMember.
+            "dbo.User_ListStaff", commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? The command's details: the procedure dbo.User_ListStaff, the fact that it is a stored procedure, and the cancellation token.
 
-        return staff.AsList();  //? Returns them as a list.
+        return staff.AsList();  //? Returns the members of staff as a list.
     }
 }
 ```
@@ -402,8 +402,8 @@ The database decides whether the email is free, and only that one error becomes 
 ```csharp
 
     /// <summary>Returns null if the email is already taken.</summary>
-    public Task<User?> RegisterAsync(string email, string displayName, string password, CancellationToken ct) =>  //? Registers a customer…
-        users.RegisterAsync(email.Trim(), displayName.Trim(), PasswordHasher.Hash(password), ct);  //? …after trimming the spaces and hashing the password.
+    public Task<User?> RegisterAsync(string email, string displayName, string password, CancellationToken ct) =>  //? A method that registers a customer. It returns null if the email is already taken.
+        users.RegisterAsync(email.Trim(), displayName.Trim(), PasswordHasher.Hash(password), ct);  //? Trims the spaces from the email and name, hashes the password, and passes them to the repository.
 ```
 
 </Box>
@@ -416,13 +416,13 @@ The database decides whether the email is free, and only that one error becomes 
 ```csharp
 namespace SupportDesk.Core.Accounts;
 
-public sealed class AccountService(UserRepository users)  //? A service holds a rule. It asks for the UserRepository, to find users.
+public sealed class AccountService(UserRepository users)  //? Declares AccountService, a service: a class that holds a rule, here checking a password. It asks for a UserRepository, to find users.
 {
-    /// <summary>Returns null if the email or the password is wrong.</summary>  //? A comment that Rider shows when you point at the method.
-    public async Task<User?> CheckPasswordAsync(string email, string password, CancellationToken ct)  //? Gives back the user if the password is right, otherwise null.
+    /// <summary>Returns null if the email or the password is wrong.</summary>  //? A documentation comment. Rider shows it when you point at the method.
+    public async Task<User?> CheckPasswordAsync(string email, string password, CancellationToken ct)  //? A method that checks an email and password. It returns the user if they are right, and otherwise null.
     {
-        var user = await users.GetByEmailAsync(email.Trim(), ct);  //? The user with that email, or null. Trim ignores spaces typed by mistake.
-        return PasswordHasher.Verify(password, user?.PasswordHash) ? user : null;  //? user?.PasswordHash is null with no user, and Verify still does the slow work. Returns the user only if the password matches.
+        var user = await users.GetByEmailAsync(email.Trim(), ct);  //? Finds the user with that email, or null. Trim ignores spaces typed by mistake at either end.
+        return PasswordHasher.Verify(password, user?.PasswordHash) ? user : null;  //? Returns the user if the password matches, and otherwise null. ¶ With no user, user?.PasswordHash is null, and Verify still does the slow work.
     }
 
     /// <summary>Returns null if the email is already taken.</summary>

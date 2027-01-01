@@ -38,7 +38,7 @@ They share one branch, which joins `main` at the end of step 54.
 <Box run in="support-desk">
 
 ```bash
-npm create vue@latest  //? Runs Vue's project creator, which asks some questions. @latest gets the newest one.
+npm create vue@latest  //? Runs Vue's project creator, create-vue, which asks you some questions. @latest gets its newest version.
 ```
 
 </Box>
@@ -70,10 +70,10 @@ At the end, it suggests `git init`. **Do not run that,** because the folder is a
 <Box run in="support-desk">
 
 ```bash
-cd customer-app  //? Goes into the new folder.
+cd customer-app  //? Moves Terminal into the customer-app folder.
 npm install  //? Downloads the packages listed in package.json into a folder called node_modules.
-rm src/stores/counter.ts  //? Deletes the sample store.
-rm -r src/__tests__  //? Deletes the sample tests, and their folder.
+rm src/stores/counter.ts  //? Deletes the sample Pinia store that the template made.
+rm -r src/__tests__  //? Deletes the sample tests that the template made, with their folder. -r deletes a folder and everything in it.
 ```
 
 </Box>
@@ -105,7 +105,7 @@ The template also made the settings files that every Vue project has. You rarely
 <Box run in="customer-app">
 
 ```bash
-npm run dev  //? Starts the app with Vite, and reloads it each time you save.
+npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It updates the page each time you save a file.
 ```
 
 </Box>

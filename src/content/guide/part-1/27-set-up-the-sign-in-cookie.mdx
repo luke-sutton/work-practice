@@ -56,48 +56,48 @@ in first. Later code calls these, so use exactly these, in `SignInExtensions`:
 <Box copy create="SupportDesk.Staff/Extensions/SignInExtensions.cs" newFolder>
 
 ```csharp
-using System.Security.Claims;  //? Lets the file use claims.
-using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types.
-using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie settings.
-using SupportDesk.Core.Accounts;  //? Lets the file use PasswordHasher.
+using System.Security.Claims;  //? Lets the file use claims: facts about the signed-in person, such as their ID and role, kept in the cookie.
+using System.Threading.RateLimiting;  //? Lets the file use the rate limiter's types, such as the fixed window limiter.
+using Microsoft.AspNetCore.Authentication.Cookies;  //? Lets the file use the cookie sign-in settings, from ASP.NET Core.
+using SupportDesk.Core.Accounts;  //? Lets the file use the account types in SupportDesk.Core, such as PasswordHasher, UserRepository and AccountService.
 
-namespace SupportDesk.Staff.Extensions;  //? Matches the folder.
+namespace SupportDesk.Staff.Extensions;  //? Puts the file's types in the SupportDesk.Staff.Extensions namespace, which matches the folder.
 
-public static class SignInExtensions  //? A static class, because it holds extension methods.
-{  //? Opens a block. The matching } closes it.
-    public const string RateLimit = "sign-in";  //? The name of the rate limit. The controller uses the same name, so it is written once.
+public static class SignInExtensions  //? Declares SignInExtensions, a static class, because it holds extension methods.
+{
+    public const string RateLimit = "sign-in";  //? The name of the sign-in rate limit, sign-in. The controller uses the same constant, so the name is written once.
 
-    public static void AddSignIn(this WebApplicationBuilder builder)  //? An extension method, so Program.cs can call builder.AddSignIn(). It keeps the sign-in settings together.
+    public static void AddSignIn(this WebApplicationBuilder builder)  //? An extension method, so Program.cs can call builder.AddSignIn(). It keeps all the sign-in settings together in one place.
     {
-        builder.Services.AddScoped<UserRepository>();  //? Lets controllers ask for a UserRepository.
-        builder.Services.AddScoped<AccountService>();  //? Lets controllers ask for an AccountService.
+        builder.Services.AddScoped<UserRepository>();  //? Registers UserRepository, so a controller or service can ask for one. AddScoped makes a new one for each request.
+        builder.Services.AddScoped<AccountService>();  //? Registers AccountService, so a controller can ask for one.
 
-        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? AddAuthentication, from ASP.NET Core, turns on sign-in. The scheme says people sign in with a cookie.
-            .AddCookie(options =>  //? Creates and reads the cookie. Scripts on the page cannot read it.
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? Turns on sign-in with AddAuthentication, from ASP.NET Core. The scheme says that people sign in with a cookie.
+            .AddCookie(options =>  //? Sets up the sign-in cookie, with the options that follow. The browser sends the cookie with every request.
             {
-                options.Cookie.Name = "supportdesk-staff";  //? The cookie's name, so you can find it in the browser's tools.
-                options.LoginPath = "/Account/SignIn";  //? Where a visitor who is not signed in is sent.
-                options.ExpireTimeSpan = TimeSpan.FromHours(10);  //? Signs people out after 10 hours, about one working day.
-            });  //? Closes the block, and the brackets opened above it.
+                options.Cookie.Name = "supportdesk-staff";  //? Names the cookie supportdesk-staff, so you can find it in the browser's tools.
+                options.LoginPath = "/Account/SignIn";  //? The sign-in page, /Account/SignIn, where a visitor who is not signed in is sent.
+                options.ExpireTimeSpan = TimeSpan.FromHours(10);  //? Makes the sign-in last 10 hours, about one working day. After that the person must sign in again.
+            });
 
-        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads a setting, or uses 10 when there is none. The tests raise it.
-        builder.Services.AddRateLimiter(options =>  //? AddRateLimiter, from ASP.NET Core, counts requests, and turns some away.
+        var attempts = builder.Configuration.GetValue("SignInAttemptsPerMinute", 10);  //? Reads the SignInAttemptsPerMinute setting, or uses 10 when there is none. The tests raise it, because they sign in very often.
+        builder.Services.AddRateLimiter(options =>  //? Turns on rate limiting with AddRateLimiter, from ASP.NET Core: it counts requests, and turns some away when there are too many.
         {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer when somebody tries too often: 429 Too Many Requests.
-            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? A rule called "sign-in". Only actions marked with that name use it. It counts in fixed windows of time…
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? …separately for each network address…
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? …allowing attempts tries a minute, so guessing passwords is too slow to be useful.
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;  //? The answer for somebody who tries too often: 429 Too Many Requests.
+            options.AddPolicy(RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(  //? Adds a rate limit rule called sign-in. Only actions marked with that name use it. ¶ It counts attempts in fixed windows of time, and starts again at the end of each.
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",  //? Counts the attempts separately for each network address, so one person's guessing does not block everybody else.
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = attempts, Window = TimeSpan.FromMinutes(1) }));  //? Allows a set number of attempts in each minute. ¶ That makes guessing passwords far too slow to be useful. _ => means the lambda ignores its value.
         });
-    }  //? Closes the block opened by the matching {.
+    }
 
-    public static ClaimsPrincipal ToPrincipal(this User user) =>  //? Decides what goes in the cookie. An extension method, so the controller can write user.ToPrincipal().
-        new(new ClaimsIdentity(  //? new( makes the ClaimsPrincipal: the signed-in person. ClaimsIdentity holds the claims.
-            [  //? Starts a list.
-                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),  //? Their ID. ClaimTypes holds the usual names for claims.
-                new Claim(ClaimTypes.Name, user.DisplayName),  //? Their name.
-                new Claim(ClaimTypes.Role, user.Role.ToString()),  //? Their role.
-            ],  //? Ends the list.
-            CookieAuthenticationDefaults.AuthenticationScheme));  //? Says that the claims came from a cookie sign-in.
+    public static ClaimsPrincipal ToPrincipal(this User user) =>  //? An extension method that turns a user into the signed-in person that goes in the cookie, so the controller can write user.ToPrincipal().
+        new(new ClaimsIdentity(  //? Makes the ClaimsPrincipal, the signed-in person, from a ClaimsIdentity: a set of claims, or facts, about the user.
+            [
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),  //? A claim with the user's ID. ClaimTypes holds the usual names for claims, such as NameIdentifier.
+                new Claim(ClaimTypes.Name, user.DisplayName),  //? A claim with the user's display name, which the page header shows.
+                new Claim(ClaimTypes.Role, user.Role.ToString()),  //? A claim with the user's role, which [Authorize] checks, such as Agent or Manager.
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme));  //? Says that the identity was signed in with the cookie scheme. The brackets close the calls.
 }
 ```
 
@@ -116,17 +116,17 @@ public static class SignInExtensions  //? A static class, because it holds exten
 <Box copy open="SupportDesk.Staff/Program.cs" note="add below `builder.Services.AddScoped<CategoryRepository>();`">
 
 ```csharp
-builder.AddSignIn();  //? Sets up sign-in, with the method in SignInExtensions.
+builder.AddSignIn();  //? Sets up sign-in, with the AddSignIn method in SignInExtensions.
 ```
 
 </Box>
 
-**2. Add the `using` line** at the top of the file. Rider offers it with **Option+Enter**:
+**2. Add the `using` line.** Rider underlines `AddSignIn` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using SupportDesk.Staff.Extensions;  //? Lets the file use AddSignIn.
+using SupportDesk.Staff.Extensions;  //? Lets the file use the staff app's extension methods, such as AddSignIn and ToPrincipal.
 ```
 
 </Box>
@@ -136,8 +136,8 @@ using SupportDesk.Staff.Extensions;  //? Lets the file use AddSignIn.
 <Box copy open="SupportDesk.Staff/Program.cs" note="add between `app.UseRouting();` and `app.UseAuthorization();`">
 
 ```csharp
-app.UseRateLimiter();  //? Turns on the rate limit for each request.
-app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
 ```
 
 </Box>
@@ -148,43 +148,43 @@ app.UseAuthentication();  //? Reads the cookie. It must come before UseAuthoriza
 <Box copy open="SupportDesk.Staff/Program.cs" note="replace everything in the file">
 
 ```csharp
-using SupportDesk.Core.Categories;  //? Lets the file use CategoryRepository.
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
-using SupportDesk.Core.Tickets;  //? Lets this file use the ticket classes, such as TicketRepository and TicketFilter.
+using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 using SupportDesk.Staff.Extensions;
 
-var builder = WebApplication.CreateBuilder(args);  //? From the template. Starts building the app, and reads the settings from appsettings.json and the environment.
+var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
-var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the connection string from the settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if it is missing.
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
 
-builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? AddSingleton, from ASP.NET Core, shares one object for the app's whole life. The factory only holds the connection string, so one is enough.
-builder.Services.AddScoped<TicketRepository>();  //? Makes a new repository for each request, and gives it the shared factory.
-builder.Services.AddScoped<CategoryRepository>();  //? Makes a new CategoryRepository for each request, so controllers can ask for one.
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
 builder.AddSignIn();
-builder.Services.AddControllersWithViews();  //? From the template. Turns on controllers and views.
+builder.Services.AddControllersWithViews();  //? Turns on MVC's controllers and views. It comes from the template.
 
-var app = builder.Build();  //? Builds the app. Below this is how each request is handled, in order.
+var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-if (!app.Environment.IsDevelopment())  //? Only when the app is not on your Mac. On your Mac you want to see the full error.
+if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseExceptionHandler("/Error");  //? Sends errors to your own error page.
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on.
-    app.UseHttpsRedirection();  //? Sends http requests to https. Only outside your Mac, where https exists.
+    app.UseExceptionHandler("/Error");  //? Sends any error to the error page at /Error, instead of showing its details.
+    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
 }
 
 app.UseRouting();  //? Works out which controller and action each address belongs to.
 
 app.UseRateLimiter();
 app.UseAuthentication();
-app.UseAuthorization();  //? Checks permissions. It does nothing until step 29.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
 app.MapStaticAssets();  //? Serves the files in wwwroot, such as site.css.
 
-app.MapControllerRoute(  //? Turns an address into a controller and an action.
-    name: "default",  //? The route's name.
-    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? / on its own goes to TicketsController.Index. {id?} is an optional value at the end.
-    .WithStaticAssets();  //? Lets views find the static files by their versioned names.
+app.MapControllerRoute(  //? Adds the rule that turns an address into a controller and an action.
+    name: "default",  //? Names the rule default.
+    pattern: "{controller=Tickets}/{action=Index}/{id?}")  //? The pattern for addresses: controller, then action, then an optional id. ¶ Without them, / goes to TicketsController's Index action. The ? makes id optional.
+    .WithStaticAssets();  //? Lets views find the files in wwwroot by their versioned names.
 
 app.Run();  //? Starts the app, and waits for requests.
 ```
@@ -208,18 +208,18 @@ app.Run();  //? Starts the app, and waits for requests.
 <Box copy open="SupportDesk.Staff/Program.cs" note="change the line `builder.Services.AddControllersWithViews();`">
 
 ```csharp
-builder.Services.AddControllersWithViews(options =>  //? Adds controllers and views, with an option…
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));  //? …that checks the antiforgery token on every form that is sent.
+builder.Services.AddControllersWithViews(options =>  //? Turns on controllers and views, with the option on the next line.
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));  //? Checks the antiforgery token on every form that is sent, so no other website can send a form as the signed-in person.
 ```
 
 </Box>
 
-**2. Add the `using` line** at the top of the file:
+**2. Add the `using` line.** Rider underlines `AutoValidateAntiforgeryTokenAttribute` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
 <Box copy open="SupportDesk.Staff/Program.cs" note="add at the top, with the other `using` lines">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use MVC's types.
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
 ```
 
 </Box>
@@ -292,7 +292,7 @@ you are signed in to the support desk, and you visit another website. That site 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the other `UseSetting` line">
 
 ```csharp
-            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the limit for the tests, which sign in very often.
+            builder.UseSetting("SignInAttemptsPerMinute", "10000");  //? Raises the sign-in limit for the tests to 10000 a minute, because they sign in very often.
 ```
 
 </Box>
@@ -303,91 +303,91 @@ you are signed in to the support desk, and you visit another website. That site 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace everything in the file">
 
 ```csharp
-using Dapper;  //? Lets this file use Dapper's methods, such as QueryAsync and AsList.
-using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting.
-using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory.
-using Microsoft.Data.SqlClient;  //? Lets the file use SqlConnection.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
+using Microsoft.AspNetCore.Hosting;  //? Lets the file use UseEnvironment and UseSetting, which change a web app's settings before it starts.
+using Microsoft.AspNetCore.Mvc.Testing;  //? Lets the file use WebApplicationFactory, from Mvc.Testing, which runs a web app inside the tests.
+using Microsoft.Data.SqlClient;  //? Lets the file use the types in Microsoft.Data.SqlClient, such as SqlConnection, which connects to SQL Server, and SqlException, the error that it throws.
 using SupportDesk.Core.Accounts;
-using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from step 6.
-using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, to find the staff app.
+using SupportDesk.Database;  //? Lets the file use DatabaseMigrator, from the SupportDesk.Database project.
+using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, which WebApplicationFactory uses to find the staff app.
 
-[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? An attribute on the whole project, which .NET calls an assembly. It tells xUnit to create one SupportDeskFixture for the whole run.
+[assembly: AssemblyFixture(typeof(SupportDesk.Tests.SupportDeskFixture))]  //? Tells xUnit to create one SupportDeskFixture for the whole test run, shared by every test class. ¶ [assembly: …] is an attribute on the whole project, which .NET calls an assembly.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class SupportDeskFixture : IAsyncLifetime  //? IAsyncLifetime, from xUnit, is an interface: a list of methods that the class promises to have, here InitializeAsync and DisposeAsync.
+public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixture class. ¶ : IAsyncLifetime says that it has xUnit's InitializeAsync and DisposeAsync methods. An interface is a list of methods that a class promises to have.
 {
-    private const string LocalServer =  //? const is a value fixed when the code is built. This is the local SQL Server's address.
-        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The same server and sign-in as in step 6, without a database.
+    private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
+        "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? The server for the tests: GitHub's, from TEST_SQL, or else the local one. It is worked out once, when the tests start.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone. $"…{Server}…" puts the server's name in the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
 
-    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. WebApplicationFactory, from Mvc.Testing, finds the app through one of its classes. = null! promises that it is set before use.
+    public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. ¶ WebApplicationFactory finds the app through one of its classes, here TicketsController. private set means only the fixture sets it. = null! promises that it is set before use.
 
-    public async ValueTask InitializeAsync()  //? Runs before the first test. ValueTask is how xUnit 3 asks for an async method.
+    public async ValueTask InitializeAsync()  //? The method that xUnit runs before the first test. ValueTask is the kind of async result that xUnit 3 asks for.
     {
-        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to master, which every SQL Server has, because you cannot delete a database while connected to it. The connection closes at the closing brace.
+        await using (var server = new SqlConnection($"{Server};Database=master"))  //? Connects to the master database, which every SQL Server has. ¶ A database cannot be deleted while you are connected to it, so this connects somewhere else. The connection closes at the closing brace.
         {
-            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? ExecuteAsync, from Dapper, runs SQL that returns no rows. This deletes the old test database, if there is one.
-            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates it again, empty.
+            await server.ExecuteAsync("drop database if exists SupportDeskTests");  //? Deletes the old SupportDeskTests database, if there is one. ExecuteAsync, from Dapper, runs SQL that returns no rows.
+            await server.ExecuteAsync("create database SupportDeskTests");  //? Creates the SupportDeskTests database again, empty.
         }
 
-        DatabaseMigrator.Migrate(ConnectionString);  //? Adds your tables and procedures to the new database, using step 6's class.
+        DatabaseMigrator.Migrate(ConnectionString);  //? Adds the tables and stored procedures to the test database, with the same DatabaseMigrator as make migrate uses.
 
-        Staff = new WebApplicationFactory<TicketsController>().WithWebHostBuilder(builder =>  //? Prepares the staff app. WithWebHostBuilder changes its settings before it starts.
+        Staff = new WebApplicationFactory<TicketsController>().WithWebHostBuilder(builder =>  //? Prepares the staff app for the tests. WithWebHostBuilder changes its settings before it starts.
         {
-            builder.UseEnvironment("Testing");  //? Tells the app it is running in a test.
-            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Points the app at the test database, not at yours.
+            builder.UseEnvironment("Testing");  //? Tells the app that it is running in the Testing environment, and not on your computer as usual.
+            builder.UseSetting("ConnectionStrings:SupportDesk", ConnectionString);  //? Gives the app the test database's connection string, so the tests never touch your sample data.
             builder.UseSetting("SignInAttemptsPerMinute", "10000");
         });
-        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the app now. Otherwise several tests asking at once could each try to start it. // starts a comment.
+        Staff.StartServer(); // now, because the tests will all ask for it at once  //? Starts the staff app at once. ¶ Otherwise, several tests asking for it at the same moment could each try to start it. The text after // is a comment.
     }
 
-    public Task<int> AddUserAsync(  //? Adds a user for a test, and returns their ID.
-        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? Two new optional values come last, so every test that calls it still works.
-        InsertAsync(  //? Calls the shared method at the bottom of the class.
-            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? Inserts the user, with a hash.
-            new  //? Starts an anonymous object. Dapper sends each property as a parameter with the same name.
+    public Task<int> AddUserAsync(  //? A helper that adds a user for a test, and returns their ID. The parameters follow on the next line.
+        string name = "Test Customer", string role = "Customer", string? email = null, string? password = null) =>  //? The parameters of AddUserAsync, each with a default. ¶ The two new ones, email and password, come last, so every test that already calls it still works.
+        InsertAsync(  //? Calls InsertAsync, the helper at the bottom of the class that every add method shares.
+            "insert into dbo.Users (Email, DisplayName, Role, PasswordHash) values (@email, @name, @role, @hash)",  //? The SQL that adds a user, with a parameter for each value, including the password hash.
+            new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
             {
-                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email given, or a new unique one.
-                name,  //? The name, sent as @name.
-                role,  //? The role, sent as @role.
-                hash = password is null ? null : PasswordHasher.Hash(password),  //? Stores a hash only when there is a password.
+                email = email ?? $"{Guid.NewGuid():N}@example.test",  //? The email: the one that the test gave, or else a new, unique address.
+                name,  //? The name, sent as the @name parameter. On its own it is short for name = name.
+                role,  //? The role, sent as the @role parameter.
+                hash = password is null ? null : PasswordHasher.Hash(password),  //? The password hash: a hash of the password when the test gave one, or else null, so the user cannot sign in.
             });
 
-    public Task<int> AddCategoryAsync() =>  //? Adds a category and returns its ID.
-        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? A category with a name that is different every time.
+    public Task<int> AddCategoryAsync() =>  //? A helper that adds a category and returns its new ID.
+        InsertAsync("insert into dbo.Categories (Name) values (@name)", new { name = $"Category {Guid.NewGuid():N}" });  //? Adds a category whose name is different every time, thanks to a new Guid, because no two categories may share a name.
 
-    public async Task<int> AddTicketAsync(  //? Adds a ticket and returns its ID.
-        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? subject has no default, so every test must give one. int? is an int that may be null: here null means "the test did not say".
-        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More values with defaults, for the tests that care.
-        await InsertAsync(  //? Calls the shared method.
-            """  //? Starts or ends a raw string, which can cover several lines.
-            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt)  //? The columns to fill.
-            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt)  //? A parameter for each value. Every test ticket has the same description.
-            """,  //? Ends the raw string. The comma means another value follows.
+    public async Task<int> AddTicketAsync(  //? A helper that adds a ticket and returns its new ID. The parameters follow over the next lines.
+        string subject, int? customerId = null, int? categoryId = null, int? assignedToId = null,  //? The first parameters of AddTicketAsync. subject has no default, so every test must give one. ¶ int? is a number that may be null. Here, null means that the test did not say, so the helper chooses.
+        string status = "New", string priority = "Normal", DateTime? createdAt = null) =>  //? More parameters of AddTicketAsync, each with a default, for the tests that care: the status, the priority and when it was created.
+        await InsertAsync(  //? Calls InsertAsync, the helper that every add method shares, and waits for the new ID.
+            """  //? Three double quotes start or end a raw string: text that can cover several lines, with no need to escape quotes.
+            insert into dbo.Tickets (CustomerId, CategoryId, AssignedToId, Subject, Description, Status, Priority, CreatedAt)  //? The SQL that adds a ticket: the columns to fill, in order.
+            values (@customerId, @categoryId, @assignedToId, @subject, 'Test description', @status, @priority, @createdAt)  //? The values for the new ticket, as parameters. Every test ticket gets the same description, 'Test description'.
+            """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The test's customer, or a new one if it gave none. This is why the method is async.
-                categoryId = categoryId ?? await AddCategoryAsync(),  //? The test's category, or a new one.
-                assignedToId,  //? The owner, or null.
-                subject,  //? The subject.
-                status,  //? The status.
-                priority,  //? The priority.
-                createdAt = createdAt ?? DateTime.UtcNow,  //? The test's time, or now, in UTC. The database stores UTC.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
+                assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
+                subject,  //? The ticket's subject, from the test.
+                status,  //? The ticket's status, from the test or the default, New.
+                priority,  //? The ticket's priority, from the test or the default, Normal.
+                createdAt = createdAt ?? DateTime.UtcNow,  //? The time when the ticket was created: the one that the test gave, or else now. ¶ UtcNow is the time in UTC, which is what the database stores.
             });
 
-    public async ValueTask DisposeAsync()  //? Runs after the last test.
+    public async ValueTask DisposeAsync()  //? The method that xUnit runs after the last test, to clean up.
     {
-        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the app, if it was started. If the database could not be created, it never was.
+        if (Staff is not null) await Staff.DisposeAsync();  //? Stops the staff app, if it was started. If the test database could not be created, it never was, and Staff is still null.
     }
 
-    private async Task<int> InsertAsync(string sql, object values)  //? The lines that every helper shares. object accepts any values.
+    private async Task<int> InsertAsync(string sql, object values)  //? A private helper that runs an insert and returns the new row's ID. ¶ object values accepts any object of values, such as an anonymous one.
     {
-        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database.
-        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the ID that SQL Server gave the new row.
+        await using var connection = new SqlConnection(ConnectionString);  //? Opens a connection to the test database, and closes it when the method ends.
+        return await connection.ExecuteScalarAsync<int>($"{sql}; select cast(scope_identity() as int);", values);  //? Runs the insert, then asks for the ID that SQL Server gave the new row, and returns it. ¶ ExecuteScalarAsync, from Dapper, returns one value. scope_identity() is the last ID made in this statement.
     }
 }
 ```

@@ -15,13 +15,13 @@ In this step, you connect them. A filter will travel from the address in the bro
 <Box read>
 
 ```text
-The browser asks for   /Tickets?status=Waiting  //? The filter starts in the address…
-    ↓  //? …and travels down to the next layer.
-TicketsController.Index          reads "status=Waiting" from the address  //? …the controller reads it…
+The browser asks for   /Tickets?status=Waiting  //? The browser asks for /Tickets?status=Waiting, with the filter in the address.
+    ↓  //? The filter travels down to the next layer.
+TicketsController.Index          reads "status=Waiting" from the address  //? TicketsController's Index action reads status=Waiting from the address.
     ↓
-TicketRepository.SearchAsync     sends it to the database  //? …the repository sends it…
+TicketRepository.SearchAsync     sends it to the database  //? TicketRepository's SearchAsync sends the filter to the database.
     ↓
-dbo.Ticket_Search                receives @Status = 'Waiting', and filters  //? …and the procedure filters by it.
+dbo.Ticket_Search                receives @Status = 'Waiting', and filters  //? The stored procedure dbo.Ticket_Search receives @Status = 'Waiting', and filters by it.
 ```
 
 </Box>
@@ -54,54 +54,54 @@ These tests call `TicketRepository` directly, without the web page. That way, th
 <Box copy create="SupportDesk.Tests/TicketFilterTests.cs">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets this file use the data classes in SupportDesk.Core, such as SqlConnectionFactory.
-using SupportDesk.Core.Tickets;  //? Lets this file use the ticket classes, such as TicketRepository.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-namespace SupportDesk.Tests;  //? Matches the project's name, as in step 6.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? The class for the filter tests. They call the repository directly, without the web page.
-{  //? Opens a block. The matching } closes it.
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? A repository for every test in the class, connected to the test database. readonly means it is set once. new(…) is short for new TicketRepository(…).
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture.
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
-    [Fact]  //? An attribute: a label that tells xUnit the method below is a test.
-    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? The first test: a search looks in three places.
+    [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
+    public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? A test that checks the search looks in three places: the subject, the reference and the customer's name.
     {
-        var customer = await fixture.AddUserAsync("Zebedee Quill");  //? A customer with an unusual name, so no other ticket can match by accident.
-        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);  //? Adds her ticket. The ID is kept, because the reference is made from it.
+        var customer = await fixture.AddUserAsync("Zebedee Quill");  //? Adds a customer with an unusual name, Zebedee Quill, so that no other ticket can match by accident.
+        var ticketId = await fixture.AddTicketAsync("Kettle will not boil", customer);  //? Adds a ticket from that customer, and keeps its ID, because the reference is made from the ID.
 
-        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })  //? Tries three searches in turn: part of the subject in capitals, the reference (D6 writes six digits), and part of the name.
+        foreach (var text in new[] { "will not BOIL", $"SD-{ticketId:D6}", "zebedee" })  //? Tries three searches in turn: part of the subject in capitals, the ticket's reference, and part of the name. ¶ new[] { … } is a list. foreach runs the block once for each item. :D6 writes the number with six digits, such as 000042.
         {
-            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);  //? Searches with only the search text set.
+            var found = await _tickets.SearchAsync(new TicketFilter { Search = text }, default);  //? Searches with only the search text set in the filter, and keeps what comes back.
 
-            Assert.Equal(ticketId, Assert.Single(found).TicketId);  //? Assert.Single checks that exactly one ticket came back, and gives it to you. Then check it is the right one.
-        }  //? Closes the block opened by the matching {.
+            Assert.Equal(ticketId, Assert.Single(found).TicketId);  //? Checks that exactly one ticket came back, and that it is the right one. ¶ Assert.Single fails unless the list has exactly one item, and then gives you that item.
+        }
     }
 
     [Fact]
-    public async Task A_percent_sign_is_an_ordinary_character()  //? The second test: % in a search is not a wildcard.
+    public async Task A_percent_sign_is_an_ordinary_character()  //? A test that checks a % in a search is an ordinary character, and not a wildcard that matches anything.
     {
-        await fixture.AddTicketAsync("Discount of 15% missing");  //? A ticket with a % in its subject.
+        await fixture.AddTicketAsync("Discount of 15% missing");  //? Adds a ticket with a % in its subject, Discount of 15% missing.
 
-        Assert.Single(await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default));  //? "15% miss" must find it. The await inside the brackets runs first.
-        Assert.Empty(await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default));  //? This only matches if % means "anything", so it must find nothing.
+        Assert.Single(await _tickets.SearchAsync(new TicketFilter { Search = "15% miss" }, default));  //? Fails the test unless a search for 15% miss finds exactly one ticket. ¶ The await inside the brackets runs first, and Assert.Single checks its result.
+        Assert.Empty(await _tickets.SearchAsync(new TicketFilter { Search = "Discount%missing" }, default));  //? Fails the test unless a search for Discount%missing finds nothing. ¶ It would only match if % meant "any text", so finding nothing proves that % is an ordinary character.
     }
 
     [Fact]
-    public async Task Filters_are_combined()  //? The third test: a ticket must match every filter.
+    public async Task Filters_are_combined()  //? A test that checks a ticket must match every filter at once, and not only one of them.
     {
-        var category = await fixture.AddCategoryAsync();  //? A new category, so other tests' tickets never get mixed in.
-        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");  //? The only ticket that is both Waiting and High.
-        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");  //? Wrong in one way only: the status.
-        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");  //? Wrong in one way only: the priority.
+        var category = await fixture.AddCategoryAsync();  //? Adds a new category, so the test sees only its own tickets, and never those of other tests.
+        await fixture.AddTicketAsync("Match", categoryId: category, status: "Waiting", priority: "High");  //? Adds the only ticket that is both Waiting and High in the new category. It should be found.
+        await fixture.AddTicketAsync("Wrong status", categoryId: category, status: "New", priority: "High");  //? Adds a ticket that is wrong in one way only: its status is New, not Waiting. It should not be found.
+        await fixture.AddTicketAsync("Wrong priority", categoryId: category, status: "Waiting", priority: "Low");  //? Adds a ticket that is wrong in one way only: its priority is Low, not High. It should not be found.
 
-        var found = await _tickets.SearchAsync(new TicketFilter  //? Searches with three filters, set on the lines below.
+        var found = await _tickets.SearchAsync(new TicketFilter  //? Searches with a filter, set on the lines that follow, and keeps what comes back.
         {
-            CategoryId = category,  //? Only this test's category.
-            Status = TicketStatus.Waiting,  //? Only Waiting tickets.
-            Priority = TicketPriority.High,  //? Only High tickets.
-        }, default);  //? Closes the filter. The search is left null, so it does not filter.
+            CategoryId = category,  //? Sets the filter's CategoryId, so only tickets in the test's own category match.
+            Status = TicketStatus.Waiting,  //? Sets the filter's Status, so only Waiting tickets match.
+            Priority = TicketPriority.High,  //? Sets the filter's Priority, so only High tickets match.
+        }, default);  //? Closes the filter, and passes default as the cancellation token. The search text is left null, so it does not filter.
 
-        Assert.Equal("Match", Assert.Single(found).Subject);  //? Only the match came back.
+        Assert.Equal("Match", Assert.Single(found).Subject);  //? Fails the test unless exactly one ticket came back, and its subject is Match.
     }
 }
 ```
@@ -127,14 +127,14 @@ Each test makes its own data, so tickets from other tests can never get mixed in
 <Box copy create="SupportDesk.Core/Tickets/TicketFilter.cs">
 
 ```csharp
-namespace SupportDesk.Core.Tickets;  //? Puts the code with the other ticket classes in SupportDesk.Core.
+namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record TicketFilter  //? Everything the user is searching for, in one object.
+public sealed record TicketFilter  //? Declares TicketFilter: everything that the person is searching for, in one object, such as the search words, the filters, the sort and the page.
 {
-    public string? Search { get; init; }  //? The words to search for. ? means it can be null, which means "do not filter by this".
-    public TicketStatus? Status { get; init; }  //? The status to show, or null for any.
-    public TicketPriority? Priority { get; init; }  //? The priority to show, or null for any.
-    public int? CategoryId { get; init; }  //? The category to show, or null for any.
+    public string? Search { get; init; }  //? The words to search for. ¶ string? means it may be null, which means "do not search".
+    public TicketStatus? Status { get; init; }  //? The status to show, or null for any status. TicketStatus? is a TicketStatus that may be null.
+    public TicketPriority? Priority { get; init; }  //? The priority to show, or null for any priority.
+    public int? CategoryId { get; init; }  //? The category to show, or null for any category. int? is a number that may be null.
 }
 ```
 
@@ -159,7 +159,7 @@ When several values always travel together, put them in one object, and pass tha
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the first line of `SearchAsync`">
 
 ```csharp
-    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The method now takes a filter.
+    public async Task<IReadOnlyList<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The SearchAsync method, which takes a TicketFilter with the person's choices.
 ```
 
 </Box>
@@ -169,16 +169,16 @@ When several values always travel together, put them in one object, and pass tha
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace the `QueryAsync` call">
 
 ```csharp
-        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(  //? QueryAsync, from Dapper, runs the command, and turns each row into a TicketSummary by matching column names to property names.
-            "dbo.Ticket_Search",  //? The procedure to call.
-            new  //? An anonymous object: made on the spot, without a class. Dapper sends each property as the parameter with the same name.
+        var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(  //? Runs a command with QueryAsync, from Dapper, and turns each row into a TicketSummary. ¶ Dapper matches each column to the property with the same name.
+            "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
+            new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
             {
-                Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the box is empty or only spaces, so the procedure skips that filter. ? : picks one of two values.
-                Status = filter.Status?.ToString(),  //? ?. means "only if it is not null". ToString turns TicketStatus.Waiting into "Waiting", as the database stores it.
-                Priority = filter.Priority?.ToString(),  //? The same, for priority.
-                filter.CategoryId,  //? On its own, it uses the property's name, CategoryId.
-            },  //? Closes the object.
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that it is a procedure, and passes the token.
+                Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
+                Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
+                filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
+            },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));  //? Says that the command is a stored procedure, and passes the cancellation token. The brackets close the call.
 ```
 
 </Box>
@@ -193,17 +193,17 @@ this is when text that a user typed is run as SQL. If code joined the search tex
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="replace everything in the file">
 
 ```csharp
-using System.Data;  //? Lets the file use CommandType.
-using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync.
+using System.Data;  //? Lets the file use System.Data, which has CommandType: the way to say that a command is a stored procedure.
+using Dapper;  //? Lets the file use Dapper's methods, such as QueryAsync and ExecuteAsync. They are extension methods, which appear on a connection once this line is there.
 using SupportDesk.Core.Data;
 
 namespace SupportDesk.Core.Tickets;
 
-public sealed class TicketRepository(SqlConnectionFactory db)  //? The class that calls the ticket procedures. It is given the factory, so it can open connections.
+public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares TicketRepository, the class that calls the ticket stored procedures. ¶ It receives the SqlConnectionFactory through its primary constructor, so it can open connections.
 {
     public async Task<IReadOnlyList<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)
     {
-        await using var connection = db.Create();  //? Opens a connection, and closes it when the method ends, even if something fails.
+        await using var connection = db.Create();  //? Opens a connection to the database. await using closes it when the method ends, even if something fails.
         var tickets = await connection.QueryAsync<TicketSummary>(new CommandDefinition(
             "dbo.Ticket_Search",
             new
@@ -215,7 +215,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? The class tha
             },
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
-        return tickets.AsList();  //? AsList, from Dapper, gives the rows as a list, as the method promised.
+        return tickets.AsList();  //? Returns the rows as a list. AsList, from Dapper, does this without copying them.
     }
 }
 ```
@@ -237,8 +237,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? The class tha
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the `Index` line">
 
 ```csharp
-    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct) =>  //? ASP.NET Core fills the filter from the address, matching names. This is model binding.
-        View(await tickets.SearchAsync(filter, ct));  //? Passes the filter on, and shows the result.
+    public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct) =>  //? The action for /Tickets, which receives a TicketFilter. ¶ ASP.NET Core fills the filter from the address, matching names such as ?status=Waiting. This is called model binding.
+        View(await tickets.SearchAsync(filter, ct));  //? Passes the filter to the repository, and shows the tickets that match in the view.
 ```
 
 </Box>
@@ -249,12 +249,12 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? The class tha
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="replace everything in the file">
 
 ```csharp
-using Microsoft.AspNetCore.Mvc;  //? Lets the file use Controller, IActionResult and the other MVC types.
+using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
 using SupportDesk.Core.Tickets;
 
-namespace SupportDesk.Staff.Controllers;  //? Puts the class with the staff app's controllers.
+namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-public class TicketsController(TicketRepository tickets) : Controller  //? A controller answers the pages at /Tickets. The name must end in Controller. ASP.NET Core passes in the repository that it asks for.
+public class TicketsController(TicketRepository tickets) : Controller  //? Declares TicketsController, which answers the pages under /Tickets. ¶ : Controller builds it on MVC's Controller class. ASP.NET Core passes in the TicketRepository that it asks for.
 {
     public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct) =>
         View(await tickets.SearchAsync(filter, ct));
@@ -280,8 +280,8 @@ public class TicketsController(TicketRepository tickets) : Controller  //? A con
 <Box copy open="SupportDesk.Tests/TicketRepositoryTests.cs" note="change the line that calls `SearchAsync`">
 
 ```csharp
-        var ticket = (await _tickets.SearchAsync(new TicketFilter { Search = "Kettle is leaking" }, default))  //? Searches for the ticket's own subject, so other tests' tickets cannot push it out…
-            .Single(t => t.TicketId == id);  //? …and picks it by its ID.
+        var ticket = (await _tickets.SearchAsync(new TicketFilter { Search = "Kettle is leaking" }, default))  //? Searches for the ticket's own subject, Kettle is leaking, so tickets from other tests cannot push it off the first page.
+            .Single(t => t.TicketId == id);  //? Keeps the one ticket with this ID. Single fails unless exactly one matches.
 ```
 
 </Box>
@@ -297,22 +297,22 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Tests;
 
-public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? The class for the repository tests. xUnit passes in the shared fixture.
+public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? Declares the class for the TicketRepository tests. xUnit passes in the shared fixture through the primary constructor.
 {
     private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
 
     [Fact]
-    public async Task A_ticket_comes_back_with_names_and_not_ids()  //? The test. Its name says what it checks.
+    public async Task A_ticket_comes_back_with_names_and_not_ids()  //? A test that checks the repository returns a ticket with the customer's name, and not their number.
     {
-        var customer = await fixture.AddUserAsync("Priya Customer");  //? Adds a customer, and keeps her ID.
-        var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");  //? Adds her ticket. priority: names the value, so the ones in between keep their defaults.
+        var customer = await fixture.AddUserAsync("Priya Customer");  //? Adds a customer called Priya Customer to the test database, and keeps her ID.
+        var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");  //? Adds a High-priority ticket for that customer, and keeps its ID. ¶ priority: names the argument, so the ones in between keep their defaults.
 
         var ticket = (await _tickets.SearchAsync(new TicketFilter { Search = "Kettle is leaking" }, default))
             .Single(t => t.TicketId == id);
 
-        Assert.Equal("Priya Customer", ticket.Customer);  //? The customer comes back as a name.
-        Assert.Equal(TicketPriority.High, ticket.Priority);  //? The priority comes back as a choice from a list, not as text.
-        Assert.Null(ticket.AssignedTo);  //? Assert.Null, from xUnit, fails unless the value is null. Nobody owns this ticket.
+        Assert.Equal("Priya Customer", ticket.Customer);  //? Fails the test unless the ticket's Customer is the customer's name, Priya Customer.
+        Assert.Equal(TicketPriority.High, ticket.Priority);  //? Fails the test unless the priority came back as the enum value TicketPriority.High, and not as text.
+        Assert.Null(ticket.AssignedTo);  //? Fails the test unless nobody owns the ticket. Assert.Null, from xUnit, fails unless the value is null.
     }
 }
 ```
@@ -336,7 +336,7 @@ The tests prove that filtering works. Now see it for yourself.
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run  //? Builds and starts the app. Control+C stops it.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>

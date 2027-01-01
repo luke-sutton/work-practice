@@ -46,10 +46,10 @@ By the end of this step, there are four classes:
 <Box read>
 
 ```text
-ResponsePolicy                 the due time is the start, plus the hours for the priority  //? The base class.
-├── PremiumResponsePolicy      the hours never stop  //? A child, for Premium.
-└── StandardResponsePolicy     only working hours count  //? A child, for Standard.
-ResponsePolicies.For(plan)     returns the right one for a plan  //? Picks the policy for a plan.
+ResponsePolicy                 the due time is the start, plus the hours for the priority  //? ResponsePolicy, the base class. The due time is the start plus the hours for the priority.
+├── PremiumResponsePolicy      the hours never stop  //? PremiumResponsePolicy, a child class, where the hours never stop.
+└── StandardResponsePolicy     only working hours count  //? StandardResponsePolicy, a child class, where only working hours count.
+ResponsePolicies.For(plan)     returns the right one for a plan  //? ResponsePolicies.For(plan) returns the right policy for a support plan.
 ```
 
 </Box>
@@ -67,23 +67,23 @@ The rule needs no database and no web page, so its tests are fast and simple.
 <Box copy create="SupportDesk.Tests/ResponsePolicyTests.cs">
 
 ```csharp
-using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response-time classes.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types.
+using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response time types, such as ResponsePolicy and SupportPlan.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
-namespace SupportDesk.Tests;  //? Puts the class in the test project's namespace.
+namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class ResponsePolicyTests  //? No constructor: the rule needs no database, so no fixture.
-{  //? Opens a block. The matching } closes it.
-    private static readonly DateTime Friday4pm = new(2027, 1, 15, 16, 0, 0);  //? 15 January 2027, 16:00, a Friday. Premium must not stop for the weekend.
+public sealed class ResponsePolicyTests  //? Declares the class for the response time tests. It has no constructor and no fixture, because the rule needs no database.
+{
+    private static readonly DateTime Friday4pm = new(2027, 1, 15, 16, 0, 0);  //? A fixed time for the tests: Friday 15 January 2027 at 16:00. Premium time must not stop for the weekend.
 
-    [Theory]  //? A test that runs once for each [InlineData] line below.
-    [InlineData(TicketPriority.Urgent, 1)]  //? One case: a priority, and Premium's hours for it.
-    [InlineData(TicketPriority.High, 4)]  //? High: 4 hours.
-    [InlineData(TicketPriority.Normal, 8)]  //? Normal: 8 hours.
-    [InlineData(TicketPriority.Low, 20)]  //? Low: 20 hours.
-    public void Premium_time_never_stops(TicketPriority priority, int hours) =>  //? Each case's values arrive as parameters.
-        Assert.Equal(Friday4pm.AddHours(hours), new PremiumResponsePolicy().DueAt(Friday4pm, priority));  //? Expects the hours added straight on, through the night and the weekend.
-}  //? Closes the block opened by the matching {.
+    [Theory]  //? Marks the method after it as a theory: a test that xUnit runs once for each [InlineData] line, with those values.
+    [InlineData(TicketPriority.Urgent, 1)]  //? Test data for the theory: Urgent, and Premium's 1 hour.
+    [InlineData(TicketPriority.High, 4)]  //? Test data for the theory: High, and Premium's 4 hours.
+    [InlineData(TicketPriority.Normal, 8)]  //? Test data for the theory: Normal, and Premium's 8 hours.
+    [InlineData(TicketPriority.Low, 20)]  //? Test data for the theory: Low, and Premium's 20 hours.
+    public void Premium_time_never_stops(TicketPriority priority, int hours) =>  //? A test that checks Premium time never stops. Each [InlineData] line's values arrive as its parameters.
+        Assert.Equal(Friday4pm.AddHours(hours), new PremiumResponsePolicy().DueAt(Friday4pm, priority));  //? Fails the test unless Premium's due time is the hours added straight on, through the night and the weekend.
+}
 ```
 
 </Box>
@@ -103,21 +103,21 @@ It does not compile. In Rider, `SupportDesk.Core.ResponseTimes` and `PremiumResp
 ```csharp
 using SupportDesk.Core.Tickets;
 
-namespace SupportDesk.Core.ResponseTimes;  //? Matches the folder.
+namespace SupportDesk.Core.ResponseTimes;  //? Puts the file's types in the SupportDesk.Core.ResponseTimes namespace, which matches the folder.
 
-public abstract class ResponsePolicy  //? The base class. abstract: you can create only a child of it.
+public abstract class ResponsePolicy  //? Declares ResponsePolicy, the base class for the response time rules. abstract means you can only create one of its children.
 {
-    public DateTime DueAt(DateTime createdAt, TicketPriority priority) => AddHours(createdAt, HoursFor(priority));  //? The method everybody calls: the hours for this priority, added to the created time.
+    public DateTime DueAt(DateTime createdAt, TicketPriority priority) => AddHours(createdAt, HoursFor(priority));  //? The method that everybody calls: the due time is the created time plus the hours for this priority.
 
-    protected virtual int HoursFor(TicketPriority priority) => priority switch  //? The standard hours for each priority. virtual lets a child class replace them. protected means only this class and its children can use it.
+    protected virtual int HoursFor(TicketPriority priority) => priority switch  //? The standard hours for each priority. ¶ virtual lets a child class replace them. protected means only this class and its children can use it. switch picks the value for the matching priority.
     {
-        TicketPriority.Urgent => 4,  //? Urgent: 4 working hours.
-        TicketPriority.High => 8,  //? High: 8.
-        TicketPriority.Normal => 16,  //? Normal: 16.
-        _ => 40,  //? _ means anything else, here Low: 40.
-    };  //? Closes the braces opened above.
+        TicketPriority.Urgent => 4,  //? Urgent priority gets 4 working hours as standard.
+        TicketPriority.High => 8,  //? High priority gets 8 working hours as standard.
+        TicketPriority.Normal => 16,  //? Normal priority gets 16 working hours as standard.
+        _ => 40,  //? Any other priority, which is Low, gets 40 working hours as standard. _ means anything else.
+    };
 
-    protected abstract DateTime AddHours(DateTime start, int hours);  //? No body: every child must supply one, because each plan counts time in its own way.
+    protected abstract DateTime AddHours(DateTime start, int hours);  //? A method with no body: every child must supply one, because each plan counts time in its own way.
 }
 ```
 
@@ -134,12 +134,12 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Core.ResponseTimes;
 
-public sealed class PremiumResponsePolicy : ResponsePolicy  //? A child of ResponsePolicy.
+public sealed class PremiumResponsePolicy : ResponsePolicy  //? Declares PremiumResponsePolicy, a child class of ResponsePolicy, for the Premium plan.
 {
-    protected override int HoursFor(TicketPriority priority) =>  //? Replaces the base's hours…
-        priority == TicketPriority.Urgent ? 1 : base.HoursFor(priority) / 2;  //? …with 1 hour when urgent, otherwise half the standard hours. base. calls the parent's version.
+    protected override int HoursFor(TicketPriority priority) =>  //? Replaces the base class's hours for Premium.
+        priority == TicketPriority.Urgent ? 1 : base.HoursFor(priority) / 2;  //? Premium's hours: 1 hour when urgent, and otherwise half the standard hours. base.HoursFor calls the parent class's version.
 
-    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);  //? Premium time never stops, so the hours are added straight on.
+    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);  //? Premium time never stops, so the hours are added straight on to the start.
 }
 ```
 
@@ -171,15 +171,15 @@ For the case that skips the weekend, the ticket arrives at 16:00 on a Friday. 16
 
 ```csharp
     [Theory]
-    [InlineData("2027-01-13 10:00", TicketPriority.Urgent, "2027-01-13 14:00")] // finishes the same day  //? Wednesday 10:00, plus 4 hours.
-    [InlineData("2027-01-13 15:00", TicketPriority.Urgent, "2027-01-14 11:00")] // carries on the next morning  //? 2 hours today, 2 tomorrow.
-    [InlineData("2027-01-15 16:00", TicketPriority.Urgent, "2027-01-18 12:00")] // skips the weekend  //? 1 hour on Friday, 3 on Monday.
-    [InlineData("2027-01-16 12:00", TicketPriority.Urgent, "2027-01-18 13:00")] // created on a Saturday  //? Starts on Monday at 9:00.
-    [InlineData("2027-01-13 06:00", TicketPriority.High, "2027-01-13 17:00")]   // before opening, exactly one day  //? Starts at 9:00, and uses the whole day.
-    [InlineData("2027-01-13 20:00", TicketPriority.Urgent, "2027-01-14 13:00")] // after closing  //? Starts the next morning.
-    [InlineData("2027-01-13 09:00", TicketPriority.Low, "2027-01-19 17:00")]    // a whole working week  //? 40 hours: five working days, over a weekend.
-    public void Standard_time_counts_working_hours_only(string created, TicketPriority priority, string expected) =>  //? Times arrive as text, because [InlineData] cannot hold a DateTime.
-        Assert.Equal(DateTime.Parse(expected), new StandardResponsePolicy().DueAt(DateTime.Parse(created), priority));  //? DateTime.Parse turns the text into a time.
+    [InlineData("2027-01-13 10:00", TicketPriority.Urgent, "2027-01-13 14:00")] // finishes the same day  //? Test data: created on Wednesday at 10:00, Urgent, due at 14:00 the same day.
+    [InlineData("2027-01-13 15:00", TicketPriority.Urgent, "2027-01-14 11:00")] // carries on the next morning  //? Test data: created on Wednesday at 15:00, Urgent, due at 11:00 the next morning: 2 hours that day and 2 the next.
+    [InlineData("2027-01-15 16:00", TicketPriority.Urgent, "2027-01-18 12:00")] // skips the weekend  //? Test data: created on Friday at 16:00, Urgent, due on Monday at 12:00: 1 hour on Friday, and 3 on Monday.
+    [InlineData("2027-01-16 12:00", TicketPriority.Urgent, "2027-01-18 13:00")] // created on a Saturday  //? Test data: created on a Saturday, Urgent, due on Monday at 13:00, because the time starts on Monday at 9:00.
+    [InlineData("2027-01-13 06:00", TicketPriority.High, "2027-01-13 17:00")]   // before opening, exactly one day  //? Test data: created at 06:00, before opening, High, due at 17:00 the same day: the whole working day.
+    [InlineData("2027-01-13 20:00", TicketPriority.Urgent, "2027-01-14 13:00")] // after closing  //? Test data: created at 20:00, after closing, Urgent, due at 13:00 the next day.
+    [InlineData("2027-01-13 09:00", TicketPriority.Low, "2027-01-19 17:00")]    // a whole working week  //? Test data: created on Wednesday at 09:00, Low, due the next Tuesday at 17:00: 40 hours, five working days, over a weekend.
+    public void Standard_time_counts_working_hours_only(string created, TicketPriority priority, string expected) =>  //? A test that checks Standard time counts working hours only. ¶ The times arrive as text, because an [InlineData] line cannot hold a DateTime.
+        Assert.Equal(DateTime.Parse(expected), new StandardResponsePolicy().DueAt(DateTime.Parse(created), priority));  //? Fails the test unless the due time matches the expected one. DateTime.Parse turns the text into a time.
 ```
 
 </Box>
@@ -237,38 +237,38 @@ public sealed class ResponsePolicyTests
 ```csharp
 namespace SupportDesk.Core.ResponseTimes;
 
-public sealed class StandardResponsePolicy : ResponsePolicy  //? A child of ResponsePolicy, for working hours.
+public sealed class StandardResponsePolicy : ResponsePolicy  //? Declares StandardResponsePolicy, a child class of ResponsePolicy, which counts only working hours.
 {
-    private static readonly TimeSpan Opens = TimeSpan.FromHours(9);  //? A TimeSpan is a length of time: 9 hours after midnight.
-    private static readonly TimeSpan Closes = TimeSpan.FromHours(17);  //? 17 hours after midnight.
+    private static readonly TimeSpan Opens = TimeSpan.FromHours(9);  //? The opening time: 9 hours after midnight. A TimeSpan is a length of time.
+    private static readonly TimeSpan Closes = TimeSpan.FromHours(17);  //? The closing time: 17 hours after midnight.
 
-    protected override DateTime AddHours(DateTime start, int hours)  //? Counts only working hours.
+    protected override DateTime AddHours(DateTime start, int hours)  //? Counts only working hours, from 9:00 to 17:00 on weekdays.
     {
-        var remaining = TimeSpan.FromHours(hours);  //? The time still to count.
+        var remaining = TimeSpan.FromHours(hours);  //? The time still to count, as a TimeSpan.
         var time = NextWorkingMoment(start);  //? Starts at the first moment when the desk is open.
 
-        while (time + remaining > time.Date + Closes)  //? While the remaining time does not fit before 17:00 today…
+        while (time + remaining > time.Date + Closes)  //? Repeats while the remaining time does not fit before 17:00 today.
         {
-            remaining -= time.Date + Closes - time;  //? …take away what is left of today…
-            time = NextWorkingMoment(time.Date.AddDays(1));  //? …and move to the next working morning.
+            remaining -= time.Date + Closes - time;  //? Takes away the working time left today. -= subtracts from the variable.
+            time = NextWorkingMoment(time.Date.AddDays(1));  //? Moves to the next working morning.
         }
 
-        return time + remaining;  //? Now it fits in the day: the due time.
+        return time + remaining;  //? Returns the due time: the remaining time now fits in the day.
     }
 
-    private static DateTime NextWorkingMoment(DateTime time)  //? The next moment when the desk is open.
+    private static DateTime NextWorkingMoment(DateTime time)  //? A method that finds the next moment when the desk is open.
     {
-        if (time.TimeOfDay >= Closes)  //? TimeOfDay is the time on the clock. After closing…
+        if (time.TimeOfDay >= Closes)  //? Checks whether the time is at or after closing. TimeOfDay is the time on the clock.
         {
-            time = time.Date.AddDays(1);  //? …move to midnight at the start of the next day.
+            time = time.Date.AddDays(1);  //? Moves to midnight at the start of the next day.
         }
 
-        while (time.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)  //? While it is the weekend, keep moving a day on.
+        while (time.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)  //? Keeps moving a day on while it is Saturday or Sunday.
         {
             time = time.Date.AddDays(1);
         }
 
-        return time.TimeOfDay < Opens ? time.Date + Opens : time;  //? Before 9:00, the answer is 9:00 that day. Otherwise it is already a working moment.
+        return time.TimeOfDay < Opens ? time.Date + Opens : time;  //? Returns 9:00 that day if the time is before opening. Otherwise the time is already a working moment.
     }
 }
 ```
@@ -302,17 +302,17 @@ any child class must be usable wherever its parent is expected, without surprisi
 ```csharp
 namespace SupportDesk.Core.ResponseTimes;
 
-public enum SupportPlan { Standard, Premium }  //? The two plans.
+public enum SupportPlan { Standard, Premium }  //? An enum of the two support plans, Standard and Premium.
 
-public static class ResponsePolicies  //? Holds one policy for each plan.
+public static class ResponsePolicies  //? Declares ResponsePolicies, a static class that holds one policy for each plan.
 {
-    private static readonly Dictionary<SupportPlan, ResponsePolicy> Policies = new()  //? A dictionary holds pairs: a plan, and its policy.
+    private static readonly Dictionary<SupportPlan, ResponsePolicy> Policies = new()  //? A dictionary of policies. A dictionary holds pairs: here a plan, and its policy.
     {
-        [SupportPlan.Standard] = new StandardResponsePolicy(),  //? One pair. A new plan needs one more line.
-        [SupportPlan.Premium] = new PremiumResponsePolicy(),  //? The other.
+        [SupportPlan.Standard] = new StandardResponsePolicy(),  //? A pair in the dictionary: the Standard plan uses a StandardResponsePolicy. A new plan needs only one more line like it.
+        [SupportPlan.Premium] = new PremiumResponsePolicy(),  //? A pair in the dictionary: the Premium plan uses a PremiumResponsePolicy.
     };
 
-    public static ResponsePolicy For(SupportPlan plan) => Policies[plan];  //? Finds the policy for a plan. The caller never asks which kind it is.
+    public static ResponsePolicy For(SupportPlan plan) => Policies[plan];  //? Finds the policy for a plan in the dictionary. The caller never needs to know which kind of policy it gets.
 }
 ```
 

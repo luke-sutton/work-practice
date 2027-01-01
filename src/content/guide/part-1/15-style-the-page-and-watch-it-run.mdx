@@ -46,66 +46,66 @@ after what it is for, and not after how it looks.
 <Box copy open="SupportDesk.Staff/wwwroot/css/site.css" fromTemplate note="replace everything in the file">
 
 ```css
-/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores.
-:root {  //? Rules for the whole page. The --names below are variables that the other rules use.
-  --accent: #1d5fbf;  //? The blue for links and buttons.
-  --border: #d5dae1;  //? The grey for borders.
-  --danger: #b3261e;  //? The red for errors.
-  --muted: #59636e;  //? The grey for quieter text.
-  --subtle: #f4f6f9;  //? The pale grey for a row under the pointer.
-  --text: #1c2128;  //? The colour of the text.
-}  //? Closes the block opened by the matching {.
-
-* {  //? Rules for every element.
-  box-sizing: border-box;  //? Makes widths include the padding and the border, which is easier to work with.
+/* Change a colour here, and it changes everywhere. */  //? A comment, which the browser ignores. In CSS a comment goes between /* and */.
+:root {  //? Starts rules for the whole page. ¶ The names that start with -- are CSS variables. The other rules use them with var(…), so a colour is set in one place.
+  --accent: #1d5fbf;  //? A variable for the blue of links and buttons.
+  --border: #d5dae1;  //? A variable for the grey of borders.
+  --danger: #b3261e;  //? A variable for the red of errors.
+  --muted: #59636e;  //? A variable for the grey of quieter text.
+  --subtle: #f4f6f9;  //? A variable for the pale grey of a row under the pointer.
+  --text: #1c2128;  //? A variable for the colour of ordinary text.
 }
 
-body {  //? Rules for the page's body.
-  margin: 0;  //? Removes the browser's own space around the page.
-  color: var(--text);  //? Uses the text colour from :root.
-  font-family: system-ui, sans-serif;  //? Uses the computer's own font.
-  line-height: 1.5;  //? Spaces the lines of text a little apart.
+* {  //? Starts rules for every element on the page. * matches everything.
+  box-sizing: border-box;  //? Makes an element's width include its padding and border, which makes sizes easier to work out.
 }
 
-main {  //? Rules for the main part of the page.
-  max-width: 80rem;  //? Stops it growing too wide on a big screen.
-  margin: 0 auto;  //? Centres it.
-  padding: 1.5rem;  //? Space inside its edges.
+body {  //? Starts rules for the body of the page.
+  margin: 0;  //? Removes the space outside the element, which the browser adds by itself.
+  color: var(--text);  //? Colours the text with the --text variable.
+  font-family: system-ui, sans-serif;  //? Uses the computer's own font, system-ui, or else any plain font, sans-serif.
+  line-height: 1.5;  //? Spaces the lines of text a little apart: each line is 1.5 times the height of the letters.
 }
 
-a {  //? Rules for links.
-  color: var(--accent);  //? Links are blue.
+main {  //? Starts rules for the main part of the page.
+  max-width: 80rem;  //? Stops it growing wider than 80rem on a big screen. A rem is the size of the page's text, so the width grows if the text does.
+  margin: 0 auto;  //? Centres it: no space above or below, and equal space on the left and the right.
+  padding: 1.5rem;  //? Adds 1.5rem of space inside its edges.
 }
 
-.page-header {  //? Rules for the bar at the top.
-  display: flex;  //? Puts the children side by side, in a row.
-  align-items: center;  //? Lines them up through their middles.
-  gap: 1.25rem;  //? Space between the items.
-  padding: 0.75rem 1.5rem;  //? Space inside: top and bottom, then left and right.
-  border-bottom: 1px solid var(--border);  //? A thin grey line below.
+a {  //? Starts rules for links.
+  color: var(--accent);  //? Colours links with the --accent variable, the blue.
 }
 
-.brand {  //? Rules for the app's name in the top bar.
+.page-header {  //? Starts rules for the bar at the top of the page, which has the class page-header.
+  display: flex;  //? Lays out the element's children side by side, in a row. flex is short for flexible box.
+  align-items: center;  //? Lines the children up through their middles.
+  gap: 1.25rem;  //? Puts 1.25rem of space between the children.
+  padding: 0.75rem 1.5rem;  //? Adds space inside the element: 0.75rem at the top and bottom, and 1.5rem at the left and right.
+  border-bottom: 1px solid var(--border);  //? Draws a thin grey line below the element, in the --border colour.
+}
+
+.brand {  //? Starts rules for the app's name in the top bar, which has the class brand.
   color: var(--text);
-  font-weight: 600;  //? Semi-bold.
-  text-decoration: none;  //? No underline.
+  font-weight: 600;  //? Makes the text semi-bold. 400 is normal, and 700 is bold.
+  text-decoration: none;  //? Removes the underline from a link.
 }
 
-table {  //? Rules for tables.
-  width: 100%;  //? As wide as the space it is in.
-  border-collapse: collapse;  //? Cells share one border, instead of a double one.
+table {  //? Starts rules for tables.
+  width: 100%;  //? Makes the element as wide as the space that it is in.
+  border-collapse: collapse;  //? Makes neighbouring cells share one border, instead of drawing two.
 }
 
-th,  //? Rules for heading cells…
-td {  //? …and ordinary cells.
-  padding: 0.6rem 0.75rem;  //? Space inside each cell.
+th,  //? Starts rules for heading cells. The comma means the same rules go to the next selector too.
+td {  //? Starts rules for ordinary table cells.
+  padding: 0.6rem 0.75rem;  //? Adds space inside each cell: 0.6rem at the top and bottom, and 0.75rem at the sides.
   border-bottom: 1px solid var(--border);
-  text-align: left;  //? Text starts at the left.
-  vertical-align: top;  //? Text starts at the top of the cell.
+  text-align: left;  //? Lines the text up on the left.
+  vertical-align: top;  //? Lines the text up at the top of the cell.
 }
 
-tbody tr:hover {  //? A row in the body, while the pointer is over it.
-  background: var(--subtle);  //? Gets a pale grey background.
+tbody tr:hover {  //? Starts rules for a row in the body of a table, while the pointer is over it.
+  background: var(--subtle);  //? Gives the element a pale grey background, from the --subtle variable.
 }
 ```
 
@@ -116,7 +116,7 @@ tbody tr:hover {  //? A row in the body, while the pointer is over it.
 <Box run in="SupportDesk.Staff">
 
 ```bash
-dotnet run  //? Builds and starts the app. Control+C stops it.
+dotnet run  //? Builds the project in this folder, and starts it. Press Control+C to stop it.
 ```
 
 </Box>
@@ -136,17 +136,17 @@ dotnet run  //? Builds and starts the app. Control+C stops it.
 <Box copy create="SupportDesk.Staff/Models/UkTime.cs">
 
 ```csharp
-using System.Globalization;  //? Lets the file use CultureInfo.
+using System.Globalization;  //? Lets the file use CultureInfo, which sets how dates and numbers are written in a country.
 
-namespace SupportDesk.Staff.Models;  //? Puts the class with the staff app's models.
+namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDesk.Staff.Models namespace, with the staff app's other models.
 
-public static class UkTime  //? static: it holds no data, so views call UkTime.Format directly.
-{  //? Opens a block. The matching } closes it.
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");  //? The UK's time zone, including summer time. Looked up once, when the class is first used.
+public static class UkTime  //? Declares UkTime, a static class: it holds no data, so views call its method on the class, as UkTime.Format.
+{
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");  //? The UK's time zone, Europe/London, which includes summer time. ¶ It is looked up once, when the class is first used, and kept.
 
-    public static string Format(DateTime utc) =>  //? Takes a time in UTC, and gives back text. Read the next two lines from the inside out.
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)  //? SpecifyKind tells .NET the time is UTC, because SQL Server does not say. ConvertTimeFromUtc turns it into UK time.
-            .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));  //? Writes it as "15 Jul 2027, 20:30". en-GB makes the month names English on any computer.
+    public static string Format(DateTime utc) =>  //? A method that takes a time in UTC and returns it as text in UK time. Read its next two lines from the inside out.
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)  //? Turns the UTC time into UK time. ¶ SpecifyKind tells .NET that the time is in UTC, because a time from SQL Server does not say. ConvertTimeFromUtc then moves it into the UK's time zone.
+            .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));  //? Writes the time as text, such as 15 Jul 2027, 20:30. ¶ en-GB makes the month names English on any computer. HH is the hour from 00 to 23.
 }
 ```
 
@@ -154,37 +154,12 @@ public static class UkTime  //? static: it holds no data, so views call UkTime.F
 
 It is `static`, because it holds no data of its own. Views call `UkTime.Format(…)` directly.
 
-**2. Let every view use the models.** Add a line to `_ViewImports.cshtml`, so that views can use `UkTime` without a `using` of their own:
-
-<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="add below the first line">
-
-```html
-@using SupportDesk.Staff.Models  //? Lets every view use the staff app's models, such as UkTime.
-```
-
-</Box>
-
-<details>
-<summary><strong>Show the full <code>_ViewImports.cshtml</code></strong></summary>
-
-<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="replace everything in the file">
-
-```html
-@using SupportDesk.Core.Tickets  //? Lets every view use the ticket classes.
-@using SupportDesk.Staff.Models
-@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers  //? Turns on tag helpers, such as asp-controller, which write links for you.
-```
-
-</Box>
-
-</details>
-
-**3. Use it in the list.** Change the line with the created time:
+**2. Use it in the list.** Change the line with the created time:
 
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the line with `@ticket.CreatedAt`">
 
 ```html
-                    <td>@UkTime.Format(ticket.CreatedAt)</td>  //? When the ticket was created, in UK time.
+                    <td>@UkTime.Format(ticket.CreatedAt)</td>  //? A cell with the time when the ticket was created, in UK time, written by UkTime.Format.
 ```
 
 </Box>
@@ -195,49 +170,74 @@ It is `static`, because it holds no data of its own. Views call `UkTime.Format(�
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="replace everything in the file">
 
 ```html
-@model IReadOnlyList<TicketSummary>  //? Says what the view receives.
-@{  //? Opens a block of C# in the view.
-    ViewData["Title"] = "Tickets";  //? Sets the page's title, which the layout puts in the browser tab.
+@model IReadOnlyList<TicketSummary>  //? Says that the view receives a list of TicketSummary. ¶ Then Rider can check every property that the view uses, and a misspelt name does not compile.
+@{  //? Opens a block of C# code in a Razor view. The matching } closes it.
+    ViewData["Title"] = "Tickets";  //? Sets the page's title to Tickets. The layout puts it in the browser tab.
 }
 
-<h1>Tickets</h1>  //? The heading at the top of the page.
+<h1>Tickets</h1>  //? The heading at the top of the ticket list: Tickets.
 
-@if (Model.Count == 0)  //? If there are no tickets…
+@if (Model.Count == 0)  //? Checks whether there are no tickets to show. @if is an ordinary C# if, inside a view.
 {
-    <p>There are no tickets to show.</p>  //? …say so…
+    <p>There are no tickets to show.</p>  //? The message shown when there are no tickets.
 }
-else  //? …otherwise show the table.
+else  //? The other choice of an if: what happens when the condition is false.
 {
     <table>  //? Starts the table of tickets.
-        <thead>  //? The heading row of the table.
-            <tr>  //? Starts a row.
-                <th>Reference</th>  //? A column heading.
-                <th>Subject</th>  //? A column heading.
-                <th>Customer</th>  //? A column heading.
-                <th>Category</th>  //? A column heading.
-                <th>Priority</th>  //? A column heading.
-                <th>Status</th>  //? A column heading.
-                <th>Owner</th>  //? A column heading.
-                <th>Created</th>  //? A column heading.
-            </tr>  //? Ends the row.
-        </thead>  //? Ends the heading row.
-        <tbody>  //? The body of the table, with one row for each ticket.
-            @foreach (var ticket in Model)  //? Runs the block once for each ticket.
+        <thead>  //? Starts the heading part of the table.
+            <tr>  //? Starts a row of the table.
+                <th>Reference</th>  //? A column heading in the table: Reference. th is a heading cell.
+                <th>Subject</th>  //? A column heading in the table: Subject.
+                <th>Customer</th>  //? A column heading in the table: Customer.
+                <th>Category</th>  //? A column heading in the table: Category.
+                <th>Priority</th>  //? A column heading in the table: Priority.
+                <th>Status</th>  //? A column heading in the table: Status.
+                <th>Owner</th>  //? A column heading in the table: Owner.
+                <th>Created</th>  //? A column heading in the table: Created.
+            </tr>  //? Ends a row of the table.
+        </thead>  //? Ends the heading part of the table.
+        <tbody>  //? Starts the body of the table, which has one row for each item.
+            @foreach (var ticket in Model)  //? Runs the block that follows once for each ticket in the model. @foreach is an ordinary C# loop, inside a view.
             {
                 <tr>
-                    <td>@ticket.Reference</td>  //? A cell with the ticket's reference. @ writes a C# value into the page, as safe text.
-                    <td>@ticket.Subject</td>  //? The subject.
-                    <td>@ticket.Customer</td>  //? The customer's name.
-                    <td>@ticket.Category</td>  //? The category.
-                    <td>@ticket.Priority</td>  //? The priority.
-                    <td>@ticket.Status</td>  //? The status.
-                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? The owner's name, or "Unassigned" when it is null. ?? gives the right-hand value when the left is null.
+                    <td>@ticket.Reference</td>  //? A cell with the ticket's reference. ¶ @ writes a C# value into the page. Razor writes it as safe text, so any HTML in it is shown and never runs.
+                    <td>@ticket.Subject</td>  //? A cell with the ticket's subject, written as safe text.
+                    <td>@ticket.Customer</td>  //? A cell with the name of the customer who raised the ticket.
+                    <td>@ticket.Category</td>  //? A cell with the ticket's category.
+                    <td>@ticket.Priority</td>  //? A cell with the ticket's priority.
+                    <td>@ticket.Status</td>  //? A cell with the ticket's status.
+                    <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? A cell with the owner's name, or Unassigned when nobody owns the ticket. ¶ ?? gives the right side when the left side is null. The brackets after @ let Razor read the whole expression.
                     <td>@UkTime.Format(ticket.CreatedAt)</td>
                 </tr>
             }
         </tbody>  //? Ends the body of the table.
     </table>  //? Ends the table.
 }
+```
+
+</Box>
+
+</details>
+
+**3. Let every view use the models.** Rider underlines `UkTime` in red, because the view cannot see the `Models` folder. Instead of a `@using` in this one view, add a line to `_ViewImports.cshtml`, so that every view can use the models:
+
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="add below the first line">
+
+```html
+@using SupportDesk.Staff.Models  //? Lets every view use the staff app's models, such as UkTime, without a using line of its own.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>_ViewImports.cshtml</code></strong></summary>
+
+<Box copy open="SupportDesk.Staff/Views/_ViewImports.cshtml" note="replace everything in the file">
+
+```html
+@using SupportDesk.Core.Tickets  //? Lets every view use the ticket types in SupportDesk.Core.Tickets, without a using line of its own.
+@using SupportDesk.Staff.Models
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers  //? Turns on tag helpers, such as asp-controller, which write the right addresses into links and forms for you.
 ```
 
 </Box>
@@ -277,7 +277,7 @@ else  //? …otherwise show the table.
 <Box copy open="README.md" note="add to the end">
 
 ```markdown
-| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row for the staff app: its folder, how to start it, and its address.
+| Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |  //? A row in the README's table: the staff app's folder, the command that starts it, and its address.
 ```
 
 </Box>
@@ -288,21 +288,21 @@ else  //? …otherwise show the table.
 <Box copy open="README.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title.
+# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
 
-`docs/SPEC.md` says what it does.  //? Points readers to the plan.
+`docs/SPEC.md` says what it does.  //? Tells readers of the README that docs/SPEC.md describes what the project does.
 
-## Start  //? A heading.
-1. `make up` starts Docker and SQL Server, and waits until they are ready  //? A numbered list. Markdown numbers it for you.
-2. `make migrate` brings the database up to date  //? The second thing to run.
+## Start  //? A heading in the README. In Markdown, ## makes a heading.
+1. `make up` starts Docker and SQL Server, and waits until they are ready  //? The first item in a numbered list: make up starts Docker and SQL Server, and waits until they are ready.
+2. `make migrate` brings the database up to date  //? The second item in a numbered list: make migrate brings the database up to date.
 
-## Database  //? A heading.
-- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list.
-- `make db-teardown` deletes it  //? Another item.
+## Database  //? A heading in the README for the database commands.
+- `make db-reset` deletes the local database, creates it and adds sample data  //? An item in a list: make db-reset deletes the local database, creates it again and adds the sample data.
+- `make db-teardown` deletes it  //? An item in a list: make db-teardown deletes the local database.
 
-## Apps  //? A heading. The table below gets a line for each app as you build it.
-| App | Folder | Command | Address |  //? A table's heading row. | separates the columns.
-|---|---|---|---|  //? The line that marks the row above as headings.
+## Apps  //? A heading in the README for the apps. Its table gets a row for each app as you build it.
+| App | Folder | Command | Address |  //? The heading row of a Markdown table. The | characters separate the columns.
+|---|---|---|---|  //? The line that a Markdown table needs under its heading row. Each --- is one column.
 | Staff app | `SupportDesk.Staff` | `dotnet run` | http://localhost:5100 |
 ```
 

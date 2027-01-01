@@ -37,9 +37,9 @@ They share one branch, which joins `main` at the end of step 57.
 <Box copy create="customer-app/src/api/types.ts">
 
 ```ts
-export interface Customer {  //? The shape of what the API sends. It matches CustomerResponse.
-  displayName: string  //? The only field that the API sends.
-}  //? Closes the block opened by the matching {.
+export interface Customer {  //? Declares Customer, the shape of what the API sends about a customer. It matches CustomerResponse in C#.
+  displayName: string  //? The customer's name, the only field that the API sends.
+}
 ```
 
 </Box>
@@ -59,58 +59,58 @@ An `interface` describes the shape of an object. It matches `CustomerResponse` i
 <Box copy create="customer-app/src/stores/__tests__/session.spec.ts" newFolder>
 
 ```ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'  //? The parts of Vitest that the tests use.
-import { createPinia, setActivePinia } from 'pinia'  //? Lets each test make its own Pinia.
-import { api, ApiError } from '@/api/client'  //? The client from step 53.
-import { useSessionStore } from '../session'  //? The store under test.
+import { beforeEach, describe, expect, it, vi } from 'vitest'  //? Brings in the parts of Vitest that the tests use: describe, it, expect, beforeEach and vi.
+import { createPinia, setActivePinia } from 'pinia'  //? Brings in createPinia and setActivePinia, so each test can make its own Pinia.
+import { api, ApiError } from '@/api/client'  //? Brings in the API client: api and ApiError.
+import { useSessionStore } from '../session'  //? Brings in the store under test, useSessionStore.
 
-beforeEach(() => {  //? Before every test…
-  vi.restoreAllMocks()  //? …put the real fetch back.
-  setActivePinia(createPinia())  //? …a fresh, empty store.
-})  //? Ends the list.
+beforeEach(() => {  //? Runs the function that follows before every test. beforeEach is from Vitest.
+  vi.restoreAllMocks()  //? Puts back the real fetch, and anything else a test replaced, so each test starts clean.
+  setActivePinia(createPinia())  //? Gives each test a fresh, empty Pinia, so no test sees another's data.
+})
 
-describe('session store', () => {  //? The tests for the store.
-  it('starts signed out', () => {  //? A new store has nobody signed in.
-    expect(useSessionStore().isSignedIn).toBe(false)  //? A new store has nobody signed in.
+describe('session store', () => {  //? Groups the tests for the session store.
+  it('starts signed out', () => {  //? A test that checks a new store has nobody signed in.
+    expect(useSessionStore().isSignedIn).toBe(false)  //? Fails the test unless a new store says that nobody is signed in.
   })
 
-  it('remembers the customer after signing in', async () => {  //? Signing in remembers who.
-    vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })  //? api.post answers with Nadia, so no server is needed.
-    const session = useSessionStore()  //? The store.
+  it('remembers the customer after signing in', async () => {  //? A test that checks the store remembers the customer after signing in.
+    vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })  //? Makes api.post answer with the name Nadia, so no server is needed.
+    const session = useSessionStore()  //? Gets the session store.
 
-    await session.signIn('nadia@example.test', 'a password')  //? Signs in.
+    await session.signIn('nadia@example.test', 'a password')  //? Signs in through the store, with an email and a password.
 
-    expect(session.isSignedIn).toBe(true)  //? Somebody is signed in.
-    expect(session.customer?.displayName).toBe('Nadia')  //? It remembers who.
+    expect(session.isSignedIn).toBe(true)  //? Fails the test unless the store says that somebody is signed in.
+    expect(session.customer?.displayName).toBe('Nadia')  //? Fails the test unless the store remembers the customer's name, Nadia.
   })
 
-  it('asks the API only once, however many pages need the answer', async () => {  //? Two pages asking at once send one request.
-    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(401, 'Please sign in.'))  //? api.get fails with a 401: nobody is signed in.
+  it('asks the API only once, however many pages need the answer', async () => {  //? A test that checks two pages asking at the same moment send only one request to the API.
+    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(401, 'Please sign in.'))  //? Makes api.get fail with a 401, which means that nobody is signed in, and keeps the mock.
     const session = useSessionStore()
 
-    await Promise.all([session.load(), session.load()])  //? Two calls at once, as two pages might.
+    await Promise.all([session.load(), session.load()])  //? Calls load twice at the same moment, as two pages might, and waits for both. Promise.all waits for every promise in the list.
 
-    expect(get).toHaveBeenCalledTimes(1)  //? Only one request reached the API.
-    expect(session.isSignedIn).toBe(false)  //? Nobody is signed in.
+    expect(get).toHaveBeenCalledTimes(1)  //? Fails the test unless api.get was called only once.
+    expect(session.isSignedIn).toBe(false)  //? Fails the test unless the store says that nobody is signed in.
   })
 
-  it('keeps an API failure different from being signed out', async () => {  //? A broken API is not the same as signed out.
-    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(500, 'The API is unavailable.'))  //? api.get fails with a 500: the API could not check.
+  it('keeps an API failure different from being signed out', async () => {  //? A test that checks a failing API is not treated as being signed out.
+    const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(500, 'The API is unavailable.'))  //? Makes api.get fail with a 500, which means that the API could not check, and keeps the mock.
     const session = useSessionStore()
 
-    await expect(session.load()).rejects.toThrow('The API is unavailable.')  //? load fails with the API's message, and does not pretend to be signed out.
+    await expect(session.load()).rejects.toThrow('The API is unavailable.')  //? Fails the test unless load fails with the API's message, instead of pretending that nobody is signed in.
     expect(session.isSignedIn).toBe(false)
 
     await expect(session.load()).rejects.toThrow('The API is unavailable.')
-    expect(get).toHaveBeenCalledTimes(2)  //? The second call tried again.
+    expect(get).toHaveBeenCalledTimes(2)  //? Fails the test unless api.get was called twice, because the second load tried again.
   })
 
-  it('forgets the customer after signing out', async () => {  //? Signing out forgets.
+  it('forgets the customer after signing out', async () => {  //? A test that checks the store forgets the customer after signing out.
     vi.spyOn(api, 'post').mockResolvedValue({ displayName: 'Nadia' })
     const session = useSessionStore()
     await session.signIn('nadia@example.test', 'a password')
 
-    await session.signOut()  //? Signs out.
+    await session.signOut()  //? Signs out through the store.
 
     expect(session.isSignedIn).toBe(false)
   })
@@ -140,58 +140,58 @@ A 401 means the API checked and found no valid sign-in, so the store is signed o
 <Box copy create="customer-app/src/stores/session.ts">
 
 ```ts
-import { computed, ref } from 'vue'  //? The parts of Vue that the store uses.
-import { defineStore } from 'pinia'  //? defineStore, from Pinia.
+import { computed, ref } from 'vue'  //? Brings in the parts of Vue that the store uses: computed and ref.
+import { defineStore } from 'pinia'  //? Brings in defineStore, from Pinia.
 import { api, ApiError } from '@/api/client'
-import type { Customer } from '@/api/types'  //? The Customer type.
+import type { Customer } from '@/api/types'  //? Brings in the Customer type. import type brings in only a type, which disappears when the app is built.
 
-export const useSessionStore = defineStore('session', () => {  //? defineStore, from Pinia, creates a store that every component shares.
-  const customer = ref<Customer | null>(null)  //? The signed-in customer, or null. | means "or".
-  const isSignedIn = computed(() => customer.value !== null)  //? computed is worked out from customer, so the two never disagree.
+export const useSessionStore = defineStore('session', () => {  //? Makes the session store, which every component shares. defineStore is from Pinia, and 'session' is the store's name.
+  const customer = ref<Customer | null>(null)  //? The signed-in customer, or null when nobody is. | means "or" in a type.
+  const isSignedIn = computed(() => customer.value !== null)  //? Whether somebody is signed in. computed works it out from customer, so the two can never disagree.
 
-  let loading: Promise<void> | null = null  //? The request in progress, so a second call can share it.
+  let loading: Promise<void> | null = null  //? The request that is in progress, or null, so a second call can share it instead of sending another.
 
-  /** Asks the API who is signed in. Only the first call does any work. */  //? A comment that WebStorm shows when you point at load.
-  function load(): Promise<void> {  //? Finds out who is signed in, after the page reloads.
-    loading ??= api  //? ??= sets loading only if it is still null, so only the first call sends a request…
-      .get<Customer>('/api/auth/me')  //? …asks the API who is signed in…
-      .then((found) => {  //? …and when it answers…
-        customer.value = found  //? …keep the customer.
+  /** Asks the API who is signed in. Only the first call does any work. */  //? A documentation comment. WebStorm shows it when you point at load.
+  function load(): Promise<void> {  //? A function that asks the API who is signed in, such as after the page reloads.
+    loading ??= api  //? Starts the request only if there is none yet. ??= sets loading only when it is still null, so only the first call sends a request.
+      .get<Customer>('/api/auth/me')  //? Asks the API who is signed in, at /api/auth/me.
+      .then((found) => {  //? Runs the function that follows when the API answers. then runs when a promise succeeds.
+        customer.value = found  //? Keeps the customer that the API returned.
       })
-      .catch((error: unknown) => {  //? If it fails:
-        if (error instanceof ApiError && error.status === 401) {  //? A 401: the API checked, and nobody is signed in.
-          customer.value = null  //? Nobody is signed in.
-          return  //? Stops here.
+      .catch((error: unknown) => {  //? Runs the function that follows if the request fails. catch runs when a promise fails.
+        if (error instanceof ApiError && error.status === 401) {  //? Checks whether the failure is a 401, which means that the API checked and nobody is signed in.
+          customer.value = null  //? Remembers that nobody is signed in.
+          return  //? Stops here, so the failure does not go any further.
         }
 
-        loading = null  //? Any other failure: forget the request, so the next call tries again…
-        throw error  //? …and pass the error on.
+        loading = null  //? Forgets the request, so the next call tries again.
+        throw error  //? Passes the error on, so the caller knows that the check failed.
       })
-    return loading  //? Every caller waits for the same request.
+    return loading  //? Returns the request, so every caller waits for the same one.
   }
 
-  async function signIn(email: string, password: string) {  //? Signs in.
-    customer.value = await api.post<Customer>('/api/auth/login', { email, password })  //? Saves the customer the API returns. If the call fails, nothing changes.
+  async function signIn(email: string, password: string) {  //? A function that signs the customer in.
+    customer.value = await api.post<Customer>('/api/auth/login', { email, password })  //? Signs in through the API, and keeps the customer that it returns. If the call fails, customer does not change.
   }
 
-  async function register(email: string, displayName: string, password: string) {  //? Registers. The API signs the new customer in too.
-    customer.value = await api.post<Customer>('/api/auth/register', {  //? Saves the new customer…
-      email,  //? …from the email…
-      displayName,  //? …the name…
-      password,  //? …and the password.
+  async function register(email: string, displayName: string, password: string) {  //? A function that registers a new customer. The API signs them in too.
+    customer.value = await api.post<Customer>('/api/auth/register', {  //? Registers through the API with the values that follow, and keeps the new customer.
+      email,  //? Sends the email. On its own, it means email: email.
+      displayName,  //? Sends the name. On its own, it means displayName: displayName.
+      password,  //? Sends the password. On its own, it means password: password.
     })
   }
 
-  async function signOut() {  //? Signs out.
-    await api.post('/api/auth/logout')  //? Asks the API to delete the cookie…
-    clear()  //? …then forgets the customer.
+  async function signOut() {  //? A function that signs the customer out.
+    await api.post('/api/auth/logout')  //? Asks the API to delete the sign-in cookie.
+    clear()  //? Forgets the customer in the store.
   }
 
-  function clear() {  //? Forgets the customer. The router uses it when a session ends.
+  function clear() {  //? A function that forgets the customer. The router uses it when a session ends.
     customer.value = null
   }
 
-  return { customer, isSignedIn, load, signIn, register, signOut, clear }  //? What the pages may use. loading stays inside.
+  return { customer, isSignedIn, load, signIn, register, signOut, clear }  //? Returns what the pages may use from the store. loading is not in the list, so it stays private to the store.
 })
 ```
 
