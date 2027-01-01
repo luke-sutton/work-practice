@@ -15,7 +15,7 @@ You are still on the branch `feat/customer-sign-in`.
 
 1. **Set up the cookie**, for an API.
 2. **Set up the API** in `Program.cs`.
-3. **Try it** with `curl`.
+3. **Try it** with a request from Rider.
 4. **Understand the choices** behind the cookie.
 
 ### 1. Set up the cookie
@@ -195,21 +195,24 @@ dotnet run  //? Builds the project in this folder, and starts it. Press Control+
 
 </Box>
 
-**2. Send it a request,** from a second terminal:
+**2. Create a file called `SupportDesk.Api.http`** in `SupportDesk.Api`. Rider reads requests in an `.http` file, and sends each one when you click the green arrow beside it:
 
-<Box run note="in any folder">
+<Box copy create="SupportDesk.Api/SupportDesk.Api.http">
 
-```bash
-curl -i http://localhost:5200/  //? Sends a request to the API from Terminal, without a browser. -i shows the status line and the headers too.
+```http
+### Ask the API for its home page  //? A comment that names the request. ### also separates one request from the next.
+GET http://localhost:5200/  //? Sends a GET request to the API's home page, without a browser.
 ```
 
 </Box>
 
-`curl` sends a request without a browser.
+**3. Send it.** Click the green arrow beside the `GET` line. Rider shows the answer, with its status and headers, in the **Services** window.
+
+An `.http` file keeps the requests that you try, so you can send them again later, and it goes into Git with the code. At work you may also meet Postman, or `curl` in Terminal, which do the same job.
 
 **Check:** the answer is **401 Unauthorized**, and not 404. The API has no **endpoints** yet, the methods that answer each address. But the fallback policy asks for a signed-in customer before it even looks for an endpoint.
 
-**3. Add the API to the README:**
+**4. Add the API to the README:**
 
 <Box copy open="README.md" note="add to the end">
 

@@ -629,27 +629,46 @@ dotnet run  //? Builds the project in this folder, and starts it. Press Control+
 
 </Box>
 
-**2. Ask who is signed in,** from a second terminal:
+**2. Add two requests** to the file from step 47:
 
-<Box run note="in any folder">
+<Box copy open="SupportDesk.Api/SupportDesk.Api.http" note="add to the end of the file">
 
-```bash
-curl -i http://localhost:5200/api/auth/me  //? Asks the API from Terminal who is signed in, and shows the status and headers.
+```http
+
+### Ask who is signed in  //? A comment that names the request. ### also separates it from the request before.
+GET http://localhost:5200/api/auth/me  //? Asks the API who is signed in.
+
+### Sign out, which anyone may do  //? A comment that names the request, and separates it from the one before.
+POST http://localhost:5200/api/auth/logout  //? Sends a POST request to the sign-out address. The first word of a request is its method.
 ```
 
 </Box>
+
+<details>
+<summary><strong>Show the full <code>SupportDesk.Api.http</code></strong></summary>
+
+<Box copy open="SupportDesk.Api/SupportDesk.Api.http" note="replace everything in the file">
+
+```http
+### Ask the API for its home page
+GET http://localhost:5200/
+
+### Ask who is signed in
+GET http://localhost:5200/api/auth/me
+
+### Sign out, which anyone may do
+POST http://localhost:5200/api/auth/logout
+```
+
+</Box>
+
+</details>
+
+**3. Send the `/api/auth/me` request,** with the green arrow beside it.
 
 **Check:** the answer is **401 Unauthorized**, because nobody is signed in.
 
-**3. Try an address that anyone may use:**
-
-<Box run note="in any folder">
-
-```bash
-curl -i -X POST http://localhost:5200/api/auth/logout  //? Sends a POST to /api/auth/logout from Terminal. -X POST chooses the method.
-```
-
-</Box>
+**4. Send the `logout` request.**
 
 **Check:** the answer is **204 No Content**: the endpoint ran, and had nothing to send back.
 

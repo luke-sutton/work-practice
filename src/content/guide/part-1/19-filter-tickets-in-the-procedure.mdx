@@ -16,7 +16,7 @@ At the end of this step, the database understands filters, but the staff page do
 
 ### The plan for this step
 
-1. **Start a branch** for the feature.
+1. **Start a branch** for the feature, and protect `main` on GitHub.
 2. **Add the parameters** that the procedure will accept.
 3. **Start with one filter**, status, to see how an optional filter works.
 4. **Combine the simple filters:** priority and category too.
@@ -24,7 +24,7 @@ At the end of this step, the database understands filters, but the staff page do
 6. **Make a fresh plan each time**, so that SQL Server stays quick for every kind of search.
 7. **Try it**, with several calls, and run the tests.
 
-### 1. Start a branch
+### 1. Start a branch, and protect `main`
 
 **What you need:** a branch for this feature. The three steps share it, and it joins `main` at the end of step 21.
 
@@ -33,6 +33,20 @@ At the end of this step, the database understands filters, but the staff page do
 <Rider branch="feat/search-and-filter" />
 
 **Check:** Rider shows `feat/search-and-filter`. Keep it checked out through step 21.
+
+**2. Protect `main` on GitHub.** From now on, work reaches `main` only through a pull request whose checks pass. A rule on GitHub makes sure of it, so that nobody, you included, can push to `main` by mistake. GitHub enforces this rule only on a public repository, or on a paid plan. **If your repository is private on a free account, skip this instruction,** and follow the routine by hand. Otherwise, on the repository's page on GitHub, open **Settings**, then **Rules**, **Rulesets**, and choose **New ruleset**, **New branch ruleset**:
+
+- **Ruleset name:** `main`. **Enforcement status:** **Active**.
+- **Target branches:** **Add target**, **Include default branch**.
+- Leave **Restrict deletions** and **Block force pushes** ticked.
+- Tick **Require a pull request before merging**. Leave **Required approvals** at 0, because you have nobody to approve your work.
+- Tick **Require status checks to pass**, choose **Add checks**, and pick `backend`, the job from step 17.
+
+Click **Create**.
+
+Teams at work protect `main` in the same way, usually with at least one approval from a colleague.
+
+**Check:** **Rulesets** lists `main` as **Active**, with no warning that it is not enforced.
 
 ### 2. Add the parameters
 

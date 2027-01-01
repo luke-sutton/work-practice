@@ -429,38 +429,63 @@ npm run dev  //? Starts the Vue app with Vite, on http://localhost:5173. It upda
 
 <SampleAccounts customer />
 
-**2. Check the API while the database is running.** Open the customer app and sign out if you are still signed in. Then, in a separate terminal:
+**2. Add a request for the health check** to the end of `SupportDesk.Api.http`:
 
-<Box run in="support-desk">
+<Box copy open="SupportDesk.Api/SupportDesk.Api.http" note="add to the end of the file">
 
-```bash
-curl -i http://localhost:5200/health  //? Asks the API whether it is healthy. -i shows the status code too.
+```http
+
+### Ask whether the API is healthy  //? A comment that names the request, and separates it from the one before.
+GET http://localhost:5200/health  //? Asks the API whether it is healthy. It answers Healthy or Unhealthy.
 ```
 
 </Box>
 
+<details>
+<summary><strong>Show the full <code>SupportDesk.Api.http</code></strong></summary>
+
+<Box copy open="SupportDesk.Api/SupportDesk.Api.http" note="replace everything in the file">
+
+```http
+### Ask the API for its home page
+GET http://localhost:5200/
+
+### Ask who is signed in
+GET http://localhost:5200/api/auth/me
+
+### Sign out, which anyone may do
+POST http://localhost:5200/api/auth/logout
+
+### Ask whether the API is healthy
+GET http://localhost:5200/health
+```
+
+</Box>
+
+</details>
+
+**3. Check the API while the database is running.** Open the customer app and sign out if you are still signed in. Then send the `/health` request, with the green arrow beside it.
+
 **Check:** you see `200` and `Healthy`.
 
-**3. Stop the database, and check again:**
+**4. Stop the database,** and send the `/health` request again:
 
 <Box run in="support-desk">
 
 ```bash
 docker compose stop  //? Stops the containers, including SQL Server, but keeps their data.
-curl -i http://localhost:5200/health
 ```
 
 </Box>
 
 **Check:** after a short wait you see `503` and `Unhealthy`. Try to sign in at [http://localhost:5173](http://localhost:5173). The page shows a polite message, and the API's terminal shows the real error.
 
-**4. Start the database again:**
+**5. Start the database again,** and send the `/health` request once more:
 
 <Box run in="support-desk">
 
 ```bash
 make up  //? Runs make up: starts Docker if needed, then SQL Server, and waits until it is ready.
-curl -i http://localhost:5200/health
 ```
 
 </Box>

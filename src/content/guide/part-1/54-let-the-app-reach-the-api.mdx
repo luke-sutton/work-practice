@@ -466,6 +466,10 @@ app.Run();  //? Starts the app, and waits for requests.
 
 <FinishTheBranch step={54} branch="feat/customer-app" message="feat: create the customer app" description="Part of #7" />
 
+**3. Require the customer app's checks too.** Skip this if you skipped the ruleset in step 19. The pull request ran the new `customer-app` job, so GitHub now knows it. On GitHub, open **Settings**, **Rules**, **Rulesets**, and the `main` ruleset from step 19. Under **Require status checks to pass**, choose **Add checks**, pick `customer-app`, and click **Save changes**.
+
+**Check:** the ruleset requires both `backend` and `customer-app`.
+
 ### Remember
 
 - A CORS error means that the browser blocked the *answer*. Fix it in the API.
