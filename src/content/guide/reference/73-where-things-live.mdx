@@ -125,6 +125,7 @@ These are the files that set the project up, rather than the code itself. Each o
 | [`compose.yaml`](/part-1/04-start-sql-server/#1-describe-the-container) | How Docker runs SQL Server: the image, the password, the port and where the data is kept | You need another service, or a newer version of SQL Server | Very common for local databases |
 | [`Makefile`](/part-1/04-start-sql-server/#3-give-the-commands-short-names) | Short names for long commands, such as `make up` and `make check` | You find yourself typing the same long command | Less common in .NET. Teams often use scripts or the README instead. |
 | [`.github/workflows/ci.yaml`](/part-1/17-run-the-checks-on-github/) | What GitHub runs on every pull request and push to `main` | You add a new kind of check, or a new project | Every team has one, but may use Azure DevOps or another service |
+| [`.github/dependabot.yml`](/part-1/17-run-the-checks-on-github/#4-keep-the-packages-up-to-date) | Which packages Dependabot watches. It opens a pull request when one needs an update. | You add a project that gets its packages from somewhere new | Common on GitHub. Some teams use Renovate. |
 
 **.NET**
 
@@ -136,7 +137,7 @@ These are the files that set the project up, rather than the code itself. Each o
 | [`Properties/launchSettings.json`](/part-1/13-create-the-staff-app/#2-give-it-a-fixed-address) | How `dotnet run` and Rider start an app on your Mac: its address, and whether to open a browser | You change an app's port | Every web project |
 | [`appsettings.json`](/part-1/14-show-tickets-on-a-page/#9-connect-the-app-to-your-database-and-see-it-work) | An app's settings, such as logging | A setting applies everywhere | Every web project |
 | [`appsettings.Development.json`](/part-1/14-show-tickets-on-a-page/#9-connect-the-app-to-your-database-and-see-it-work) | Settings for your Mac only, such as the local connection string. They replace those in `appsettings.json`. | A setting is only for your Mac | Every web project. Real passwords go in `dotnet user-secrets`. |
-| [`Directory.Build.props`](/part-1/16-check-everything-with-one-command/#2-make-warnings-stop-the-build) | Settings for every project below it. Here, warnings stop the build. | A setting should apply to every project | Common in solutions with several projects |
+| [`Directory.Build.props`](/part-1/16-check-everything-with-one-command/#2-make-warnings-stop-the-build) | Settings for every project below it. Here, warnings stop the build, and so do broken style rules. | A setting should apply to every project | Common in solutions with several projects |
 | [`.editorconfig`](/part-1/16-check-everything-with-one-command/#3-change-the-formatting-rules) | Code layout rules, which Rider and `dotnet format` read | The team agrees a new layout rule, or turns off a warning | Very common |
 | [`.run/Staff and API.run.xml`](/part-1/45-create-the-api-project/#2-create-the-project) | A Rider run configuration that starts the staff app and the API together | You add an app that should start with them | Common where a team uses Rider. Visual Studio teams set several startup projects instead. |
 | [`SupportDesk.Api/SupportDesk.Api.http`](/part-1/47-set-up-sign-in-in-the-api/#3-try-it) | Requests to the API that you send from Rider with one click | You want to try a new endpoint by hand | Common in .NET projects. Some teams use Postman or `curl` instead. |
@@ -172,14 +173,6 @@ They do not create the tables. Those come from the `Migrations` and `StoredProce
 | **What it does** | Creates and changes tables and procedures | Reads and saves rows | Adds example rows |
 | **When it runs** | When you run `make migrate` | All the time, while an app is in use | When you run `make db-reset` |
 | **Where** | Every copy of the database | The web apps | Only your Mac |
-
-Your team at work may use something else for the first job:
-
-| What you see | What it is |
-|---|---|
-| Numbered `.sql` files, and a small C# project | DbUp |
-| Files with names like `V1__create_orders.sql` | **Flyway**, which is the same idea without the C# |
-| A `.sqlproj` file, with one `.sql` file for each table | A **SQL database project**, or SSDT. You describe how each table should look, and the tool works out the changes. |
 
 ### The three files in full
 

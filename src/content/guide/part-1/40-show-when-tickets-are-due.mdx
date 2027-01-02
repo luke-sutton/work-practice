@@ -553,7 +553,7 @@ code should depend on an idea, and not on one particular thing. Here, the page d
                 <td>@ticket.Customer</td>  //? A cell with the name of the customer who raised the ticket.
                 <td>@ticket.Category</td>  //? A cell with the ticket's category.
                 <td>@ticket.Priority</td>  //? A cell with the ticket's priority.
-                <td>@ticket.Status</td>  //? A cell with the ticket's status.
+                <td>@ticket.Status.Label()</td>  //? A cell with the ticket's status, in words for people, such as In progress.
                 <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? A cell with the owner's name, or Unassigned when nobody owns the ticket. ¶ ?? gives the right side when the left side is null. The brackets after @ let Razor read the whole expression.
                 <td>@UkTime.Format(ticket.CreatedAt)</td>  //? A cell with the time when the ticket was created, in UK time, written by UkTime.Format.
                 <td>

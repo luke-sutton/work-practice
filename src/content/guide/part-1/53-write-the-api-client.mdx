@@ -48,7 +48,7 @@ Any visitor can read a value that starts with `VITE_`, so never put a password o
 
 **1. Create the client,** in a new folder, `src/api`. In WebStorm, right-click `src`, choose **New**, then **Directory**, and type `api`. Then right-click `api`, choose **New**, then **TypeScript File**, and type `client`:
 
-<Box copy create="customer-app/src/api/client.ts" newFolder>
+<Box type create="customer-app/src/api/client.ts" newFolder>
 
 ```ts
 const baseUrl = import.meta.env.VITE_API_URL  //? Reads the API's address from the VITE_API_URL setting. import.meta.env holds the settings that Vite provides.
@@ -145,10 +145,10 @@ describe('api client', () => {  //? Groups the tests for the API client. describ
   })
 
   it('passes on the reason when the API refuses', async () => {  //? A test that checks the API's own message reaches the page when it refuses.
-    answerWith(400, { errors: { Password: ['Use at least 12 characters.'] } })  //? Makes fetch answer 400, with a problem in the shape that registration uses.
+    answerWith(400, { errors: { Password: ['Use 12 to 72 characters.'] } })  //? Makes fetch answer 400, with a problem in the shape that registration uses.
 
     await expect(api.post('/api/auth/register', {})).rejects.toEqual(  //? Fails the test unless registering fails with the error on the next line. rejects checks the error that the call throws.
-      new ApiError(400, 'Use at least 12 characters.'),  //? The expected error: status 400, with the API's own message.
+      new ApiError(400, 'Use 12 to 72 characters.'),  //? The expected error: status 400, with the API's own message.
     )
   })
 
@@ -242,7 +242,7 @@ check: check-migrations test  //? The make check command. check-migrations and t
 	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build
 
 check-migrations:  //? The make check-migrations command. The indented line after it is what it runs.
-	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Fails if a migration that is already on main has changed, and says what to do instead. Step 18 explains it.
+	git diff --exit-code --name-only --diff-filter=MDR origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Fails if a migration that is already on main has changed, and says what to do instead. Step 18 explains it.
 ```
 
 </Box>
@@ -333,8 +333,6 @@ jobs:
       run: dotnet build --no-restore
     - name: Test
       run: dotnet test --no-build --verbosity normal
-    - name: Check the packages
-      run: dotnet list package --vulnerable --include-transitive
 
   customer-app:
     runs-on: ubuntu-latest
@@ -358,7 +356,55 @@ jobs:
 
 </details>
 
-**4. Give your AI agent the rules for the new part:**
+**4. Ask Dependabot to watch the npm packages too.** It already watches the .NET ones, from step 17:
+
+<Box copy open=".github/dependabot.yml" note="add to the end">
+
+```yaml
+  - package-ecosystem: npm  //? Looks for newer versions of the packages that the Vue app uses.
+    directory: /customer-app  //? Looks in the customer-app folder, which has the package.json.
+    schedule:  //? Starts the setting for how often to look.
+      interval: weekly  //? Looks once a week.
+    groups:  //? Starts the groups of updates that share one pull request.
+      customer-app:  //? A group called customer-app.
+        patterns: ["*"]  //? Puts every package in the group, so that you get one pull request and not one for each package.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>dependabot.yml</code></strong></summary>
+
+<Box copy open=".github/dependabot.yml" note="replace everything in the file">
+
+```yaml
+version: 2  //? The version of Dependabot's file format. It is always 2.
+updates:  //? Starts the list of things to keep up to date.
+  - package-ecosystem: nuget  //? Looks for newer versions of the NuGet packages that the .NET projects use.
+    directory: /  //? Starts looking in the main folder.
+    schedule:
+      interval: weekly
+    groups:
+      dotnet:  //? A group called dotnet.
+        patterns: ["*"]
+  - package-ecosystem: github-actions  //? Looks for newer versions of the actions in the workflow, such as actions/checkout.
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /customer-app
+    schedule:
+      interval: weekly
+    groups:
+      customer-app:
+        patterns: ["*"]
+```
+
+</Box>
+
+</details>
+
+**5. Give your AI agent the rules for the new part:**
 
 <Box copy open="AGENTS.md" note="add to the end">
 
@@ -421,7 +467,7 @@ jobs:
 
 </details>
 
-**5. Check both projects together.** Run the target that you changed, from the main folder.
+**6. Check both projects together.** Run the target that you changed, from the main folder.
 
 <Box run in="support-desk">
 

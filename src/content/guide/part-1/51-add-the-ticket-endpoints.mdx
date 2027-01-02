@@ -1,22 +1,24 @@
 ---
 title: "Add the ticket endpoints"
 stage: 6
-goal: "Add endpoints to the minimal API so that customers can list, open, raise and reply to their tickets."
+goal: "Add endpoints to the minimal API so that customers can list, open, raise and reply to their tickets, and describe the API with OpenAPI."
 agent: true
+apps: ["api"]
 ---
 
 You are still on the branch `feat/customer-tickets`.
 
 ### Where you are
 
-`CustomerTicketService` can list, read, raise and reply to a customer's own tickets. In this step you add the API addresses that call it, from the table in step 49. The tests try hard to reach somebody else's ticket. Then your AI agent reviews the branch, and it joins `main`.
+`CustomerTicketService` can list, read, raise and reply to a customer's own tickets. In this step you add the API addresses that call it, from the table in step 49. The tests try hard to reach somebody else's ticket. You also publish a description of the API for other developers. Then your AI agent reviews the branch, and it joins `main`.
 
 ### The plan for this step
 
 1. **Write the tests.**
 2. **Describe what the API sends**, and nothing more.
 3. **Write the endpoints.**
-4. **Get a second opinion**, and finish the branch.
+4. **Describe the API with OpenAPI**, so that other developers can see what it offers.
+5. **Get a second opinion**, and finish the branch.
 
 ### 1. Write the tests
 
@@ -413,13 +415,158 @@ app.Run();  //? Starts the app, and waits for requests.
 
 <ItShouldPass />
 
-**6. Commit,** before your AI agent looks at it:
+**6. Commit:**
 
 <Rider commit="feat: add ticket endpoints for customers" />
 
-**Check:** all the tests pass, and the commit holds only your own work, ready for your AI agent's review.
+**Check:** all the tests pass, and the endpoints are committed.
 
-### 4. Get a second opinion, and finish the branch
+### 4. Describe the API with OpenAPI
+
+**What you need:** two packages, and a few lines in `Program.cs`.
+
+**Why:** somebody who builds an app on this API must know its addresses, what to send and what comes back. They should not have to read your C#. **OpenAPI** is the standard format for that description. ASP.NET Core writes it from your endpoints, so it is never out of date.
+
+**How it works:** the description is a JSON file, for tools to read. A second package turns it into a page for people.
+
+**1. Add the packages:**
+
+<Box run in="support-desk">
+
+```bash
+dotnet add SupportDesk.Api package Microsoft.AspNetCore.OpenApi  //? Adds Microsoft's package that writes the OpenAPI description from your endpoints.
+dotnet add SupportDesk.Api package Scalar.AspNetCore  //? Adds Scalar, which shows the description as a page where you can also try each address.
+```
+
+</Box>
+
+**Why Scalar:** Microsoft's package writes only the JSON. Scalar shows it as a page, and its documentation is part of Microsoft's own guide. At work you may meet **Swagger UI** instead, an older page that does the same job. People often say "Swagger" when they mean OpenAPI.
+
+**2. Turn it on** below the lines that set up the JSON:
+
+<Box copy open="SupportDesk.Api/Program.cs" note="add below the two lines that start with `builder.Services.ConfigureHttpJsonOptions`">
+
+```csharp
+builder.Services.AddOpenApi();  //? Prepares the description of the API, in the OpenAPI format. AddOpenApi, from Microsoft.AspNetCore.OpenApi, reads it from your endpoints.
+```
+
+</Box>
+
+**3. Serve the description and the page** below `MapTicketEndpoints`, after an empty line:
+
+<Box copy open="SupportDesk.Api/Program.cs" note="add below `app.MapTicketEndpoints();`">
+
+```csharp
+
+if (app.Environment.IsDevelopment())  //? Checks whether the app is running on a developer's computer. The block that follows never runs on a live site.
+{
+    app.MapOpenApi().AllowAnonymous();  //? Serves the description as JSON, at /openapi/v1.json. AllowAnonymous lets you open it without signing in.
+    app.MapScalarApiReference().AllowAnonymous();  //? Serves a page that shows the description, at /scalar. MapScalarApiReference is from Scalar.
+}
+```
+
+</Box>
+
+Both are for developers, so they exist only in development. Each needs `AllowAnonymous`, because the fallback policy from step 47 would otherwise answer 401.
+
+**4. Add the `using` line.** Rider underlines `MapScalarApiReference` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
+
+<Box copy open="SupportDesk.Api/Program.cs" note="add at the top, with the other `using` lines">
+
+```csharp
+using Scalar.AspNetCore;  //? Lets the file use MapScalarApiReference, from the Scalar package.
+```
+
+</Box>
+
+<details>
+<summary><strong>Show the full <code>Program.cs</code></strong></summary>
+
+<Box copy open="SupportDesk.Api/Program.cs" note="replace everything in the file">
+
+```csharp
+using System.Text.Json.Serialization;
+using Scalar.AspNetCore;
+using SupportDesk.Api.Accounts;
+using SupportDesk.Api.Tickets;
+using SupportDesk.Core.Categories;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("SupportDesk")
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");
+
+builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.AddCustomerSignIn();
+builder.Services.AddScoped<TicketRepository>();
+builder.Services.AddScoped<CategoryRepository>();
+builder.Services.AddScoped<CustomerTicketService>();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAccountEndpoints();
+app.MapTicketEndpoints();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
+}
+
+app.Run();
+```
+
+</Box>
+
+</details>
+
+**5. Start the API:**
+
+<RunApp api />
+
+**6. Read the page.** Open [http://localhost:5200/scalar](http://localhost:5200/scalar). It lists the addresses by the class that they are in. Choose `POST /api/tickets`. The page shows the fields to send, which of them are required, and the answers: 201, or 400 with the reasons. It knows this from the types that the method names, such as `Results<Created<TicketCreated>, ValidationProblem>`. `logout` is not listed, because its method writes the answer by hand and names no type.
+
+**7. Try two addresses.** Choose `POST /api/auth/login`, click **Test Request**, and send this body:
+
+<Box copy note="paste it into the request's body">
+
+```json
+{ "email": "alex@example.test", "password": "password1234" }
+```
+
+</Box>
+
+The answer sets the sign-in cookie. Now send `GET /api/tickets` in the same way.
+
+**Check:** the second answer is **200**, with Alex's tickets. The raw description is at [http://localhost:5200/openapi/v1.json](http://localhost:5200/openapi/v1.json).
+
+**8. Run the tests, then commit:**
+
+<ItShouldPass />
+
+<Rider commit="feat: describe the API with OpenAPI" />
+
+### 5. Get a second opinion, and finish the branch
 
 **What you need:** a security review, focused on one customer reaching another's data.
 
@@ -443,3 +590,4 @@ If it finds a real problem, fix it, and run the tests again.
 
 - Take the user's ID from the session, and never from the request.
 - Send only the fields that you have listed on purpose.
+- OpenAPI describes an API from its own code, so the description is never out of date.

@@ -266,6 +266,18 @@ async function submit() {
 
 </Box>
 
+**4. Let a signed-in customer open the reset page.** Since step 57, the guard sends a signed-in customer from every public page to their tickets. A link from an email must still open. Change that line in the guard:
+
+<Box copy open="customer-app/src/router/index.ts" note="change the line `if (to.meta.public && session.isSignedIn) …` in the guard">
+
+```ts
+  if (to.meta.public && to.name !== 'reset-password' && session.isSignedIn) {  //? Checks whether somebody who is signed in opened a public page, such as the sign-in page. The reset page is the exception, because a link from an email must always open it.
+    return { name: 'tickets' }  //? Goes to the tickets page.
+  }
+```
+
+</Box>
+
 <details>
 <summary><strong>Show the full <code>router/index.ts</code></strong></summary>
 
@@ -339,7 +351,9 @@ router.beforeEach(async (to) => {  //? Runs the function that follows before eve
   if (!to.meta.public && !session.isSignedIn) {  //? Checks whether the page is private and nobody is signed in.
     return { name: 'sign-in', query: { next: to.fullPath } }  //? Goes to the sign-in page, and remembers the page to come back to afterwards in ?next=.
   }
-  if (to.meta.public && session.isSignedIn) return { name: 'tickets' }  //? Goes to the tickets page if somebody who is signed in opens a public page, such as the sign-in page.
+  if (to.meta.public && to.name !== 'reset-password' && session.isSignedIn) {
+    return { name: 'tickets' }
+  }
   if (to.name === 'sign-in' && to.query.session === 'unavailable') {  //? Checks whether the address still has ?session=unavailable now that the API answers again.
     return { name: 'sign-in', query: { next: to.query.next } }  //? Goes to the sign-in page again, keeping only ?next=.
   }
@@ -357,7 +371,7 @@ export default router  //? Exports the router, so main.ts can use it.
 
 </details>
 
-**4. Link to it** from the sign-in page:
+**5. Link to it** from the sign-in page:
 
 <Box copy open="customer-app/src/views/SignInView.vue" note="add below the line with `Create an account`">
 
@@ -436,7 +450,7 @@ async function submit() {
 
 </details>
 
-**5. Run the Vue tests:**
+**6. Run the Vue tests:**
 
 <ItShouldPass vue />
 

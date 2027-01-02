@@ -180,6 +180,11 @@ public class TicketsController(  //? Declares TicketsController. What it asks fo
             return await ShowAsync(id, form, ct);  //? Shows the ticket's page again, with what was typed and the error message.
         }
 
+        if (await tickets.GetAsync(id, ct) is null)  //? Checks whether there is no ticket with this ID.
+        {
+            return NotFound();
+        }
+
         await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves the reply. The author is the signed-in person, from the cookie, and never a value from the form.
         return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page. ¶ This is post, redirect, get: refreshing the page then cannot send the reply twice.
     }
@@ -190,6 +195,11 @@ public class TicketsController(  //? Declares TicketsController. What it asks fo
         if (!ModelState.IsValid)
         {
             return BadRequest();  //? Returns 400 Bad Request. A form that breaks the rules, such as one without a version, was not sent by the page.
+        }
+
+        if (form.AssignedToId is { } owner && (await users.ListStaffAsync(ct)).All(s => s.UserId != owner))  //? Checks whether an owner was chosen who is not in the list of staff. ¶ is { } owner means "is not null", and names the value owner. All is true when every member of staff has a different ID.
+        {
+            return BadRequest();
         }
 
         var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);  //? Copies what the form sent into a TicketChange, the record that UpdateAsync takes.

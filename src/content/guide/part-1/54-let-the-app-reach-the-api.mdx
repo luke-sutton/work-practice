@@ -344,6 +344,7 @@ app.UseCors();  //? Adds the CORS headers to each answer. It must come before th
 
 ```csharp
 using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter, which writes an enum's name in JSON.
+using Scalar.AspNetCore;  //? Lets the file use MapScalarApiReference, from the Scalar package.
 using SupportDesk.Api.Accounts;
 using SupportDesk.Api.Tickets;  //? Lets the file use the API's ticket code, such as MapTicketEndpoints.
 using SupportDesk.Core.Categories;  //? Lets the file use the category types in SupportDesk.Core, such as Category and CategoryRepository.
@@ -375,6 +376,7 @@ builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape
 builder.Services.AddValidation();  //? Checks the rules on each request, such as [Required], and answers 400 with the reasons if one is broken.
 builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API writes JSON, with the option on the next line.
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? Writes an enum as its name, such as "Waiting", and not as a number.
+builder.Services.AddOpenApi();  //? Prepares the description of the API, in the OpenAPI format. AddOpenApi, from Microsoft.AspNetCore.OpenApi, reads it from your endpoints.
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
@@ -392,6 +394,12 @@ app.UseAuthorization();  //? Checks whether the visitor may open the page that t
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.
+
+if (app.Environment.IsDevelopment())  //? Checks whether the app is running on a developer's computer. The block that follows never runs on a live site.
+{
+    app.MapOpenApi().AllowAnonymous();  //? Serves the description as JSON, at /openapi/v1.json. AllowAnonymous lets you open it without signing in.
+    app.MapScalarApiReference().AllowAnonymous();  //? Serves a page that shows the description, at /scalar. MapScalarApiReference is from Scalar.
+}
 
 app.Run();  //? Starts the app, and waits for requests.
 ```

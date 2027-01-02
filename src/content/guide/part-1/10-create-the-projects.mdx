@@ -71,6 +71,8 @@ dotnet add SupportDesk.Core package Microsoft.Bcl.Cryptography  //? Adds a newer
 
 **Why Dapper:** you write the SQL, or call a procedure, and Dapper turns each row into a C# object. It does almost nothing else, so it is fast, and what runs is exactly what you wrote. Its methods, such as `QueryAsync`, appear on a connection once a file has `using Dapper;`. Entity Framework, the other common choice, writes the SQL for you. This project calls stored procedures, which is where Dapper fits.
 
+**Why `Microsoft.Bcl.Cryptography`:** you never call it. `SqlClient` uses it, and asks for a version with a known security problem. Adding it yourself chooses a newer one, as you did in step 6.
+
 **4. Delete the sample class.** The template adds an empty class called `Class1`, which you will not use. `rm` does not use the Bin, so check the name first:
 
 <Box run in="support-desk">
@@ -133,34 +135,42 @@ rm SupportDesk.Tests/UnitTest1.cs  //? Deletes UnitTest1.cs, the sample test tha
 
 </Box>
 
-**5. Create `global.json`.** It holds settings for the .NET SDK, the tools that build and test the code, for everything in its folder. .NET has a template for it:
+**5. Say which .NET SDK builds the project.** The xUnit template also created a file called `global.json` in the main folder. It holds settings for the .NET SDK, the tools that build and test the code. So far, it only says which test runner `dotnet test` uses. First, see which version of the SDK is on your Mac:
 
 <Box run in="support-desk">
 
 ```bash
-dotnet new globaljson  //? Creates global.json from the .NET template, with the version of the .NET SDK on your Mac.
+dotnet --version  //? Shows the version of the .NET SDK that is on your Mac.
 ```
 
 </Box>
 
-The file says which version of the SDK builds the project: the one on your Mac. Teams fix the version like this, so that everyone, and GitHub in step 17, builds in the same way.
+Then add that version to the file. Yours may be newer than the one here:
 
-**6. Allow newer SDKs of the same .NET version.** Change the `version` line, and add a line below it. Yours may show a newer version than the one here. Keep yours:
-
-<Box copy open="global.json" fromTemplate note="replace the `version` line, and keep the version number that yours has">
+<Box copy open="global.json" fromTemplate note="replace the first line, which holds only `{`, and put in your own version number">
 
 ```json
-    "version": "11.0.101",  //? The version of the .NET SDK that builds the project. dotnet new globaljson wrote the one on your Mac. ¶ The comma at the end is new, because another setting follows.
+{
+  "sdk": {  //? Opens the settings for the .NET SDK: which version builds the project.
+    "version": "11.0.101",  //? The version of the .NET SDK that builds the project. Put in the one that dotnet --version showed.
     "rollForward": "latestFeature"  //? Lets .NET use the newest .NET 11 SDK that is installed, as long as it is not older than the version above. ¶ Without it, an update to .NET on your Mac could stop the build until you changed the version.
+  },
 ```
 
 </Box>
 
-**7. Tell `dotnet test` to use xUnit's newer test runner.** Add a section for `dotnet test` at the end. The comma after the `}` is new, because another section follows:
+Teams fix the version like this, so that everyone, and GitHub in step 17, builds in the same way.
 
-<Box copy open="global.json" note="replace the last two lines of the file, which hold only `}`">
+<details>
+<summary><strong>Show the full <code>global.json</code></strong></summary>
+
+<Box copy open="global.json" note="replace everything in the file, and keep your own version number">
 
 ```json
+{
+  "sdk": {
+    "version": "11.0.101",
+    "rollForward": "latestFeature"
   },
   "test": {  //? Opens the settings for dotnet test in global.json.
     "runner": "Microsoft.Testing.Platform"  //? Tells dotnet test to use Microsoft.Testing.Platform, the newer way of running tests, which xUnit 3 is built for.
@@ -170,28 +180,9 @@ The file says which version of the SDK builds the project: the one on your Mac. 
 
 </Box>
 
-<details>
-<summary><strong>Show the full <code>global.json</code></strong></summary>
-
-<Box copy open="global.json" note="replace everything in the file, and keep your own version number">
-
-```json
-{
-  "sdk": {  //? Opens the settings for the .NET SDK: which version builds the project.
-    "version": "11.0.101",
-    "rollForward": "latestFeature"
-  },
-  "test": {
-    "runner": "Microsoft.Testing.Platform"
-  }
-}
-```
-
-</Box>
-
 </details>
 
-**8. Add `global.json` to the solution.** In the **Solution** panel, right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `global.json`.
+**6. Add `global.json` to the solution.** In the **Solution** panel, right-click `Solution Items`, choose **Add**, **Existing Item**, and pick `global.json`.
 
 **Check:** `SupportDesk.Tests` is in the solution, and its **Dependencies** include `SupportDesk.Core` and `SupportDesk.Database`. It has no tests yet.
 

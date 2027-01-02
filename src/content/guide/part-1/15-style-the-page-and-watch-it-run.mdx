@@ -11,7 +11,7 @@ The staff app lists the newest tickets, and the tests prove it. But the page has
 ### The plan for this step
 
 1. **Style the page** with plain CSS.
-2. **Show times in UK time.**
+2. **Show times in UK time,** and apply the change while the app runs.
 3. **Watch it run, one line at a time**, in the debugger.
 4. **Add the app to the README**, and close the first issue.
 
@@ -117,7 +117,7 @@ tbody tr:hover {  //? Starts rules for a row in the body of a table, while the p
 
 **Check:** open [http://localhost:5100](http://localhost:5100). The table now has lines and spacing. If it looks the same, press **Command+Shift+R** to reload without the browser's saved copy.
 
-**3. Stop the app** with the red square before changing the C#.
+Leave the app running. You change it while it runs in part 2.
 
 ### 2. Show times in UK time
 
@@ -238,11 +238,23 @@ else  //? The other choice of an if: what happens when the condition is false.
 
 </details>
 
-**4. Check that the tests still pass:**
+**4. Apply the change to the running app.** The app still runs the code that it started with. Rider shows **Apply changes** at the top of the editor. Click it, then refresh the page in the browser.
+
+This is called **Hot Reload**. It puts your change into the app without a restart, so developers often leave an app running while they work:
+
+| You changed | What to do |
+|---|---|
+| C# or a view | Click **Apply changes**, then refresh the page |
+| CSS | Save the file, then refresh the page |
+| Something that Hot Reload cannot apply, such as a method's parameters, or any line in `Program.cs` | Click **Rerun**, the round arrow in the **Run** window |
+
+Rider tells you when a change needs a restart. If the page still looks old, **Rerun** always works.
+
+**5. Check that the tests still pass:**
 
 <ItShouldPass />
 
-**Check:** the tests pass, and the list shows each created time through `UkTime.Format`.
+**Check:** the tests pass, and the page shows each created time in the style `15 Jul 2027, 20:30`.
 
 ### 3. Watch it run, one line at a time
 
@@ -250,7 +262,7 @@ else  //? The other choice of an if: what happens when the condition is false.
 
 **Why:** the app is still small, so it is easy to follow. Later, the debugger is the quickest way to find out why something is wrong.
 
-1. If the app is running, stop it with the red square.
+1. Stop the app with the red square. The debugger starts its own copy.
 2. Open `TicketsController.cs`, and click in the margin beside the `Index` line. A red dot appears, which is a **breakpoint**: a line where the app will pause.
 3. At the top of Rider, choose `SupportDesk.Staff`, and press the button with the bug.
 4. Open [http://localhost:5100](http://localhost:5100). The page waits, and Rider marks your line.

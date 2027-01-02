@@ -95,7 +95,7 @@ From the next step, you will often ask your AI agent to review your work. `AGENT
 
 **Why:** DbUp never runs a migration twice. A change to one that has already run would never reach a database that ran the old version, so the databases would quietly differ. A rule in `AGENTS.md` is advice, and can be missed by your AI agent or by you. A check that fails cannot be missed.
 
-**How it works:** Git compares your files with `origin/main`, its copy of `main` on GitHub. A new migration is allowed. A changed one makes the check fail.
+**How it works:** Git compares your files with `origin/main`, its copy of `main` on GitHub. A new migration is allowed. One that was changed, renamed or deleted makes the check fail.
 
 **1. Add a command called `check-migrations`** to the end of the `Makefile`:
 
@@ -104,7 +104,7 @@ From the next step, you will often ask your AI agent to review your work. `AGENT
 ```makefile
 
 check-migrations:  //? The make check-migrations command. The indented line after it is what it runs.
-	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Lists each migration that differs from the one on main, and fails if there is any. ¶ git diff compares your files with origin/main, Git's copy of main on GitHub. --diff-filter=M keeps only changed files, so a new migration is allowed. --exit-code makes it fail when it finds one, and the echo after || says what to do instead.
+	git diff --exit-code --name-only --diff-filter=MDR origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Lists each migration that differs from the one on main, and fails if there is any. ¶ git diff compares your files with origin/main, Git's copy of main on GitHub. --diff-filter=MDR keeps only files that were modified, deleted or renamed, so a new migration is allowed. --exit-code makes it fail when it finds one, and the echo after || says what to do instead.
 ```
 
 </Box>
@@ -173,7 +173,7 @@ check: check-migrations test
 	dotnet format --verify-no-changes
 
 check-migrations:
-	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)
+	git diff --exit-code --name-only --diff-filter=MDR origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)
 ```
 
 </Box>
@@ -201,6 +201,8 @@ make check-migrations  //? Runs only the migration check.
 </Box>
 
 It lists `SupportDesk.Database/Migrations/0001_create_tables.sql`, prints the message, and fails. That is the check doing its job.
+
+**If it ever lists a file that you did not touch,** somebody added that migration to `main` after you started your branch. Merge `main` into your branch, and it passes.
 
 **5. Throw the test line away.** The line was only there to see the check fail, and it must not be committed. Open the **Commit** window with **Command+0**. It lists every file that has changed since your last commit. Right-click `0001_create_tables.sql`, choose **Rollback**, and confirm. **Rollback** puts the file back as it was in your last commit, so the line disappears.
 
@@ -291,8 +293,6 @@ jobs:
       run: dotnet build --no-restore
     - name: Test
       run: dotnet test --no-build --verbosity normal
-    - name: Check the packages
-      run: dotnet list package --vulnerable --include-transitive
 ```
 
 </Box>
@@ -325,7 +325,7 @@ Your AI agent reads `AGENTS.md` at the start of each session. If a session is op
 
 **What you need:** a routine for getting work into `main`, from step 19 on.
 
-**Why:** `main` must always work. From step 19, each **feature** gets its own branch. A branch keeps your commits separate from `main` until you merge them through a **pull request**: a page on GitHub that shows the changes, runs the checks, and lets you merge them. If your GitHub plan allows it, protect `main` in the repository settings.
+**Why:** `main` must always work. From step 19, each **feature** gets its own branch. A branch keeps your commits separate from `main` until you merge them through a **pull request**: a page on GitHub that shows the changes, runs the checks, and lets you merge them.
 
 For example, you start `feat/search-and-filter` in step 19. You commit, push and tag steps 19 and 20 on that same branch. You open the pull request at the end of step 21, when the form works.
 
@@ -339,6 +339,8 @@ Each feature follows the same routine. Most of it happens in Rider, with the **b
 | The last step of the feature | Rider | **Push,** and **open a pull request** in the **Pull Requests** tool window. |
 | | GitHub | **Read every change,** wait for the checks, and **merge.** Then **delete the branch** there. |
 | | Rider | **Go back to `main`,** choose **Update Project** to bring the merge down, **delete your local branch**, and **tag** the merge. |
+
+**At work, two things may differ.** Many teams choose **Squash and merge** on GitHub, which joins a branch's commits into one. And a tag usually marks a release. Here, a tag for each step gives you a place to come back to.
 
 A branch exists in two places, on GitHub and on your Mac, so you delete it twice. GitHub's **Delete branch** removes the remote one, and Rider's **Delete** removes only the local one.
 

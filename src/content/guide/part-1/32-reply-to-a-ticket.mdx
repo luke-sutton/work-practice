@@ -21,11 +21,11 @@ Staff can open a ticket and read its conversation. In this step they can join it
 
 ### 1. Write the tests
 
-**What you need:** two more tests in `TicketPageTests`.
+**What you need:** three more tests in `TicketPageTests`.
 
-**Why:** a reply must appear with its author, and an empty one must be refused with a message.
+**Why:** a reply must appear with its author, an empty one must be refused with a message, and a reply to a ticket that does not exist must get "not found".
 
-**1. Add the two tests** inside the class, below the second test:
+**1. Add the three tests** inside the class, below the second test:
 
 <Box copy open="SupportDesk.Tests/TicketPageTests.cs" note="add inside the class, below the second test">
 
@@ -53,6 +53,17 @@ Staff can open a ticket and read its conversation. In this step they can join it
         var response = await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", " "));  //? Sends a reply that is only a space, which counts as empty, and keeps the response.
 
         Assert.Contains("Please write something first.", await response.Content.ReadAsStringAsync());  //? Fails the test unless the page that comes back shows Please write something first.
+    }
+
+    [Fact]
+    public async Task A_reply_to_an_unknown_ticket_is_not_found()  //? A test that checks a reply to a ticket that does not exist gets 404 Not Found.
+    {
+        var id = await fixture.AddTicketAsync("Another ticket");  //? Adds a real ticket, because the test needs a page with the form on it.
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync($"/Tickets/Details/{id}", "/Tickets/Reply/999999", ("Body", "Hello?"));  //? Loads the real ticket's page for its antiforgery token, but sends the reply to ticket 999999, which does not exist.
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 ```
 
@@ -112,6 +123,17 @@ public sealed class TicketPageTests(SupportDeskFixture fixture)  //? Declares th
         var response = await browser.SubmitAsync($"/Tickets/Details/{id}", $"/Tickets/Reply/{id}", ("Body", " "));
 
         Assert.Contains("Please write something first.", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_reply_to_an_unknown_ticket_is_not_found()
+    {
+        var id = await fixture.AddTicketAsync("Another ticket");
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync($"/Tickets/Details/{id}", "/Tickets/Reply/999999", ("Body", "Hello?"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
 ```
@@ -423,11 +445,16 @@ public static class SignInExtensions  //? Declares SignInExtensions, a static cl
 
 </Box>
 
-**7. Save the reply, and go back to the page.** Add this below the `if` block, after an empty line:
+**7. Check that the ticket exists, save the reply, and go back to the page.** Add this below the `if` block, after an empty line:
 
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add below the `}` that closes the `if` block in `Reply`">
 
 ```csharp
+
+        if (await tickets.GetAsync(id, ct) is null)  //? Checks whether there is no ticket with this ID.
+        {
+            return NotFound();  //? Returns 404 Not Found.
+        }
 
         await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves the reply. The author is the signed-in person, from the cookie, and never a value from the form.
         return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page. ¶ This is post, redirect, get: refreshing the page then cannot send the reply twice.
@@ -435,7 +462,7 @@ public static class SignInExtensions  //? Declares SignInExtensions, a static cl
 
 </Box>
 
-Sending the browser back to the ticket's page is called **post, redirect, get**, explained below.
+Without the check, the foreign key would refuse the comment, and the person would see an error page instead of "not found". Sending the browser back to the ticket's page is called **post, redirect, get**, explained below.
 
 **8. Add the `using` line.** Rider underlines `GetUserId` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 
@@ -483,6 +510,11 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
         if (!ModelState.IsValid)
         {
             return await ShowAsync(id, form, ct);
+        }
+
+        if (await tickets.GetAsync(id, ct) is null)
+        {
+            return NotFound();
         }
 
         await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);
@@ -569,7 +601,7 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
     <dt>Priority</dt>  //? A name in the description list: Priority.
     <dd>@Model.Ticket.Priority</dd>  //? The value of Priority in the description list: the ticket's priority.
     <dt>Status</dt>  //? A name in the description list: Status.
-    <dd>@Model.Ticket.Status</dd>  //? The value of Status in the description list: the ticket's status.
+    <dd>@Model.Ticket.Status.Label()</dd>  //? The value of Status in the description list: the ticket's status, in words for people.
     <dt>Owner</dt>  //? A name in the description list: Owner.
     <dd>@(Model.Ticket.AssignedTo ?? "Unassigned")</dd>  //? The value of Owner in the description list: the owner's name, or Unassigned.
 </dl>  //? Ends the description list.
@@ -842,7 +874,7 @@ button {
 
 <ItShouldPass />
 
-**Check:** all the tests pass, including the two new ones.
+**Check:** all the tests pass, including the three new ones.
 
 ### 5. Try it, and finish the branch
 

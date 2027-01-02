@@ -92,15 +92,15 @@ create table dbo.Tickets  //? Creates the Tickets table, which the whole project
 
 | `Users.UserId` | `DisplayName` | `Role` |
 |---:|---|---|
-| 17 | Maya Chen | Customer |
-| 23 | Ravi Patel | Agent |
+| 17 | Alex Morgan | Customer |
+| 23 | Sam Okafor | Agent |
 
 | `Tickets.TicketId` | `CustomerId` | `AssignedToId` |
 |---:|---:|---:|
 | 101 | 17 | 23 |
 | 102 | 17 | `NULL` |
 
-Ticket 101 belongs to Maya and is assigned to Ravi: both IDs point to rows in `Users`. Ticket 102 belongs to Maya but is not assigned yet. If you tried to save `CustomerId = 99` when there is no user 99, the foreign key would refuse the ticket.
+Ticket 101 belongs to Alex and is assigned to Sam: both IDs point to rows in `Users`. Ticket 102 belongs to Alex but is not assigned yet. If you tried to save `CustomerId = 99` when there is no user 99, the foreign key would refuse the ticket.
 
 <Principle name="Referential integrity">
 every reference between tables must point to a row that exists. A **foreign key** is the rule that makes SQL Server check this. With a foreign key on `CustomerId`, SQL Server refuses to save a ticket for a customer who does not exist, and refuses to delete a customer who still has tickets. The database keeps itself correct, even if a bug in the C# tries to break it.

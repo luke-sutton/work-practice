@@ -165,7 +165,7 @@ check: check-migrations test  //? The make check command. check-migrations and t
 	cd customer-app && npx oxlint . && npx eslint . && npx prettier --check src && npm run build  //? Goes into the customer-app folder, looks for mistakes with oxlint and ESLint, checks the formatting with Prettier, and builds the app, which checks the types.
 
 check-migrations:  //? The make check-migrations command. The indented line after it is what it runs.
-	git diff --exit-code --name-only --diff-filter=M origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Fails if a migration that is already on main has changed, and says what to do instead. Step 18 explains it.
+	git diff --exit-code --name-only --diff-filter=MDR origin/main -- SupportDesk.Database/Migrations || (echo "A migration that is already on main has changed. Add a new numbered script instead." && exit 1)  //? Fails if a migration that is already on main has changed, and says what to do instead. Step 18 explains it.
 ```
 
 </Box>

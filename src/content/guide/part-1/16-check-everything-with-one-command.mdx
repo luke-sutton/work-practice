@@ -121,6 +121,7 @@ dotnet new buildprops  //? Creates a Directory.Build.props file from the .NET te
 ```xml
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>  //? Makes every warning stop the build, so warnings never pile up unnoticed.
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>  //? Lets warnings about packages with known security problems through, without stopping the build. ¶ A new one can appear on any day, even when your code has not changed.
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>  //? Checks the style rules in .editorconfig when the project builds. ¶ Without it, only the editor and dotnet format read those rules, so breaking one would not stop the build.
 ```
 
 </Box>
@@ -136,6 +137,7 @@ dotnet new buildprops  //? Creates a Directory.Build.props file from the .NET te
   <PropertyGroup>  //? Opens a group of settings in a project file.
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>  //? Closes the group of settings.
 </Project>  //? Closes the project settings.
 ```
@@ -154,7 +156,7 @@ dotnet new buildprops  //? Creates a Directory.Build.props file from the .NET te
 
 **Why:** the template is a starting point. A team changes the rules that do not suit its code, and makes firm the ones that it wants the build to enforce.
 
-**How it works:** each rule is a name, `=`, and a value. Some values end with how firm the rule is, such as `:suggestion`, which only shows a hint in Rider, or `:warning`, which now stops the build. A line in square brackets, such as `[*.cs]`, says which files the rules below it apply to.
+**How it works:** each rule is a name, `=`, and a value. Some values end with how firm the rule is, such as `:suggestion`, which only shows a hint in Rider, or `:warning`, which now stops the build, because of `EnforceCodeStyleInBuild` in part 2. A line in square brackets, such as `[*.cs]`, says which files the rules below it apply to.
 
 **1. End every file with a newline.** Open `.editorconfig`, find the line under `# New line preferences`, near the top, and change it:
 

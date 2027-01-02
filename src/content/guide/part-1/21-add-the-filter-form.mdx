@@ -18,7 +18,7 @@ The SQL and C# do not change. The form only puts the right values in the address
 1. **Write the test:** after a search, the page shows the result and keeps the choices in the form.
 2. **List the categories**, for the category drop-down list.
 3. **Give the page everything it needs**, in one object: the filter, the tickets and the categories.
-4. **Make a drop-down list from an enum**, for status and priority.
+4. **Make a drop-down list from an enum**, for status and priority, in words that people use.
 5. **Add the form to the page.**
 6. **Style the form**, and try it.
 7. **Finish the branch**, through a pull request.
@@ -335,12 +335,32 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 **Why:** the status and priority lists are both enums. One method can serve both.
 
-**1. Create a class called `HtmlExtensions`** in the `Models` folder:
+**1. Create a class called `TicketLabels`** in the `Tickets` folder of `SupportDesk.Core`. The code calls a status `InProgress`, but staff should read "In progress":
+
+<Box copy create="SupportDesk.Core/Tickets/TicketLabels.cs">
+
+```csharp
+namespace SupportDesk.Core.Tickets;  //? Puts the class in the SupportDesk.Core.Tickets namespace, with the other ticket types.
+
+public static class TicketLabels  //? Declares TicketLabels, a static class that turns the names in the code into words for people.
+{
+    public static string Label(this TicketStatus status) => Label(status.ToString());  //? An extension method, so a view can write ticket.Status.Label(). It turns the status into text, and passes it to the method that takes text.
+
+    public static string Label(string name) => name == nameof(TicketStatus.InProgress) ? "In progress" : name;  //? Returns In progress for InProgress, and every other name as it is. ¶ nameof gives the name as text, so renaming the status in Rider changes this too.
+}
+```
+
+</Box>
+
+It is in `SupportDesk.Core`, because step 35 uses it there too. The other names, such as `Waiting` and `High`, are already ordinary words.
+
+**2. Create a class called `HtmlExtensions`** in the `Models` folder:
 
 <Box copy create="SupportDesk.Staff/Models/HtmlExtensions.cs">
 
 ```csharp
 using Microsoft.AspNetCore.Mvc.Rendering;
+using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Staff.Models;
 
@@ -348,7 +368,7 @@ public static class HtmlExtensions  //? Declares HtmlExtensions, a static class.
 {
     public static IEnumerable<SelectListItem> GetEnumSelectListByName<TEnum>(this IHtmlHelper html)  //? A method that makes the choices for a drop-down list from any enum. ¶ TEnum stands for whichever enum you pass. The word this makes it an extension method, so a view can call it on Html, like a built-in method.
         where TEnum : struct, Enum =>  //? Says that TEnum must be an enum, so the method cannot be given any other type.
-        Enum.GetNames<TEnum>().Select(name => new SelectListItem(name, name));  //? Gets the names of the enum's values, such as New and Waiting, and turns each into a choice. ¶ The name is both the text and the value, so ?status=Waiting in the address matches.
+        Enum.GetNames<TEnum>().Select(name => new SelectListItem(TicketLabels.Label(name), name));  //? Gets the names of the enum's values, such as New and Waiting, and turns each into a choice. ¶ The first value is the text that people read, and the second is the value that is sent, so ?status=Waiting in the address matches.
 }
 ```
 
@@ -358,7 +378,7 @@ public static class HtmlExtensions  //? Declares HtmlExtensions, a static class.
 an **extension method** is a static method that you call as if it belonged to another type. It needs three things: a `static` class, a `static` method, and the word `this` before the first parameter. Here, the first parameter is `this IHtmlHelper html`, so in a view you can write `Html.GetEnumSelectListByName<TicketStatus>()`, although `IHtmlHelper` is not your code. A **generic** method has a type in angle brackets, such as `<TEnum>`, which the caller fills in. The same method then works for `TicketStatus`, `TicketPriority`, and any other enum.
 </Principle>
 
-**Check:** `HtmlExtensions` has no red underlines. The form uses it in part 5.
+**Check:** `TicketLabels` and `HtmlExtensions` have no red underlines. The page uses them in part 5.
 
 ### 5. Add the form to the page
 
@@ -455,6 +475,16 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 </Box>
 
+**4. Show the status in words.** Change its cell in the table:
+
+<Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change the line with `@ticket.Status`">
+
+```html
+                    <td>@ticket.Status.Label()</td>  //? A cell with the ticket's status, in words for people, such as In progress.
+```
+
+</Box>
+
 <details>
 <summary><strong>Show the full <code>Index.cshtml</code></strong></summary>
 
@@ -525,7 +555,7 @@ else  //? The other choice of an if: what happens when the condition is false.
                     <td>@ticket.Customer</td>  //? A cell with the name of the customer who raised the ticket.
                     <td>@ticket.Category</td>  //? A cell with the ticket's category.
                     <td>@ticket.Priority</td>  //? A cell with the ticket's priority.
-                    <td>@ticket.Status</td>  //? A cell with the ticket's status.
+                    <td>@ticket.Status.Label()</td>
                     <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? A cell with the owner's name, or Unassigned when nobody owns the ticket. ¶ ?? gives the right side when the left side is null. The brackets after @ let Razor read the whole expression.
                     <td>@UkTime.Format(ticket.CreatedAt)</td>  //? A cell with the time when the ticket was created, in UK time, written by UkTime.Format.
                 </tr>
@@ -539,7 +569,7 @@ else  //? The other choice of an if: what happens when the condition is false.
 
 </details>
 
-**4. Run the tests:**
+**5. Run the tests:**
 
 <ItShouldPass />
 

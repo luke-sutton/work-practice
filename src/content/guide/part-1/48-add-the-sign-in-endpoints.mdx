@@ -85,7 +85,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? Declar
     [Theory]  //? Marks the method after it as a theory: a test that xUnit runs once for each [InlineData] line, with those values.
     [InlineData("not an email", "Nadia", Password, "Enter a valid email address.")]  //? Test data for the theory: an email that is not valid, and the message to expect.
     [InlineData("nadia@example.test", "", Password, "Enter your name.")]  //? Test data for the theory: an empty name, and the message to expect.
-    [InlineData("nadia@example.test", "Nadia", "short", "Use at least 12 characters.")]  //? Test data for the theory: a password that is too short, and the message to expect.
+    [InlineData("nadia@example.test", "Nadia", "short", "Use 12 to 72 characters.")]  //? Test data for the theory: a password that is too short, and the message to expect.
     public async Task Bad_details_are_refused_with_a_reason(string email, string displayName, string password, string reason)  //? A test that checks bad details are refused with a reason. It runs once for each [InlineData] line, with its values.
     {
         var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, displayName, password });  //? Registers with the values from the [InlineData] line, sent as JSON.
@@ -349,7 +349,7 @@ namespace SupportDesk.Api.Accounts;  //? Puts the file's types in the SupportDes
 public sealed record RegisterRequest(  //? Declares RegisterRequest: what a registration may send, and nothing else. Its values follow.
     [Required, EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(254)] string Email,  //? The email: required, must look like an email address, and at most 254 characters, with a clear message if it is wrong.
     [Required(ErrorMessage = "Enter your name."), StringLength(100)] string DisplayName,  //? The name: required, with the message Enter your name, and at most 100 characters.
-    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password);  //? The password: at least 12 characters, and at most 72, which is the most that bcrypt reads.
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use 12 to 72 characters.")] string Password);  //? The password: at least 12 characters, and at most 72, which is the most that bcrypt reads.
 
 public sealed record LoginRequest(  //? Declares LoginRequest: what a sign-in may send. Its values follow.
     [Required, StringLength(254)] string Email,  //? The email: required, and at most 254 characters.

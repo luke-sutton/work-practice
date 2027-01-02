@@ -430,6 +430,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares Tick
 <Box copy open="SupportDesk.Tests/TicketChangeTests.cs" note="replace everything in the file">
 
 ```csharp
+using System.Net;  //? Lets the file use System.Net, which has HttpStatusCode, the list of HTTP status codes.
 using SupportDesk.Core.Data;
 using SupportDesk.Core.Tickets;
 
@@ -451,7 +452,7 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares 
         Assert.True(saved);  //? Fails the test unless the change was saved.
         var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);  //? Reads the ticket again, and keeps only the heading of each entry in its timeline.
         Assert.Equal(  //? Starts an Assert.Equal that compares a list of expected headings with the ones that came back.
-            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],  //? The expected headings: two entries, and not three, because the priority did not change.
+            ["Ines Agent changed status from New to In progress", "Ines Agent changed owner from nothing to Ines Agent"],  //? The expected headings: two entries, and not three, because the priority did not change.
             headings);  //? The headings that came back, to compare with the expected ones.
     }
 
@@ -497,6 +498,22 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares 
         var second = await browser.SubmitAsync($"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}", change);  //? Sends the same change again, with the same old version, as if a second person had the page open, and keeps the page that comes back.
 
         Assert.Contains("Somebody else changed this ticket", await second.Content.ReadAsStringAsync());  //? Fails the test unless the page that comes back says Somebody else changed this ticket.
+    }
+
+    [Fact]
+    public async Task A_customer_cannot_own_a_ticket()  //? A test that checks the app refuses to make a customer the owner of a ticket.
+    {
+        var customer = await fixture.AddUserAsync();  //? Adds a customer, and keeps their ID.
+        var ticket = await NewTicketAsync();
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync(  //? Sends the change form, with the values that follow, and keeps the response.
+            $"/Tickets/Details/{ticket.TicketId}", $"/Tickets/Change/{ticket.TicketId}",  //? The page to load first, for its antiforgery token, and the address that the form is sent to.
+            ("Status", "New"), ("Priority", "Normal"), ("AssignedToId", customer.ToString()),  //? The form's fields, with the customer's ID as the owner. The page never offers this, but anybody can change what a browser sends.
+            ("RowVersion", Convert.ToBase64String(ticket.RowVersion)));  //? The ticket's version, turned into text, so the change is not refused for being old.
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request.
+        Assert.Null((await _tickets.GetAsync(ticket.TicketId, default))!.AssignedTo);  //? Reads the ticket again, and fails the test unless it still has no owner.
     }
 
     private async Task<TicketDetails> NewTicketAsync() =>  //? A helper that adds a ticket and reads it back, because every test in the class needs one.
@@ -694,6 +711,11 @@ public class TicketsController(
             return await ShowAsync(id, form, ct);  //? Shows the ticket's page again, with what was typed and the error message.
         }
 
+        if (await tickets.GetAsync(id, ct) is null)  //? Checks whether there is no ticket with this ID.
+        {
+            return NotFound();  //? Returns 404 Not Found.
+        }
+
         await tickets.AddCommentAsync(id, User.GetUserId(), form.Body, form.IsInternal, ct);  //? Saves the reply. The author is the signed-in person, from the cookie, and never a value from the form.
         return RedirectToAction(nameof(Details), new { id });  //? Sends the browser back to the ticket's page. ¶ This is post, redirect, get: refreshing the page then cannot send the reply twice.
     }
@@ -704,6 +726,11 @@ public class TicketsController(
         if (!ModelState.IsValid)
         {
             return BadRequest();  //? Returns 400 Bad Request. A form that breaks the rules, such as one without a version, was not sent by the page.
+        }
+
+        if (form.AssignedToId is { } owner && (await users.ListStaffAsync(ct)).All(s => s.UserId != owner))  //? Checks whether an owner was chosen who is not in the list of staff. ¶ is { } owner means "is not null", and names the value owner. All is true when every member of staff has a different ID.
+        {
+            return BadRequest();
         }
 
         var change = new TicketChange(form.Status, form.Priority, form.AssignedToId);  //? Copies what the form sent into a TicketChange, the record that UpdateAsync takes.

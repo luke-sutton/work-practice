@@ -40,7 +40,7 @@ Each change to a ticket is now recorded in `TicketHistory`, but nobody can see i
         Assert.True(saved);  //? Fails the test unless the change was saved.
         var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);  //? Reads the ticket again, and keeps only the heading of each entry in its timeline.
         Assert.Equal(  //? Starts an Assert.Equal that compares a list of expected headings with the ones that came back.
-            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],  //? The expected headings: two entries, and not three, because the priority did not change.
+            ["Ines Agent changed status from New to In progress", "Ines Agent changed owner from nothing to Ines Agent"],  //? The expected headings: two entries, and not three, because the priority did not change.
             headings);  //? The headings that came back, to compare with the expected ones.
     }
 
@@ -102,7 +102,7 @@ public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares 
         Assert.True(saved);
         var headings = (await _tickets.GetAsync(ticket.TicketId, default))!.Timeline.Select(entry => entry.Heading);
         Assert.Equal(
-            ["Ines Agent changed status from New to InProgress", "Ines Agent changed owner from nothing to Ines Agent"],
+            ["Ines Agent changed status from New to In progress", "Ines Agent changed owner from nothing to Ines Agent"],
             headings);
     }
 
@@ -452,7 +452,9 @@ public sealed record CommentEntry(TicketComment Comment) : TimelineEntry(Comment
 public sealed record ChangeEntry(TicketHistory Change) : TimelineEntry(Change.ChangedBy, Change.ChangedAt)  //? Declares ChangeEntry, a kind of timeline entry that wraps one row of history.
 {
     public override string Heading =>  //? The heading of a change. Only the heading is overridden, so a change has no text, and is never private.
-        $"{By} changed {Change.Field.ToLowerInvariant()} from {Change.OldValue ?? "nothing"} to {Change.NewValue ?? "nothing"}";  //? Writes the heading, such as Ines Agent changed status from New to InProgress. ¶ ToLowerInvariant writes the field in small letters. ?? "nothing" is used when there was no value.
+        $"{By} changed {Change.Field.ToLowerInvariant()} from {Words(Change.OldValue)} to {Words(Change.NewValue)}";  //? Writes the heading, such as Ines Agent changed status from New to In progress. ¶ ToLowerInvariant writes the field in small letters.
+
+    private static string Words(string? value) => TicketLabels.Label(value ?? "nothing");  //? Turns a stored value into words for people: In progress for InProgress, and nothing when there was no value.
 }
 ```
 
@@ -585,7 +587,7 @@ The loop has no `if` about comments or changes, because each entry answers for i
     <dt>Priority</dt>  //? A name in the description list: Priority.
     <dd>@Model.Ticket.Priority</dd>  //? The value of Priority in the description list: the ticket's priority.
     <dt>Status</dt>  //? A name in the description list: Status.
-    <dd>@Model.Ticket.Status</dd>  //? The value of Status in the description list: the ticket's status.
+    <dd>@Model.Ticket.Status.Label()</dd>  //? The value of Status in the description list: the ticket's status, in words for people.
     <dt>Owner</dt>  //? A name in the description list: Owner.
     <dd>@(Model.Ticket.AssignedTo ?? "Unassigned")</dd>  //? The value of Owner in the description list: the owner's name, or Unassigned.
 </dl>  //? Ends the description list.

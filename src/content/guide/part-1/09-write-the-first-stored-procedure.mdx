@@ -53,8 +53,8 @@ order by t.CreatedAt desc;  //? Sorts the tickets by the time they were created,
 
 | `UserId` | `DisplayName` | `Role` |
 |---:|---|---|
-| 17 | Maya Chen | Customer |
-| 23 | Ravi Patel | Agent |
+| 17 | Alex Morgan | Customer |
+| 23 | Sam Okafor | Agent |
 
 | `Reference` | `Subject` | `CustomerId` | `AssignedToId` |
 |---|---|---:|---:|
@@ -65,8 +65,8 @@ The query turns them into this:
 
 | `Reference` | `Subject` | `Customer` | `AssignedTo` |
 |---|---|---|---|
-| SD-000101 | Login help | Maya Chen | Ravi Patel |
-| SD-000102 | Invoice question | Maya Chen | `NULL` |
+| SD-000101 | Login help | Alex Morgan | Sam Okafor |
+| SD-000102 | Invoice question | Alex Morgan | `NULL` |
 
 With the `left join`, both rows appear. With a plain `join` for the agent, SD-000102 has no matching agent, so the whole ticket disappears. The customer uses a plain `join`, because every ticket must have a customer. The agent is optional.
 

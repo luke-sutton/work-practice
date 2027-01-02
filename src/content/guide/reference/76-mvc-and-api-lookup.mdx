@@ -88,6 +88,7 @@ The same attributes work on the API's request types. Check in the browser too if
 | Share the start of an address | `var tickets = app.MapGroup("/api/tickets");` |
 | Answer with data | `TypedResults.Ok(data)` |
 | Answer that something was created | `TypedResults.Created($"/api/tickets/{id}", new TicketCreated(id))` |
+| See every address, and try one | Open [localhost:5200/scalar](http://localhost:5200/scalar) while the API runs, as in [step 51](/part-1/51-add-the-ticket-endpoints/#4-describe-the-api-with-openapi) |
 | Answer with nothing | `TypedResults.NoContent()` |
 | Say that it does not exist | `TypedResults.NotFound()` |
 | Say what was wrong with the request | `TypedResults.ValidationProblem(errors)` |
@@ -109,7 +110,7 @@ Never take the customer's ID from the address or the body. Take it from the sess
 | 404 | It does not exist, or it is not yours |
 | 409 | Somebody else changed it first |
 | 429 | Too many attempts |
-| 500 | A bug. Look in the API's terminal. |
+| 500 | A bug. Look in the API's **Run** window. |
 
 ### Read settings
 
@@ -119,6 +120,14 @@ Never take the customer's ID from the address or the body. Take it from the sess
 | Read any other setting | `builder.Configuration["CustomerAppUrl"]` |
 | Use a different value on my Mac | Put it in `appsettings.Development.json`, which is read only in development |
 | Keep a real password out of Git | `dotnet user-secrets set "ConnectionStrings:SupportDesk" "…"` in the project's folder |
+
+**Practise it once,** so that you know it before you need it. User secrets are kept in your home folder, outside the project, so they can never be committed:
+
+1. In Rider, right-click `SupportDesk.Api`, and choose **Tools**, **.NET User Secrets**. Rider opens a file called `secrets.json`, and adds a `UserSecretsId` to the `.csproj`, which says which file belongs to the project.
+2. Put a connection string with a wrong password in it, in the same shape as in `appsettings.Development.json`, and start the API. Sign-in now fails, because user secrets replace the values in `appsettings.Development.json`.
+3. Correct the password. Sign-in works again, and **Commit** shows only the `.csproj`. Roll that back when you have finished, and delete what is in `secrets.json`.
+
+On a live server there are no user secrets. The password comes from the server's own settings, as [section 87](/reference/87-before-you-put-it-online/) describes.
 
 **In the project:** the connection string in [step 14](/part-1/14-show-tickets-on-a-page/#9-connect-the-app-to-your-database-and-see-it-work).
 

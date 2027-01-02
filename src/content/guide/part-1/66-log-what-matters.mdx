@@ -321,6 +321,7 @@ builder.Services.AddSingleton<IEmailSender>(services => new LoggingEmailSender( 
 
 ```csharp
 using System.Text.Json.Serialization;  //? Lets the file use JsonStringEnumConverter, which writes an enum's name in JSON.
+using Scalar.AspNetCore;  //? Lets the file use MapScalarApiReference, from the Scalar package.
 using SupportDesk.Api.Accounts;  //? Lets the file use the API's account code, such as AddCustomerSignIn and the account endpoints.
 using SupportDesk.Api.Tickets;  //? Lets the file use the API's ticket code, such as MapTicketEndpoints.
 using SupportDesk.Core.Accounts;
@@ -359,6 +360,7 @@ builder.Services.AddProblemDetails();  //? Gives every error the same JSON shape
 builder.Services.AddValidation();  //? Checks the rules on each request, such as [Required], and answers 400 with the reasons if one is broken.
 builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API writes JSON, with the option on the next line.
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));  //? Writes an enum as its name, such as "Waiting", and not as a number.
+builder.Services.AddOpenApi();  //? Prepares the description of the API, in the OpenAPI format. AddOpenApi, from Microsoft.AspNetCore.OpenApi, reads it from your endpoints.
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
@@ -377,6 +379,12 @@ app.UseAuthorization();  //? Checks whether the visitor may open the page that t
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.
 
+if (app.Environment.IsDevelopment())  //? Checks whether the app is running on a developer's computer. The block that follows never runs on a live site.
+{
+    app.MapOpenApi().AllowAnonymous();  //? Serves the description as JSON, at /openapi/v1.json. AllowAnonymous lets you open it without signing in.
+    app.MapScalarApiReference().AllowAnonymous();  //? Serves a page that shows the description, at /scalar. MapScalarApiReference is from Scalar.
+}
+
 app.Run();  //? Starts the app, and waits for requests.
 ```
 
@@ -392,13 +400,13 @@ app.Run();  //? Starts the app, and waits for requests.
 
 ### 4. See the logs while the app runs
 
-The tests above prove that the changes did not break the apps, but they do not show you a log entry. The default development logger writes to the API's **Run** window in Rider, so leave that terminal open while you try the customer app:
+The tests above prove that the changes did not break the apps, but they do not show you a log entry. The default development logger writes to the API's **Run** window in Rider, so keep that window open while you try the customer app:
 
 1. Start `SupportDesk.Api` from Rider, then start `customer-app` from WebStorm.
 2. Open [http://localhost:5173](http://localhost:5173). Try signing in with a sample customer's email and a deliberately wrong password. Look in the API's **Run** window for `Sign-in failed for user`.
 3. Sign in with the right password, raise a ticket with a subject you can recognise, and look for `Customer … raised ticket … with priority …` in the same **Run** window.
 
-The IDs vary. The visible message should identify the event and its structured values, but should not contain the password, email address, reset token or email body. If you have not reached the customer ticket form yet, return to this check after step 59.
+The IDs vary. The visible message should identify the event and its structured values, but should not contain the password, email address, reset token or email body.
 
 **Check:** the API's **Run** window shows the failed sign-in and the new ticket, and no password, email address or token appears in either line.
 

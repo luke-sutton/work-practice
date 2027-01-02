@@ -5,7 +5,7 @@ description: "Every task in one table, with what you have done, and the routine 
 
 > **You need the finished project from Part 1.** Each task begins from the `step-67` tag.
 
-Each area has five tasks that read like ones you might be given at work. Each one comes with tests or an expected result, and a solution. Do them in any order. Each says what it practises, so you can choose one that is close to your next task at work.
+Each area has five tasks that read like ones you might be given at work. Each one comes with an expected result and a solution. Most give you the tests. In the last task of each area you write the tests yourself, as you would at work. Do them in any order. Each says what it practises, so you can choose one that is close to your next task at work.
 
 Tick a box when you finish something, or press **Mark as done** at the end of it. Your ticks are kept in this browser, so the table shows what is left.
 
@@ -19,6 +19,8 @@ Tick a box when you finish something, or press **Mark as done** at the end of it
 | **Improve what exists** | <Task id="sql-4" href="/part-2/68-sql-tasks/#sql-4-fix-a-slow-report">4. Fix a slow report</Task> | <Task id="mvc-4" href="/part-2/69-mvc-tasks/#mvc-4-export-the-list-to-a-file">4. Export to a file</Task> | <Task id="csharp-4" href="/part-2/70-c-and-api-tasks/#c-4-tidy-up-a-messy-class">4. Tidy a messy class</Task> | <Task id="vue-4" href="/part-2/71-vue-tasks/#vue-4-remove-some-repetition">4. Remove repetition</Task> |
 | **Fix a bug, or take care** | <Task id="sql-5" href="/part-2/68-sql-tasks/#sql-5-close-old-tickets">5. Close old tickets</Task> | <Task id="mvc-5" href="/part-2/69-mvc-tasks/#mvc-5-fix-the-empty-report">5. The empty report</Task> | <Task id="csharp-5" href="/part-2/70-c-and-api-tasks/#c-5-fix-times-that-are-an-hour-late">5. An hour late in summer</Task> | <Task id="vue-5" href="/part-2/71-vue-tasks/#vue-5-fix-the-reply-that-stayed">5. The reply that stayed</Task> |
 
+**When you have done a few:** <Task id="review-1" href="/part-2/#answer-comments-on-your-pull-request">Answer comments on your pull request</Task>, which works with any task.
+
 **A good order:** in the area that you need next, do the first task. Come back for the harder tasks when that area feels easy.
 
 ### The same routine every time
@@ -28,7 +30,7 @@ Following the same steps for every task is what makes a new one feel less daunti
 1. **Read the ticket twice.** Say in one sentence what will be different when you are done.
 2. **Find the pattern.** Something like it is already in the code. Open that first.
 3. **Try the SQL by hand.** If the task changes what the database returns, get the query right in a query console first.
-4. **Write one failing test.** Many tasks below give you one.
+4. **Start with a failing test.** Most tasks give you one. In the last task of each area, you write it.
 5. **Make it pass, layer by layer:** the database, then C#, then the page. Skip the layers that do not change.
 6. **Look at it in the browser**, then run `make check`.
 7. **Compare with the solution.** Yours may be different, and as good.
@@ -73,6 +75,55 @@ When you are done, keep nothing. The value is in having done it, and next time y
 5. If you are stopping for the day, run `make down`.
 
 Some solutions add a migration numbered `0008`. That is safe, because each task has a branch of its own and the reset builds the database again.
+
+### Answer comments on your pull request
+
+At work, almost every change that you make gets comments before it is merged. Some are right, some are wrong, and some are unclear. Practise answering them once, with a task that you have finished but not yet thrown away.
+
+**Done when**
+
+- Every comment has an answer: a change, a reason not to change, or a question.
+- Each change is a commit of its own, so the reviewer sees what you did since they last looked.
+- `make check` still passes.
+
+**1. Open a pull request** from your practice branch, as in [step 21](/part-1/21-add-the-filter-form/#7-finish-the-branch). **Do not merge it.**
+
+**2. Ask your AI agent to be the reviewer:**
+
+<Box ask session="new" note="in plan mode, so it cannot edit anything">
+
+```text
+Review this branch's diff against `step-67`, as a colleague would on a pull request. Write
+five short comments, each with the file and the line. Make three of them real suggestions,
+one of them a question about why I did something, and one of them sound sensible but be
+wrong for this project. Do not say which is which.
+```
+
+</Box>
+
+**3. Answer each comment** before you change any code. Write one or two sentences:
+
+- **You agree:** "Good point. I have done it in the next commit."
+- **You disagree:** say why, with a fact. "The fallback policy from step 29 already covers this page, so it needs no `[Authorize]` of its own."
+- **You are not sure what they mean:** ask. "Do you mean the empty list, or the error?"
+
+**4. Make the changes that you agreed to,** one commit for each. Run `make check`, and push to the same branch. The pull request updates by itself.
+
+**5. Ask the same session to check your answers:** "Here are my answers. Which comment was the wrong one, and did I miss anything?"
+
+**6. Close the pull request** on GitHub without merging it, and choose **Delete branch**. Then tidy up as usual.
+
+<details>
+<summary><strong>What a good answer looks like</strong></summary>
+
+- It is about the code, and not about who wrote it.
+- It gives a reason that the reviewer can check: a test, a rule of the project, or a line of documentation.
+- It is short. If you need more than three replies, talk to the person instead.
+- "You are right" costs nothing. Changing correct code to please somebody does.
+
+</details>
+
+<TaskDone id="review-1" />
 
 ### Practise with and without AI
 

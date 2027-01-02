@@ -353,7 +353,7 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
     <dt>Priority</dt>  //? A name in the description list: Priority.
     <dd>@Model.Priority</dd>  //? The value of Priority in the description list: the ticket's priority.
     <dt>Status</dt>  //? A name in the description list: Status.
-    <dd>@Model.Status</dd>  //? The value of Status in the description list: the ticket's status.
+    <dd>@Model.Status.Label()</dd>  //? The value of Status in the description list: the ticket's status, in words for people.
     <dt>Owner</dt>  //? A name in the description list: Owner.
     <dd>@(Model.AssignedTo ?? "Unassigned")</dd>  //? The value of Owner in the description list: the owner's name, or Unassigned when nobody owns the ticket.
 </dl>  //? Ends the description list.
@@ -668,7 +668,7 @@ button {
                 <td>@ticket.Customer</td>  //? A cell with the name of the customer who raised the ticket.
                 <td>@ticket.Category</td>  //? A cell with the ticket's category.
                 <td>@ticket.Priority</td>  //? A cell with the ticket's priority.
-                <td>@ticket.Status</td>  //? A cell with the ticket's status.
+                <td>@ticket.Status.Label()</td>  //? A cell with the ticket's status, in words for people, such as In progress.
                 <td>@(ticket.AssignedTo ?? "Unassigned")</td>  //? A cell with the owner's name, or Unassigned when nobody owns the ticket. ¶ ?? gives the right side when the left side is null. The brackets after @ let Razor read the whole expression.
                 <td>@UkTime.Format(ticket.CreatedAt)</td>  //? A cell with the time when the ticket was created, in UK time, written by UkTime.Format.
             </tr>

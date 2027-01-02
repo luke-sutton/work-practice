@@ -27,7 +27,7 @@ npx vitest CharacterCount
 - With fewer than 100 left, it turns red.
 - It is a component of its own, which knows nothing about replies.
 
-<Box type create="customer-app/src/components/__tests__/CharacterCount.spec.ts">
+<Box copy create="customer-app/src/components/__tests__/CharacterCount.spec.ts">
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -117,7 +117,7 @@ If your version does not change as you type, you probably wrote `const left = pr
 
 The best place to keep something like this is the address itself. Then there is only one copy, and the browser's own buttons work.
 
-<Box type create="customer-app/src/views/__tests__/TicketsView.spec.ts">
+<Box copy create="customer-app/src/views/__tests__/TicketsView.spec.ts">
 
 ```ts
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -199,7 +199,12 @@ const search = ref('')
 
 const route = useRoute()
 const router = useRouter()
-const statuses: TicketStatus[] = ['New', 'InProgress', 'Waiting', 'Resolved']
+const statuses: Record<TicketStatus, string> = {
+  New: 'New',
+  InProgress: 'In progress',
+  Waiting: 'Waiting for you',
+  Resolved: 'Resolved',
+}
 
 // The address is the only copy. Reading and writing both go through it.
 const status = computed({
@@ -237,12 +242,13 @@ import type { TicketListItem, TicketStatus } from '@/api/types'
 ```html
     <select v-model="status" aria-label="Status">
       <option value="">Any status</option>
-      <option v-for="name in statuses" :key="name">{{ name }}</option>
+      <option v-for="(label, name) in statuses" :key="name" :value="name">{{ label }}</option>
     </select>
 ```
 
 </Box>
 
+- The address and the API use `InProgress`, and the customer reads "In progress". `StatusBadge.vue` has the same words. A third copy would be the time to share them.
 - `router.replace` changes the address without adding a step to the history, so the Back button still leaves the page.
 - A common mistake is to keep a `ref` *and* the address, with a `watch` in each direction. Two copies always disagree in the end.
 
@@ -275,7 +281,7 @@ The component tests use an in-memory router; they prove that the view reads and 
 
 Many components need this data, and they are not parent and child. That is when a **store** is the right tool.
 
-<Box type create="customer-app/src/stores/__tests__/notices.spec.ts">
+<Box copy create="customer-app/src/stores/__tests__/notices.spec.ts">
 
 ```ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -437,7 +443,7 @@ import { useNoticesStore } from '@/stores/notices'
 - Both views use it.
 - No existing test has changed, and all of them pass.
 
-<Box type create="customer-app/src/components/__tests__/PageState.spec.ts">
+<Box copy create="customer-app/src/components/__tests__/PageState.spec.ts">
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -542,9 +548,18 @@ import PageState from '@/components/PageState.vue'
 - Opening another ticket empties the reply box, and removes any old error.
 - Reloading the *same* ticket after a reply works as before.
 
-Add this test inside the `describe` block of the existing file:
+**Write the test yourself,** in the existing `TicketView.spec.ts`. The test called `loads the new ticket when the address changes` is close to what you need. Type half a reply, move to another ticket, and say what the box should hold.
 
-<Box type open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add above the last test">
+<ItShouldFail vue />
+
+**Look first at** what `watch` does in `TicketView.vue`, and what Vue keeps when only a route parameter changes.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+**The test.** Add it inside the `describe` block of the existing file:
+
+<Box solution open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add above the last test">
 
 ```ts
   it('does not carry a half-written reply to another ticket', async () => {
@@ -560,13 +575,6 @@ Add this test inside the `describe` block of the existing file:
 ```
 
 </Box>
-
-<ItShouldFail vue />
-
-**Look first at** what `watch` does in `TicketView.vue`, and what Vue keeps when only a route parameter changes.
-
-<details>
-<summary><strong>Show the solution</strong></summary>
 
 <Box solution open="customer-app/src/views/TicketView.vue" note="change the line `const busy = ref(false)`">
 

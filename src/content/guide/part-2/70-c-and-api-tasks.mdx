@@ -21,9 +21,9 @@ These are in `SupportDesk.Core` and `SupportDesk.Api`. When you add a migration,
 
 The last point is the open/closed principle. If the design is good, this task is mostly *adding*.
 
-Write the tests in four pieces. **When is a ticket due on the new plan?** At any hour, so pick a time that the other plans would treat differently: late on a Saturday. Create the class with the first test:
+Here is the test. It fails until you do the task:
 
-<Box type create="SupportDesk.Tests/EnterprisePlanTests.cs">
+<Box copy create="SupportDesk.Tests/EnterprisePlanTests.cs">
 
 ```csharp
 using Dapper;
@@ -43,106 +43,33 @@ public sealed class EnterprisePlanTests(SupportDeskFixture fixture)
     public void Enterprise_is_answered_within_two_hours_at_any_time(TicketPriority priority, int hours)
     {
         var saturdayNight = new DateTime(2027, 1, 16, 23, 0, 0);
+
+        Assert.Equal(
+            saturdayNight.AddHours(hours), ResponsePolicies.For(SupportPlan.Enterprise).DueAt(saturdayNight, priority));
+    }
+
+    [Fact]
+    public async Task The_database_accepts_the_plan()
+    {
+        var customer = await fixture.AddUserAsync();
+        await using var connection = new SqlConnectionFactory(fixture.ConnectionString).Create();
+
+        var changed = await connection.ExecuteAsync(
+            "update dbo.Users set SupportPlan = 'Enterprise' where UserId = @customer", new { customer });
+
+        Assert.Equal(1, changed);
     }
 }
 ```
 
 </Box>
 
+- **When is a ticket due on the new plan?** At any hour, so pick a time that the other plans would treat differently: late on a Saturday.
 - Each row gives a priority and the hours to expect.
 - `saturdayNight` is 11 pm on Saturday 16 January 2027. Premium and Standard would both push this time on. Enterprise must not.
-
-**Check the due time.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/EnterprisePlanTests.cs" note="add at the end of `Enterprise_is_answered_within_two_hours_at_any_time`, after an empty line">
-
-```csharp
-
-        Assert.Equal(
-            saturdayNight.AddHours(hours), ResponsePolicies.For(SupportPlan.Enterprise).DueAt(saturdayNight, priority));
-```
-
-</Box>
-
-`ResponsePolicies.For(SupportPlan.Enterprise)` asks for the new plan by name, as the app will. `SupportPlan.Enterprise` is red until you add it.
-
-**Will the database store the plan?** Its `check` constraint lists the plans it allows. Add the second test below the first, with a customer and a connection:
-
-<Box type open="SupportDesk.Tests/EnterprisePlanTests.cs" note="add below the `Enterprise_is_answered_within_two_hours_at_any_time` test">
-
-```csharp
-
-    [Fact]
-    public async Task The_database_accepts_the_plan()
-    {
-        var customer = await fixture.AddUserAsync();
-        await using var connection = new SqlConnectionFactory(fixture.ConnectionString).Create();
-    }
-```
-
-</Box>
-
-**Give the customer the new plan, and check that one row changed.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/EnterprisePlanTests.cs" note="add at the end of `The_database_accepts_the_plan`, after an empty line">
-
-```csharp
-
-        var changed = await connection.ExecuteAsync(
-            "update dbo.Users set SupportPlan = 'Enterprise' where UserId = @customer", new { customer });
-
-        Assert.Equal(1, changed);
-```
-
-</Box>
-
-`ExecuteAsync` returns the number of rows that changed. If the constraint refused the value, it would throw an error instead.
-
-<details>
-<summary><strong>Compare: the finished <code>EnterprisePlanTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this task">
-
-```csharp
-using Dapper;
-using SupportDesk.Core.Data;
-using SupportDesk.Core.ResponseTimes;
-using SupportDesk.Core.Tickets;
-
-namespace SupportDesk.Tests;
-
-public sealed class EnterprisePlanTests(SupportDeskFixture fixture)
-{
-    [Theory]
-    [InlineData(TicketPriority.Urgent, 1)]
-    [InlineData(TicketPriority.High, 1)]
-    [InlineData(TicketPriority.Normal, 2)]
-    [InlineData(TicketPriority.Low, 2)]
-    public void Enterprise_is_answered_within_two_hours_at_any_time(TicketPriority priority, int hours)
-    {
-        var saturdayNight = new DateTime(2027, 1, 16, 23, 0, 0);
-
-        Assert.Equal(
-            saturdayNight.AddHours(hours), ResponsePolicies.For(SupportPlan.Enterprise).DueAt(saturdayNight, priority));
-    }
-
-    [Fact]
-    public async Task The_database_accepts_the_plan()
-    {
-        var customer = await fixture.AddUserAsync();
-        await using var connection = new SqlConnectionFactory(fixture.ConnectionString).Create();
-
-        var changed = await connection.ExecuteAsync(
-            "update dbo.Users set SupportPlan = 'Enterprise' where UserId = @customer", new { customer });
-
-        Assert.Equal(1, changed);
-    }
-}
-```
-
-</Box>
-
-</details>
+- `ResponsePolicies.For(SupportPlan.Enterprise)` asks for the new plan by name, as the app will. `SupportPlan.Enterprise` is red until you add it.
+- **Will the database store the plan?** Its `check` constraint lists the plans it allows.
+- `ExecuteAsync` returns the number of rows that changed. If the constraint refused the value, it would throw an error instead.
 
 <ItShouldFail />
 
@@ -219,9 +146,9 @@ This is where naming the constraint pays off. You could write `drop constraint` 
 - Somebody else's ticket is a 404.
 - If staff changed the ticket at the same moment, the answer is 409, which means **conflict**.
 
-Write the test in three pieces. **Which tickets prove the rule?** One that belongs to the customer, and one that does not. Create the class, and sign the customer in:
+Here is the test. It fails until you do the task:
 
-<Box type create="SupportDesk.Tests/ResolveTicketTests.cs">
+<Box copy create="SupportDesk.Tests/ResolveTicketTests.cs">
 
 ```csharp
 using System.Net;
@@ -242,87 +169,27 @@ public sealed class ResolveTicketTests(SupportDeskFixture fixture)
         var theirs = await fixture.AddTicketAsync("Theirs");
         var client = fixture.Api.CreateClient();
         await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestBrowser.Password });
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/tickets/{mine}/resolve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/tickets/{theirs}/resolve", null)).StatusCode);
+
+        var tickets = new TicketRepository(new SqlConnectionFactory(fixture.ConnectionString));
+        var resolved = (await tickets.GetAsync(mine, default))!;
+        Assert.Equal(TicketStatus.Resolved, resolved.Status);
+        Assert.Equal("Nadia", Assert.Single(resolved.History).ChangedBy);
+        Assert.Equal(TicketStatus.New, (await tickets.GetAsync(theirs, default))!.Status);
     }
 }
 ```
 
 </Box>
 
+- **Which tickets prove the rule?** One that belongs to the customer, and one that does not.
 - `mine` belongs to Nadia. `theirs` gets a customer of the fixture's own choosing.
 - The client signs in, as in `CustomerTicketTests` from step 51.
-
-**Try to resolve both.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/ResolveTicketTests.cs" note="add at the end of `Customers_can_resolve_only_their_own_tickets`, after an empty line">
-
-```csharp
-
-        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/tickets/{mine}/resolve", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/tickets/{theirs}/resolve", null)).StatusCode);
-```
-
-</Box>
-
-Nadia's own ticket should give 204. The other should give 404, as if it did not exist.
-
-**Check what was saved.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/ResolveTicketTests.cs" note="add at the end of `Customers_can_resolve_only_their_own_tickets`, after an empty line">
-
-```csharp
-
-        var tickets = new TicketRepository(new SqlConnectionFactory(fixture.ConnectionString));
-        var resolved = (await tickets.GetAsync(mine, default))!;
-        Assert.Equal(TicketStatus.Resolved, resolved.Status);
-        Assert.Equal("Nadia", Assert.Single(resolved.History).ChangedBy);
-        Assert.Equal(TicketStatus.New, (await tickets.GetAsync(theirs, default))!.Status);
-```
-
-</Box>
-
+- Nadia's own ticket should give 204. The other should give 404, as if it did not exist.
 - Nadia's ticket is resolved, with one history line under her name.
 - The other ticket is still `New`. A 404 that changed it anyway would fail here.
-
-<details>
-<summary><strong>Compare: the finished <code>ResolveTicketTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this task">
-
-```csharp
-using System.Net;
-using System.Net.Http.Json;
-using SupportDesk.Core.Data;
-using SupportDesk.Core.Tickets;
-
-namespace SupportDesk.Tests;
-
-public sealed class ResolveTicketTests(SupportDeskFixture fixture)
-{
-    [Fact]
-    public async Task Customers_can_resolve_only_their_own_tickets()
-    {
-        var email = $"{Guid.NewGuid():N}@example.test";
-        var customer = await fixture.AddUserAsync("Nadia", "Customer", email, TestBrowser.Password);
-        var mine = await fixture.AddTicketAsync("Mine", customer);
-        var theirs = await fixture.AddTicketAsync("Theirs");
-        var client = fixture.Api.CreateClient();
-        await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestBrowser.Password });
-
-        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/tickets/{mine}/resolve", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/tickets/{theirs}/resolve", null)).StatusCode);
-
-        var tickets = new TicketRepository(new SqlConnectionFactory(fixture.ConnectionString));
-        var resolved = (await tickets.GetAsync(mine, default))!;
-        Assert.Equal(TicketStatus.Resolved, resolved.Status);
-        Assert.Equal("Nadia", Assert.Single(resolved.History).ChangedBy);
-        Assert.Equal(TicketStatus.New, (await tickets.GetAsync(theirs, default))!.Status);
-    }
-}
-```
-
-</Box>
-
-</details>
 
 <ItShouldFail />
 
@@ -415,9 +282,9 @@ public sealed class ResolveTicketTests(SupportDeskFixture fixture)
 
 Attributes such as `[StringLength]` look at one field. This rule compares two, so it needs something else. Look up `IValidatableObject`.
 
-Write the test in three pieces. **Which cases matter?** A password with the name in it, a different password, and a name so short that it would match too much. Create the class with one row for each:
+Here is the test. It fails until you do the task:
 
-<Box type create="SupportDesk.Tests/PasswordRuleTests.cs">
+<Box copy create="SupportDesk.Tests/PasswordRuleTests.cs">
 
 ```csharp
 using System.Net;
@@ -434,82 +301,27 @@ public sealed class PasswordRuleTests(SupportDeskFixture fixture)
     public async Task A_password_cannot_contain_the_name_in_the_email(string name, string password, HttpStatusCode expected)
     {
         var email = $"{name}@{Guid.NewGuid():N}.test";
+
+        var response = await fixture.Api.CreateClient().PostAsJsonAsync(
+            "/api/auth/register", new { email, displayName = "Nadia", password });
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.BadRequest)
+        {
+            Assert.Contains("Do not use your email address", await response.Content.ReadAsStringAsync());
+        }
     }
 }
 ```
 
 </Box>
 
+- **Which cases matter?** A password with the name in it, a different password, and a name so short that it would match too much.
 - Each row gives the part of the email before `@`, a password, and the answer to expect.
 - `NADIA.K` is in capitals, so the rule must ignore case.
 - `al` is in "always". A name of two letters is too short to count, so that password is allowed.
 - `{Guid.NewGuid():N}.test` makes every address new, so registration never fails because the email is taken.
-
-**Register.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordRuleTests.cs" note="add at the end of `A_password_cannot_contain_the_name_in_the_email`, after an empty line">
-
-```csharp
-
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync(
-            "/api/auth/register", new { email, displayName = "Nadia", password });
-```
-
-</Box>
-
-**Check the answer, and the reason when it is refused.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/PasswordRuleTests.cs" note="add at the end of `A_password_cannot_contain_the_name_in_the_email`, after an empty line">
-
-```csharp
-
-        Assert.Equal(expected, response.StatusCode);
-        if (expected == HttpStatusCode.BadRequest)
-        {
-            Assert.Contains("Do not use your email address", await response.Content.ReadAsStringAsync());
-        }
-```
-
-</Box>
-
-The message is checked only for the row that expects 400.
-
-<details>
-<summary><strong>Compare: the finished <code>PasswordRuleTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this task">
-
-```csharp
-using System.Net;
-using System.Net.Http.Json;
-
-namespace SupportDesk.Tests;
-
-public sealed class PasswordRuleTests(SupportDeskFixture fixture)
-{
-    [Theory]
-    [InlineData("nadia.k", "my NADIA.K password", HttpStatusCode.BadRequest)]
-    [InlineData("nadia.k", "a different password", HttpStatusCode.OK)]
-    [InlineData("al", "always a long password", HttpStatusCode.OK)]
-    public async Task A_password_cannot_contain_the_name_in_the_email(string name, string password, HttpStatusCode expected)
-    {
-        var email = $"{name}@{Guid.NewGuid():N}.test";
-
-        var response = await fixture.Api.CreateClient().PostAsJsonAsync(
-            "/api/auth/register", new { email, displayName = "Nadia", password });
-
-        Assert.Equal(expected, response.StatusCode);
-        if (expected == HttpStatusCode.BadRequest)
-        {
-            Assert.Contains("Do not use your email address", await response.Content.ReadAsStringAsync());
-        }
-    }
-}
-```
-
-</Box>
-
-</details>
+- The message is checked only for the row that expects 400.
 
 <ItShouldFail />
 
@@ -521,7 +333,7 @@ public sealed class PasswordRuleTests(SupportDeskFixture fixture)
 <Box solution open="SupportDesk.Api/Accounts/AccountRequests.cs" note="change the last line of `RegisterRequest`, which ends with `string Password);`">
 
 ```csharp
-    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use at least 12 characters.")] string Password)
+    [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use 12 to 72 characters.")] string Password)
     : IValidatableObject
 {
 }
@@ -630,9 +442,9 @@ public class TicketNotifier
 2. Give each kind of message a class of its own, with a shared base for the greeting and the ending.
 3. Pass in an `IEmailSender`.
 
-Write the test in three pieces. It pins down what the emails say today, so that the clean-up cannot change a word. Create the class, with a notifier that records what it sends:
+Here is the test. It fails until you do the task:
 
-<Box type create="SupportDesk.Tests/TicketNotifierTests.cs">
+<Box copy create="SupportDesk.Tests/TicketNotifierTests.cs">
 
 ```csharp
 using SupportDesk.Core.Notifications;
@@ -646,93 +458,37 @@ public sealed class TicketNotifierTests
     {
         var emails = new RecordingEmailSender();
         var notifier = new TicketNotifier(emails);
+
+        await notifier.NotifyAsync("nadia@example.test", new TicketCreated("Nadia", "SD-000042"), default);
+        await notifier.NotifyAsync("nadia@example.test", new TicketReplied("Nadia", "SD-000042"), default);
+        await notifier.NotifyAsync("nadia@example.test", new TicketResolved("Nadia", "SD-000042"), default);
+
+        var texts = emails.Sent.ToDictionary(sent => sent.Subject, sent => sent.Body);
+        Assert.Equal(
+            "Hello Nadia,\n\nThank you. We will answer soon.\n\nThe support team", texts["We have your ticket SD-000042"]);
+        Assert.Equal(
+            "Hello Nadia,\n\nWe have answered your ticket.\n\nThe support team", texts["New reply on SD-000042"]);
+        Assert.Equal(
+            "Hello Nadia,\n\nReply if you still need help.\n\nThe support team", texts["Your ticket SD-000042 is resolved"]);
     }
 }
 ```
 
 </Box>
 
+- It pins down what the emails say today, so that the clean-up cannot change a word.
 - This test needs no database, so the class takes no fixture.
 - `RecordingEmailSender` is the stand-in from step 63. Passing it in is the change that the steps ask for, so this line is red at first.
-
-**Send each kind of message.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketNotifierTests.cs" note="add at the end of `Each_message_says_what_it_always_said`, after an empty line">
-
-```csharp
-
-        await notifier.NotifyAsync("nadia@example.test", new TicketCreated("Nadia", "SD-000042"), default);
-        await notifier.NotifyAsync("nadia@example.test", new TicketReplied("Nadia", "SD-000042"), default);
-        await notifier.NotifyAsync("nadia@example.test", new TicketResolved("Nadia", "SD-000042"), default);
-```
-
-</Box>
-
-`TicketCreated`, `TicketReplied` and `TicketResolved` do not exist yet. They are the messages that you write.
-
-**Check every subject and body.** Add this at the end of the test, after an empty line:
-
-<Box type open="SupportDesk.Tests/TicketNotifierTests.cs" note="add at the end of `Each_message_says_what_it_always_said`, after an empty line">
-
-```csharp
-
-        var texts = emails.Sent.ToDictionary(sent => sent.Subject, sent => sent.Body);
-        Assert.Equal(
-            "Hello Nadia,\n\nThank you. We will answer soon.\n\nThe support team", texts["We have your ticket SD-000042"]);
-        Assert.Equal(
-            "Hello Nadia,\n\nWe have answered your ticket.\n\nThe support team", texts["New reply on SD-000042"]);
-        Assert.Equal(
-            "Hello Nadia,\n\nReply if you still need help.\n\nThe support team", texts["Your ticket SD-000042 is resolved"]);
-```
-
-</Box>
-
+- `TicketCreated`, `TicketReplied` and `TicketResolved` do not exist yet. They are the messages that you write.
 - `ToDictionary` makes a lookup from each subject to its body, so `texts["…"]` finds an email by its subject.
 - Each expected text is copied from the old code. `\n` is a new line.
-
-<details>
-<summary><strong>Compare: the finished <code>TicketNotifierTests.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this task">
-
-```csharp
-using SupportDesk.Core.Notifications;
-
-namespace SupportDesk.Tests;
-
-public sealed class TicketNotifierTests
-{
-    [Fact]
-    public async Task Each_message_says_what_it_always_said()
-    {
-        var emails = new RecordingEmailSender();
-        var notifier = new TicketNotifier(emails);
-
-        await notifier.NotifyAsync("nadia@example.test", new TicketCreated("Nadia", "SD-000042"), default);
-        await notifier.NotifyAsync("nadia@example.test", new TicketReplied("Nadia", "SD-000042"), default);
-        await notifier.NotifyAsync("nadia@example.test", new TicketResolved("Nadia", "SD-000042"), default);
-
-        var texts = emails.Sent.ToDictionary(sent => sent.Subject, sent => sent.Body);
-        Assert.Equal(
-            "Hello Nadia,\n\nThank you. We will answer soon.\n\nThe support team", texts["We have your ticket SD-000042"]);
-        Assert.Equal(
-            "Hello Nadia,\n\nWe have answered your ticket.\n\nThe support team", texts["New reply on SD-000042"]);
-        Assert.Equal(
-            "Hello Nadia,\n\nReply if you still need help.\n\nThe support team", texts["Your ticket SD-000042 is resolved"]);
-    }
-}
-```
-
-</Box>
-
-</details>
 
 <ItShouldFail />
 
 <details>
 <summary><strong>Show the solution</strong></summary>
 
-**Start with the base record,** which writes the letter around each message's words:
+**Start with the messages.** A base record writes the letter around each message's words, and each kind of message supplies its own:
 
 <Box solution create="SupportDesk.Core/Notifications/TicketMessage.cs">
 
@@ -747,6 +503,24 @@ public abstract record TicketMessage(string CustomerName, string Reference)
 
     public string Body => $"Hello {CustomerName},\n\n{MainText}\n\nThe support team";
 }
+
+public sealed record TicketCreated(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
+{
+    public override string Subject => $"We have your ticket {Reference}";
+    protected override string MainText => "Thank you. We will answer soon.";
+}
+
+public sealed record TicketReplied(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
+{
+    public override string Subject => $"New reply on {Reference}";
+    protected override string MainText => "We have answered your ticket.";
+}
+
+public sealed record TicketResolved(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
+{
+    public override string Subject => $"Your ticket {Reference} is resolved";
+    protected override string MainText => "Reply if you still need help.";
+}
 ```
 
 </Box>
@@ -754,85 +528,8 @@ public abstract record TicketMessage(string CustomerName, string Reference)
 - `abstract` means that there is never a plain `TicketMessage`, only one of the kinds below.
 - Each kind must supply `Subject` and `MainText`. `protected` means that only the kinds can see `MainText`.
 - `Body` is the same for every kind, so it is written once, here.
-
-**Add the message for a new ticket** below it, after an empty line:
-
-<Box solution open="SupportDesk.Core/Notifications/TicketMessage.cs" note="add below the `TicketMessage` record">
-
-```csharp
-
-public sealed record TicketCreated(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
-{
-    public override string Subject => $"We have your ticket {Reference}";
-    protected override string MainText => "Thank you. We will answer soon.";
-}
-```
-
-</Box>
-
 - `: TicketMessage(CustomerName, Reference)` makes it a kind of `TicketMessage`, and passes the two values up.
 - `override` supplies the words that the base record asked for.
-
-**Add the other two the same way:**
-
-<Box solution open="SupportDesk.Core/Notifications/TicketMessage.cs" note="add below the `TicketCreated` record">
-
-```csharp
-
-public sealed record TicketReplied(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
-{
-    public override string Subject => $"New reply on {Reference}";
-    protected override string MainText => "We have answered your ticket.";
-}
-
-public sealed record TicketResolved(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
-{
-    public override string Subject => $"Your ticket {Reference} is resolved";
-    protected override string MainText => "Reply if you still need help.";
-}
-```
-
-</Box>
-
-<details>
-<summary><strong>Compare: the finished <code>TicketMessage.cs</code></strong></summary>
-
-<Box read note="how the whole file looks at the end of this task">
-
-```csharp
-namespace SupportDesk.Core.Notifications;
-
-public abstract record TicketMessage(string CustomerName, string Reference)
-{
-    public abstract string Subject { get; }
-
-    protected abstract string MainText { get; }
-
-    public string Body => $"Hello {CustomerName},\n\n{MainText}\n\nThe support team";
-}
-
-public sealed record TicketCreated(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
-{
-    public override string Subject => $"We have your ticket {Reference}";
-    protected override string MainText => "Thank you. We will answer soon.";
-}
-
-public sealed record TicketReplied(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
-{
-    public override string Subject => $"New reply on {Reference}";
-    protected override string MainText => "We have answered your ticket.";
-}
-
-public sealed record TicketResolved(string CustomerName, string Reference) : TicketMessage(CustomerName, Reference)
-{
-    public override string Subject => $"Your ticket {Reference} is resolved";
-    protected override string MainText => "Reply if you still need help.";
-}
-```
-
-</Box>
-
-</details>
 
 **Then make the notifier use the messages.** Almost nothing of the old file is kept, so replace it:
 
@@ -887,9 +584,22 @@ Was it worth it? For three messages that never change, perhaps not. It was worth
 
 The database stores UTC, and `StandardResponsePolicy` compares those times with 9 and 17. In winter, UK time and UTC are the same, so nobody noticed. In summer, 9:00 in the UK is 8:00 UTC.
 
-Write the test that Lena's report describes:
+**Write the test yourself.** Create `SummerTimeTests.cs`, with a `[Theory]` in the style of `ResponsePolicyTests` from step 37:
 
-<Box type create="SupportDesk.Tests/SummerTimeTests.cs">
+1. **Which day shows the bug?** One in July, when UK time and UTC differ.
+2. **Which times matter?** One before opening, one just after it, and one late enough to carry on the next morning.
+3. **What should each answer be?** Work it out on paper first, in UK time. Then turn both times into UTC for the test.
+
+<ItShouldFail />
+
+**Look first at** `UkTime.cs` in the staff app.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+**The test.** Yours may use other days and times:
+
+<Box solution create="SupportDesk.Tests/SummerTimeTests.cs">
 
 ```csharp
 using SupportDesk.Core.ResponseTimes;
@@ -916,13 +626,6 @@ public sealed class SummerTimeTests
 - Each row gives a creation time and the time that the ticket should be due, both in UTC. An urgent ticket on the Standard plan is due 4 working hours later.
 - 07:30 UTC is 08:30 in the UK, before the office opens at 9:00. So the 4 hours start at 9:00 UK time, and end at 13:00 UK time, which is 12:00 UTC.
 - `DateTime.Parse` turns the text into a `DateTime`. Writing the times as text keeps each row easy to read.
-
-<ItShouldFail />
-
-**Look first at** `UkTime.cs` in the staff app.
-
-<details>
-<summary><strong>Show the solution</strong></summary>
 
 Turn the time into UK time, do the same sums as before, and turn the answer back. Keep the sums, under a new name, and put the conversion around them.
 
@@ -969,7 +672,7 @@ The body stays as it is. It now works on UK time, so it needs a new `AddHours` t
 - `ConvertTimeToUtc` turns the answer back into UTC, which is what the database stores.
 
 <details>
-<summary><strong>Compare: the finished <code>StandardResponsePolicy.cs</code></strong></summary>
+<summary><strong>Show the full <code>StandardResponsePolicy.cs</code></strong></summary>
 
 <Box read note="how the whole file looks at the end of this task">
 

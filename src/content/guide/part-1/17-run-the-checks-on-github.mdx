@@ -1,12 +1,12 @@
 ---
 title: "Run the checks on GitHub"
 stage: 2
-goal: "Set up GitHub Actions so that it checks every change on a clean machine."
+goal: "Set up GitHub so that it checks every change on a clean machine, and tells you when a package needs an update."
 ---
 
 ### Where you are
 
-`make check` runs every check on your Mac. But your Mac may have something that a fresh machine does not, such as a setting or a file that Git ignores. In this step, GitHub starts running the same checks on a clean machine, every time you push.
+`make check` runs every check on your Mac. But your Mac may have something that a fresh machine does not, such as a setting or a file that Git ignores. In this step, GitHub starts running the same checks on a clean machine, every time you push. It also starts watching your packages for updates.
 
 Testing every change on a clean machine is called **continuous integration**, or **CI**.
 
@@ -15,7 +15,8 @@ Testing every change on a clean machine is called **continuous integration**, or
 1. **Start from GitHub's .NET workflow:** a file that tells GitHub what to run.
 2. **Bring it into Rider**, where you change it.
 3. **Make it run your checks**, with SQL Server for the tests.
-4. **Watch it run** on GitHub.
+4. **Keep the packages up to date**, with Dependabot.
+5. **Watch it run** on GitHub.
 
 ### 1. Start from GitHub's .NET workflow
 
@@ -40,8 +41,7 @@ A message like this would work. You would then review the changes and run the te
 Change the GitHub Actions workflow in `.github/workflows/ci.yaml`, which is GitHub's .NET
 starter. Keep its restore, build and test steps. Add read-only permissions, read the .NET
 version from `global.json`, start SQL Server 2025 as a service, and set `TEST_SQL` to
-connect to it. Add `dotnet format --verify-no-changes` after the restore, and
-`dotnet list package --vulnerable --include-transitive` at the end. Rename the job to
+connect to it. Add `dotnet format --verify-no-changes` after the restore. Rename the job to
 `backend`, and use the latest major version of each action.
 ```
 
@@ -184,17 +184,6 @@ The job is called `backend` because step 19 names it, as a check that must pass,
 
 </Box>
 
-**6. Check the packages at the end:**
-
-<Box copy open=".github/workflows/ci.yaml" note="add to the end">
-
-```yaml
-    - name: Check the packages  //? Starts a step called Check the packages.
-      run: dotnet list package --vulnerable --include-transitive  //? Lists any package with a known security problem, including the packages that your packages use.
-```
-
-</Box>
-
 <details>
 <summary><strong>Show the full <code>ci.yaml</code></strong></summary>
 
@@ -245,17 +234,51 @@ jobs:
       run: dotnet build --no-restore
     - name: Test
       run: dotnet test --no-build --verbosity normal
-    - name: Check the packages
-      run: dotnet list package --vulnerable --include-transitive
 ```
 
 </Box>
 
 </details>
 
-**Check:** Rider shows no errors in `ci.yaml`. It runs on GitHub after you push, in part 4.
+**Check:** Rider shows no errors in `ci.yaml`. It runs on GitHub after you push, in part 5.
 
-### 4. Watch it run
+### 4. Keep the packages up to date
+
+**What you need:** a file called `dependabot.yml`, which turns on **Dependabot**.
+
+**Why:** the packages that you use get fixes, and sometimes one turns out to have a security problem. Nobody remembers to look every week.
+
+**Why Dependabot:** it is built into GitHub. It looks for newer versions, and opens a pull request for you to check, which runs the workflow like any other. Some teams use Renovate, which does the same job.
+
+**1. Create the file** in the `.github` folder:
+
+<Box copy create=".github/dependabot.yml">
+
+```yaml
+version: 2  //? The version of Dependabot's file format. It is always 2.
+updates:  //? Starts the list of things to keep up to date.
+  - package-ecosystem: nuget  //? Looks for newer versions of the NuGet packages that the .NET projects use.
+    directory: /  //? Starts looking in the main folder.
+    schedule:  //? Starts the setting for how often to look.
+      interval: weekly  //? Looks once a week.
+    groups:  //? Starts the groups of updates that share one pull request.
+      dotnet:  //? A group called dotnet.
+        patterns: ["*"]  //? Puts every package in the group, so that you get one pull request and not one for each package.
+  - package-ecosystem: github-actions  //? Looks for newer versions of the actions in the workflow, such as actions/checkout.
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+</Box>
+
+**2. Turn on security updates.** On the repository's page on GitHub, open **Settings**, then **Advanced Security**. Turn on **Dependabot alerts** and **Dependabot security updates**. GitHub then tells you when a package has a known security problem, and opens a pull request with the fix without waiting for the weekly check.
+
+**When Dependabot opens a pull request,** read what changed, wait for the green tick, and merge it on GitHub. Then bring it to your Mac with **Update Project**. If a check fails, leave it open until you have time to look.
+
+**Check:** `dependabot.yml` is in `.github`, and not in `.github/workflows`. GitHub reads it after you push.
+
+### 5. Watch it run
 
 **What you need:** a run on GitHub that passes.
 
@@ -269,7 +292,7 @@ jobs:
 
 **2. Open the repository on GitHub, and choose the Actions tab.** A green tick means that it passed. If it fails, click it to read which line failed.
 
-**Check:** the **Actions** tab shows a green tick for your push.
+**Check:** the **Actions** tab shows a green tick for your push. Dependabot has runs of its own there too, and may already have opened a pull request.
 
 ### Remember
 
