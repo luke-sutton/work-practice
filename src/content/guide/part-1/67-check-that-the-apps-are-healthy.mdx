@@ -32,7 +32,7 @@ The apps write logs. But nobody reads logs all day. A monitoring tool needs one 
 ```csharp
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class HealthTests(SupportDeskFixture fixture)  //? Declares the class for the health check tests. xUnit passes in the shared fixture.
+public sealed class HealthTests(SupportDeskFixture fixture)  //? Declares the class for the health check tests. xUnit passes in the shared fixture through the constructor.
 {
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Both_apps_say_that_they_are_healthy_without_signing_in()  //? A test that checks both apps report that they are healthy without signing in, because a monitoring tool has no account.
@@ -125,7 +125,7 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 var db = new SqlConnectionFactory(connectionString);
 builder.Services.AddSingleton(db);
@@ -164,17 +164,17 @@ builder.Services.AddOpenApi();  //? Prepares the description of the API, in the 
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+app.UseExceptionHandler();  //? Adds middleware that turns a crash into a 500 answer in the problem details shape, without the error's details.
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseCors();  //? Adds middleware that puts the CORS headers on each answer. It must come before the rate limit and the sign-in.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
@@ -301,12 +301,12 @@ var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error");  //? Sends any error to the error page at /Error, instead of showing its details.
+    app.UseExceptionHandler("/Error");  //? Adds middleware that sends any error to the error page at /Error, instead of showing its details.
     app.UseHsts();
     app.UseHttpsRedirection();
 }
 
-app.UseRouting();  //? Works out which controller and action each address belongs to.
+app.UseRouting();  //? Adds middleware that works out which controller and action each address belongs to.
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

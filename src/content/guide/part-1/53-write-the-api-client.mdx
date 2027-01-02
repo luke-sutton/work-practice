@@ -63,7 +63,7 @@ export class ApiError extends Error {  //? Declares ApiError, a kind of error th
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {  //? A function that sends every request to the API. ¶ T is the type of the answer, as a generic is in C#. body? means the body may be left out.
-  const response = await fetch(`${baseUrl}${path}`, {  //? Sends the request to the API with fetch, from the browser, and waits for the answer. The options follow.
+  const response = await fetch(`${baseUrl}${path}`, {  //? Sends the request to the API with fetch, from the browser, and waits for the answer. The options follow. ¶ The text in backticks is a template literal: each ${…} puts a value into it.
     method,  //? The HTTP method, such as GET or POST. On its own, it means method: method.
     credentials: 'include',  //? Sends the cookie with the request. Browsers leave it out when the page and the API have different addresses, unless you ask.
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },  //? Tells the API the body is JSON, but only when there is a body.

@@ -127,6 +127,8 @@ public sealed class TestDatabaseTests(SupportDeskFixture fixture)  //? Declares 
 
 </Box>
 
+The brackets after the class name are its **constructor**: what the class is given when somebody creates it. Written on the class line like this, it is called a **primary constructor**. xUnit creates the test class, and passes in the fixture.
+
 A test does three things, separated by empty lines: it sets up some data, does one thing, and checks the result. Most tests have this shape. A ticket must have a customer and a category, so if the row is saved at all, the fixture created both.
 
 **2. Run the test, and see it fail.** Rider runs tests itself, and shows each one as green or red. In the **Solution** panel, right-click `SupportDesk.Tests`, and choose **Run Unit Tests**. The **Unit Tests** window opens. Later, you can also run one test, or one class, with the green arrow beside it in the code.
@@ -170,9 +172,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
     private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
         "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. It is a field: a variable that belongs to the class. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text, which is called string interpolation.
 
     public async ValueTask InitializeAsync()  //? The method that xUnit runs before the first test. ValueTask is the kind of async result that xUnit 3 asks for.
     {
@@ -203,7 +205,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
             """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null. It is the null-coalescing operator.
                 categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
                 assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
                 subject,  //? The ticket's subject, from the test.

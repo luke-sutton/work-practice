@@ -135,7 +135,7 @@ make migrate  //? Runs the migrator program. It runs any new migration, and puts
 ```csharp
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? Declares the class for the categories page tests. xUnit passes in the shared fixture.
+public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? Declares the class for the categories page tests. xUnit passes in the shared fixture through the constructor.
 {
     [Fact]
     public async Task Agents_cannot_open_the_page()  //? A test that checks an agent cannot open the categories page, because only managers may.
@@ -278,9 +278,9 @@ using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDes
 
 namespace SupportDesk.Core.Categories;  //? Puts the file's types in the SupportDesk.Core.Categories namespace, which matches the folder.
 
-public sealed record Category(int CategoryId, string Name, bool IsActive);  //? Declares Category, a record with three values. ¶ This is the short way to write a record: each value in brackets becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
+public sealed record Category(int CategoryId, string Name, bool IsActive);  //? Declares Category, a model: a record with three values. ¶ This is the short way to write a record: each value in brackets becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
 
-public sealed class CategoryRepository(SqlConnectionFactory db)  //? Declares CategoryRepository, the class that calls the category stored procedures. It receives the SqlConnectionFactory, as TicketRepository does.
+public sealed class CategoryRepository(SqlConnectionFactory db)  //? Declares CategoryRepository, the class that calls the category stored procedures. Its constructor receives the SqlConnectionFactory, as TicketRepository does.
 {
     public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)  //? A method that returns every category, as a list that callers can read but not change.
     {
@@ -337,9 +337,9 @@ using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule att
 
 namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDesk.Staff.Models namespace, with the staff app's other models.
 
-public sealed class CategoryForm  //? Declares CategoryForm: what the category form sends.
+public sealed class CategoryForm  //? Declares CategoryForm, a form model: what the category form sends.
 {
-    [Required, StringLength(100)]  //? Rules: the value is required, and no longer than 100 characters, the size of the column, so a long name gets a helpful message.
+    [Required, StringLength(100)]  //? Attributes with rules: the value is required, and no longer than 100 characters, the size of the column, so a long name gets a helpful message.
     public string Name { get; set; } = "";  //? The category's name, as typed. = "" starts it empty.
 
     [Display(Name = "Customers can choose this")]  //? Gives the property the label Customers can choose this on the page.
@@ -432,7 +432,7 @@ It works like `Create`. `new Category(id, …)` combines the ID from the address
 <Box copy open="SupportDesk.Staff/Controllers/CategoriesController.cs" note="add as the first line inside the class">
 
 ```csharp
-    private const string NameTaken = "There is already a category with this name.";  //? The message for a taken name, written once and used by both actions.
+    private const string NameTaken = "There is already a category with this name.";  //? The message for a taken name, written once and used by both actions. It is a constant.
 
 ```
 
@@ -463,7 +463,7 @@ using SupportDesk.Staff.Models;
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
 [Authorize(Roles = nameof(UserRole.Manager))]  //? Lets only managers use the actions in this controller. ¶ nameof(UserRole.Manager) gives the text "Manager", and stays right if the name changes.
-public class CategoriesController(CategoryRepository categories) : Controller  //? Declares CategoriesController, which handles the categories pages. It asks for the CategoryRepository.
+public class CategoriesController(CategoryRepository categories) : Controller  //? Declares CategoriesController, which handles the categories pages. Its constructor asks for the CategoryRepository.
 {
     private const string NameTaken = "There is already a category with this name.";
 

@@ -17,7 +17,7 @@ You create four things, in this order:
 | Part | What it is | Its job |
 |---|---|---|
 | `TicketRepositoryTests` | Tests | Say what the C# must give back |
-| `TicketSummary` | A record | Holds one row of the list |
+| `TicketSummary` | A model | Holds one row of the list |
 | `SqlConnectionFactory` | A small class | Opens connections to the database |
 | `TicketRepository` | A class | Calls the procedure |
 
@@ -45,7 +45,7 @@ namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namesp
 
 public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? Declares the class for the TicketRepository tests. xUnit passes in the shared fixture through the primary constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field: a variable that belongs to the class. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task A_ticket_comes_back_with_names_and_not_ids()  //? A test that checks the repository returns a ticket with the customer's name, and not their number.
@@ -53,7 +53,7 @@ public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? Decla
         var customer = await fixture.AddUserAsync("Priya Customer");  //? Adds a customer called Priya Customer to the test database, and keeps her ID.
         var id = await fixture.AddTicketAsync("Kettle is leaking", customer, priority: "High");  //? Adds a High-priority ticket for that customer, and keeps its ID. ¶ priority: names the argument, so the ones in between keep their defaults.
 
-        var ticket = (await _tickets.SearchAsync(default)).Single(t => t.TicketId == id);  //? Asks the repository for the tickets, then keeps the one with this ID. ¶ Single fails unless exactly one ticket matches. default passes an empty CancellationToken.
+        var ticket = (await _tickets.SearchAsync(default)).Single(t => t.TicketId == id);  //? Asks the repository for the tickets, then keeps the one with this ID. ¶ Single, from LINQ, fails unless exactly one ticket matches. t => … is a lambda expression: the test that each ticket must pass. default passes an empty CancellationToken.
 
         Assert.Equal("Priya Customer", ticket.Customer);  //? Fails the test unless the ticket's Customer is the customer's name, Priya Customer.
         Assert.Equal(TicketPriority.High, ticket.Priority);  //? Fails the test unless the priority came back as the enum value TicketPriority.High, and not as text.
@@ -64,7 +64,7 @@ public sealed class TicketRepositoryTests(SupportDeskFixture fixture)  //? Decla
 
 </Box>
 
-Other tests add tickets too, so the test looks for its own ticket by its ID.
+Other tests add tickets too, so the test looks for its own ticket by its ID. `Single` comes from **LINQ**, the part of .NET that searches and sorts lists. `t => t.TicketId == id` is a **lambda expression**: a small method without a name, which `Single` runs on each ticket.
 
 **2. Run it, and see it fail:**
 
@@ -74,7 +74,7 @@ Other tests add tickets too, so the test looks for its own ticket by its ID.
 
 ### 2. Describe a ticket in C#
 
-**What you need:** two **enums** and a **record** called `TicketSummary`, which holds one row of the list.
+**What you need:** two **enums** and a **model** called `TicketSummary`, which holds one row of the list. A model is a type that holds data. This one is written as a **record**.
 
 **Why:** Dapper needs a C# type to put each row into, and it matches the properties to the columns by name. So where do the names come from? From the procedure. Look at what it returns before you write any C#.
 
@@ -101,9 +101,9 @@ public enum TicketStatus { New, InProgress, Waiting, Resolved }  //? An enum cal
 
 public enum TicketPriority { Low, Normal, High, Urgent }  //? An enum called TicketPriority, with the four priorities, from lowest to highest.
 
-public sealed record TicketSummary  //? Declares TicketSummary, one row of the ticket list. A record is a class made for holding data.
+public sealed record TicketSummary  //? Declares TicketSummary, a model: one row of the ticket list. A record is a class made for holding data.
 {
-    public required int TicketId { get; init; }  //? The ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
+    public required int TicketId { get; init; }  //? A property: the ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
     public required string Reference { get; init; }  //? The ticket's reference, such as SD-000042. It must be set, and never changes.
     public required string Subject { get; init; }  //? The ticket's subject line. It must be set, and never changes.
     public required TicketStatus Status { get; init; }  //? The ticket's status, as a TicketStatus. Dapper turns the text from SQL Server into the enum.
@@ -117,33 +117,11 @@ public sealed record TicketSummary  //? Declares TicketSummary, one row of the t
 
 </Box>
 
+Each line with `{ get; init; }` is a **property**: a named value that belongs to the object.
+
 An **enum** is a fixed list of choices, so a misspelt status does not compile. Dapper turns the text `"New"` from the database into `TicketStatus.New`.
 
-A **record** is a kind of class made for holding data. Two records with the same values count as equal, `ToString()` lists the values, and `with` makes a copy with one value changed.
-
-**Why a record, and not a model class?** `TicketSummary` *is* a model. "Model" is the job: a type that holds data. A record and a class are two ways to write one. At work, you will often see a model written as a class:
-
-<Box read>
-
-```csharp
-public class TicketSummary  //? Declares TicketSummary as an ordinary class, the way that many models at work are written.
-{
-    public int TicketId { get; set; }  //? The ticket's number. set means that any code can change it at any time.
-    public string Subject { get; set; } = "";  //? The ticket's subject line. set means that any code can change it, and = "" starts it empty, so it is never null.
-}
-```
-
-</Box>
-
-That is common because records only arrived in C# 9, in 2020, and older code was written before them. Dapper fills either one in the same way. This guide chooses by what happens to the data:
-
-| Use | When | Example |
-|---|---|---|
-| A record with `init` | The data is read and passed on, and nothing should change it | `TicketSummary`, a row from the database |
-| A class with `set` | The values are filled in or changed after it is made | `SignInForm` in step 28, which MVC fills in from a form |
-| A class with methods | It does work, and does not only hold data | `TicketRepository` |
-
-At work, follow what the project already does.
+A **record** is a kind of class made for holding data. Two records with the same values count as equal, `ToString()` lists the values, and `with` makes a copy with one value changed. Use a record for data that is passed around, such as a row from the database, and a class for something that does work, such as a repository.
 
 **Check:** `TicketPriority` in the test is no longer red.
 

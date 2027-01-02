@@ -223,11 +223,11 @@ const router = useRouter()  //? Gets the router, which moves to another page. us
 const busy = ref(false)  //? True while the form is being sent. It starts as false.
 const error = ref('')  //? The error to show, if any. It starts empty.
 
-onMounted(() => run(() => categories.load()))  //? Loads the categories through run when the page appears, so a failure shows an error.
+onMounted(() => run(() => categories.load()))  //? Loads the categories through run when the page appears, so a failure shows an error. onMounted is a lifecycle hook.
 
 function raise(ticket: NewTicket) {  //? A function that runs when the form sends a ticket.
   return run(async () => {  //? Raises the ticket through run, which handles the busy flag and any error.
-    const { id } = await api.post<{ id: number }>('/api/tickets', ticket)  //? Sends the ticket to the API. const { id } takes the id out of the answer.
+    const { id } = await api.post<{ id: number }>('/api/tickets', ticket)  //? Sends the ticket to the API. const { id } takes the id out of the answer, which is called destructuring.
     await router.push({ name: 'ticket', params: { id } })  //? Opens the new ticket's page.
   })
 }
@@ -383,7 +383,7 @@ const found = computed(() => {  //? The tickets that match the search, worked ou
   return tickets.value.filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? Keeps the tickets whose subject contains the search text, in small letters too. An empty search matches every ticket.
 })
 
-onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted is from Vue.
+onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted, from Vue, is a lifecycle hook: Vue calls it at a set moment in the life of a component.
   try {
     tickets.value = await api.get<TicketListItem[]>('/api/tickets')  //? Asks the API for the customer's tickets, and keeps them.
   } catch (problem) {

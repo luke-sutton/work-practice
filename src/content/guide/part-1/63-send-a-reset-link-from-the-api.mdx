@@ -50,10 +50,10 @@ using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDes
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class PasswordResetTests(SupportDeskFixture fixture)  //? Declares the class for the password reset tests. xUnit passes in the shared fixture.
+public sealed class PasswordResetTests(SupportDeskFixture fixture)  //? Declares the class for the password reset tests. xUnit passes in the shared fixture through the constructor.
 {
-    private const string OldPassword = "correct horse battery";  //? The customer's old password. It differs from the new one, so the tests can tell which one works.
-    private const string NewPassword = "a much better password";  //? The customer's new password.
+    private const string OldPassword = "correct horse battery";  //? The customer's old password. It differs from the new one, so the tests can tell which one works. It is a constant.
+    private const string NewPassword = "a much better password";  //? The customer's new password. It is a constant.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task The_link_in_the_email_changes_the_password()  //? A test that checks the link in the email changes the password.
@@ -225,9 +225,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
     private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
         "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. It is a field. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text, which is called string interpolation.
 
     public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. ¶ WebApplicationFactory finds the app through one of its classes, here TicketsController. private set means only the fixture sets it. = null! promises that it is set before use.
 
@@ -287,7 +287,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
             """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null. It is the null-coalescing operator.
                 categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
                 assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
                 subject,  //? The ticket's subject, from the test.
@@ -333,7 +333,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
 ```csharp
 namespace SupportDesk.Core.Email;  //? Puts the file's types in the SupportDesk.Core.Email namespace, which matches the folder.
 
-public sealed record EmailMessage(string To, string Subject, string Body);  //? Declares EmailMessage, one email: who it goes to, its subject and its text.
+public sealed record EmailMessage(string To, string Subject, string Body);  //? Declares EmailMessage, a model: one email: who it goes to, its subject and its text.
 
 public interface IEmailSender  //? Declares IEmailSender, an interface: it says what can send an email, and not how.
 {
@@ -351,7 +351,7 @@ public interface IEmailSender  //? Declares IEmailSender, an interface: it says 
 namespace SupportDesk.Core.Email;
 
 /// <summary>Writes each email to a file, so you can read it while developing.</summary>  //? A documentation comment. Rider shows it when you point at the class.
-public sealed class FileEmailSender(string folder) : IEmailSender  //? Declares FileEmailSender, an email sender that writes each email to a file. ¶ : IEmailSender promises that it has SendAsync. It receives the folder to write to.
+public sealed class FileEmailSender(string folder) : IEmailSender  //? Declares FileEmailSender, an email sender that writes each email to a file. ¶ : IEmailSender promises that it has SendAsync. Its constructor receives the folder to write to.
 {
     public async Task SendAsync(EmailMessage message, CancellationToken ct)  //? The method that writes the email to a file.
     {
@@ -461,7 +461,7 @@ namespace SupportDesk.Core.Accounts;
 
 public enum UserRole { Customer, Agent, Manager }  //? An enum of the three roles. They match the check on the Role column, so Dapper turns the text "Agent" into UserRole.Agent.
 
-public sealed record User  //? Declares User: one user, with the columns that the user procedures return.
+public sealed record User  //? Declares User, a model: one user, with the columns that the user procedures return.
 {
     public required int UserId { get; init; }  //? The user's ID. required means whoever makes a User must set it.
     public required string Email { get; init; }  //? The user's email address.
@@ -471,9 +471,9 @@ public sealed record User  //? Declares User: one user, with the columns that th
     public SupportPlan SupportPlan { get; init; }  //? The customer's support plan, which decides when an answer is due.
 }
 
-public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a record with only what the page needs: an ID and a name.
+public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a model: a record with only what the page needs: an ID and a name.
 
-public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. It receives the SqlConnectionFactory.
+public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. Its constructor receives the SqlConnectionFactory.
 {
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? A method that finds a user by email. It returns a User, or null if nobody has that email.
     {
@@ -563,10 +563,10 @@ namespace SupportDesk.Core.Accounts;
 
 public sealed record PasswordResetOptions(string CustomerAppUrl);  //? Declares PasswordResetOptions, which holds the customer app's address, from the settings. It never comes from the request, so nobody can send links to another site.
 
-public sealed class PasswordResetService(  //? Declares PasswordResetService, which holds the rules for resetting a password. What it asks for follows.
+public sealed class PasswordResetService(  //? Declares PasswordResetService, which holds the rules for resetting a password. What its constructor asks for follows.
     UserRepository users, IEmailSender email, TimeProvider clock, PasswordResetOptions options)  //? What PasswordResetService asks for: the users, an email sender, the clock and the settings.
 {
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);  //? How long a link works: 30 minutes.
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);  //? How long a link works: 30 minutes. It is a field.
 
     /// <summary>Emails a link if the address has an account. Never says whether it does.</summary>  //? A documentation comment. Rider shows it when you point at the method.
     public async Task RequestAsync(string address, CancellationToken ct)  //? A method that emails a reset link, if the address has an account.
@@ -617,9 +617,9 @@ public sealed class PasswordResetService(  //? Declares PasswordResetService, wh
 <Box copy open="SupportDesk.Api/Accounts/AccountRequests.cs" note="add above `CustomerResponse`">
 
 ```csharp
-public sealed record ForgotPasswordRequest([Required, StringLength(254)] string Email);  //? Declares ForgotPasswordRequest: what asking for a link may send, a required email of at most 254 characters.
+public sealed record ForgotPasswordRequest([Required, StringLength(254)] string Email);  //? Declares ForgotPasswordRequest, a DTO: what asking for a link may send, a required email of at most 254 characters.
 
-public sealed record ResetPasswordRequest(  //? Declares ResetPasswordRequest: what using a link may send. Its values follow.
+public sealed record ResetPasswordRequest(  //? Declares ResetPasswordRequest, a DTO: what using a link may send. Its values follow.
     [Required, StringLength(100)] string Token,  //? The token from the link: required, and at most 100 characters.
     [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use 12 to 72 characters.")] string Password);  //? The password: at least 12 characters, and at most 72, which is the most that bcrypt reads.
 ```
@@ -638,12 +638,12 @@ using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule att
 
 namespace SupportDesk.Api.Accounts;  //? Puts the file's types in the SupportDesk.Api.Accounts namespace, which matches the folder.
 
-public sealed record RegisterRequest(  //? Declares RegisterRequest: what a registration may send, and nothing else. Its values follow.
+public sealed record RegisterRequest(  //? Declares RegisterRequest, a DTO: what a registration may send, and nothing else. Its values follow.
     [Required, EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(254)] string Email,  //? The email: required, must look like an email address, and at most 254 characters, with a clear message if it is wrong.
     [Required(ErrorMessage = "Enter your name."), StringLength(100)] string DisplayName,  //? The name: required, with the message Enter your name, and at most 100 characters.
     [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use 12 to 72 characters.")] string Password);
 
-public sealed record LoginRequest(  //? Declares LoginRequest: what a sign-in may send. Its values follow.
+public sealed record LoginRequest(  //? Declares LoginRequest, a DTO: what a sign-in may send. Its values follow.
     [Required, StringLength(254)] string Email,  //? The email: required, and at most 254 characters.
     [Required, StringLength(72)] string Password);  //? The password: required, and at most 72 characters, which is the most that bcrypt reads.
 
@@ -653,7 +653,7 @@ public sealed record ResetPasswordRequest(
     [Required, StringLength(100)] string Token,
     [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use 12 to 72 characters.")] string Password);
 
-public sealed record CustomerResponse(string DisplayName);  //? Declares CustomerResponse, what the API sends back about a customer: only their name.
+public sealed record CustomerResponse(string DisplayName);  //? Declares CustomerResponse, a DTO: what the API sends back about a customer: only their name.
 ```
 
 </Box>
@@ -665,9 +665,9 @@ public sealed record CustomerResponse(string DisplayName);  //? Declares Custome
 <Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the line for `/logout`">
 
 ```csharp
-        auth.MapPost("/forgot-password", ForgotPasswordAsync).AllowAnonymous()  //? Sends a POST to /api/auth/forgot-password to ForgotPasswordAsync. Anyone may use it.
+        auth.MapPost("/forgot-password", ForgotPasswordAsync).AllowAnonymous()  //? Adds an endpoint: a POST to /api/auth/forgot-password runs ForgotPasswordAsync. Anyone may use it.
             .RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Limits how often it can be used, with the sign-in rate limit.
-        auth.MapPost("/reset-password", ResetPasswordAsync).AllowAnonymous()  //? Sends a POST to /api/auth/reset-password to ResetPasswordAsync. Anyone may use it.
+        auth.MapPost("/reset-password", ResetPasswordAsync).AllowAnonymous()  //? Adds an endpoint: a POST to /api/auth/reset-password runs ResetPasswordAsync. Anyone may use it.
             .RequireRateLimiting(CustomerSignInExtensions.RateLimit);
 ```
 
@@ -727,14 +727,14 @@ public static class AccountEndpoints  //? Declares AccountEndpoints, a static cl
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)  //? An extension method that adds the account addresses, so Program.cs can call app.MapAccountEndpoints().
     {
         var auth = app.MapGroup("/api/auth");  //? Makes a group of addresses that all start with /api/auth. MapGroup is from ASP.NET Core's minimal APIs.
-        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Sends a POST to /api/auth/register to RegisterAsync. Anyone may use it, signed in or not, but only so many times a minute.
-        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Sends a POST to /api/auth/login to LoginAsync. Anyone may use it, but only so many times a minute.
-        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();  //? Sends a POST to /api/auth/logout to LogoutAsync. Anyone may use it.
+        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Adds an endpoint: a POST to /api/auth/register runs RegisterAsync. Anyone may use it, signed in or not, but only so many times a minute.
+        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Adds an endpoint: a POST to /api/auth/login runs LoginAsync. Anyone may use it, but only so many times a minute.
+        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();  //? Adds an endpoint: a POST to /api/auth/logout runs LogoutAsync. Anyone may use it.
         auth.MapPost("/forgot-password", ForgotPasswordAsync).AllowAnonymous()
             .RequireRateLimiting(CustomerSignInExtensions.RateLimit);
         auth.MapPost("/reset-password", ResetPasswordAsync).AllowAnonymous()
             .RequireRateLimiting(CustomerSignInExtensions.RateLimit);
-        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));  //? Answers a GET to /api/auth/me with 200 and the signed-in customer's name, from the cookie. ¶ ! tells C# that you know the values are not null.
+        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));  //? Adds an endpoint that answers a GET to /api/auth/me with 200 and the signed-in customer's name, from the cookie. ¶ ! tells C# that you know the values are not null.
     }
 
     private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(  //? The method for registering. It answers 200 with the customer, or 400 with the problem.
@@ -837,7 +837,7 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
@@ -867,17 +867,17 @@ builder.Services.AddOpenApi();  //? Prepares the description of the API, in the 
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+app.UseExceptionHandler();  //? Adds middleware that turns a crash into a 500 answer in the problem details shape, without the error's details.
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseCors();  //? Adds middleware that puts the CORS headers on each answer. It must come before the rate limit and the sign-in.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.

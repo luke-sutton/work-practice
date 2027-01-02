@@ -37,7 +37,7 @@ They share one branch, which joins `main` at the end of step 57.
 <Box copy create="customer-app/src/api/types.ts">
 
 ```ts
-export interface Customer {  //? Declares Customer, the shape of what the API sends about a customer. It matches CustomerResponse in C#.
+export interface Customer {  //? Declares Customer, an interface: the shape of what the API sends about a customer. It matches CustomerResponse in C#.
   displayName: string  //? The customer's name, the only field that the API sends.
 }
 ```
@@ -147,7 +147,7 @@ import type { Customer } from '@/api/types'  //? Brings in the Customer type. im
 
 export const useSessionStore = defineStore('session', () => {  //? Makes the session store, which every component shares. defineStore is from Pinia, and 'session' is the store's name.
   const customer = ref<Customer | null>(null)  //? The signed-in customer, or null when nobody is. | means "or" in a type.
-  const isSignedIn = computed(() => customer.value !== null)  //? Whether somebody is signed in. computed works it out from customer, so the two can never disagree.
+  const isSignedIn = computed(() => customer.value !== null)  //? Whether somebody is signed in. computed makes a computed property: Vue works it out from customer, so the two can never disagree.
 
   let loading: Promise<void> | null = null  //? The request that is in progress, or null, so a second call can share it instead of sending another.
 

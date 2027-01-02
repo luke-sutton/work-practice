@@ -210,13 +210,13 @@ using SupportDesk.Core.Reports;  //? Lets the file use the report types, such as
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class ReportTests(SupportDeskFixture fixture)  //? Declares the class for the report tests. xUnit passes in the shared fixture.
+public sealed class ReportTests(SupportDeskFixture fixture)  //? Declares the class for the report tests. xUnit passes in the shared fixture through the constructor.
 {
     // A period that no other test uses.  //? A comment, which C# ignores. It says that the tests use a period that no other test uses.
-    private static readonly DateTime From = new(2001, 1, 1);  //? The start of the test period: 1 January 2001.
-    private static readonly DateTime To = new(2001, 4, 1);  //? The end of the test period: 1 April 2001, which is left out.
+    private static readonly DateTime From = new(2001, 1, 1);  //? The start of the test period: 1 January 2001. It is a field.
+    private static readonly DateTime To = new(2001, 4, 1);  //? The end of the test period: 1 April 2001, which is left out. It is a field.
 
-    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Makes a ReportRepository that connects to the test database, for every test in the class.
+    private readonly ReportRepository _reports = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Makes a ReportRepository that connects to the test database, for every test in the class. It is a field.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Categories_without_tickets_are_included()  //? A test that checks a category with no tickets still has a row in the report.
@@ -276,7 +276,7 @@ using SupportDesk.Core.Data;
 
 namespace SupportDesk.Core.Reports;  //? Puts the file's types in the SupportDesk.Core.Reports namespace, which matches the folder.
 
-public sealed record CategoryReportRow  //? Declares CategoryReportRow, one row of the category report. Each property matches a column.
+public sealed record CategoryReportRow  //? Declares CategoryReportRow, a model: one row of the category report. Each property matches a column.
 {
     public required int CategoryId { get; init; }  //? The category's ID.
     public required string Category { get; init; }  //? The name of the ticket's category. It must be set, and never changes.
@@ -286,7 +286,7 @@ public sealed record CategoryReportRow  //? Declares CategoryReportRow, one row 
     public decimal? AverageHoursToResolve { get; init; }  //? The average hours to resolve a ticket. ¶ decimal? may be null, because a category with no resolved tickets has no average.
 }
 
-public sealed record MonthReportRow  //? Declares MonthReportRow, one row of the month report.
+public sealed record MonthReportRow  //? Declares MonthReportRow, a model: one row of the month report.
 {
     public required DateTime MonthStart { get; init; }  //? The first day of the month.
     public required int Created { get; init; }  //? How many tickets were created that month.
@@ -294,7 +294,7 @@ public sealed record MonthReportRow  //? Declares MonthReportRow, one row of the
     public int? ChangeFromLastMonth { get; init; }  //? The change from the month before, or null for the first month.
 }
 
-public sealed class ReportRepository(SqlConnectionFactory db)  //? Declares ReportRepository, the class that runs the report procedures. It receives the SqlConnectionFactory.
+public sealed class ReportRepository(SqlConnectionFactory db)  //? Declares ReportRepository, the class that runs the report procedures. Its constructor receives the SqlConnectionFactory.
 {
     public Task<IReadOnlyList<CategoryReportRow>> ByCategoryAsync(DateTime from, DateTime to, CancellationToken ct) =>  //? A method that runs the category report for a period.
         RunAsync<CategoryReportRow>("dbo.Report_TicketsByCategory", from, to, ct);  //? Passes the procedure dbo.Report_TicketsByCategory, and the kind of row to make, to RunAsync.

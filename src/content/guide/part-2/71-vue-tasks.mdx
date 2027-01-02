@@ -1,11 +1,11 @@
 ---
 title: "Vue tasks"
-description: "Inputs, filters, messages and a bug in the customer app"
+description: "Inputs, filters, messages, a bug, and one feature from the database to the page"
 ---
 
 **You need** WebStorm, SQL Server, the API and the customer app. [Start the project](/reference/81-start-stop-and-reset/#start-the-project)
 
-These are in `customer-app`. While you work, run only the tests of your task. Use the name of its test file, such as `CharacterCount` for the first task:
+These are in `customer-app`, apart from the last one, which starts in the database. While you work, run only the tests of your task. Use the name of its test file, such as `CharacterCount` for the first task:
 
 <Box run in="customer-app">
 
@@ -19,7 +19,7 @@ npx vitest CharacterCount
 
 > **From the product team:** "Show how many characters are left when a customer writes a reply, so they are not cut off at 10,000."
 
-**What this practises:** a small component with props and a `computed` value. It is a good way to warm up after a few weeks away from Vue.
+**What this practises:** a small component with props and a computed property. It is a good way to warm up after a few weeks away from Vue.
 
 **Done when**
 
@@ -95,7 +95,7 @@ import CharacterCount from '@/components/CharacterCount.vue'
 
 </Box>
 
-If your version does not change as you type, you probably wrote `const left = props.max - props.text.length`. That runs once. `computed` runs again when something it uses has changed.
+If your version does not change as you type, you probably wrote `const left = props.max - props.text.length`. That runs once. A computed property runs again when something it uses has changed.
 
 </details>
 
@@ -115,7 +115,7 @@ If your version does not change as you type, you probably wrote `const left = pr
 - Choosing one changes the address, such as `/?status=Waiting`.
 - Going back, reloading, or sending the link to yourself all keep it.
 
-The best place to keep something like this is the address itself. Then there is only one copy, and the browser's own buttons work.
+The best place to keep something like this is the address itself, in the **query string**. Then there is only one copy, and the browser's own buttons work.
 
 <Box copy create="customer-app/src/views/__tests__/TicketsView.spec.ts">
 
@@ -488,14 +488,18 @@ defineProps<{ loading: boolean; error: string }>()
 
 </Box>
 
-<Box solution open="customer-app/src/views/TicketsView.vue" note='replace everything from the "Loading…" line down to the last `</template>`'>
+<Box solution open="customer-app/src/views/TicketsView.vue" note='change the three lines from "Loading…" to `<template v-else>` into this one'>
 
 ```html
   <PageState :loading="loading" :error="error">
-    <input v-model="search" type="search" aria-label="Search your tickets" placeholder="Search" />
-    <TicketList :tickets="found" />
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketsView.vue" note="change the `</template>` above the last line, which closed the `<template v-else>`">
+
+```html
   </PageState>
-</template>
 ```
 
 </Box>
@@ -526,6 +530,8 @@ import PageState from '@/components/PageState.vue'
 </Box>
 
 **How it works:** whatever the parent writes between `<PageState>` and `</PageState>` goes into the `<slot>`. The component decides *when* to show it, and the parent decides *what* it is.
+
+`PageState` has two props, and `v-if`, `v-else-if` and `v-else` are directives that choose what to show.
 
 `TicketView` keeps its content outside the slot. It keeps showing the old conversation while a new one loads, and inside a slot, TypeScript would not know that `ticket` is no longer null. **Sharing is not always total.** Share the part that is truly the same.
 
@@ -599,3 +605,397 @@ There is another good answer. In `App.vue`, write `<RouterView :key="$route.path
 <ItShouldPass vue />
 
 <TaskDone id="vue-5" />
+
+### Vue 6. Let customers rate an answer
+
+> **From the product team:** "When a ticket is resolved, ask the customer how we did, from 1 to 5. They should be able to change their mind."
+
+**What this practises:** building one feature through every layer, from the table to the CSS. It is the closest task here to a whole ticket at work, so do it when the others feel comfortable. You need Rider as well as WebStorm.
+
+**Done when**
+
+- A resolved ticket asks "How did we do?", with five buttons. Other tickets do not.
+- The chosen number is saved, and is still shown after a reload. Choosing again replaces it.
+- `POST /api/tickets/{id}/rating` returns 204. A number outside 1 to 5 is a 400. Somebody else's ticket, or one that is not resolved, is a 404.
+- The database itself refuses a rating of 6.
+- The five buttons are in a row, all the same width, and the chosen one is filled in.
+
+**Look first at** how a reply travels: `send` in `TicketView.vue`, `ReplyAsync` in `TicketEndpoints.cs`, `CustomerTicketService` and `TicketRepository`, and then the procedure.
+
+**Work from the database up,** so that each layer has something real to call. Commit after each one:
+
+1. **Database:** a migration that adds the column, a procedure that saves a rating, and the column in `Ticket_GetById`. Try it in a query console.
+2. **C#:** the property, the repository, the service and the endpoint.
+3. **Vue:** the type, a component for the buttons, and the call in `TicketView.vue`.
+4. **CSS:** the row of buttons, and how the chosen one looks.
+
+**Write the tests yourself,** one for the API and one for the page, each before its layer:
+
+1. **For the API,** create `RateTicketTests.cs`. Which three tickets prove the rules? One that can be rated, and one for each reason to refuse.
+2. **For the page,** use the existing `TicketView.spec.ts`. What should be sent when somebody clicks 4? What should a ticket that is not resolved show?
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution for the database</strong></summary>
+
+<Box solution create="SupportDesk.Database/Migrations/0008_add_ticket_rating.sql" note="use the next number if you already have an `0008`">
+
+```sql
+alter table dbo.Tickets add
+    Rating int null constraint CK_Tickets_Rating check (Rating between 1 and 5);
+```
+
+</Box>
+
+The column allows null, which means "not rated yet". A check constraint lets null through, so existing tickets are fine.
+
+<Box solution create="SupportDesk.Database/StoredProcedures/Ticket_Rate.sql">
+
+```sql
+create or alter procedure dbo.Ticket_Rate
+    @TicketId   int,
+    @CustomerId int,
+    @Rating     int
+as
+begin
+    set nocount on;
+
+    update dbo.Tickets
+    set Rating = @Rating
+    where TicketId = @TicketId and CustomerId = @CustomerId and Status = 'Resolved';
+
+    select cast(@@rowcount as bit) as WasRated;
+end
+```
+
+</Box>
+
+The `where` holds both rules: the ticket is theirs, and it is resolved. If either is false, no row changes, and the procedure returns 0.
+
+<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `t.RowVersion` into these two">
+
+```sql
+        t.RowVersion,
+        t.Rating
+```
+
+</Box>
+
+**Try it** in a query console, after `make migrate`. Run it all at once. It rates a ticket, shows it, and undoes the change:
+
+<Box sql>
+
+```sql
+begin transaction;
+declare @Id int = (select max(TicketId) from dbo.Tickets where Status = 'Resolved');
+declare @Owner int = (select CustomerId from dbo.Tickets where TicketId = @Id);
+exec dbo.Ticket_Rate @TicketId = @Id, @CustomerId = @Owner, @Rating = 4;
+exec dbo.Ticket_Rate @TicketId = @Id, @CustomerId = -1, @Rating = 1;
+select Rating from dbo.Tickets where TicketId = @Id;
+rollback transaction;
+```
+
+</Box>
+
+The first call returns 1, the second returns 0, and the rating is 4.
+
+</details>
+
+<details>
+<summary><strong>Show the solution for the C#</strong></summary>
+
+**The test:**
+
+<Box solution create="SupportDesk.Tests/RateTicketTests.cs">
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+
+namespace SupportDesk.Tests;
+
+public sealed class RateTicketTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task Customers_can_rate_only_their_own_resolved_tickets()
+    {
+        var email = $"{Guid.NewGuid():N}@example.test";
+        var customer = await fixture.AddUserAsync("Nadia", "Customer", email, TestBrowser.Password);
+        var resolved = await fixture.AddTicketAsync("Mine, resolved", customer, status: "Resolved");
+        var open = await fixture.AddTicketAsync("Mine, still open", customer);
+        var theirs = await fixture.AddTicketAsync("Theirs, resolved", status: "Resolved");
+        var client = fixture.Api.CreateClient();
+        await client.PostAsJsonAsync("/api/auth/login", new { email, password = TestBrowser.Password });
+
+        Assert.Equal(HttpStatusCode.NoContent, await RateAsync(resolved, 2));
+        Assert.Equal(HttpStatusCode.NoContent, await RateAsync(resolved, 4));
+        Assert.Equal(HttpStatusCode.BadRequest, await RateAsync(resolved, 6));
+        Assert.Equal(HttpStatusCode.NotFound, await RateAsync(open, 4));
+        Assert.Equal(HttpStatusCode.NotFound, await RateAsync(theirs, 4));
+        Assert.Contains("\"rating\":4", await client.GetStringAsync($"/api/tickets/{resolved}"));
+
+        async Task<HttpStatusCode> RateAsync(int id, int rating) =>
+            (await client.PostAsJsonAsync($"/api/tickets/{id}/rating", new { rating })).StatusCode;
+    }
+}
+```
+
+</Box>
+
+- `RateAsync` is a **local function**: a method inside a method. It keeps the five checks short.
+- The ticket is rated 2 and then 4, so the last check also proves that choosing again replaces the rating.
+
+**The model, the repository and the service:**
+
+<Box solution open="SupportDesk.Core/Tickets/TicketDetails.cs" note="add below the `FirstResponseAt` line">
+
+```csharp
+    public int? Rating { get; init; }
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
+
+```csharp
+
+    /// <summary>Returns false if the ticket belongs to somebody else, or is not resolved.</summary>
+    public async Task<bool> RateAsync(int ticketId, int customerId, int rating, CancellationToken ct)
+    {
+        await using var connection = db.Create();
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "dbo.Ticket_Rate", new { TicketId = ticketId, CustomerId = customerId, Rating = rating },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="add to the end of the class">
+
+```csharp
+
+    /// <summary>Returns false if the ticket belongs to somebody else, or is not resolved.</summary>
+    public Task<bool> RateAsync(int ticketId, int customerId, int rating, CancellationToken ct) =>
+        tickets.RateAsync(ticketId, customerId, rating, ct);
+```
+
+</Box>
+
+**The DTOs,** for the request and the response:
+
+<Box solution open="SupportDesk.Api/Tickets/TicketContracts.cs" note="add below the `ReplyRequest` record">
+
+```csharp
+
+public sealed record RateRequest([Range(1, 5, ErrorMessage = "Choose a number from 1 to 5.")] int Rating);
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Api/Tickets/TicketContracts.cs" note="replace the `TicketResponse` record">
+
+```csharp
+public sealed record TicketResponse(
+    int Id, string Reference, string Subject, string Description, TicketStatus Status, TicketPriority Priority,
+    string Category, DateTime CreatedAt, int? Rating, IReadOnlyList<Message> Messages)
+{
+    public static TicketResponse From(TicketDetails ticket) =>
+        new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Description, ticket.Status, ticket.Priority,
+            ticket.Category, ticket.CreatedAt.AsUtc(), ticket.Rating,
+            [.. ticket.Comments.Select(c => new Message(c.CommentId, c.Author, c.Body, c.CreatedAt.AsUtc()))]);
+}
+```
+
+</Box>
+
+**The endpoint:**
+
+<Box solution open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add below the line for `/{id:int}/replies`">
+
+```csharp
+        tickets.MapPost("/{id:int}/rating", RateAsync);
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Api/Tickets/TicketEndpoints.cs" note="add to the end of the class">
+
+```csharp
+
+    private static async Task<Results<NoContent, NotFound>> RateAsync(
+        int id, RateRequest request, ClaimsPrincipal user, CustomerTicketService tickets, CancellationToken ct) =>
+        await tickets.RateAsync(id, user.GetUserId(), request.Rating, ct)
+            ? TypedResults.NoContent()
+            : TypedResults.NotFound();
+```
+
+</Box>
+
+The range is checked twice, on purpose. The API gives the person a clear message. The constraint protects the data, whichever program writes it.
+
+</details>
+
+<details>
+<summary><strong>Show the solution for the Vue and the CSS</strong></summary>
+
+**The type.** Add the rating to the `Ticket` interface, to match the DTO:
+
+<Box solution open="customer-app/src/api/types.ts" note="in the `Ticket` interface, add above the `messages` line">
+
+```ts
+  rating: number | null
+```
+
+</Box>
+
+**The tests.** The sample ticket needs the new field too:
+
+<Box solution open="customer-app/src/views/__tests__/TicketView.spec.ts" note="in the `ticket` function, add above the `messages` line">
+
+```ts
+    rating: null,
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/__tests__/TicketView.spec.ts" note="add above the last line, `})`">
+
+```ts
+
+  it('asks for a rating only when the ticket is resolved', async () => {
+    const page = mount(TicketView, { props: { id: 1 } })
+    await flushPromises()
+
+    expect(page.text()).not.toContain('How did we do?')
+  })
+
+  it('sends the rating that was chosen, and shows it', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+    vi.spyOn(api, 'get')
+      .mockResolvedValueOnce({ ...ticket(1), status: 'Resolved' })
+      .mockResolvedValueOnce({ ...ticket(1), status: 'Resolved', rating: 4 })
+    const page = mount(TicketView, { props: { id: 1 } })
+    await flushPromises()
+
+    await page.findAll('.scores button')[3]!.trigger('click')
+    await flushPromises()
+
+    expect(post).toHaveBeenCalledWith('/api/tickets/1/rating', { rating: 4 })
+    expect(page.get('[aria-pressed=true]').text()).toBe('4')
+  })
+```
+
+</Box>
+
+**The component,** with its CSS:
+
+<Box solution create="customer-app/src/components/RatingButtons.vue">
+
+```vue
+<script setup lang="ts">
+defineProps<{ rating: number | null }>()
+const emit = defineEmits<{ rate: [score: number] }>()
+</script>
+
+<template>
+  <section aria-labelledby="rating-title">
+    <h2 id="rating-title">How did we do?</h2>
+    <div class="scores">
+      <button
+        v-for="score in 5"
+        :key="score"
+        type="button"
+        :aria-pressed="score === rating"
+        @click="emit('rate', score)"
+      >
+        {{ score }}
+      </button>
+    </div>
+    <p class="muted">1 is poor, and 5 is excellent.</p>
+  </section>
+</template>
+
+<style scoped>
+.scores {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+  max-width: 20rem;
+}
+
+button {
+  background: white;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+</style>
+```
+
+</Box>
+
+- `repeat(5, 1fr)` makes five columns that share the width equally, so the buttons stay the same size on a phone.
+- `aria-pressed` tells a screen reader which button is chosen. The CSS uses the same attribute, so what people see and what they hear cannot disagree.
+- The component keeps no copy of the rating. It shows the one that it is given, and reports a click. So opening another ticket cannot leave an old choice behind.
+
+**The page:**
+
+<Box solution open="customer-app/src/views/TicketView.vue" note="add above `</script>`">
+
+```ts
+
+const ratingError = ref('')
+
+async function rate(score: number) {
+  ratingError.value = ''
+  try {
+    await api.post(`/api/tickets/${props.id}/rating`, { rating: score })
+    await load()
+  } catch (problem) {
+    ratingError.value = messageFrom(problem)
+  }
+}
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketView.vue" note='add above `<form @submit.prevent="send">`'>
+
+```html
+    <RatingButtons v-if="ticket.status === 'Resolved'" :rating="ticket.rating" @rate="rate" />
+    <p v-if="ratingError" class="error" role="alert">{{ ratingError }}</p>
+
+```
+
+</Box>
+
+<Box solution open="customer-app/src/views/TicketView.vue" note="add above the import of `StatusBadge`">
+
+```ts
+import RatingButtons from '@/components/RatingButtons.vue'
+```
+
+</Box>
+
+**Check:** sign in as `alex@example.test`, open a resolved ticket and choose a number. Reload the page, and it is still chosen. Then make the window as narrow as a phone.
+
+**To take it further,** show the rating to staff on the ticket's page in the staff app.
+
+</details>
+
+<ItShouldPass />
+
+<ItShouldPass vue />
+
+<TaskDone id="vue-6" />

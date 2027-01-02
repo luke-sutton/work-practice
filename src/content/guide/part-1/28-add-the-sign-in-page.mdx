@@ -51,7 +51,7 @@ using System.Net;  //? Lets the file use System.Net, which has WebUtility, for d
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class StaffSignInTests(SupportDeskFixture fixture)  //? Declares the class for the staff sign-in tests. xUnit passes in the shared fixture.
+public sealed class StaffSignInTests(SupportDeskFixture fixture)  //? Declares the class for the staff sign-in tests. xUnit passes in the shared fixture through the constructor.
 {
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Staff_can_sign_in()  //? A test that checks a member of staff can sign in.
@@ -146,7 +146,7 @@ namespace SupportDesk.Tests;
 
 public sealed partial class TestBrowser(HttpClient client, int userId, string email)  //? Declares TestBrowser, a small browser for the tests. ¶ Its HttpClient keeps cookies, so once signed in, it stays signed in. partial lets .NET write part of the class, the TokenPattern method.
 {
-    public const string Password = "correct horse battery";  //? The one known password that every test user gets.
+    public const string Password = "correct horse battery";  //? The one known password that every test user gets. It is a constant.
 
     public int UserId { get; } = userId;  //? The ID of the user that the browser is signed in as.
 
@@ -205,12 +205,12 @@ using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule att
 
 namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDesk.Staff.Models namespace, with the staff app's other models.
 
-public sealed class SignInForm  //? Declares SignInForm: what the sign-in form sends.
+public sealed class SignInForm  //? Declares SignInForm, a form model: what the sign-in form sends.
 {
-    [Required, EmailAddress]  //? Rules for the email: it is required, and must look like an email address. MVC checks them for you.
+    [Required, EmailAddress]  //? Attributes with the rules for the email: it is required, and must look like an email address. MVC checks them for you.
     public string Email { get; set; } = "";  //? The email that was typed. = "" starts it empty, so it is never null.
 
-    [Required, DataType(DataType.Password)]  //? Rules for the password: it is required, and it is shown as a password box.
+    [Required, DataType(DataType.Password)]  //? Attributes with the rules for the password: it is required, and it is shown as a password box.
     public string Password { get; set; } = "";  //? The password that was typed. = "" starts it empty.
 
     public string? ReturnUrl { get; set; }  //? The page that the person wanted to see before signing in, or null.
@@ -235,10 +235,10 @@ using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, s
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
 [AllowAnonymous]  //? Lets people who are not signed in use this controller or action.
-public class AccountController(AccountService accounts) : Controller  //? Declares AccountController, which handles signing in and out. It asks for the AccountService.
+public class AccountController(AccountService accounts) : Controller  //? Declares AccountController, which handles signing in and out. Its constructor asks for the AccountService.
 {
     [HttpGet]  //? Marks the action after it as answering when the browser asks for the page, with GET.
-    public IActionResult SignIn(string? returnUrl) => View(new SignInForm { ReturnUrl = returnUrl });  //? Shows the sign-in form. It keeps the page that the person wanted, so they can go there afterwards.
+    public IActionResult SignIn(string? returnUrl) => View(new SignInForm { ReturnUrl = returnUrl });  //? The action that shows the sign-in form. It keeps the page that the person wanted, so they can go there afterwards.
 
     [HttpPost, EnableRateLimiting(SignInExtensions.RateLimit)]  //? Marks the action after it as receiving the form, with POST, and applies the sign-in rate limit.
     public async Task<IActionResult> SignIn(SignInForm form, CancellationToken ct)  //? The action that receives the sign-in form. ¶ It has the same name as the one that shows the form, with different parameters. That is called overloading.

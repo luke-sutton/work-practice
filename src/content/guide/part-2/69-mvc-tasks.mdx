@@ -1,6 +1,6 @@
 ---
 title: "MVC tasks"
-description: "Sorting, filters, forms and exports in the staff app"
+description: "Sorting, filters, forms, exports and bulk changes in the staff app"
 ---
 
 **You need** Rider, SQL Server and the staff app. [Start the project](/reference/81-start-stop-and-reset/#start-the-project)
@@ -349,6 +349,8 @@ public sealed class ProfileForm
 
 </Box>
 
+**`ProfileForm`** is a form model, like `CategoryForm`.
+
 **The controller** has one action that shows the form with the current name, and one that saves it:
 
 <Box solution create="SupportDesk.Staff/Controllers/ProfileController.cs">
@@ -387,7 +389,7 @@ public class ProfileController(UserRepository users) : Controller
 </Box>
 
 - `User.Identity!.Name!` is the name in the cookie, as in the header.
-- An invalid form is shown again, with its messages, as in `CategoriesController`.
+- An invalid form model is shown again, with its messages, as in `CategoriesController`.
 - `User.GetUserId()` takes the ID from the cookie, never from the form. `ProfileForm` has no `UserId` property, so an extra field in the request is ignored.
 
 <Box solution create="SupportDesk.Staff/Views/Profile/Index.cshtml" newFolder>
@@ -424,6 +426,8 @@ public class ProfileController(UserRepository users) : Controller
 ### MVC 4. Export the list to a file
 
 > **From Maya, manager:** "I need the tickets in Excel for a meeting. Export whatever I have filtered, and not only the page I am looking at."
+
+This is the longest of the MVC tasks.
 
 **What this practises:** producing a file, and treating what customers type as dangerous even after it leaves your app.
 
@@ -479,7 +483,7 @@ public sealed class ExportTests(SupportDeskFixture fixture)
 - Each row gives a value, and what it should look like in the file.
 - A comma, or a quotation mark, would split a value or end it early. So every value is put in quotation marks, and a quotation mark inside it is written twice.
 - The last two rows start with `=` and `@`, which Excel runs as formulas. An apostrophe in front makes them plain text.
-- The test is one line long, so it uses `=>`. It calls `Csv.Value`, which you write.
+- The test is one line long, so it is an **expression-bodied** method, which uses `=>`. It calls `Csv.Value`, which you write.
 - **Does the file hold every match?** Add 30 tickets, more than one page.
 - The `for` loop adds 30 tickets, numbered 0 to 29, in a new category.
 - `page=2` is there on purpose. An export from the second page must still hold every match.
@@ -541,7 +545,7 @@ public static class Csv
 - `values` lists the ticket's columns in the same order as the headings.
 - `AppendJoin(',', values.Select(Value))` makes each value safe with the `Value` method, and puts commas between them.
 - `Encoding.UTF8.Preamble` is three bytes that tell Excel the file is UTF-8. `..` spreads both lists of bytes into one.
-- `??=` sets a variable only when it is null. Here, `value ??= ""` turns a null, such as a ticket with no owner, into empty text.
+- `??=` sets a variable only when it is null. It is the null-coalescing assignment operator. Here, `value ??= ""` turns a null, such as a ticket with no owner, into empty text.
 - `"=+-@\t\r".Contains(value[0])` checks the first character against every character that Excel treats as the start of a formula.
 - `Replace("\"", "\"\"")` doubles each quotation mark, and the outer `\"` adds the ones around the value.
 
@@ -742,3 +746,268 @@ This is the same line as on the sign-in page. `ModelOnly` shows the problems wit
 <ItShouldPass />
 
 <TaskDone id="mvc-5" />
+
+### MVC 6. Assign several tickets at once
+
+> **From Lena, agent:** "Every morning I share out the new tickets. I open each one, choose a name, save, and go back to the list. Could I tick the ones I want, and give them all to one person?"
+
+**What this practises:** a form that sends a list of values, and changing several rows from one page. Most back-office apps have a page like this.
+
+**Done when**
+
+- Each row of the list has a tick box, and a form above the table assigns the ticked tickets to one person.
+- Afterwards, the same search is still on the page, with a message such as "2 of 2 tickets assigned."
+- If nothing is ticked, a message says so, and nothing changes.
+- Each change appears in the ticket's timeline, as it does when you change one ticket.
+
+**Write the tests yourself.** Create `AssignTicketsTests.cs`, with two tests:
+
+1. **What does Lena want?** Add three tickets, and send the form with two of them. Which three owners should you check afterwards? Which address should the browser end on?
+2. **What if nothing is ticked?** Send the form with a person but no tickets. What should the page say?
+
+<ItShouldFail />
+
+**Look first at** `Change` in `TicketsController.cs` and `ChangeAsync` in `TicketService.cs`. Then search MDN Web Docs for "input form attribute", which lets a tick box belong to a form that it is not inside.
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+**The tests.** Yours may use other words for the messages:
+
+<Box solution create="SupportDesk.Tests/AssignTicketsTests.cs">
+
+```csharp
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class AssignTicketsTests(SupportDeskFixture fixture)
+{
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
+
+    [Fact]
+    public async Task Only_the_ticked_tickets_are_assigned()
+    {
+        var owner = await fixture.AddUserAsync("New Owner", "Agent");
+        var first = await fixture.AddTicketAsync("First");
+        var second = await fixture.AddTicketAsync("Second");
+        var notTicked = await fixture.AddTicketAsync("Not ticked");
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync("/Tickets", "/Tickets/Assign?status=New",
+            ("TicketIds", $"{first}"), ("TicketIds", $"{second}"), ("AssignedToId", $"{owner}"));
+
+        Assert.Contains("2 of 2 tickets assigned.", await response.Content.ReadAsStringAsync());
+        Assert.Contains("status=New", response.RequestMessage!.RequestUri!.Query, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(owner, (await _tickets.GetAsync(first, default))!.AssignedToId);
+        Assert.Equal(owner, (await _tickets.GetAsync(second, default))!.AssignedToId);
+        Assert.Null((await _tickets.GetAsync(notTicked, default))!.AssignedToId);
+    }
+
+    [Fact]
+    public async Task A_form_with_nothing_ticked_says_what_to_do()
+    {
+        var browser = await TestBrowser.SignedInAsync(fixture);
+
+        var response = await browser.SubmitAsync(
+            "/Tickets", "/Tickets/Assign", ("AssignedToId", $"{browser.UserId}"));
+
+        Assert.Contains("Tick at least one ticket, and choose a person.", await response.Content.ReadAsStringAsync());
+    }
+}
+```
+
+</Box>
+
+- The name `TicketIds` is sent twice, once for each ticked box. That is how a browser sends a list.
+- `response.RequestMessage!.RequestUri` is the address after the redirect, so it shows whether the search was kept.
+
+**The form model.** It says what the form sends:
+
+<Box solution create="SupportDesk.Staff/Models/AssignForm.cs">
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Staff.Models;
+
+public sealed class AssignForm
+{
+    [Length(1, TicketFilter.PageSize)]
+    public List<int> TicketIds { get; set; } = [];
+
+    [Required]
+    public int? AssignedToId { get; set; }
+}
+```
+
+</Box>
+
+- Model binding collects every value called `TicketIds` into the one list.
+- The `[Length]` attribute, from .NET's data annotations, allows from 1 ticket to one full page of them. Without the upper limit, somebody could send thousands.
+
+**The service.** It saves each ticket in the way that one change is saved:
+
+<Box solution open="SupportDesk.Core/Tickets/TicketService.cs" note="add to the end of the class">
+
+```csharp
+
+    /// <summary>Returns how many tickets were assigned.</summary>
+    public async Task<int> AssignAsync(
+        IReadOnlyList<int> ticketIds, int assignedToId, int changedById, CancellationToken ct)
+    {
+        var saved = 0;
+        foreach (var ticketId in ticketIds)
+        {
+            if (await tickets.GetAsync(ticketId, ct) is not { } ticket)
+            {
+                continue;
+            }
+
+            var change = new TicketChange(ticket.Status, ticket.Priority, assignedToId);
+            if (await tickets.UpdateAsync(ticketId, change, ticket.DueAt, changedById, ticket.RowVersion, ct))
+            {
+                saved++;
+            }
+        }
+
+        return saved;
+    }
+```
+
+</Box>
+
+- Only the owner changes. The status, the priority and the due time are sent back as they were.
+- `UpdateAsync` runs `Ticket_Update`, which also writes the history, so the timeline needs no new code.
+- `UpdateAsync` returns false if somebody else changed that ticket at the same moment. It is then left alone, and not counted.
+
+**The action.** Add it above `ShowAsync`:
+
+<Box solution open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above the `ShowAsync` method">
+
+```csharp
+    [HttpPost]
+    public async Task<IActionResult> Assign(TicketFilter filter, AssignForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || form.AssignedToId is not { } owner)
+        {
+            TempData["Message"] = "Tick at least one ticket, and choose a person.";
+            return RedirectToAction(nameof(Index), filter);
+        }
+
+        if ((await users.ListStaffAsync(ct)).All(s => s.UserId != owner))
+        {
+            return BadRequest();
+        }
+
+        var saved = await service.AssignAsync(form.TicketIds, owner, User.GetUserId(), ct);
+        TempData["Message"] = $"{saved} of {form.TicketIds.Count} tickets assigned.";
+        return RedirectToAction(nameof(Index), filter);
+    }
+```
+
+</Box>
+
+- The filter comes from the address, and the form model comes from the form. `RedirectToAction` puts the filter back into the address, so Lena returns to the same search.
+- The owner must be a member of staff. The list on the page offers only staff, but anybody can send a different number.
+
+**Give the page a list of staff.** Add it to the view model:
+
+<Box solution open="SupportDesk.Staff/Models/TicketListPage.cs" note="change the line `TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories)`">
+
+```csharp
+    TicketFilter Filter, PagedResult<TicketSummary> Tickets, IReadOnlyList<SelectListItem> Categories,
+    IReadOnlyList<SelectListItem> Staff)
+```
+
+</Box>
+
+**Fill the list** in the `Index` action:
+
+<Box solution open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add below the line `var choices = await categories.ListAsync(ct);`">
+
+```csharp
+        var staff = await users.ListStaffAsync(ct);
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the line `filter, found, [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))]));`">
+
+```csharp
+            filter, found,
+            [.. choices.Select(c => new SelectListItem(c.Name, c.CategoryId.ToString()))],
+            [.. staff.Select(s => new SelectListItem(s.DisplayName, s.UserId.ToString()))]));
+```
+
+</Box>
+
+**Show the message,** as the ticket's page does:
+
+<Box solution open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="add below the line `<h1>Tickets</h1>`">
+
+```html
+
+@if (TempData["Message"] is string message)
+{
+    <p class="notice" role="alert">@message</p>
+}
+```
+
+</Box>
+
+**Add the form** above the table:
+
+<Box solution open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note='add above the line `<partial name="_TicketTable" model="Model" />`'>
+
+```html
+    <form id="assign" asp-action="Assign" asp-all-route-data="Model.LinkToPage(1)" class="fields-row">
+        <div>
+            <label for="AssignedToId">Assign ticked tickets to</label>
+            <select id="AssignedToId" name="AssignedToId" asp-items="Model.Staff" required>
+                <option value="">Choose a person</option>
+            </select>
+        </div>
+        <button type="submit">Assign</button>
+    </form>
+```
+
+</Box>
+
+`asp-all-route-data` puts the filter into the form's address, as the page links do. It goes back to page 1, because the assigned tickets may no longer match the search.
+
+**Add the tick boxes** to the table, in two places:
+
+<Box solution open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note="add above the line `<th>Reference</th>`">
+
+```html
+            <th>Choose</th>
+```
+
+</Box>
+
+<Box solution open="SupportDesk.Staff/Views/Tickets/_TicketTable.cshtml" note='add above the line `<td class="nowrap"><a asp-action="Details" asp-route-id="@ticket.TicketId">@ticket.Reference</a></td>`'>
+
+```html
+                <td><input type="checkbox" name="TicketIds" value="@ticket.TicketId" form="assign" aria-label="Choose @ticket.Reference" /></td>
+```
+
+</Box>
+
+- `form="assign"` joins the tick box to the form with that `id`, so the form does not have to surround the table.
+- A browser sends only the boxes that are ticked.
+- `aria-label` gives each box a name for a screen reader, because there is no visible label beside it.
+
+**Is a loop good enough?** It runs two procedures for each ticket, so at most 50 short calls for a page of 25. That is fine here, and it reuses a rule that already works. For thousands of rows, write one procedure that changes them all, as SQL 5 does.
+
+</details>
+
+<ItShouldPass />
+
+**See it work:** start the staff app, tick two tickets, and assign them. Then open one, and look at its timeline.
+
+<RunApp staff />
+
+<TaskDone id="mvc-6" />

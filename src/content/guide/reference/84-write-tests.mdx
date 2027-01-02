@@ -93,7 +93,7 @@ This is the skill that matters most, and it needs no code. Take the request, and
 
 Each line becomes one test. Three to six is usual for a feature.
 
-**Do not test** what somebody else already tests, such as whether Dapper reads a row or `v-if` hides a line. Leave out code that decides nothing, such as a class that only holds values.
+**Do not test** what somebody else already tests, such as whether Dapper reads a row or `v-if` hides a line. Leave out code that decides nothing, such as a model, which only holds values.
 
 <Principle name="Not sure whether something needs a test?">
 Ask: "If this broke, would anybody be harmed, or would I be embarrassed?" Money, dates, who may see what, and anything that has already broken once always deserve one. Code that only passes values on, such as a controller that calls one method, usually does not. Its test would only repeat the code.
@@ -154,7 +154,7 @@ public sealed class ReopenRuleTests
 
 </Box>
 
-`[Fact]` tells xUnit that this method is a test. The file name ends in `Tests`, and matches the class that it tests. `resolved` is the moment that the ticket was resolved.
+`[Fact]` is an **attribute** that tells xUnit that this method is a test. The file name ends in `Tests`, and matches the class that it tests. `resolved` is the moment that the ticket was resolved.
 
 **4. Ask the rule.** Add this at the end of the test, after an empty line:
 
@@ -214,7 +214,7 @@ It should fail with `NotImplementedException`. That is good news: the test runs,
 
 </Box>
 
-**What this code does:** `[Theory]` runs the same test once for each `[InlineData]` line, and passes in the values. `Assert.Equal` takes the value you **expect** first, and the real one second. The other way round, the message would tell you the opposite of what happened.
+**What this code does:** the `[Theory]` attribute runs the same test once for each `[InlineData]` line, and passes in the values. `Assert.Equal` takes the value you **expect** first, and the real one second. The other way round, the message would tell you the opposite of what happened.
 
 **8. Add a ticket that was never resolved.** Add this below the `Reopening_ends_after_fourteen_days` test:
 

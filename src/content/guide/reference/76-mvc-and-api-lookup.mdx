@@ -4,9 +4,11 @@ description: "Controllers, Razor, endpoints, settings, sign-in and status codes"
 group: "By technology"
 ---
 
-In this project, the staff app is `SupportDesk.Staff`. It uses **MVC**: a controller in `Controllers` answers each request, a class in `Models` holds what the page needs, and a view in `Views` makes the HTML. The customer API is `SupportDesk.Api`. It uses **minimal APIs**: each feature has a folder, such as `Tickets`, with its endpoints and the records that it receives and sends. Both apps call `SupportDesk.Core` for the data and the rules.
+In this project, the staff app is `SupportDesk.Staff`. It uses **MVC**: a controller in `Controllers` answers each request, a **model** in `Models` holds what the page needs, and a view in `Views` makes the HTML. The customer API is `SupportDesk.Api`. It uses **minimal APIs**: each feature has a folder, such as `Tickets`, with its **endpoints** and its **DTOs**, the records that it receives and sends. Both apps call `SupportDesk.Core` for the data and the rules.
 
 ### A controller
+
+Each public method of a controller that answers a request is an **action**.
 
 | I want to… | Write |
 |---|---|
@@ -31,9 +33,9 @@ ASP.NET Core fills in each parameter of an action or an endpoint by itself. This
 | The parameter | Comes from |
 |---|---|
 | `int id`, when the route has `{id}` | The address: `/Tickets/Details/42` |
-| `string? search`, or a record such as `TicketFilter` in a `GET` | The query string: `?search=printer&status=New` |
-| A form class, such as `ReplyForm`, in an MVC `[HttpPost]` | The fields of the form, matched by name |
-| A record, such as `CreateTicketRequest`, in a minimal API `POST` | The JSON body |
+| `string? search`, or a model such as `TicketFilter` in a `GET` | The query string: `?search=printer&status=New` |
+| A form model, such as `ReplyForm`, in an MVC `[HttpPost]` | The fields of the form, matched by name |
+| A DTO, such as `CreateTicketRequest`, in a minimal API `POST` | The JSON body |
 | A registered class, such as `TicketRepository`, in a minimal API | Dependency injection |
 | `ClaimsPrincipal user` | The sign-in cookie |
 | `CancellationToken ct` | The request. It is cancelled when the visitor leaves. |
@@ -44,7 +46,7 @@ If a value is always null or 0, compare its name with the name in the address, t
 
 | I want to… | Write |
 |---|---|
-| Say what data the page receives | `@model CategoryForm` |
+| Say which model the page receives | `@model CategoryForm` |
 | Show a value, safely | `@Model.Name` |
 | Repeat | `@foreach (var row in Model.Rows) { … }` |
 | Show something only sometimes | `@if (Model.Rows.Count == 0) { <p>No tickets.</p> }` |
@@ -55,7 +57,7 @@ If a value is always null or 0, compare its name with the name in the address, t
 | Reuse a part of a page | `<partial name="_CategoryForm" />` |
 | Use a registered class in a view | `@inject TimeProvider Clock` |
 
-`Views/Categories/Edit.cshtml` belongs to the `Edit` action of `CategoriesController`. If the names do not match, the page is not found.
+The `asp-…` attributes are **tag helpers**: they write the right HTML for you. `Views/Categories/Edit.cshtml` belongs to the `Edit` action of `CategoriesController`. If the names do not match, the page is not found.
 
 **In the project:** the first views in [step 14](/part-1/14-show-tickets-on-a-page/#8-write-the-views), a form in [step 21](/part-1/21-add-the-filter-form/#5-add-the-form-to-the-page), and a shared form in [step 42](/part-1/42-add-and-rename-categories/#5-write-the-forms).
 
@@ -76,7 +78,7 @@ public sealed class CategoryForm
 
 </Box>
 
-The same attributes work on the API's request types. Check in the browser too if you like, but always check on the server, because anybody can send anything.
+This is a form model. The labels in square brackets are **attributes**, and the same ones work on the API's DTOs. Check in the browser too if you like, but always check on the server, because anybody can send anything.
 
 ### A minimal API
 
@@ -143,7 +145,7 @@ On a live server there are no user secrets. The password comes from the server's
 
 ### Give a class what it needs
 
-Register it in `Program.cs`, then ask for it in a constructor. "Unable to resolve service" means that the first half is missing.
+Register it in `Program.cs`, then ask for it in a constructor. This is **dependency injection**. "Unable to resolve service" means that the first half is missing.
 
 | Lifetime | One object for… | Use it for |
 |---|---|---|
@@ -157,7 +159,7 @@ A singleton must never hold a scoped object.
 
 ### The order in Program.cs
 
-The order of the `app.Use…` lines matters, because each request goes through them from top to bottom:
+Each `app.Use…` line adds **middleware**: code that every request passes through. The order matters, because a request goes through them from top to bottom:
 
 <Box read>
 

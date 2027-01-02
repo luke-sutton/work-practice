@@ -54,7 +54,7 @@ using System.Net;  //? Lets the file use System.Net, which has WebUtility, for d
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class StaffSignInTests(SupportDeskFixture fixture)  //? Declares the class for the staff sign-in tests. xUnit passes in the shared fixture.
+public sealed class StaffSignInTests(SupportDeskFixture fixture)  //? Declares the class for the staff sign-in tests. xUnit passes in the shared fixture through the constructor.
 {
     [Fact]
     public async Task Nobody_sees_tickets_without_signing_in()
@@ -249,7 +249,7 @@ using SupportDesk.Staff.Extensions;  //? Lets the file use the staff app's exten
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
@@ -262,16 +262,16 @@ var app = builder.Build();  //? Builds the app from everything registered. The l
 
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseExceptionHandler("/Error");  //? Sends any error to the error page at /Error, instead of showing its details.
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseExceptionHandler("/Error");  //? Adds middleware that sends any error to the error page at /Error, instead of showing its details.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseRouting();  //? Works out which controller and action each address belongs to.
+app.UseRouting();  //? Adds middleware that works out which controller and action each address belongs to.
 
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapStaticAssets().AllowAnonymous();
 
@@ -359,10 +359,10 @@ using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, s
 namespace SupportDesk.Staff.Controllers;
 
 [AllowAnonymous]
-public class AccountController(AccountService accounts) : Controller  //? Declares AccountController, which handles signing in and out. It asks for the AccountService.
+public class AccountController(AccountService accounts) : Controller  //? Declares AccountController, which handles signing in and out. Its constructor asks for the AccountService.
 {
     [HttpGet]
-    public IActionResult SignIn(string? returnUrl) => View(new SignInForm { ReturnUrl = returnUrl });  //? Shows the sign-in form. It keeps the page that the person wanted, so they can go there afterwards.
+    public IActionResult SignIn(string? returnUrl) => View(new SignInForm { ReturnUrl = returnUrl });  //? The action that shows the sign-in form. It keeps the page that the person wanted, so they can go there afterwards.
 
     [HttpPost, EnableRateLimiting(SignInExtensions.RateLimit)]  //? Marks the action after it as receiving the form, with POST, and applies the sign-in rate limit.
     public async Task<IActionResult> SignIn(SignInForm form, CancellationToken ct)  //? The action that receives the sign-in form. ¶ It has the same name as the one that shows the form, with different parameters. That is called overloading.
@@ -543,7 +543,7 @@ The brackets around `await TestBrowser.SignedInAsync(fixture)` let you call `Rea
 ```csharp
 namespace SupportDesk.Tests;
 
-public sealed class TicketListTests(SupportDeskFixture fixture)  //? Declares the class for the ticket list tests. xUnit passes in the shared fixture, which has the test database and the staff app.
+public sealed class TicketListTests(SupportDeskFixture fixture)  //? Declares the class for the ticket list tests. Through the constructor, xUnit passes in the shared fixture, which has the test database and the staff app.
 {
     [Fact]
     public async Task The_list_shows_tickets_with_names_and_not_ids()  //? A test that checks the ticket list shows the customer's and owner's names, and not their numbers.
@@ -606,9 +606,9 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Tests;
 
-public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture.
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture through the constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
     public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? A test that checks the search looks in three places: the subject, the reference and the customer's name.
@@ -716,7 +716,7 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Tests;
 
-public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares the class for the paging tests. xUnit passes in the shared fixture, which holds the test database.
+public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares the class for the paging tests. Through the constructor, xUnit passes in the shared fixture, which holds the test database.
 {
     private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
 

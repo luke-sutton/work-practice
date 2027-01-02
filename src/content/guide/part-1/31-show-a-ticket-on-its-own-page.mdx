@@ -33,7 +33,7 @@ using System.Net;  //? Lets the file use System.Net, which has WebUtility, for d
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketPageTests(SupportDeskFixture fixture)  //? Declares the class for the ticket page tests. xUnit passes in the shared fixture.
+public sealed class TicketPageTests(SupportDeskFixture fixture)  //? Declares the class for the ticket page tests. xUnit passes in the shared fixture through the constructor.
 {
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task A_ticket_page_shows_the_description()  //? A test that checks a ticket's page shows its subject and description.
@@ -83,7 +83,7 @@ namespace SupportDesk.Tests;
 
 public sealed partial class TestBrowser(HttpClient client, int userId, string email)  //? Declares TestBrowser, a small browser for the tests. ¶ Its HttpClient keeps cookies, so once signed in, it stays signed in. partial lets .NET write part of the class, the TokenPattern method.
 {
-    public const string Password = "correct horse battery";  //? The one known password that every test user gets.
+    public const string Password = "correct horse battery";  //? The one known password that every test user gets. It is a constant.
 
     public int UserId { get; } = userId;  //? The ID of the user that the browser is signed in as.
 
@@ -142,11 +142,11 @@ public sealed partial class TestBrowser(HttpClient client, int userId, string em
 ```csharp
 namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? Declares TicketComment, one comment. ¶ It is a positional record: its values go in brackets after the name, which is shorter when there are few.
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? Declares TicketComment, a model: one comment. ¶ It is a positional record: its values go in brackets after the name, which is shorter when there are few.
 
-public sealed record TicketDetails  //? Declares TicketDetails: everything about one ticket, which is more than TicketSummary holds.
+public sealed record TicketDetails  //? Declares TicketDetails, a model: everything about one ticket, which is more than TicketSummary holds.
 {
-    public required int TicketId { get; init; }  //? The ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
+    public required int TicketId { get; init; }  //? A property: the ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
     public required string Reference { get; init; }  //? The ticket's reference, such as SD-000042. It must be set, and never changes.
     public required string Subject { get; init; }  //? The ticket's subject line. It must be set, and never changes.
     public required string Description { get; init; }  //? The ticket's description: what the customer wrote.
@@ -221,8 +221,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares Tick
                 "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
                 new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
-                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise. It is the conditional operator, often called a ternary.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null. It is the null-conditional operator.
                     Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
                     filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
                     SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name as text, such as "Priority".
@@ -308,7 +308,7 @@ using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, s
 
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller  //? Declares TicketsController, which now asks for a CategoryRepository as well as a TicketRepository.
+public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller  //? Declares TicketsController, whose constructor now asks for a CategoryRepository as well as a TicketRepository.
 {
     public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets, which receives the filter from the address. Its body is a block, so it has no =>.
     {

@@ -102,9 +102,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketServiceTests(SupportDeskFixture fixture)  //? Declares the class for the TicketService and response time tests. xUnit passes in the shared fixture.
+public sealed class TicketServiceTests(SupportDeskFixture fixture)  //? Declares the class for the TicketService and response time tests. xUnit passes in the shared fixture through the constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
     public async Task Changing_the_priority_uses_the_customers_support_plan()
@@ -295,7 +295,7 @@ namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDes
 public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares TicketRepository, the class that calls the ticket stored procedures. ¶ It receives the SqlConnectionFactory through its primary constructor, so it can open connections.
 {
     // Matches the number that dbo.Ticket_Update throws.  //? A comment, which C# ignores. It says that the next number matches the one that dbo.Ticket_Update throws.
-    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means.
+    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means. It is a constant.
     public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The SearchAsync method, which now returns one page of tickets with the total, as a PagedResult, instead of a plain list.
     {
         var page = Math.Max(1, filter.Page);  //? Makes the page number at least 1, because somebody could type ?page=0 into the address.
@@ -306,8 +306,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares Tick
                 "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
                 new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
-                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise. It is the conditional operator, often called a ternary.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null. It is the null-conditional operator.
                     Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
                     filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
                     SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name as text, such as "Priority".
@@ -436,7 +436,7 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Tests;
 
-public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture.
+public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture through the constructor.
 {
     private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
 
@@ -544,7 +544,7 @@ namespace SupportDesk.Core.Tickets;
 
 public enum ChangeResult { Saved, NotFound, ChangedBySomebodyElse }  //? An enum of the three results of a change: Saved, NotFound and ChangedBySomebodyElse. Three answers need more than true and false.
 
-public sealed class TicketService(TicketRepository tickets)  //? Declares TicketService, a service between the controller and the repository, which holds the rule for the due time.
+public sealed class TicketService(TicketRepository tickets)  //? Declares TicketService, a service between the controller and the repository, which holds the rule for the due time. The brackets hold what its constructor asks for.
 {
     public async Task<ChangeResult> ChangeAsync(  //? A method that changes a ticket, and works out its due time. Its parameters are those of UpdateAsync.
         int ticketId, TicketChange change, int changedById, byte[] rowVersion, CancellationToken ct)  //? The method's parameters: the ticket, the change, who made it, the version that the person saw, and the cancellation token.
@@ -603,7 +603,7 @@ using SupportDesk.Staff.Extensions;  //? Lets the file use the staff app's exten
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
@@ -617,16 +617,16 @@ var app = builder.Build();  //? Builds the app from everything registered. The l
 
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseExceptionHandler("/Error");  //? Sends any error to the error page at /Error, instead of showing its details.
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseExceptionHandler("/Error");  //? Adds middleware that sends any error to the error page at /Error, instead of showing its details.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseRouting();  //? Works out which controller and action each address belongs to.
+app.UseRouting();  //? Adds middleware that works out which controller and action each address belongs to.
 
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapStaticAssets().AllowAnonymous();  //? Serves the files in wwwroot, such as the CSS, to anyone, so the sign-in page has its styles before anyone signs in.
 
@@ -647,7 +647,7 @@ app.Run();  //? Starts the app, and waits for requests.
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the class line">
 
 ```csharp
-public class TicketsController(  //? Declares TicketsController. What it asks for follows on the next line.
+public class TicketsController(  //? Declares TicketsController. What its constructor asks for follows on the next line.
     TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller  //? What TicketsController asks for: the ticket repository, the ticket service, the categories and the users.
 ```
 

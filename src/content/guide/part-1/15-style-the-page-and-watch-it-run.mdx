@@ -136,7 +136,7 @@ namespace SupportDesk.Staff.Models;  //? Puts the file's types in the SupportDes
 
 public static class UkTime  //? Declares UkTime, a static class: it holds no data, so views call its method on the class, as UkTime.Format.
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");  //? The UK's time zone, Europe/London, which includes summer time. ¶ It is looked up once, when the class is first used, and kept.
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");  //? The UK's time zone, Europe/London, which includes summer time. It is a field. ¶ It is looked up once, when the class is first used, and kept.
 
     public static string Format(DateTime utc) =>  //? A method that takes a time in UTC and returns it as text in UK time.
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)  //? Turns the UTC time into UK time. ¶ SpecifyKind tells .NET that the time is in UTC, because a time from SQL Server does not say. ConvertTimeFromUtc then moves it into the UK's time zone.

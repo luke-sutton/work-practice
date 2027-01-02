@@ -157,7 +157,7 @@ using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, s
 
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-public class TicketsController(  //? Declares TicketsController. What it asks for follows on the next line.
+public class TicketsController(  //? Declares TicketsController. What its constructor asks for follows on the next line.
     TicketRepository tickets, TicketService service, CategoryRepository categories, UserRepository users) : Controller  //? What TicketsController asks for: the ticket repository, the ticket service, the categories and the users.
 {
     public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets, which receives the filter from the address. Its body is a block, so it has no =>.
@@ -351,7 +351,7 @@ namespace SupportDesk.Core.Accounts;
 
 public enum UserRole { Customer, Agent, Manager }  //? An enum of the three roles. They match the check on the Role column, so Dapper turns the text "Agent" into UserRole.Agent.
 
-public sealed record User  //? Declares User: one user, with the columns that the user procedures return.
+public sealed record User  //? Declares User, a model: one user, with the columns that the user procedures return.
 {
     public required int UserId { get; init; }  //? The user's ID. required means whoever makes a User must set it.
     public required string Email { get; init; }  //? The user's email address.
@@ -360,9 +360,9 @@ public sealed record User  //? Declares User: one user, with the columns that th
     public string? PasswordHash { get; init; }  //? The user's password hash. ¶ It is not required, and string? means it may be null, because a user may have no password yet.
 }
 
-public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a record with only what the page needs: an ID and a name.
+public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a model: a record with only what the page needs: an ID and a name.
 
-public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. It receives the SqlConnectionFactory.
+public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. Its constructor receives the SqlConnectionFactory.
 {
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? A method that finds a user by email. It returns a User, or null if nobody has that email.
     {
@@ -426,7 +426,7 @@ The database decides whether the email is free, and only that one error becomes 
 ```csharp
 namespace SupportDesk.Core.Accounts;
 
-public sealed class AccountService(UserRepository users)  //? Declares AccountService, a service: a class that holds a rule, here checking a password. It asks for a UserRepository, to find users.
+public sealed class AccountService(UserRepository users)  //? Declares AccountService, a service: a class that holds a rule, here checking a password. Its constructor asks for a UserRepository, to find users.
 {
     /// <summary>Returns null if the email or the password is wrong.</summary>  //? A documentation comment. Rider shows it when you point at the method.
     public async Task<User?> CheckPasswordAsync(string email, string password, CancellationToken ct)  //? A method that checks an email and password. It returns the user if they are right, and otherwise null.

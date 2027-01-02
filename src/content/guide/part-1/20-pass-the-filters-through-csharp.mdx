@@ -59,9 +59,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture.
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture through the constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? A test that checks the search looks in three places: the subject, the reference and the customer's name.
@@ -129,7 +129,7 @@ Each test makes its own data, so tickets from other tests can never get mixed in
 ```csharp
 namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record TicketFilter  //? Declares TicketFilter: everything that the person is searching for, in one object, such as the search words and the filters.
+public sealed record TicketFilter  //? Declares TicketFilter, a model: everything that the person is searching for, in one object, such as the search words and the filters.
 {
     public string? Search { get; init; }  //? The words to search for. ¶ string? means it may be null, which means "do not search".
     public TicketStatus? Status { get; init; }  //? The status to show, or null for any status. TicketStatus? is a TicketStatus that may be null.
@@ -173,8 +173,8 @@ When several values always travel together, put them in one object, and pass tha
             "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
             new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
             {
-                Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
-                Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise. It is the conditional operator, often called a ternary.
+                Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null. It is the null-conditional operator.
                 Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
                 filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
             },
@@ -254,7 +254,7 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-public class TicketsController(TicketRepository tickets) : Controller  //? Declares TicketsController, which answers the pages under /Tickets. ¶ : Controller builds it on MVC's Controller class. ASP.NET Core passes in the TicketRepository that it asks for.
+public class TicketsController(TicketRepository tickets) : Controller  //? Declares TicketsController, which answers the pages under /Tickets. ¶ : Controller builds it on MVC's Controller class. ASP.NET Core passes the TicketRepository to its constructor.
 {
     public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct) =>
         View(await tickets.SearchAsync(filter, ct));

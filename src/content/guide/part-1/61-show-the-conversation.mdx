@@ -31,14 +31,14 @@ The app has a shared loader, and the ticket page is still a placeholder. In this
 
 ```ts
 
-export interface Message {  //? Declares Message, one message in a ticket's conversation.
+export interface Message {  //? Declares Message, an interface: one message in a ticket's conversation.
   id: number  //? The ID, a number.
   author: string  //? Who wrote the message.
   body: string  //? The message's text.
   createdAt: string  //? When the ticket was raised, as text. JSON has no type for dates.
 }
 
-export interface Ticket extends TicketListItem {  //? Declares Ticket, a whole ticket. extends means that it has everything in TicketListItem, and more.
+export interface Ticket extends TicketListItem {  //? Declares Ticket, an interface: a whole ticket. extends means that it has everything in TicketListItem, and more.
   description: string  //? The description: what happened.
   priority: TicketPriority  //? The priority: how urgent the ticket is.
   messages: Message[]  //? The ticket's public conversation, a list of messages.
@@ -55,7 +55,7 @@ export interface Ticket extends TicketListItem {  //? Declares Ticket, a whole t
 <Box copy open="customer-app/src/api/types.ts" note="replace everything in the file">
 
 ```ts
-export interface Customer {  //? Declares Customer, the shape of what the API sends about a customer. It matches CustomerResponse in C#.
+export interface Customer {  //? Declares Customer, an interface: the shape of what the API sends about a customer. It matches CustomerResponse in C#.
   displayName: string  //? The customer's name, the only field that the API sends.
 }
 
@@ -63,12 +63,12 @@ export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'  //? De
 
 export type TicketPriority = 'Low' | 'Normal' | 'High' | 'Urgent'  //? Declares TicketPriority, a type that can only be one of the four priorities.
 
-export interface Category {  //? Declares Category, the shape of a category as the API sends it.
+export interface Category {  //? Declares Category, an interface: the shape of a category as the API sends it.
   id: number
   name: string  //? The name, as text.
 }
 
-export interface TicketListItem {  //? Declares TicketListItem, a ticket on the list as the API sends it. It matches TicketListItem in C#.
+export interface TicketListItem {  //? Declares TicketListItem, an interface: a ticket on the list as the API sends it. It matches TicketListItem in C#.
   id: number
   reference: string  //? The ticket's reference, such as SD-000007.
   subject: string  //? The ticket's subject.
@@ -77,7 +77,7 @@ export interface TicketListItem {  //? Declares TicketListItem, a ticket on the 
   createdAt: string
 }
 
-export interface NewTicket {  //? Declares NewTicket, what the form sends to raise a ticket.
+export interface NewTicket {  //? Declares NewTicket, an interface: what the form sends to raise a ticket.
   subject: string
   description: string
   categoryId: number  //? The ID of the category that the customer chose.

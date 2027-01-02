@@ -61,9 +61,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture.
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture through the constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
     public async Task Search_looks_in_the_subject_the_reference_and_the_customer()  //? A test that checks the search looks in three places: the subject, the reference and the customer's name.
@@ -185,9 +185,9 @@ using SupportDesk.Core.Data;
 
 namespace SupportDesk.Core.Categories;  //? Puts the file's types in the SupportDesk.Core.Categories namespace, which matches the folder.
 
-public sealed record Category(int CategoryId, string Name, bool IsActive);  //? Declares Category, a record with three values. ¶ This is the short way to write a record: each value in brackets becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
+public sealed record Category(int CategoryId, string Name, bool IsActive);  //? Declares Category, a model: a record with three values. ¶ This is the short way to write a record: each value in brackets becomes a property, set once. The names match the procedure's columns, so Dapper can fill it.
 
-public sealed class CategoryRepository(SqlConnectionFactory db)  //? Declares CategoryRepository, the class that calls the category stored procedures. It receives the SqlConnectionFactory, as TicketRepository does.
+public sealed class CategoryRepository(SqlConnectionFactory db)  //? Declares CategoryRepository, the class that calls the category stored procedures. Its constructor receives the SqlConnectionFactory, as TicketRepository does.
 {
     public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)  //? A method that returns every category, as a list that callers can read but not change.
     {
@@ -237,7 +237,7 @@ using SupportDesk.Core.Tickets;
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
@@ -248,14 +248,14 @@ var app = builder.Build();  //? Builds the app from everything registered. The l
 
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseExceptionHandler("/Error");  //? Sends any error to the error page at /Error, instead of showing its details.
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseExceptionHandler("/Error");  //? Adds middleware that sends any error to the error page at /Error, instead of showing its details.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseRouting();  //? Works out which controller and action each address belongs to.
+app.UseRouting();  //? Adds middleware that works out which controller and action each address belongs to.
 
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
 
 app.MapStaticAssets();  //? Serves the files in wwwroot, such as site.css.
 
@@ -310,7 +310,7 @@ using SupportDesk.Staff.Models;  //? Lets the file use the staff app's models, s
 
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
-public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller  //? Declares TicketsController, which now asks for a CategoryRepository as well as a TicketRepository.
+public class TicketsController(TicketRepository tickets, CategoryRepository categories) : Controller  //? Declares TicketsController, whose constructor now asks for a CategoryRepository as well as a TicketRepository.
 {
     public async Task<IActionResult> Index(TicketFilter filter, CancellationToken ct)  //? The action for /Tickets, which receives the filter from the address. Its body is a block, so it has no =>.
     {

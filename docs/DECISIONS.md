@@ -53,7 +53,7 @@ These were settled while the guide was written. Change one only if the owner ask
 
 - **The reader copies** almost everything in Part 1, and reads the explanation and the notes. A folded note marks what is good work for AI.
 - **The reader types** six files in Part 1, marked **Type it**: the first repository, `CustomerTicketService`, the API client, the session store, `TicketView.vue` and `PasswordResetService`. Each says why.
-- **In Part 2, the reader writes the solutions, and in the last task of each area the tests too.** The other tasks give the test as one whole file. On 2 January 2027 these replaced tests in small pieces. Section 84 keeps its pieces, because it teaches how to write a test.
+- **In Part 2, the reader writes the solutions, and at the end of each area the tests too.** The other tasks give the test as one whole file. On 2 January 2027 these replaced tests in small pieces. Section 84 keeps its pieces, because it teaches how to write a test.
 - **There is no `ITicketRepository`.** Interfaces arrive when there is a second version, as with `IEmailSender` in step 63.
 
 ## The site
@@ -66,6 +66,8 @@ These were settled while the guide was written. Change one only if the owner ask
 - **Marking a step as done marks all the earlier ones.** Undo clears only that step. It is remembered in the browser.
 - **The Reference is numbered in the order of its groups:** About this project, By technology, Problems and setup, and Doing it well. On 1 January 2027 the owner moved "Start, stop and reset" to Problems and setup, moved "Terminal commands" to By technology, renamed "Every day" to "About this project", and moved everything below the top of the start page, from "What you will build" on, to section 72, "About this guide". The start page keeps its banner, the two Part cards and a link to section 72.
 - **The Practice plan is the start page of Part 2,** at `/part-2/`, and not a numbered section. The owner asked for this on 1 January 2027, because the old start page of Part 2 only pointed to it.
+- **Practice tasks branch from `main` and are merged.** On 2 January 2027 the owner asked for this, so that tasks can be done in any order without going back to a tag. Every solution must therefore still fit when the other tasks are already merged. The `step-67` tag is only for repeating a task.
+- **There are 24 practice tasks, six in each area, a SQL warm-up and the pull request exercise.** That is enough. Add one only to fill a real gap.
 - **Each step says what to start and stop.** Section 81 is for the practice tasks, and for coming back after a break.
 
 ## Never tested on a real machine

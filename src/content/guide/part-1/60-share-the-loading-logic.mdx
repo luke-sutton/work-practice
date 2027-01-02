@@ -176,7 +176,7 @@ const found = computed(() => {  //? The tickets that match the search, worked ou
   return (tickets.value ?? []).filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? Keeps the tickets whose subject contains the search text. ?? [] uses an empty list until the tickets arrive.
 })
 
-onMounted(load)  //? Runs load when the page appears.
+onMounted(load)  //? Runs load when the page appears. onMounted is a lifecycle hook.
 </script>  //? Ends the component's TypeScript.
 ```
 

@@ -39,9 +39,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CustomerTicketTests(SupportDeskFixture fixture)  //? Declares the class for the customer ticket tests. xUnit passes in the shared fixture.
+public sealed class CustomerTicketTests(SupportDeskFixture fixture)  //? Declares the class for the customer ticket tests. xUnit passes in the shared fixture through the constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Customers_cannot_see_or_answer_somebody_elses_ticket()  //? A test that checks no customer can see or answer another customer's ticket. It is the most important test in the class.
@@ -169,29 +169,29 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Api.Tickets;  //? Puts the file's types in the SupportDesk.Api.Tickets namespace, which matches the folder.
 
-public sealed record CreateTicketRequest(  //? Declares CreateTicketRequest: what raising a ticket may send. ¶ There is no customer ID: it comes from the cookie, so nobody can raise a ticket as someone else.
+public sealed record CreateTicketRequest(  //? Declares CreateTicketRequest, a DTO: what raising a ticket may send. ¶ There is no customer ID: it comes from the cookie, so nobody can raise a ticket as someone else.
     [Required(ErrorMessage = "Give your ticket a subject."), StringLength(200)] string Subject,  //? The subject: required, with the message Give your ticket a subject, and at most 200 characters.
     [Required(ErrorMessage = "Tell us what happened."), StringLength(10_000)] string Description,  //? The description: required, with the message Tell us what happened, and at most 10,000 characters. _ in a number only makes it easier to read.
     int CategoryId,  //? The ID of the category that the customer chose.
     [EnumDataType(typeof(TicketPriority))] TicketPriority Priority);  //? The priority: it must be one of the TicketPriority values.
 
-public sealed record ReplyRequest(  //? Declares ReplyRequest: what a reply may send.
+public sealed record ReplyRequest(  //? Declares ReplyRequest, a DTO: what a reply may send.
     [Required(ErrorMessage = "Please write something first."), StringLength(10_000)] string Body);  //? The reply's text: required, with the message Please write something first, and at most 10,000 characters.
 
-public sealed record CategoryResponse(int Id, string Name);  //? Declares CategoryResponse, a category as the API sends it: its ID and name.
+public sealed record CategoryResponse(int Id, string Name);  //? Declares CategoryResponse, a DTO: a category as the API sends it: its ID and name.
 
-public sealed record TicketCreated(int Id);  //? Declares TicketCreated, the API's answer to a new ticket: its ID.
+public sealed record TicketCreated(int Id);  //? Declares TicketCreated, a DTO: the API's answer to a new ticket: its ID.
 
-public sealed record TicketListItem(  //? Declares TicketListItem, one ticket on the customer's list. Its values follow.
+public sealed record TicketListItem(  //? Declares TicketListItem, a DTO: one ticket on the customer's list. Its values follow.
     int Id, string Reference, string Subject, TicketStatus Status, string Category, DateTime CreatedAt)  //? The values of a list item: only what the list shows.
 {
     public static TicketListItem From(TicketSummary ticket) =>  //? A method that turns a TicketSummary from Core into the TicketListItem that the API sends.
         new(ticket.TicketId, ticket.Reference, ticket.Subject, ticket.Status, ticket.Category, ticket.CreatedAt.AsUtc());  //? Copies across only these fields, with the time marked as UTC.
 }
 
-public sealed record Message(int Id, string Author, string Body, DateTime CreatedAt);  //? Declares Message, one public comment as the API sends it.
+public sealed record Message(int Id, string Author, string Body, DateTime CreatedAt);  //? Declares Message, a DTO: one public comment as the API sends it.
 
-public sealed record TicketResponse(  //? Declares TicketResponse, one ticket and its conversation as the API sends it. Its values follow.
+public sealed record TicketResponse(  //? Declares TicketResponse, a DTO: one ticket and its conversation as the API sends it. Its values follow.
     int Id, string Reference, string Subject, string Description, TicketStatus Status, TicketPriority Priority,  //? The first values of TicketResponse: what a customer may see of a ticket.
     string Category, DateTime CreatedAt, IReadOnlyList<Message> Messages)  //? The last values of TicketResponse: the category, when it was raised, and the public conversation.
 {
@@ -272,13 +272,13 @@ public static class TicketEndpoints  //? Declares TicketEndpoints, a static clas
 {
     public static void MapTicketEndpoints(this IEndpointRouteBuilder app)  //? An extension method that adds the ticket addresses. Program.cs calls it as app.MapTicketEndpoints().
     {
-        app.MapGet("/api/categories", ListCategoriesAsync);  //? Answers a GET to /api/categories with ListCategoriesAsync. It is outside the group, because its address does not start with /api/tickets.
+        app.MapGet("/api/categories", ListCategoriesAsync);  //? Adds an endpoint: a GET to /api/categories runs ListCategoriesAsync. It is outside the group, because its address does not start with /api/tickets.
 
         var tickets = app.MapGroup("/api/tickets");  //? Makes a group of addresses that all start with /api/tickets.
-        tickets.MapGet("/", ListAsync);  //? Answers a GET to /api/tickets with ListAsync: the customer's tickets.
-        tickets.MapGet("/{id:int}", GetAsync);  //? Answers a GET to /api/tickets/5 with GetAsync. {id:int} only matches a number.
-        tickets.MapPost("/", CreateAsync);  //? Answers a POST to /api/tickets with CreateAsync: raise a ticket.
-        tickets.MapPost("/{id:int}/replies", ReplyAsync);  //? Answers a POST to /api/tickets/5/replies with ReplyAsync: reply to a ticket.
+        tickets.MapGet("/", ListAsync);  //? Adds an endpoint: a GET to /api/tickets runs ListAsync: the customer's tickets.
+        tickets.MapGet("/{id:int}", GetAsync);  //? Adds an endpoint: a GET to /api/tickets/5 runs GetAsync. {id:int} only matches a number.
+        tickets.MapPost("/", CreateAsync);  //? Adds an endpoint: a POST to /api/tickets runs CreateAsync: raise a ticket.
+        tickets.MapPost("/{id:int}/replies", ReplyAsync);  //? Adds an endpoint: a POST to /api/tickets/5/replies runs ReplyAsync: reply to a ticket.
     }
 
     private static async Task<Ok<IEnumerable<CategoryResponse>>> ListCategoriesAsync(  //? The method that returns the categories a customer may choose. It answers 200 with the list.
@@ -374,7 +374,7 @@ using SupportDesk.Core.Tickets;
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
@@ -390,16 +390,16 @@ builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API wr
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+app.UseExceptionHandler();  //? Adds middleware that turns a crash into a 500 answer in the problem details shape, without the error's details.
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();

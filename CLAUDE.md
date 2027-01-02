@@ -35,6 +35,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **The reader is a beginner.** Start each section with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a section with a **Check:** the reader can see.
 - After a box of code, explain each new piece of syntax or idea the first time that it appears in the guide, as `**What this code does, line by line**`, or `**What this code does:**` when there is only one thing. Do not explain the same thing twice: in later steps, explain only what is new.
 - **The reader is new to SQL.** Explain each SQL idea, such as a constraint, a join or a transaction, in the text of the step where it first appears. A hover note is not enough by itself.
+- **Use the usual name for a thing, so that the reader learns it.** Say "model", "view model", "DTO", "constructor", "property", "field", "lambda expression", "middleware", "endpoint" or "lifecycle hook" when describing one, in the text and in the notes. Define the word in the text the first time that it appears.
 - **When a tool first appears, say why it is used,** in a `**Why Dapper:**` line: what it does for this project, why it is a good choice, and what the reader may meet at work instead.
 - **The first time that a method from a library appears, say which library it comes from,** such as "`QuerySingleAsync`, from Dapper, runs…". For ASP.NET Core and Vue, do this for the first method from each part, such as MVC, minimal APIs or Vue Router, and not for every one.
 - The reader is not very experienced with unit tests. Explain tests simply, because a test says what "correct" means.
@@ -139,7 +140,7 @@ Links start from the root: `[step 4](/part-1/04-start-sql-server/#1-describe-the
 - Leave duration estimates and "good place to pause" markers out of the site.
 - **"Show the full `X`"** shows a whole file after a change. If you change a box, change this copy too, in this step and in later ones.
 - **The Practice plan's table,** at the start of Part 2 in `src/content/guide/practice.mdx`, has a `<Task>` for every task, and each one ends with a `<TaskDone>` with the same `id`. Add both when you add one.
-- **In Part 2,** a given test is one whole `copy` box. The last task of each area gives no test: it asks questions that lead to one, and the test is in the solution.
+- **In Part 2,** a given test is one whole `copy` box. The last tasks of each area (5 and 6 in each) give no test: they ask questions that lead to one, and the test is in the solution. Tasks are merged into `main` in any order, so a solution must not replace lines that another task changes.
 - **A new setup file,** such as a config file, needs a row in the project files table in section 73.
 - **A new page** needs a number, and the file name is its address. Renaming a file changes its address, so change the links to it.
 

@@ -75,7 +75,7 @@ namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namesp
 
 public sealed class ResponsePolicyTests  //? Declares the class for the response time tests. It has no constructor and no fixture, because the rule needs no database.
 {
-    private static readonly DateTime Friday4pm = new(2027, 1, 15, 16, 0, 0);  //? A fixed time for the tests: Friday 15 January 2027 at 16:00. Premium time must not stop for the weekend.
+    private static readonly DateTime Friday4pm = new(2027, 1, 15, 16, 0, 0);  //? A fixed time for the tests: Friday 15 January 2027 at 16:00. Premium time must not stop for the weekend. It is a field.
 
     [Theory]  //? Marks the method after it as a theory: a test that xUnit runs once for each [InlineData] line, with those values.
     [InlineData(TicketPriority.Urgent, 1)]  //? Test data for the theory: Urgent, and Premium's 1 hour.
@@ -137,10 +137,10 @@ namespace SupportDesk.Core.ResponseTimes;
 
 public sealed class PremiumResponsePolicy : ResponsePolicy  //? Declares PremiumResponsePolicy, a child class of ResponsePolicy, for the Premium plan.
 {
-    protected override int HoursFor(TicketPriority priority) =>  //? Replaces the base class's hours for Premium.
+    protected override int HoursFor(TicketPriority priority) =>  //? Replaces the base class's hours for Premium. It overrides the one in the base class.
         priority == TicketPriority.Urgent ? 1 : base.HoursFor(priority) / 2;  //? Premium's hours: 1 hour when urgent, and otherwise half the standard hours. base.HoursFor calls the parent class's version.
 
-    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);  //? Premium time never stops, so the hours are added straight on to the start.
+    protected override DateTime AddHours(DateTime start, int hours) => start.AddHours(hours);  //? Premium time never stops, so the hours are added straight on to the start. It overrides the one in the base class.
 }
 ```
 
@@ -240,10 +240,10 @@ namespace SupportDesk.Core.ResponseTimes;
 
 public sealed class StandardResponsePolicy : ResponsePolicy  //? Declares StandardResponsePolicy, a child class of ResponsePolicy, which counts only working hours.
 {
-    private static readonly TimeSpan Opens = TimeSpan.FromHours(9);  //? The opening time: 9 hours after midnight. A TimeSpan is a length of time.
-    private static readonly TimeSpan Closes = TimeSpan.FromHours(17);  //? The closing time: 17 hours after midnight.
+    private static readonly TimeSpan Opens = TimeSpan.FromHours(9);  //? The opening time: 9 hours after midnight. A TimeSpan is a length of time. It is a field.
+    private static readonly TimeSpan Closes = TimeSpan.FromHours(17);  //? The closing time: 17 hours after midnight. It is a field.
 
-    protected override DateTime AddHours(DateTime start, int hours)  //? Counts only working hours, from 9:00 to 17:00 on weekdays.
+    protected override DateTime AddHours(DateTime start, int hours)  //? Counts only working hours, from 9:00 to 17:00 on weekdays. It overrides the one in the base class.
     {
         var remaining = TimeSpan.FromHours(hours);  //? The time still to count, as a TimeSpan.
         var time = NextWorkingMoment(start);  //? Starts at the first moment when the desk is open.
@@ -307,7 +307,7 @@ public enum SupportPlan { Standard, Premium }  //? An enum of the two support pl
 
 public static class ResponsePolicies  //? Declares ResponsePolicies, a static class that holds one policy for each plan.
 {
-    private static readonly Dictionary<SupportPlan, ResponsePolicy> Policies = new()  //? A dictionary of policies. A dictionary holds pairs: here a plan, and its policy.
+    private static readonly Dictionary<SupportPlan, ResponsePolicy> Policies = new()  //? A dictionary of policies. A dictionary holds pairs: here a plan, and its policy. It is a field.
     {
         [SupportPlan.Standard] = new StandardResponsePolicy(),  //? A pair in the dictionary: the Standard plan uses a StandardResponsePolicy. A new plan needs only one more line like it.
         [SupportPlan.Premium] = new PremiumResponsePolicy(),  //? A pair in the dictionary: the Premium plan uses a PremiumResponsePolicy.

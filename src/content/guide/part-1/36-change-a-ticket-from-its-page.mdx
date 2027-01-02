@@ -86,9 +86,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture.
+public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture through the constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
     public async Task Each_change_is_recorded_and_unchanged_fields_are_not()  //? A test that checks each real change is recorded in the history, and unchanged fields are not.
@@ -247,7 +247,7 @@ make migrate  //? Runs the migrator program. It runs any new migration, and puts
 <Box copy open="SupportDesk.Core/Accounts/UserRepository.cs" note="add above `public sealed class UserRepository`">
 
 ```csharp
-public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a record with only what the page needs: an ID and a name.
+public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a model: a record with only what the page needs: an ID and a name.
 
 ```
 
@@ -287,7 +287,7 @@ namespace SupportDesk.Core.Accounts;  //? Puts the file's types in the SupportDe
 
 public enum UserRole { Customer, Agent, Manager }  //? An enum of the three roles. They match the check on the Role column, so Dapper turns the text "Agent" into UserRole.Agent.
 
-public sealed record User  //? Declares User: one user, with the columns that the user procedures return.
+public sealed record User  //? Declares User, a model: one user, with the columns that the user procedures return.
 {
     public required int UserId { get; init; }  //? The user's ID. required means whoever makes a User must set it.
     public required string Email { get; init; }  //? The user's email address.
@@ -298,7 +298,7 @@ public sealed record User  //? Declares User: one user, with the columns that th
 
 public sealed record StaffMember(int UserId, string DisplayName);
 
-public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. It receives the SqlConnectionFactory.
+public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. Its constructor receives the SqlConnectionFactory.
 {
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? A method that finds a user by email. It returns a User, or null if nobody has that email.
     {
@@ -337,13 +337,13 @@ public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRe
 
 ```csharp
 
-public sealed class ChangeForm  //? Declares ChangeForm: what the change form on a ticket's page sends.
+public sealed class ChangeForm  //? Declares ChangeForm, a form model: what the change form on a ticket's page sends.
 {
     public TicketStatus Status { get; set; }  //? The status that the person chose.
     public TicketPriority Priority { get; set; }  //? The priority that the person chose.
     [Display(Name = "Owner")]  //? Gives the property the label Owner on the page, instead of its name, AssignedToId.
     public int? AssignedToId { get; set; }  //? The owner that the person chose, or null for nobody.
-    [Required]  //? A rule: the value after it must be sent.
+    [Required]  //? An attribute with a rule: the value after it must be sent.
     public byte[] RowVersion { get; set; } = [];  //? The ticket's version when the page was opened. ¶ [Required] refuses a form without one. MVC turns the text from the form back into bytes. = [] starts it empty.
 
     public static ChangeForm From(TicketDetails ticket) => new()  //? A method that makes a ChangeForm filled with the ticket's present values. new() knows the type from the method's return type.
@@ -375,7 +375,7 @@ using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule att
 <Box copy open="SupportDesk.Staff/Models/TicketPage.cs" note="replace the `TicketPage` record">
 
 ```csharp
-public sealed record TicketPage(  //? Declares TicketPage, what the ticket's page shows. Its values follow on the next line.
+public sealed record TicketPage(  //? Declares TicketPage, a view model: what the ticket's page shows. Its values follow on the next line.
     TicketDetails Ticket, ReplyForm Reply, ChangeForm Change, IReadOnlyList<SelectListItem> Staff);  //? The values of TicketPage: the ticket, the reply form, the change form, and the choices for the owner list.
 ```
 
@@ -437,7 +437,7 @@ public sealed class ChangeForm
 <Box copy open="SupportDesk.Staff/Controllers/TicketsController.cs" note="change the class line">
 
 ```csharp
-public class TicketsController(TicketRepository tickets, CategoryRepository categories, UserRepository users) : Controller  //? Declares TicketsController, which now asks for a UserRepository as well, to list the staff.
+public class TicketsController(TicketRepository tickets, CategoryRepository categories, UserRepository users) : Controller  //? Declares TicketsController, whose constructor now asks for a UserRepository as well, to list the staff.
 ```
 
 </Box>

@@ -89,7 +89,7 @@ const id = useId()  //? Makes an ID that no other field on the page has, so two 
   <div class="field">  //? The div that holds the field, with the class field.
     <label :for="id">{{ label }}</label>  //? The field's label, joined to the box by the ID. A colon before an attribute means its value is code.
     <input :id="id" v-model="value" required v-bind="$attrs" />  //? The field's box. ¶ v-model keeps the box and the value the same. $attrs puts the parent's extra attributes here, such as type="password".
-    <small v-if="$slots.hint"><slot name="hint" /></small>  //? Shows the hint, when the parent gives one. ¶ A slot is a gap that the parent fills. v-if shows the element only when the condition is true.
+    <small v-if="$slots.hint"><slot name="hint" /></small>  //? Shows the hint, when the parent gives one. ¶ A slot is a gap that the parent fills. v-if is a directive, an instruction to Vue on an element. It shows the element only when the condition is true.
   </div>  //? Closes a div, the box that groups elements.
 </template>  //? Ends the component's template.
 ```

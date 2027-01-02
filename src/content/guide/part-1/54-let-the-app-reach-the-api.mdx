@@ -54,7 +54,7 @@ import { api, ApiError, messageFrom } from '@/api/client'  //? Brings in the API
 
 const answer = ref('asking…')  //? Makes answer, a value that the page watches, starting as asking…. ref is from Vue: when the value changes, the page updates.
 
-onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted is from Vue.
+onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted, from Vue, is a lifecycle hook: Vue calls it at a set moment in the life of a component.
   try {  //? Tries the code in the block that follows.
     await api.get('/api/auth/me')  //? Asks the API who is signed in.
   } catch (error) {  //? Runs the block that follows if the code in try failed.
@@ -116,7 +116,7 @@ This is what happens:
 ```csharp
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CorsTests(SupportDeskFixture fixture)  //? Declares the class for the CORS tests. xUnit passes in the shared fixture.
+public sealed class CorsTests(SupportDeskFixture fixture)  //? Declares the class for the CORS tests. xUnit passes in the shared fixture through the constructor.
 {
     [Theory]  //? Marks the method after it as a theory: a test that xUnit runs once for each [InlineData] line, with those values.
     [InlineData("http://localhost:5173", true)]  //? Test data for the theory: the customer app's address, which is allowed.
@@ -171,9 +171,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
     private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
         "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. It is a field. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text, which is called string interpolation.
 
     public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. ¶ WebApplicationFactory finds the app through one of its classes, here TicketsController. private set means only the fixture sets it. = null! promises that it is set before use.
 
@@ -230,7 +230,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
             """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null. It is the null-coalescing operator.
                 categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
                 assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
                 subject,  //? The ticket's subject, from the test.
@@ -332,7 +332,7 @@ It allows one exact origin, and only what the Vue app sends. Never "fix" a CORS 
 <Box copy open="SupportDesk.Api/Program.cs" note="add above `app.UseRateLimiter()`">
 
 ```csharp
-app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
+app.UseCors();  //? Adds middleware that puts the CORS headers on each answer. It must come before the rate limit and the sign-in.
 ```
 
 </Box>
@@ -354,7 +354,7 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
@@ -380,17 +380,17 @@ builder.Services.AddOpenApi();  //? Prepares the description of the API, in the 
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+app.UseExceptionHandler();  //? Adds middleware that turns a crash into a 500 answer in the problem details shape, without the error's details.
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
 app.UseCors();
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.

@@ -1,11 +1,140 @@
 ---
 title: "SQL tasks"
-description: "Reports, date searches, a slow query and safe deletes"
+description: "A warm-up, reports, date searches, a slow query and a report with the wrong numbers"
 ---
 
 **You need** Rider and SQL Server, and no apps. [Start the project](/reference/81-start-stop-and-reset/#start-the-project)
 
 Work in `SupportDesk.Database/StoredProcedures`, and try each query in a Rider query console first. Remember to run `make migrate` after changing a procedure.
+
+### SQL warm-up. Six short queries
+
+**What this practises:** reading data. These are the pieces that every report is made from, one at a time. Start here if SQL is new to you, or if you have not written any for a while.
+
+You need no branch, and no test. Run `make db-reset`, so that your numbers match these. Then open a query console on `SupportDesk`, and write each query before you look at the answer. A `select` changes nothing, so you cannot break anything.
+
+**1. Choose rows.** List the reference, subject and status of every urgent ticket that is not resolved, oldest first. **You should get 32 rows.**
+
+<details>
+<summary><strong>Show the answer</strong></summary>
+
+<Box solution>
+
+```sql
+select Reference, Subject, Status
+from dbo.Tickets
+where Priority = 'Urgent' and Status <> 'Resolved'
+order by CreatedAt;
+```
+
+</Box>
+
+`<>` means "not equal". `order by` sorts from the smallest up, and for a date the smallest is the oldest.
+
+</details>
+
+**2. Find what is missing.** Count the tickets that nobody owns. **You should get 60.**
+
+<details>
+<summary><strong>Show the answer</strong></summary>
+
+<Box solution>
+
+```sql
+select count(*) as Unassigned
+from dbo.Tickets
+where AssignedToId is null;
+```
+
+</Box>
+
+Did you write `= null`? It gives 0, and no error. In SQL, nothing is ever equal to null, so you need `is null`.
+
+</details>
+
+**3. Join two tables.** List the reference and subject of each ticket in the Billing category, with the customer's name. **You should get 100 rows.**
+
+<details>
+<summary><strong>Show the answer</strong></summary>
+
+<Box solution>
+
+```sql
+select t.Reference, t.Subject, c.DisplayName as Customer
+from dbo.Tickets t
+join dbo.Categories cat on cat.CategoryId = t.CategoryId
+join dbo.Users c on c.UserId = t.CustomerId
+where cat.Name = 'Billing';
+```
+
+</Box>
+
+You need the `Categories` table to filter by, even though none of its columns are shown. Each `join` has an `on`, which says how its rows match.
+
+</details>
+
+**4. Group and count.** Count the tickets in each status, with the largest number first. **You should get 4 rows, which add up to 300.**
+
+<details>
+<summary><strong>Show the answer</strong></summary>
+
+<Box solution>
+
+```sql
+select Status, count(*) as Tickets
+from dbo.Tickets
+group by Status
+order by count(*) desc;
+```
+
+</Box>
+
+Every column in the `select` is either in the `group by`, or inside a function such as `count`. If you add `Subject`, SQL Server refuses, because one group has many subjects.
+
+</details>
+
+**5. Filter the groups.** Show each customer who has more than 10 urgent tickets, and how many. **You should get 3 rows.**
+
+<details>
+<summary><strong>Show the answer</strong></summary>
+
+<Box solution>
+
+```sql
+select c.DisplayName as Customer, count(*) as Urgent
+from dbo.Tickets t
+join dbo.Users c on c.UserId = t.CustomerId
+where t.Priority = 'Urgent'
+group by c.UserId, c.DisplayName
+having count(*) > 10;
+```
+
+</Box>
+
+`where` filters rows before they are grouped. `having` filters the groups afterwards, so it is the only one that can use a count.
+
+</details>
+
+**6. Keep the zeros.** Count the tickets that each member of staff owns. Maya owns none, and must appear with 0. **You should get 3 rows.**
+
+<details>
+<summary><strong>Show the answer</strong></summary>
+
+<Box solution>
+
+```sql
+select s.DisplayName as Name, count(t.TicketId) as Tickets
+from dbo.Users s
+left join dbo.Tickets t on t.AssignedToId = s.UserId
+where s.Role <> 'Customer'
+group by s.UserId, s.DisplayName;
+```
+
+</Box>
+
+Start from the table whose every row must appear, and `left join` the other. `count(t.TicketId)` counts only real tickets. `count(*)` would give Maya 1, for the row of nulls that the `left join` makes for her.
+
+</details>
 
 ### SQL 1. Find the busiest customers
 
@@ -17,6 +146,7 @@ Work in `SupportDesk.Database/StoredProcedures`, and try each query in a Rider q
 
 - `Report_BusiestCustomers` takes the number of customers to show, which is 5 by default.
 - Resolved tickets are not counted.
+- Each row has the customer's name, how many open tickets they have, and the date of the oldest one.
 - If several customers tie for the last place, all of them are shown.
 
 **Look first at** `Report_TicketsByCategory.sql`.
@@ -269,7 +399,7 @@ end
 
 </Box>
 
-<Box solution create="SupportDesk.Database/Migrations/0008_index_tickets_by_date.sql">
+<Box solution create="SupportDesk.Database/Migrations/0008_index_tickets_by_date.sql" note="use the next number if you already have an `0008`">
 
 ```sql
 create index IX_Tickets_CreatedAt on dbo.Tickets (CreatedAt) include (Subject, CustomerId);
@@ -405,3 +535,154 @@ SQL Server is built to work on a whole set of rows at once. A C# developer's fir
 <ItShouldPass />
 
 <TaskDone id="sql-5" />
+
+### SQL 6. Fix the report that counts too much
+
+> **Bug, from Maya, manager:** "The workload report says that Sam owns far more tickets than I can see on his list. I nearly moved half of them to Lena."
+
+**What this practises:** finding out why a query gives the wrong number. This happens often at work, because the query runs without an error and the answer looks real.
+
+<Box copy create="SupportDesk.Database/StoredProcedures/Report_StaffWorkload.sql" note="exactly as it is">
+
+```sql
+create or alter procedure dbo.Report_StaffWorkload
+as
+begin
+    set nocount on;
+
+    select
+        s.DisplayName                                               as Name,
+        count(t.TicketId)                                           as Tickets,
+        sum(case when t.Status = 'Waiting' then 1 else 0 end)       as Waiting,
+        count(tc.CommentId)                                         as Comments
+    from dbo.Users s
+    left join dbo.Tickets t on t.AssignedToId = s.UserId
+    left join dbo.TicketComments tc on tc.TicketId = t.TicketId
+    where s.Role <> 'Customer'
+    group by s.UserId, s.DisplayName
+    order by Tickets desc, s.DisplayName;
+end
+```
+
+</Box>
+
+**Done when**
+
+- `Tickets` and `Waiting` are right for everybody, however many comments a ticket has.
+- `Comments` is the number of comments on the tickets that the person owns, as it is now.
+- Staff who own no tickets still appear, with 0 in every column.
+
+**Look first at** the rows, before they are grouped. Put the procedure in the database with `make migrate`. Then run this, and look for a ticket that appears twice:
+
+<Box sql>
+
+```sql
+select t.Reference, t.Status, tc.CommentId, tc.Body
+from dbo.Tickets t
+left join dbo.TicketComments tc on tc.TicketId = t.TicketId
+where t.AssignedToId = (select UserId from dbo.Users where Email = 'sam@supportdesk.test')
+order by t.Reference;
+```
+
+</Box>
+
+**Write the test yourself.** Create `StaffWorkloadTests.cs`, and start from these questions:
+
+1. **What makes the number wrong?** Give a new agent one ticket that shows it, and one that does not.
+2. **What is the right answer?** Count by hand: how many tickets, how many waiting, and how many comments.
+3. **What must your fix not break?** Somebody who owns nothing.
+
+<ItShouldFail />
+
+<details>
+<summary><strong>Show the solution</strong></summary>
+
+**The test.** Yours may look different. What matters is that one ticket has two comments:
+
+<Box solution create="SupportDesk.Tests/StaffWorkloadTests.cs">
+
+```csharp
+using System.Data;
+using Dapper;
+using SupportDesk.Core.Data;
+using SupportDesk.Core.Tickets;
+
+namespace SupportDesk.Tests;
+
+public sealed class StaffWorkloadTests(SupportDeskFixture fixture)
+{
+    [Fact]
+    public async Task A_ticket_with_two_comments_counts_once()
+    {
+        var db = new SqlConnectionFactory(fixture.ConnectionString);
+        var tickets = new TicketRepository(db);
+        var busyName = $"Busy {Guid.NewGuid():N}";
+        var idleName = $"Idle {Guid.NewGuid():N}";
+        var busy = await fixture.AddUserAsync(busyName, "Agent");
+        await fixture.AddUserAsync(idleName, "Agent");
+        var discussed = await fixture.AddTicketAsync("Two comments", assignedToId: busy, status: "Waiting");
+        await fixture.AddTicketAsync("No comments", assignedToId: busy);
+        await tickets.AddCommentAsync(discussed, busy, "Can you send a photo?", isInternal: false, default);
+        await tickets.AddCommentAsync(discussed, busy, "Third time this month", isInternal: true, default);
+
+        await using var connection = db.Create();
+        var rows = (await connection.QueryAsync<(string Name, int Tickets, int Waiting, int Comments)>(
+            "dbo.Report_StaffWorkload", commandType: CommandType.StoredProcedure)).AsList();
+
+        Assert.Equal((busyName, 2, 1, 2), rows.Single(row => row.Name == busyName));
+        Assert.Equal((idleName, 0, 0, 0), rows.Single(row => row.Name == idleName));
+    }
+}
+```
+
+</Box>
+
+- The names have a `Guid` in them, so the test finds its own two agents among those of other tests.
+- `(string Name, int Tickets, …)` is a tuple. Dapper fills it in the order of the columns, which saves writing a record for one test.
+- With the bug, the busy agent has 3 tickets and 2 waiting.
+
+**Why it was wrong:** a join makes one row for each *match*. A ticket with a reply and a private note becomes two rows, so it is counted twice. This is called **fan-out**.
+
+**Count the comments first,** so that there is at most one row for each ticket when you join:
+
+<Box solution open="SupportDesk.Database/StoredProcedures/Report_StaffWorkload.sql" note="replace everything in the file">
+
+```sql
+create or alter procedure dbo.Report_StaffWorkload
+as
+begin
+    set nocount on;
+
+    with CommentCounts as
+    (
+        select TicketId, count(*) as Comments
+        from dbo.TicketComments
+        group by TicketId
+    )
+    select
+        s.DisplayName                                               as Name,
+        count(t.TicketId)                                           as Tickets,
+        sum(case when t.Status = 'Waiting' then 1 else 0 end)       as Waiting,
+        coalesce(sum(cc.Comments), 0)                               as Comments
+    from dbo.Users s
+    left join dbo.Tickets t on t.AssignedToId = s.UserId
+    left join CommentCounts cc on cc.TicketId = t.TicketId
+    where s.Role <> 'Customer'
+    group by s.UserId, s.DisplayName
+    order by Tickets desc, s.DisplayName;
+end
+```
+
+</Box>
+
+- `CommentCounts` has one row for each ticket, so joining it cannot repeat a ticket.
+- `sum` of nothing but nulls is null, so `coalesce` turns it into 0 for somebody with no comments.
+- You may have written `count(distinct t.TicketId)`. It corrects `Tickets`, and is a common quick fix. But `Waiting` is a `sum`, and would still be wrong.
+
+**When a total looks too big,** take away the `group by` and look at the rows. If one thing appears twice, a join is repeating it.
+
+</details>
+
+<ItShouldPass />
+
+<TaskDone id="sql-6" />

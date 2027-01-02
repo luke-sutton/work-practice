@@ -37,7 +37,7 @@ They share one branch, which joins `main` at the end of step 67.
 <Box copy open="SupportDesk.Core/Accounts/AccountService.cs" note="change the class line">
 
 ```csharp
-public sealed class AccountService(UserRepository users, ILogger<AccountService> logger)  //? Declares AccountService. It now also asks for a logger, which the app supplies.
+public sealed class AccountService(UserRepository users, ILogger<AccountService> logger)  //? Declares AccountService. Its constructor now also asks for a logger, which the app supplies.
 ```
 
 </Box>
@@ -112,7 +112,7 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 <Box copy open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the class line">
 
 ```csharp
-public sealed class CustomerTicketService(  //? Declares CustomerTicketService. What it asks for follows on the next line.
+public sealed class CustomerTicketService(  //? Declares CustomerTicketService. What its constructor asks for follows on the next line.
     TicketRepository tickets, UserRepository users, TimeProvider clock, ILogger<CustomerTicketService> logger)  //? What CustomerTicketService asks for: the tickets, the users, the clock, and now a logger.
 ```
 
@@ -155,7 +155,7 @@ using SupportDesk.Core.ResponseTimes;  //? Lets the file use the response time t
 
 namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Declares NewTicket: everything that a customer chooses for a new ticket. It is a positional record.
+public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Declares NewTicket, a model: everything that a customer chooses for a new ticket. It is a positional record.
 
 /// <summary>Everything that a customer can do with their own tickets.</summary>  //? A documentation comment. Rider shows it when you point at the class.
 public sealed class CustomerTicketService(
@@ -230,7 +230,7 @@ namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namesp
 
 public sealed class LoggingEmailSenderTests  //? Declares the class for the LoggingEmailSender tests. It needs no database, so it has no fixture.
 {
-    private static readonly EmailMessage Message = new("nadia@example.test", "Hello", "Text");  //? A sample email for the tests to send.
+    private static readonly EmailMessage Message = new("nadia@example.test", "Hello", "Text");  //? A sample email for the tests to send. It is a field.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task The_email_is_passed_on()  //? A test that checks the email reaches the real sender.
@@ -276,7 +276,7 @@ using Microsoft.Extensions.Logging;
 
 namespace SupportDesk.Core.Email;  //? Puts the file's types in the SupportDesk.Core.Email namespace, which matches the folder.
 
-public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailSender> logger) : IEmailSender  //? Declares LoggingEmailSender, an email sender that wraps another one and logs each email. It is a decorator.
+public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailSender> logger) : IEmailSender  //? Declares LoggingEmailSender, an email sender that wraps another one and logs each email. It is a decorator. The brackets hold what its constructor asks for.
 {
     public async Task SendAsync(EmailMessage message, CancellationToken ct)  //? The method that passes the email on, and logs whether it was sent.
     {
@@ -335,7 +335,7 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
@@ -366,17 +366,17 @@ builder.Services.AddOpenApi();  //? Prepares the description of the API, in the 
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+app.UseExceptionHandler();  //? Adds middleware that turns a crash into a 500 answer in the problem details shape, without the error's details.
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseCors();  //? Adds middleware that puts the CORS headers on each answer. It must come before the rate limit and the sign-in.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.

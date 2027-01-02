@@ -23,15 +23,17 @@ Each test sits in a `__tests__` folder beside the code that it tests.
 |---|---|---|
 | Keep one value | `const search = ref('')`, and then `search.value` in the script | `TicketsView` |
 | Keep a whole form | `const draft = reactive({ … })` | `TicketForm` |
-| Work a value out from others | `computed(() => …)` | `StatusBadge` |
-| Do something when a value changes | `watch(() => props.id, load)` | `TicketView` |
-| Do something when the page opens | `onMounted(load)` | `TicketsView` |
+| Work a value out from others, with a computed property | `computed(() => …)` | `StatusBadge` |
+| Do something when a value changes, with a watcher | `watch(() => props.id, load)` | `TicketView` |
+| Do something when the page opens, with a lifecycle hook | `onMounted(load)` | `TicketsView` |
 
-In the template, leave out `.value`. In the script, you always need it.
+Vue updates the page by itself when one of these changes, which is called **reactivity**. In the template, leave out `.value`. In the script, you always need it.
 
 **In the project:** `ref` and `computed` in [step 55](/part-1/55-remember-who-is-signed-in/#4-write-the-store), and a whole page in [step 58](/part-1/58-show-a-customers-tickets/#8-fill-the-page-and-look-inside-it).
 
 ### In the template
+
+The words that start with `v-` are **directives**: instructions to Vue on an element. `:` is short for `v-bind:`, and `@` is short for `v-on:`.
 
 | I want to… | Write |
 |---|---|
@@ -49,8 +51,8 @@ In the template, leave out `.value`. In the script, you always need it.
 
 | I want to… | Use | See |
 |---|---|---|
-| Give data to a child | `defineProps<{ tickets: TicketListItem[] }>()`, and `:tickets="found"` | `TicketList` |
-| Tell the parent that something happened | `defineEmits`, and `@submit="raise"` | `TicketForm` |
+| Give data to a child, with props | `defineProps<{ tickets: TicketListItem[] }>()`, and `:tickets="found"` | `TicketList` |
+| Tell the parent that something happened, with an event | `defineEmits`, and `@submit="raise"` | `TicketForm` |
 | Do both, for an input | `defineModel`, and `v-model` | `BaseField` |
 | Let the parent supply content | `<slot />`, or a slot with a name, such as `<slot name="hint" />` | `BaseField`, for the named one |
 | Share data between pages | A Pinia store | `session.ts` |
@@ -127,15 +129,17 @@ Anything that you do not return cannot be used outside the store.
 
 | I want to… | Write |
 |---|---|
-| Describe an object | `interface Category { id: number; name: string }` |
-| Allow only certain words | `type TicketStatus = 'New' \| 'Waiting' \| 'Resolved'` |
+| Describe an object, with an interface | `interface Category { id: number; name: string }` |
+| Allow only certain words, with a union type | `type TicketStatus = 'New' \| 'Waiting' \| 'Resolved'` |
 | Say that it may be missing | `customer: Customer \| null` |
 | An optional property | `email?: string` |
 | A list | `TicketListItem[]` |
 | Use a type from another file | `import type { Category } from '@/api/types'` |
-| Read something that may be null | `ticket?.subject`, or `name ?? 'Nobody'` |
+| Read something that may be null | `ticket?.subject`, which is optional chaining, or `name ?? 'Nobody'` |
+| Take one value out of an object, with destructuring | `const { id } = ticket` |
+| Put values into text, with a template literal | `` `/api/tickets/${id}` `` |
 
-Keep the types in `api/types.ts` the same as the records in the API. If the API renames a property, change it in both, or the page shows nothing.
+Keep the types in `api/types.ts` the same as the DTOs in the API. If the API renames a property, change it in both, or the page shows nothing.
 
 **In the project:** [step 58](/part-1/58-show-a-customers-tickets/#2-describe-a-ticket-in-typescript).
 

@@ -36,9 +36,9 @@ using System.Net.Http.Json;  //? Lets the file use PostAsJsonAsync and ReadFromJ
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? Declares the class for the customer account tests. xUnit passes in the shared fixture.
+public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? Declares the class for the customer account tests. xUnit passes in the shared fixture through the constructor.
 {
-    private const string Password = "correct horse battery";  //? The one known password that every test customer gets.
+    private const string Password = "correct horse battery";  //? The one known password that every test customer gets. It is a constant.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Registering_signs_the_customer_in()  //? A test that checks registering also signs the customer in.
@@ -244,9 +244,9 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
     private const string LocalServer =  //? A fixed value called LocalServer: how to reach the SQL Server on your computer. const means it is set when the code is built, and never changes.
         "Server=localhost,1433;User Id=sa;Password=Practice-Pass1;TrustServerCertificate=true";  //? The connection text for the local SQL Server: the server, port 1433, the sa account and its practice password, but no database yet.
 
-    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. ¶ static readonly means it is worked out once, when the tests start, and never changes.
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_SQL") ?? LocalServer;  //? Chooses the SQL Server for the tests: the one in the TEST_SQL setting on GitHub, or else the local one. It is a field. ¶ static readonly means it is worked out once, when the tests start, and never changes.
 
-    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text.
+    public string ConnectionString { get; } = $"{Server};Database=SupportDeskTests";  //? The connection string for SupportDeskTests, a database for the tests alone, so they never touch your sample data. ¶ $"…{Server}…" puts the value of Server into the text, which is called string interpolation.
 
     public WebApplicationFactory<TicketsController> Staff { get; private set; } = null!;  //? The staff app, running inside the tests. ¶ WebApplicationFactory finds the app through one of its classes, here TicketsController. private set means only the fixture sets it. = null! promises that it is set before use.
 
@@ -302,7 +302,7 @@ public sealed class SupportDeskFixture : IAsyncLifetime  //? Declares the fixtur
             """,  //? Ends the raw string that holds the SQL. The comma means that the next argument follows.
             new
             {
-                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null.
+                customerId = customerId ?? await AddUserAsync(),  //? The customer for the ticket: the one that the test gave, or else a new customer. ?? uses the right side when the left is null. It is the null-coalescing operator.
                 categoryId = categoryId ?? await AddCategoryAsync(),  //? The category for the ticket: the one that the test gave, or else a new category.
                 assignedToId,  //? The member of staff who owns the ticket, or null if the test gave none. A name on its own is short for assignedToId = assignedToId.
                 subject,  //? The ticket's subject, from the test.
@@ -346,16 +346,16 @@ using System.ComponentModel.DataAnnotations;  //? Lets the file use the rule att
 
 namespace SupportDesk.Api.Accounts;  //? Puts the file's types in the SupportDesk.Api.Accounts namespace, which matches the folder.
 
-public sealed record RegisterRequest(  //? Declares RegisterRequest: what a registration may send, and nothing else. Its values follow.
+public sealed record RegisterRequest(  //? Declares RegisterRequest, a DTO (data transfer object): what a registration may send, and nothing else. Its values follow.
     [Required, EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(254)] string Email,  //? The email: required, must look like an email address, and at most 254 characters, with a clear message if it is wrong.
     [Required(ErrorMessage = "Enter your name."), StringLength(100)] string DisplayName,  //? The name: required, with the message Enter your name, and at most 100 characters.
     [Required, StringLength(72, MinimumLength = 12, ErrorMessage = "Use 12 to 72 characters.")] string Password);  //? The password: at least 12 characters, and at most 72, which is the most that bcrypt reads.
 
-public sealed record LoginRequest(  //? Declares LoginRequest: what a sign-in may send. Its values follow.
+public sealed record LoginRequest(  //? Declares LoginRequest, a DTO (data transfer object): what a sign-in may send. Its values follow.
     [Required, StringLength(254)] string Email,  //? The email: required, and at most 254 characters.
     [Required, StringLength(72)] string Password);  //? The password: required, and at most 72 characters, which is the most that bcrypt reads.
 
-public sealed record CustomerResponse(string DisplayName);  //? Declares CustomerResponse, what the API sends back about a customer: only their name.
+public sealed record CustomerResponse(string DisplayName);  //? Declares CustomerResponse, a DTO (data transfer object): what the API sends back about a customer: only their name.
 ```
 
 </Box>
@@ -391,8 +391,8 @@ public static class AccountEndpoints  //? Declares AccountEndpoints, a static cl
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)  //? An extension method that adds the account addresses, so Program.cs can call app.MapAccountEndpoints().
     {
         var auth = app.MapGroup("/api/auth");  //? Makes a group of addresses that all start with /api/auth. MapGroup is from ASP.NET Core's minimal APIs.
-        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Sends a POST to /api/auth/register to RegisterAsync. Anyone may use it, signed in or not, but only so many times a minute.
-        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));  //? Answers a GET to /api/auth/me with 200 and the signed-in customer's name, from the cookie. ¶ ! tells C# that you know the values are not null.
+        auth.MapPost("/register", RegisterAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Adds an endpoint: a POST to /api/auth/register runs RegisterAsync. Anyone may use it, signed in or not, but only so many times a minute.
+        auth.MapGet("/me", (ClaimsPrincipal user) => TypedResults.Ok(new CustomerResponse(user.Identity!.Name!)));  //? Adds an endpoint that answers a GET to /api/auth/me with 200 and the signed-in customer's name, from the cookie. ¶ ! tells C# that you know the values are not null.
     }
 
     private static async Task<Results<Ok<CustomerResponse>, ValidationProblem>> RegisterAsync(  //? The method for registering. It answers 200 with the customer, or 400 with the problem.
@@ -443,7 +443,7 @@ using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDes
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.
 
 var connectionString = builder.Configuration.GetConnectionString("SupportDesk")  //? Reads the SupportDesk connection string from the app's settings.
-    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null.
+    ?? throw new InvalidOperationException("ConnectionStrings:SupportDesk is not configured.");  //? Stops the app at once, with a clear message, if the connection string is missing. ?? uses the right side when the left is null. It is the null-coalescing operator.
 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
@@ -456,16 +456,16 @@ builder.Services.ConfigureHttpJsonOptions(options =>  //? Changes how the API wr
 
 var app = builder.Build();  //? Builds the app from everything registered. The lines after it say how each request is handled, in order.
 
-app.UseExceptionHandler();  //? Turns a crash into a 500 answer in the problem details shape, without the error's details.
+app.UseExceptionHandler();  //? Adds middleware that turns a crash into a 500 answer in the problem details shape, without the error's details.
 if (!app.Environment.IsDevelopment())  //? Checks whether the app is running anywhere except a developer's computer. On your computer you want to see the full error.
 {
-    app.UseHsts();  //? Tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
-    app.UseHttpsRedirection();  //? Sends any http request to the https address instead, so everything is encrypted.
+    app.UseHsts();  //? Adds middleware that tells browsers to use only https for this site from then on. HSTS stands for HTTP Strict Transport Security.
+    app.UseHttpsRedirection();  //? Adds middleware that sends any http request to the https address instead, so everything is encrypted.
 }
 
-app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
-app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
+app.UseRateLimiter();  //? Adds middleware that turns on the rate limits, so the sign-in rule can count attempts.
+app.UseAuthentication();  //? Adds middleware that reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
+app.UseAuthorization();  //? Adds middleware that checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();
 
@@ -491,8 +491,8 @@ app.Run();  //? Starts the app, and waits for requests.
 <Box copy open="SupportDesk.Api/Accounts/AccountEndpoints.cs" note="add below the line for `/register`">
 
 ```csharp
-        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Sends a POST to /api/auth/login to LoginAsync. Anyone may use it, but only so many times a minute.
-        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();  //? Sends a POST to /api/auth/logout to LogoutAsync. Anyone may use it.
+        auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(CustomerSignInExtensions.RateLimit);  //? Adds an endpoint: a POST to /api/auth/login runs LoginAsync. Anyone may use it, but only so many times a minute.
+        auth.MapPost("/logout", LogoutAsync).AllowAnonymous();  //? Adds an endpoint: a POST to /api/auth/logout runs LogoutAsync. Anyone may use it.
 ```
 
 </Box>

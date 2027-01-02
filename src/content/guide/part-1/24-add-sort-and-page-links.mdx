@@ -87,9 +87,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares the class for the paging tests. xUnit passes in the shared fixture, which holds the test database.
+public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares the class for the paging tests. Through the constructor, xUnit passes in the shared fixture, which holds the test database.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]
     public async Task Pages_do_not_overlap_and_the_total_is_right()  //? A test that checks two pages never share a ticket, and that the total is right.

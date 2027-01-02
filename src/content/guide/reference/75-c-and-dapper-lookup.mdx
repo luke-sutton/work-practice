@@ -4,7 +4,7 @@ description: "Calling procedures, types, errors, LINQ, async, logging and tests"
 group: "By technology"
 ---
 
-In this project, C# that both apps share lives in `SupportDesk.Core`: one folder for each feature, such as `Tickets` or `Accounts`. Each folder holds the records that describe the data, a **repository** that calls the procedures, and a **service** for any rule. [Where things live](/reference/73-where-things-live/#where-to-put-a-change) has the full list.
+In this project, C# that both apps share lives in `SupportDesk.Core`: one folder for each feature, such as `Tickets` or `Accounts`. Each folder holds the **models** that describe the data, written as records, a **repository** that calls the procedures, and a **service** for any rule. [Where things live](/reference/73-where-things-live/#where-to-put-a-change) has the full list.
 
 ### Call a procedure with Dapper
 
@@ -44,14 +44,14 @@ public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken ct)
 
 | I want… | Write |
 |---|---|
-| A small type that only holds data | `public sealed record Category(int CategoryId, string Name);` |
+| A model: a small type that only holds data | `public sealed record Category(int CategoryId, string Name);` |
 | The same, with named properties | `public sealed record TicketFilter { public string? Search { get; init; } }` |
-| A value that must be given | `public required string Subject { get; init; }` |
-| A fixed list of choices | `public enum TicketPriority { Low, Normal, High, Urgent }` |
-| Something that can be done in several ways | `public interface IEmailSender { Task SendAsync(…); }` |
+| A property that must be given | `public required string Subject { get; init; }` |
+| An enum: a fixed list of choices | `public enum TicketPriority { Low, Normal, High, Urgent }` |
+| An interface: something that can be done in several ways | `public interface IEmailSender { Task SendAsync(…); }` |
 | A class that does work | `public sealed class TicketService(TicketRepository tickets) { … }` |
 
-Use a **record** for data, and a **class** for something that does work. Make a class `sealed` unless another class needs to inherit from it.
+Use a **record** for data, and a **class** for something that does work. The brackets after the name are its **primary constructor**: what it is given when it is created. Make a class `sealed` unless another class needs to inherit from it.
 
 **In the project:** a record and two enums in [step 12](/part-1/12-read-tickets-from-csharp/#2-describe-a-ticket-in-c), an abstract class in [step 37](/part-1/37-write-the-response-time-rules/), and an interface in [step 63](/part-1/63-send-a-reset-link-from-the-api/).
 
@@ -60,12 +60,13 @@ Use a **record** for data, and a **class** for something that does work. Make a 
 | I want to… | Write |
 |---|---|
 | Copy a record with one change | `filter with { Page = 2 }` |
-| Use a value only when it is not null | `ticket?.Subject` |
-| Give another value when it is null | `name ?? "Nobody"` |
+| Use a value only when it is not null, with the null-conditional operator | `ticket?.Subject` |
+| Give another value when it is null, with the null-coalescing operator | `name ?? "Nobody"` |
+| Choose between two values, with the conditional operator, or ternary | `late ? "Overdue" : "On time"` |
 | Stop when something is missing | `value ?? throw new InvalidOperationException("…")` |
-| Choose a value from a type or an enum | `priority switch { Urgent => 4, High => 8, _ => 40 }` |
-| Check for null and name it at once | `if (ticket is { } found)` |
-| Put values into text | `$"Ticket {id}"` |
+| Choose a value from a type or an enum, with a switch expression | `priority switch { Urgent => 4, High => 8, _ => 40 }` |
+| Check for null and name it at once, with pattern matching | `if (ticket is { } found)` |
+| Put values into text, with string interpolation | `$"Ticket {id}"` |
 | Check that text has something in it | `string.IsNullOrWhiteSpace(name)` |
 | Compare text, ignoring capitals | `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)` |
 | Look up a value by a key | `hours[TicketPriority.High]`, where `hours` is `new Dictionary<TicketPriority, int> { [TicketPriority.High] = 8 }` |
@@ -119,6 +120,8 @@ Keep times in UTC everywhere, and change them only for the page. `DateTime.Now` 
 | Group | `tickets.GroupBy(t => t.Category)` |
 | Make a list from the result | `[.. tickets.Select(t => t.Subject)]` |
 
+`t => t.Subject` is a **lambda expression**: a small method without a name, which LINQ runs on each item.
+
 LINQ on a list works in memory. To read fewer rows, filter in the procedure instead.
 
 ### Async
@@ -152,7 +155,7 @@ public sealed class AccountService(UserRepository users, ILogger<AccountService>
 
 | I want to… | Write |
 |---|---|
-| One test | `[Fact]` above a method |
+| One test | The `[Fact]` attribute above a method |
 | The same test with several values | `[Theory]`, with an `[InlineData(…)]` for each |
 | Compare | `Assert.Equal(expected, actual)`, with the expected value first |
 | Expect exactly one item, and use it | `var ticket = Assert.Single(found.Items);` |

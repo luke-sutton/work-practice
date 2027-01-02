@@ -77,7 +77,7 @@ namespace SupportDesk.Core.Accounts;  //? Puts the file's types in the SupportDe
 
 public enum UserRole { Customer, Agent, Manager }  //? An enum of the three roles. They match the check on the Role column, so Dapper turns the text "Agent" into UserRole.Agent.
 
-public sealed record User  //? Declares User: one user, with the columns that the user procedures return.
+public sealed record User  //? Declares User, a model: one user, with the columns that the user procedures return.
 {
     public required int UserId { get; init; }  //? The user's ID. required means whoever makes a User must set it.
     public required string Email { get; init; }  //? The user's email address.
@@ -87,9 +87,9 @@ public sealed record User  //? Declares User: one user, with the columns that th
     public SupportPlan SupportPlan { get; init; }
 }
 
-public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a record with only what the page needs: an ID and a name.
+public sealed record StaffMember(int UserId, string DisplayName);  //? Declares StaffMember, a model: a record with only what the page needs: an ID and a name.
 
-public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. It receives the SqlConnectionFactory.
+public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRepository, the class that calls the user stored procedures. Its constructor receives the SqlConnectionFactory.
 {
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)  //? A method that finds a user by email. It returns a User, or null if nobody has that email.
     {
@@ -189,7 +189,7 @@ namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDes
 public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares TicketRepository, the class that calls the ticket stored procedures. ¶ It receives the SqlConnectionFactory through its primary constructor, so it can open connections.
 {
     // Matches the number that dbo.Ticket_Update throws.  //? A comment, which C# ignores. It says that the next number matches the one that dbo.Ticket_Update throws.
-    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means.
+    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means. It is a constant.
     public async Task<PagedResult<TicketSummary>> SearchAsync(TicketFilter filter, CancellationToken ct)  //? The SearchAsync method, which now returns one page of tickets with the total, as a PagedResult, instead of a plain list.
     {
         var page = Math.Max(1, filter.Page);  //? Makes the page number at least 1, because somebody could type ?page=0 into the address.
@@ -200,8 +200,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares Tick
                 "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
                 new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
-                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise. It is the conditional operator, often called a ternary.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null. It is the null-conditional operator.
                     Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
                     filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
                     SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name as text, such as "Priority".
@@ -308,7 +308,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares Tick
 ```csharp
 namespace SupportDesk.Core.Tickets;
 
-public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Declares NewTicket: everything that a customer chooses for a new ticket. It is a positional record.
+public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, string Description, TicketPriority Priority);  //? Declares NewTicket, a model: everything that a customer chooses for a new ticket. It is a positional record.
 ```
 
 </Box>
@@ -528,7 +528,7 @@ public sealed class TicketRepository(SqlConnectionFactory db)
 ```csharp
 
 /// <summary>Everything that a customer can do with their own tickets.</summary>  //? A documentation comment. Rider shows it when you point at the class.
-public sealed class CustomerTicketService(TicketRepository tickets, UserRepository users, TimeProvider clock)  //? Declares CustomerTicketService, the service for customers' tickets. The API is only ever given this one, and never the staff service.
+public sealed class CustomerTicketService(TicketRepository tickets, UserRepository users, TimeProvider clock)  //? Declares CustomerTicketService, the service for customers' tickets. The API is only ever given this one, and never the staff service. The brackets hold what its constructor asks for.
 {
     public Task<IReadOnlyList<TicketSummary>> ListAsync(int customerId, CancellationToken ct) =>  //? A method that returns the customer's own tickets.
         tickets.ListForCustomerAsync(customerId, ct);  //? Asks the repository for the tickets of this customer.

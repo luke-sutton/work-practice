@@ -139,7 +139,7 @@ public static class DatabaseMigrator  //? Declares a class called DatabaseMigrat
 
         // Tables: each script runs once, and DbUp remembers which ones have run.  //? A comment, which C# ignores. It says that each table script runs only once, and that DbUp remembers which ones have run.
         Check(DeployChanges.To.SqlDatabase(connectionString)  //? Starts describing an upgrade of the database with DeployChanges.To.SqlDatabase, from DbUp. ¶ The lines that start with a dot add settings, one at a time. Check, in this class, looks at the result at the end.
-            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".Migrations."))  //? Tells DbUp to run the packed SQL files whose names contain .Migrations. ¶ name => … is a lambda: a small method without a name. DbUp calls it for each file, and keeps the files for which it returns true.
+            .WithScriptsEmbeddedInAssembly(assembly, name => name.Contains(".Migrations."))  //? Tells DbUp to run the packed SQL files whose names contain .Migrations. ¶ name => … is a lambda expression: a small method without a name. DbUp calls it for each file, and keeps the files for which it returns true.
             .WithTransactionPerScript()  //? Runs each SQL file in its own transaction, so a file that fails changes nothing.
             .LogToConsole()  //? Tells DbUp to print each file's name as it runs it, so you can see what happened.
             .Build()  //? Builds the upgrader from the settings given to DbUp.

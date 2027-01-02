@@ -46,12 +46,12 @@ export type TicketStatus = 'New' | 'InProgress' | 'Waiting' | 'Resolved'  //? De
 
 export type TicketPriority = 'Low' | 'Normal' | 'High' | 'Urgent'  //? Declares TicketPriority, a type that can only be one of the four priorities.
 
-export interface Category {  //? Declares Category, the shape of a category as the API sends it.
+export interface Category {  //? Declares Category, an interface: the shape of a category as the API sends it.
   id: number  //? The ID, a number.
   name: string  //? The name, as text.
 }
 
-export interface TicketListItem {  //? Declares TicketListItem, a ticket on the list as the API sends it. It matches TicketListItem in C#.
+export interface TicketListItem {  //? Declares TicketListItem, an interface: a ticket on the list as the API sends it. It matches TicketListItem in C#.
   id: number
   reference: string  //? The ticket's reference, such as SD-000007.
   subject: string  //? The ticket's subject.
@@ -60,7 +60,7 @@ export interface TicketListItem {  //? Declares TicketListItem, a ticket on the 
   createdAt: string  //? When the ticket was raised, as text. JSON has no type for dates.
 }
 
-export interface NewTicket {  //? Declares NewTicket, what the form sends to raise a ticket.
+export interface NewTicket {  //? Declares NewTicket, an interface: what the form sends to raise a ticket.
   subject: string
   description: string  //? The description: what happened.
   categoryId: number  //? The ID of the category that the customer chose.
@@ -78,7 +78,7 @@ export interface NewTicket {  //? Declares NewTicket, what the form sends to rai
 <Box copy open="customer-app/src/api/types.ts" note="replace everything in the file">
 
 ```ts
-export interface Customer {  //? Declares Customer, the shape of what the API sends about a customer. It matches CustomerResponse in C#.
+export interface Customer {  //? Declares Customer, an interface: the shape of what the API sends about a customer. It matches CustomerResponse in C#.
   displayName: string  //? The customer's name, the only field that the API sends.
 }
 
@@ -479,7 +479,7 @@ const found = computed(() => {  //? The tickets that match the search, worked ou
   return tickets.value.filter((ticket) => ticket.subject.toLowerCase().includes(text))  //? Keeps the tickets whose subject contains the search text, in small letters too. An empty search matches every ticket.
 })
 
-onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted is from Vue.
+onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted, from Vue, is a lifecycle hook: Vue calls it at a set moment in the life of a component.
   try {
     tickets.value = await api.get<TicketListItem[]>('/api/tickets')  //? Asks the API for the customer's tickets, and keeps them.
   } catch (problem) {  //? Runs the block that follows if the code in try failed.

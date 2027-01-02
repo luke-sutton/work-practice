@@ -32,9 +32,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture.
+public sealed class TicketChangeTests(SupportDeskFixture fixture)  //? Declares the class for the tests of changing a ticket. xUnit passes in the shared fixture through the constructor.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task The_second_of_two_people_is_refused()  //? A test that checks the second of two people who change a ticket from the same version is refused.
@@ -77,7 +77,7 @@ Both saves pass `ticket.RowVersion`, the version that both people saw, as Sam an
 
 ```csharp
 
-public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);  //? Declares TicketChange, what a person chose on the page: a status, a priority, and an owner or null.
+public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);  //? Declares TicketChange, a model: what a person chose on the page: a status, a priority, and an owner or null.
 ```
 
 </Box>
@@ -102,13 +102,13 @@ A `rowversion` is eight bytes. `byte[]` holds them in C#.
 ```csharp
 namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? Declares TicketComment, one comment. ¶ It is a positional record: its values go in brackets after the name, which is shorter when there are few.
+public sealed record TicketComment(int CommentId, string Author, string Body, bool IsInternal, DateTime CreatedAt);  //? Declares TicketComment, a model: one comment. ¶ It is a positional record: its values go in brackets after the name, which is shorter when there are few.
 
 public sealed record TicketChange(TicketStatus Status, TicketPriority Priority, int? AssignedToId);
 
-public sealed record TicketDetails  //? Declares TicketDetails: everything about one ticket, which is more than TicketSummary holds.
+public sealed record TicketDetails  //? Declares TicketDetails, a model: everything about one ticket, which is more than TicketSummary holds.
 {
-    public required int TicketId { get; init; }  //? The ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
+    public required int TicketId { get; init; }  //? A property: the ticket's number. ¶ required means that whoever creates one must set it. init means it is set once and never changes. The name matches the procedure's column, so Dapper can fill it.
     public required string Reference { get; init; }  //? The ticket's reference, such as SD-000042. It must be set, and never changes.
     public required string Subject { get; init; }  //? The ticket's subject line. It must be set, and never changes.
     public required string Description { get; init; }  //? The ticket's description: what the customer wrote.
@@ -193,7 +193,7 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 
 ```csharp
     // Matches the number that dbo.Ticket_Update throws.  //? A comment, which C# ignores. It says that the next number matches the one that dbo.Ticket_Update throws.
-    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means.
+    private const int ChangedBySomebodyElse = 50001;  //? Gives the error number 50001 a name, ChangedBySomebodyElse, so the code says what it means. It is a constant.
 
 ```
 
@@ -275,8 +275,8 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares Tick
                 "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
                 new
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
-                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise. It is the conditional operator, often called a ternary.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null. It is the null-conditional operator.
                     Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
                     filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
                     SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name as text, such as "Priority".

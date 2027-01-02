@@ -34,9 +34,9 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares the class for the paging tests. xUnit passes in the shared fixture, which holds the test database.
+public sealed class TicketPagingTests(SupportDeskFixture fixture)  //? Declares the class for the paging tests. Through the constructor, xUnit passes in the shared fixture, which holds the test database.
 {
-    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
+    private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. It is a field. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Pages_do_not_overlap_and_the_total_is_right()  //? A test that checks two pages never share a ticket, and that the total is right.
@@ -139,7 +139,7 @@ The five tests check that:
 ```csharp
 namespace SupportDesk.Core.Data;  //? Puts the file's types in the SupportDesk.Core.Data namespace, with the other data types.
 
-public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)  //? Declares PagedResult, one page of results: its items, its page number, its page size and the total. ¶ <T> makes it generic: T stands for the type of item, so the same record can hold a page of tickets or of anything else.
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)  //? Declares PagedResult, a model: one page of results: its items, its page number, its page size and the total. ¶ <T> makes it generic: T stands for the type of item, so the same record can hold a page of tickets or of anything else.
 {
     public int PageCount => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));  //? The number of pages, worked out each time it is read. ¶ (double) makes the division keep its fraction, because 26 / 25 is 1 in whole numbers. Math.Ceiling rounds up, and Math.Max makes it at least 1.
 }
@@ -199,7 +199,7 @@ namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDes
 
 public enum TicketSort { CreatedAt, Subject, Priority }
 
-public sealed record TicketFilter  //? Declares TicketFilter: everything that the person is searching for, in one object, such as the search words, the filters, the sort and the page.
+public sealed record TicketFilter  //? Declares TicketFilter, a model: everything that the person is searching for, in one object, such as the search words, the filters, the sort and the page.
 {
     public const int PageSize = 25;
 
@@ -256,8 +256,8 @@ public sealed record TicketFilter  //? Declares TicketFilter: everything that th
                 "dbo.Ticket_Search",  //? The name of the stored procedure to call, dbo.Ticket_Search.
                 new  //? Starts an anonymous object: one made on the spot, without a class. Dapper sends each of its properties as the SQL parameter with the same name.
                 {
-                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise.
-                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null.
+                    Search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),  //? Sends null when the search box is empty or only spaces, so the procedure skips the search. Otherwise it sends the words, with spaces trimmed from each end. ¶ condition ? a : b picks a when the condition is true, and b otherwise. It is the conditional operator, often called a ternary.
+                    Status = filter.Status?.ToString(),  //? Sends the status as text, such as "Waiting", which is how the database stores it. ¶ ?. means "only if it is not null", so no status sends null. It is the null-conditional operator.
                     Priority = filter.Priority?.ToString(),  //? Sends the priority as text, such as "High", or null if none was chosen.
                     filter.CategoryId,  //? Sends the category's ID. On its own, filter.CategoryId becomes a parameter called CategoryId, after the property's name.
                     SortBy = filter.SortBy.ToString(),  //? Sends the sort column's name as text, such as "Priority".
@@ -557,7 +557,7 @@ using SupportDesk.Core.Tickets;
 
 namespace SupportDesk.Tests;
 
-public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture.
+public sealed class TicketFilterTests(SupportDeskFixture fixture)  //? Declares the class for the filter tests. They call the repository directly, without the web page. xUnit passes in the shared fixture through the constructor.
 {
     private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));
 

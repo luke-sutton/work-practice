@@ -38,7 +38,7 @@ They share one branch, which joins `main` at the end of step 42.
 ```csharp
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
-public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? Declares the class for the categories page tests. xUnit passes in the shared fixture.
+public sealed class CategoryPageTests(SupportDeskFixture fixture)  //? Declares the class for the categories page tests. xUnit passes in the shared fixture through the constructor.
 {
     [Fact]  //? Marks the method after it as a test. [Fact] is an xUnit attribute: a label in square brackets that tools can read.
     public async Task Agents_cannot_open_the_page()  //? A test that checks an agent cannot open the categories page, because only managers may.
@@ -79,7 +79,7 @@ using SupportDesk.Core.Categories;  //? Lets the file use the category types in 
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
 [Authorize(Roles = nameof(UserRole.Manager))]  //? Lets only managers use the actions in this controller. ¶ nameof(UserRole.Manager) gives the text "Manager", and stays right if the name changes.
-public class CategoriesController(CategoryRepository categories) : Controller  //? Declares CategoriesController, which handles the categories pages. It asks for the CategoryRepository.
+public class CategoriesController(CategoryRepository categories) : Controller  //? Declares CategoriesController, which handles the categories pages. Its constructor asks for the CategoryRepository.
 {
     public async Task<IActionResult> Index(CancellationToken ct) => View(await categories.ListAsync(ct));  //? The action for /Categories: it shows every category.
 }

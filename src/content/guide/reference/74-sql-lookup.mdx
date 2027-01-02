@@ -34,7 +34,7 @@ delete from dbo.TicketComments where TicketId = 42;
 | Search inside text | `where Subject like @Pattern`, with `%` around the words. Put a `%` that people type in square brackets: `[%]`. |
 | Find rows with no value | `where AssignedToId is null`, and never `= null` |
 | Match any of several values | `where Priority in ('High', 'Urgent')` |
-| Know whether any row matches | `if exists (select 1 from dbo.Tickets where CustomerId = @Id)` |
+| Know whether any row matches, with a subquery | `if exists (select 1 from dbo.Tickets where CustomerId = @Id)` |
 | Use a range of dates | `where Day >= @From and Day < @To` |
 | Replace null | `coalesce(Name, 'Nobody')` |
 | Turn a value into words | `case Priority when 'Urgent' then 'Today' else 'Later' end` |
@@ -57,6 +57,8 @@ delete from dbo.TicketComments where TicketId = 42;
 **In the project:** [step 9](/part-1/09-write-the-first-stored-procedure/#1-write-the-query-first) uses a `left join`, because a ticket may have no owner.
 
 ### Group and count
+
+`count`, `sum`, `avg`, `min` and `max` are **aggregate functions**: each turns a group of rows into one value. With `over (…)`, they become **window functions**, which keep every row.
 
 | I want to… | Write |
 |---|---|
@@ -126,6 +128,7 @@ end
 </Box>
 
 - `create or alter` creates the procedure, or replaces it if it exists. Run the file again after each change.
+- `@AssignedToId` and `@Status` are **parameters**: the values that the caller sends.
 - `= null` after a parameter gives it a default, so the caller can leave it out.
 - `set nocount on` stops SQL Server sending "1 row affected" messages that nothing reads.
 
@@ -137,9 +140,9 @@ To try a procedure, run it in a query console. This one is in the project: `exec
 |---|---|
 | Add a column that may be empty | `alter table dbo.Tickets add Notes nvarchar(200) null;` |
 | Add a required column to a table with rows | Add it with `not null` and a `default`. Or add it as null, fill it in, and then make it required. |
-| Point to a row in another table | `CategoryId int not null constraint FK_Tickets_Category references dbo.Categories (CategoryId)` |
-| Allow only certain values | `constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved'))` |
-| Stop two rows having the same value | `constraint UQ_Users_Email unique (Email)` |
+| Point to a row in another table, with a foreign key | `CategoryId int not null constraint FK_Tickets_Category references dbo.Categories (CategoryId)` |
+| Allow only certain values, with a check constraint | `constraint CK_Tickets_Status check (Status in ('New', 'InProgress', 'Waiting', 'Resolved'))` |
+| Stop two rows having the same value, with a unique constraint | `constraint UQ_Users_Email unique (Email)` |
 | Add an index | `create index IX_Tickets_Status on dbo.Tickets (Status);` |
 | Use a new column in the same script | Put `go` between the two parts |
 
