@@ -119,7 +119,31 @@ public sealed record TicketSummary  //? Declares TicketSummary, one row of the t
 
 An **enum** is a fixed list of choices, so a misspelt status does not compile. Dapper turns the text `"New"` from the database into `TicketStatus.New`.
 
-A **record** is a kind of class made for holding data. Two records with the same values count as equal, `ToString()` lists the values, and `with` makes a copy with one value changed. Use a record for data that is passed around, such as a row from the database, and a class for something that does work, such as a repository.
+A **record** is a kind of class made for holding data. Two records with the same values count as equal, `ToString()` lists the values, and `with` makes a copy with one value changed.
+
+**Why a record, and not a model class?** `TicketSummary` *is* a model. "Model" is the job: a type that holds data. A record and a class are two ways to write one. At work, you will often see a model written as a class:
+
+<Box read>
+
+```csharp
+public class TicketSummary  //? Declares TicketSummary as an ordinary class, the way that many models at work are written.
+{
+    public int TicketId { get; set; }  //? The ticket's number. set means that any code can change it at any time.
+    public string Subject { get; set; } = "";  //? The ticket's subject line. set means that any code can change it, and = "" starts it empty, so it is never null.
+}
+```
+
+</Box>
+
+That is common because records only arrived in C# 9, in 2020, and older code was written before them. Dapper fills either one in the same way. This guide chooses by what happens to the data:
+
+| Use | When | Example |
+|---|---|---|
+| A record with `init` | The data is read and passed on, and nothing should change it | `TicketSummary`, a row from the database |
+| A class with `set` | The values are filled in or changed after it is made | `SignInForm` in step 28, which MVC fills in from a form |
+| A class with methods | It does work, and does not only hold data | `TicketRepository` |
+
+At work, follow what the project already does.
 
 **Check:** `TicketPriority` in the test is no longer red.
 

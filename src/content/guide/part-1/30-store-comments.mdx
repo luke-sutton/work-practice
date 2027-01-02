@@ -52,6 +52,10 @@ create index IX_TicketComments_TicketId on dbo.TicketComments (TicketId, Created
 
 </Box>
 
+The constraints are the same kinds as in [step 7](/part-1/07-create-the-first-tables/#2-create-the-tables): a primary key, two foreign keys and two defaults.
+
+**What is new is the index.** An **index** is a sorted list that SQL Server keeps beside the table, like the index at the back of a book. Without it, SQL Server reads every comment to find those on one ticket. With it, SQL Server goes straight to them. A primary key and a `unique` column get an index by themselves, but a foreign key does not. Step 65 measures the difference that one makes.
+
 **Check:** `0003_create_ticket_comments.sql` is in `Migrations`. It runs when you rebuild the database in part 5.
 
 ### 3. Read a ticket and its comments together
@@ -132,6 +136,11 @@ end
 ```
 
 </Box>
+
+**What this code does**
+
+- `begin transaction` starts a group of changes, and `commit transaction` saves them all together.
+- `set xact_abort on` makes any error undo the whole group. Without it, some errors stop one statement and let the rest carry on.
 
 Put `set xact_abort on` in every procedure that changes data.
 

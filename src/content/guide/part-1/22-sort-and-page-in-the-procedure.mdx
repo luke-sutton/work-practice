@@ -174,6 +174,8 @@ This returns rows 6 to 10. Page 2, with 5 to a page, skips `(2 - 1) * 5` rows.
 
 </Box>
 
+**What this code does:** `with Matches as (…)` names a query, so that the next statement can read it like a table. It lasts for that one statement, and stores nothing. The `case` turns each priority into a number, because sorting the words would put High before Low.
+
 <details>
 <summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>
 
@@ -262,6 +264,8 @@ The query inside the brackets is the one that you already had, one level further
 ```
 
 </Box>
+
+`count(*)` counts rows. On its own, it would squash all the rows into one. `over ()` makes it a **window function**: it counts every match, but keeps the rows, and puts the same total on each one.
 
 <details>
 <summary><strong>Show the full <code>Ticket_Search.sql</code></strong></summary>

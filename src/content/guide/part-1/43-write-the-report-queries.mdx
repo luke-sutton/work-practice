@@ -109,6 +109,13 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 
 </Box>
 
+**What this code does**
+
+- `count`, `sum` and `avg` are **aggregate functions**: each turns a group of rows into one value.
+- `sum(case when … then 1 else 0 end)` counts only some of the rows. Each row that matches adds 1, and the others add 0.
+- `coalesce(t.FirstResponseAt, sysutcdatetime())` uses the time now when there is no answer yet, so an overdue ticket counts as late.
+- `datediff(minute, a, b)` is the number of minutes from `a` to `b`. Dividing by `60.0`, and not `60`, keeps the decimals.
+
 The dates are in the `on` part. In a `where`, they would throw the empty categories away again. **This is an easy mistake with a `left join`.**
 
 **Check:** the procedure is in `StoredProcedures`. Its tests come in part 5.
@@ -149,6 +156,8 @@ end
 ```
 
 </Box>
+
+`datefromparts(year, month, 1)` turns each date into the first day of its month, so all of a month's tickets land in one group.
 
 `sum(…) over (order by …)` is a **window function**. It adds up this row and all the earlier ones, and `lag` looks at the row before.
 

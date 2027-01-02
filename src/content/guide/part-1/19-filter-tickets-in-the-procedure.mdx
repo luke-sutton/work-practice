@@ -296,6 +296,8 @@ exec dbo.Ticket_Search  //? Runs dbo.Ticket_Search with the parameters on the li
 
 </Box>
 
+A `select` in brackets, such as the one in the first line, is a **subquery**. It runs first, and its single value is used in its place.
+
 **Check:** each ticket returned is waiting, high priority and in Billing.
 
 ### 5. Search for text anywhere
@@ -315,6 +317,8 @@ exec dbo.Ticket_Search  //? Runs dbo.Ticket_Search with the parameters on the li
 ```
 
 </Box>
+
+`replace(text, a, b)` changes every `a` in the text into `b`. In a `like` pattern, square brackets mean "exactly this character", so `[%]` finds a real `%`. The three `replace` calls sit inside each other: the inside one runs first.
 
 **2. Add the search condition** after the category condition in the `where` clause. The brackets group the three `or` parts, so the other filters still have to match too:
 
@@ -534,6 +538,12 @@ end catch;  //? Ends the catch block.
 ```
 
 </Box>
+
+**What this code does**
+
+- `begin try` and `begin catch` work like `try` and `catch` in C#. If anything in the first block fails, the second block runs.
+- `begin transaction` starts a group of changes, and `rollback transaction` undoes them all. Step 30 explains transactions.
+- In the `catch` block, `@@trancount > 0` means that a transaction is still open, so it is undone. `throw` then shows you the error.
 
 **Check:** the result includes `Step 19 check: 100% safe`. The ticket is added inside a **transaction**, and `rollback` undoes it, so nothing is left behind.
 

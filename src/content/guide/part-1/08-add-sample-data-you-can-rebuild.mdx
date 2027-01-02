@@ -32,6 +32,8 @@ go  //? Ends a batch: a group of statements that SQL Server checks and runs toge
 
 </Box>
 
+`go` ends a **batch**, which is a group of statements that SQL Server runs together. It is an instruction to the tool that runs the file, and not part of SQL itself.
+
 **2. Create a file called `teardown-database.sql`.** It does the opposite:
 
 <Box copy create="SupportDesk.Database/Local/teardown-database.sql">
@@ -106,6 +108,15 @@ go
 ```
 
 </Box>
+
+**The new SQL in this file.** You will meet the first four often. The rest only help to make sample data:
+
+- `delete from` removes rows. With no `where`, it removes every row in the table. The tickets go first, because their foreign keys point to the other two tables.
+- `insert into … values` adds the rows that you list, as in step 7. `insert into … select` adds the rows that a query returns.
+- `case when … then … else … end` chooses between values, like an `if`.
+- `cast` changes a value's type, such as a number into text. `dateadd` adds time to a date, or takes it away with a negative number.
+- `with Numbers as (…)` gives a query a name, so that the next statement can read it like a table. This one counts from 1 to 300. Step 22 explains it properly.
+- `choose` picks one item from a list by its position. `N % 4` is the remainder after dividing by 4, so it goes 0, 1, 2, 3, and round again.
 
 **Check:** `seed-data.sql` is next to the other two files in `Local`. It runs with the commands from part 3.
 

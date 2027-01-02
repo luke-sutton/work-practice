@@ -49,6 +49,12 @@ alter table dbo.Tickets alter column DueAt datetime2(0) not null;  //? Makes Due
 
 </Box>
 
+**What this code does**
+
+- `SupportPlan` can be required at once, because its `default` gives every existing user a value. Its `check` constraint allows only the two plans.
+- `go` ends a batch. It is needed here, because SQL Server checks a whole batch before it runs any of it. Without `go`, it would say that `DueAt` does not exist.
+- `alter column` changes a column that exists. Here it makes `DueAt` required.
+
 This is the safe way to add a required column to a table in use: **add it, fill it in, then require it**.
 
 **Check:** the file is in `Migrations`. It runs when you rebuild the database in part 2.
@@ -513,6 +519,8 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 ```
 
 </Box>
+
+An `update` can use a `join`, in the same way as a `select`. This one changes the ticket, called `t`, and reads the author's role from `Users` to decide what to save.
 
 <details>
 <summary><strong>Show the full <code>TicketComment_Add.sql</code></strong></summary>

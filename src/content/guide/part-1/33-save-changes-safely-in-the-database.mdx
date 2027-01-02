@@ -69,6 +69,8 @@ create index IX_TicketHistory_TicketId on dbo.TicketHistory (TicketId, ChangedAt
 
 </Box>
 
+`rowversion` is a type of its own. SQL Server gives the row a new value every time that the row changes, so you never set it. It can be `not null` although the table has rows, because SQL Server fills it in for them.
+
 **2. Empty the new table in the sample data.** History points to tickets, so it goes first:
 
 <Box copy open="SupportDesk.Database/Local/seed-data.sql" note="change the line `delete from dbo.TicketComments;` into these two">
@@ -250,6 +252,14 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 ```
 
 </Box>
+
+**What this code does**
+
+- `select @OldStatus = t.Status` puts a value into a variable, and does not return a row.
+- `if … throw` stops the procedure with an error of your own. Your error numbers start at 50000. The C# looks for 50001 in step 34.
+- `coalesce(a, b)` gives the first value that is not null. Here it keeps the first time that the ticket was resolved.
+- `from (values …) as Changes` makes a small table by hand, with one row for each field that could change. The `where` then keeps the rows whose value really changed.
+- `isnull(x, '')` turns null into empty text. In SQL, null is never equal to anything, and never different from anything, so a comparison with null would miss a ticket that gets its first owner.
 
 The `select` looks for the ticket *and* the version that the user saw, as you tried by hand. If the version is old, it finds nothing, and `@OldStatus` stays null. `with (updlock)` reserves the row until the transaction ends, so nobody can change it between the check and the save.
 

@@ -73,6 +73,8 @@ So the database itself refuses. A customer's request always carries their own ID
 
 </Box>
 
+`exists (…)` is true if the query inside it finds at least one row, and `not exists` is true if it finds none.
+
 If the ticket belongs to somebody else, `@TicketId` becomes null, and all three queries find nothing.
 
 **3. Leave out private notes for customers.** In the comments query, add a line below its `where`:
@@ -231,6 +233,8 @@ end
 ```
 
 </Box>
+
+`@@rowcount` is the number of rows that the last statement changed, as in step 33. `scope_identity()` is the ID that `identity` gave to the new row.
 
 `insert … select` adds a ticket only if the category exists and is active. If it added nothing, the procedure returns a null ID.
 

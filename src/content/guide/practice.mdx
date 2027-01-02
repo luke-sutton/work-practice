@@ -72,7 +72,7 @@ When you are done, keep nothing. The value is in having done it, and next time y
 2. Click the branch name at the top, choose `main`, and then **Checkout**.
 3. In the same menu, right-click the practice branch and choose **Delete**. Rider warns you that it was never merged. That is what you want for practice, and rarely what you want at work.
 4. Stop the apps with the red square in the **Run** window of Rider and WebStorm, and run `make db-reset`.
-5. If you are stopping for the day, run `make down`.
+5. Run `make down`, which stops SQL Server and Docker. Leave them running only if you are going straight on to another task.
 
 Some solutions add a migration numbered `0008`. That is safe, because each task has a branch of its own and the reset builds the database again.
 
@@ -154,7 +154,9 @@ Then save your work, even if it is broken. "WIP" means work in progress, and is 
 
 <Rider push="wip: next, make the failing filter test pass" />
 
-Now move to the other task. Click the branch name at the top of Rider, choose `main`, and then **Checkout**. Then choose **Git**, **Update Project**.
+If you are stopping for now, run `make down` to stop SQL Server and Docker. Your data is kept.
+
+To move to another task, click the branch name at the top of Rider, choose `main`, and then **Checkout**. Then choose **Git**, **Update Project**.
 
 **The very next step** is the line that matters most. "Finish the filter" is no help tomorrow. "Make `Filters_are_combined` pass by adding `@Priority` to the `where`" tells you exactly where to put your hands. If you can, stop with a failing test, because it will tell you by itself what comes next.
 
@@ -163,11 +165,12 @@ Now move to the other task. Click the branch name at the top of Rider, choose `m
 1. Click the branch name at the top of Rider, choose your branch, and then **Checkout**.
 2. In the **Git** window, on the **Log** tab, read your last few commit messages.
 3. In the branch menu, right-click `main` and choose **Compare with** your branch, to see every change that you have made so far.
-4. Refresh the database and run the tests:
+4. Start SQL Server, refresh the database and run the tests. Run `make down` when you stop:
 
 <Box run in="support-desk">
 
 ```bash
+make up
 make db-reset
 make test
 ```

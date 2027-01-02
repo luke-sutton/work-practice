@@ -34,6 +34,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **Every `using` or `import` line gets its own instruction and box,** which comes *after* the code that needs it, because a developer writes the code and lets the IDE add the line. Write it as "**3. Add the `using` line.** Rider underlines `ILogger` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:". Never tell the reader to add one first, and never put one in a sentence after a box, where it is easy to miss.
 - **The reader is a beginner.** Start each section with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a section with a **Check:** the reader can see.
 - After a box of code, explain each new piece of syntax or idea the first time that it appears in the guide, as `**What this code does, line by line**`, or `**What this code does:**` when there is only one thing. Do not explain the same thing twice: in later steps, explain only what is new.
+- **The reader is new to SQL.** Explain each SQL idea, such as a constraint, a join or a transaction, in the text of the step where it first appears. A hover note is not enough by itself.
 - **When a tool first appears, say why it is used,** in a `**Why Dapper:**` line: what it does for this project, why it is a good choice, and what the reader may meet at work instead.
 - **The first time that a method from a library appears, say which library it comes from,** such as "`QuerySingleAsync`, from Dapper, runs…". For ASP.NET Core and Vue, do this for the first method from each part, such as MVC, minimal APIs or Vue Router, and not for every one.
 - The reader is not very experienced with unit tests. Explain tests simply, because a test says what "correct" means.
@@ -49,7 +50,7 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **GitHub's website:** only reading, checking and merging pull requests, rulesets, issues, and the starter workflow in step 17.
 - **WebStorm:** the Vue app, which starts from the arrow beside `dev` in `package.json`, with its tests run from the **Project** panel. Git still happens in Rider.
 - **An AI agent in Rider's Air, whichever one the reader chooses:** for reviews and questions. The guide names no agent, and says "your AI agent". Its rules file is `AGENTS.md`, and it uses Air's own controls, not one agent's slash commands, settings or hooks. In Part 1 the reader does not ask it for code. In Part 2 and the Reference, some exercises have the agent write code against the reader's own tests, because that is how they will work at work. Any section that would be a good job to hand to AI has a folded note, "At work, this is a good job for AI", which says why and gives an example of the message a developer would send. When other code calls the result, the message lists the exact public members.
-- **Start and stop:** `make up` and `make down` also start and stop Docker.
+- **Start and stop:** `make up` and `make down` also start and stop Docker. Wherever the guide tells the reader to start them, it also says to run `make down` when they are done. In Part 1, "Ending a session" already does this.
 
 ## Where things are
 

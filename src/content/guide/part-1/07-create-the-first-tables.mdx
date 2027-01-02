@@ -12,7 +12,7 @@ You have a program that runs SQL files on the database, but no SQL files for it 
 
 1. **Design the tables** on paper first.
 2. **Create the tables** in the first migration.
-3. **Run the migration**, and see how DbUp remembers it.
+3. **Run the migration**, see how DbUp remembers it, and watch the rules refuse bad data.
 
 ### 1. Design the tables
 
@@ -86,7 +86,47 @@ create table dbo.Tickets  //? Creates the Tickets table, which the whole project
 
 </Box>
 
-`Tickets` comes last, because it points to the other two. Every constraint has a name, such as `CK_Users_Role`, so that error messages make sense.
+**How to read a column.** Each line describes one column: its name, its type, and then its rules. Take this one:
+
+<Box read>
+
+```sql
+Email nvarchar(254) not null constraint UQ_Users_Email unique  //? One column: its name, its type, and then its rules. It is the user's email address, which is required, and can belong to only one user.
+```
+
+</Box>
+
+The column is called `Email`. It holds text of up to 254 characters. It must have a value, and no two users may have the same one.
+
+**The type** says what kind of value the column holds:
+
+| Type | What it holds |
+|---|---|
+| `int` | A whole number |
+| `nvarchar(100)` | Text in any language, up to 100 characters. `nvarchar(max)` has no set limit. |
+| `bit` | Yes or no, stored as 1 or 0 |
+| `datetime2(0)` | A date and time, to the nearest second |
+
+**`null` means "no value".** It is not zero, and not empty text. `not null` means that the column must always have a value. `AssignedToId` is the only column here that allows `null`, because a new ticket has no owner yet.
+
+**A constraint is a rule that SQL Server enforces on the data.** If a change breaks the rule, SQL Server refuses it and gives an error, whichever app or person made the change. These are the five kinds:
+
+| Constraint | What it does | Example |
+|---|---|---|
+| `primary key` | Marks the column that identifies each row. It is never empty, and never repeated. | `UserId` |
+| `references`, a **foreign key** | The value must be the ID of a row that exists in another table | `CustomerId` must be a real user |
+| `unique` | No two rows may have the same value | `Email` |
+| `check` | The value must pass a test | `Role` must be Customer, Agent or Manager |
+| `default` | Fills in a value when none is given. It is the only kind that helps and does not refuse. | `Status` starts as `New` |
+
+**To name a constraint,** write `constraint`, then a name, then the rule. The first letters say which kind it is: `PK` for primary key, `FK` for foreign key, `UQ` for unique, `CK` for check and `DF` for default. The name appears in the error when the rule is broken, so `CK_Users_Role` tells you at once what went wrong. Without a name, SQL Server invents one that is hard to read.
+
+**Two more new words:**
+
+- `identity` numbers the rows for you: 1, 2, 3 and so on. You never send a `UserId` when you add a user.
+- `Reference` is a **computed column**. SQL Server works it out from `TicketId`, so nobody sets it. Ticket 42 is always `SD-000042`.
+
+`Tickets` comes last, because its foreign keys point to the other two tables, which must exist first.
 
 **An example.** Imagine these rows. The IDs are made up:
 
@@ -152,7 +192,23 @@ When you add `0002`, DbUp sees that it is not in the list, and runs only that on
 
 **So never edit a migration that has already run.** DbUp will not run it again, so your change would never reach the database. Add a new file with the next number instead.
 
-**Check:** `SchemaVersions` holds one row, for `0001_create_tables.sql`, and the second run changed nothing.
+**4. See the constraints refuse bad data.** `insert into` adds a row to a table. It names the columns to fill in, and `values` gives a value for each one, in the same order. Both of these rows break a rule:
+
+<Box sql>
+
+```sql
+insert into dbo.Users (Email, DisplayName, Role)  //? Adds a user, filling in the Email, DisplayName and Role columns. The other columns use their defaults.
+values ('test@example.test', 'Test', 'Boss');  //? The values for the new user. Boss is not an allowed role, so SQL Server refuses the row.
+
+insert into dbo.Tickets (CustomerId, CategoryId, Subject, Description)  //? Adds a ticket, filling in these four columns.
+values (99, 99, 'Broken chair', 'It fell over.');  //? The values for the new ticket. There is no user 99 and no category 99, so SQL Server refuses the row.
+```
+
+</Box>
+
+If Rider stops at the first error, run the second `insert` by itself.
+
+**Check:** you get two errors. The first names `CK_Users_Role`, the check constraint. The second names a foreign key that starts with `FK_Tickets`. Neither row was saved. `SchemaVersions` still holds one row, for `0001_create_tables.sql`.
 
 ### Save your work
 
@@ -162,6 +218,6 @@ When you add `0002`, DbUp sees that it is not in the list, and runs only that on
 
 ### Remember
 
-- Let the database refuse bad data, with keys and checks.
+- A constraint is a rule that the database enforces. Let it refuse bad data.
 - Store each fact once, and point to it.
 - Never edit a migration that has run. Add a new one.

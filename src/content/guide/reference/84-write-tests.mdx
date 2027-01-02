@@ -315,6 +315,16 @@ If `resolvedAt` is null, the comparison is false. That is short, but not obvious
 
 **13. Throw it away.** In the **Commit** window, select everything and choose **Rollback**. Then check out `main`, and delete `practice/first-test`.
 
+**14. Stop SQL Server and Docker,** unless you are going on to something that needs them:
+
+<Box run in="support-desk">
+
+```bash
+make down
+```
+
+</Box>
+
 That is the whole routine: **list, test, red, commit, code, green, break it.** Everything below is the same thing with different plumbing.
 
 ### Choose the kind of test
@@ -859,6 +869,16 @@ One test should pass. If it does not, these help:
 | `npx playwright codegen http://localhost:5173` | Writes down what you click, as the start of a test. Start the apps first, and tidy up what it writes. |
 
 These tests use your sample data, and each run leaves a ticket behind. `make db-reset` clears them out. They are not part of `make check`, so run them before you merge something that touches both apps.
+
+**When you are done,** stop SQL Server and Docker. Playwright stops the apps that it started:
+
+<Box run in="support-desk">
+
+```bash
+make down
+```
+
+</Box>
 
 ### Share the work with your AI agent
 

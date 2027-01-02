@@ -33,6 +33,8 @@ order by CreatedAt desc;  //? Sorts the rows by the time they were created, newe
 
 </Box>
 
+**What this code does:** `select` names the columns that you want, and `from` names the table. `order by … desc` puts the newest first, and `top (10)` keeps only the first ten rows.
+
 It works, but it shows ID numbers where people expect names. The names are in the `Users` table, so the query must join it.
 
 **2. Join the `Users` table, to show names:**
@@ -48,6 +50,13 @@ order by t.CreatedAt desc;  //? Sorts the tickets by the time they were created,
 ```
 
 </Box>
+
+**What this code does**
+
+- `join` adds the columns of another table to each row. `on` says which rows belong together: the user whose `UserId` is the ticket's `CustomerId`.
+- `t`, `c` and `a` are **aliases**, which are short names for the tables. They are needed here because `Users` is joined twice: once for the customer, and once for the owner.
+- `as Customer` renames a column in the result. Otherwise, both names would be called `DisplayName`.
+- `left join` keeps a ticket even when there is no matching user.
 
 **An example.** Here are two users and two tickets. Both tickets have a customer, but only the first has an agent:
 
@@ -123,6 +132,12 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 ```
 
 </Box>
+
+**What this code does**
+
+- `create or alter procedure` creates the procedure, or replaces it if it exists, so the file can run again and again.
+- The code between `begin` and `end` is the body: what runs when somebody calls the procedure.
+- `set nocount on` stops SQL Server sending a "rows affected" message after each statement. Most procedures start with it.
 
 **2. Put it in the database.** **Saving the file does not change the database.** The program from step 6 does that. Run it whenever you save a procedure or add a migration. [Step 6 explains what the command does](/part-1/06-create-the-program-that-builds-the-tables/#5-run-it-with-one-command).
 
