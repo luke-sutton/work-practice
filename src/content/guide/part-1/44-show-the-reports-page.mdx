@@ -201,7 +201,7 @@ app.UseRouting();  //? Works out which controller and action each address belong
 
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapStaticAssets().AllowAnonymous();  //? Serves the files in wwwroot, such as the CSS, to anyone, so the sign-in page has its styles before anyone signs in.
 
@@ -294,7 +294,7 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 </form>  //? Closes the form.
 
 <h2>Tickets by category</h2>  //? The heading for the first report: Tickets by category.
-<table>  //? Starts the table of tickets.
+<table>  //? Starts the table for a report.
     <thead>  //? Starts the heading part of the table.
         <tr>  //? Starts a row of the table.
             <th>Category</th>  //? A column heading in the table: Category.

@@ -256,14 +256,12 @@ import type { TicketListItem, TicketStatus } from '@/api/types'
 
 <ItShouldPass vue />
 
-### Check it in a browser
+**Check:** the tests use a pretend router, so try the real one too. Start the API and the customer app, and sign in:
 
-The component tests use an in-memory router; they prove that the view reads and writes query state, but not that browser navigation and reload behave as a customer expects. With the API and customer app running and signed in:
-
-1. Choose **Waiting**. The address should become `/?status=Waiting`, and only Waiting tickets should be listed.
-2. Open one of those tickets. Press the browser's **Back** button. You should return to `/?status=Waiting`, with **Waiting** still selected and the list still filtered.
-3. Reload that filtered list. The address and selected filter should remain, and the same status filter should apply after the tickets load again.
-4. Copy `/?status=Waiting` into another tab on the same app while signed in. It should open the same filtered list; the address carries the filter, while your sign-in cookie identifies you.
+1. Choose **Waiting for you**. The address becomes `/?status=Waiting`, and the list shows only waiting tickets.
+2. Open one of them, and press the browser's **Back** button. The filter is still there.
+3. Reload the page. The filter is still there.
+4. Copy the address into another tab. It shows the same filtered list.
 
 <TaskDone id="vue-2" />
 
@@ -490,7 +488,7 @@ defineProps<{ loading: boolean; error: string }>()
 
 </Box>
 
-<Box solution open="customer-app/src/views/TicketsView.vue" note='replace everything from the "Loading…" line down to the closing `</template>`'>
+<Box solution open="customer-app/src/views/TicketsView.vue" note='replace everything from the "Loading…" line down to the last `</template>`'>
 
 ```html
   <PageState :loading="loading" :error="error">
@@ -539,7 +537,7 @@ import PageState from '@/components/PageState.vue'
 
 ### Vue 5. Fix the reply that stayed
 
-> **Bug, from a customer:** "I began a reply on one ticket, then used the address bar to open another. My half-written reply was still in the box, and I nearly sent it to the wrong one."
+> **Bug, from a customer:** "I began a reply on one ticket, then held down the Back button and jumped to another that I had read earlier. My half-written reply was still in the box, and I nearly sent it to the wrong one."
 
 **What this practises:** what Vue keeps when only a route parameter changes. This catches nearly everybody at least once.
 

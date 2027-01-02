@@ -533,7 +533,7 @@ public class CategoriesController(CategoryRepository categories) : Controller  /
     <input asp-for="IsActive" />  //? The tick box for whether customers can choose the category. asp-for makes a tick box, because IsActive is a bool.
     <label asp-for="IsActive"></label>  //? The label for the tick box, from [Display].
 </div>
-<div class="actions">  //? Starts a div with the class actions, which groups the Search button and the Clear link.
+<div class="actions">  //? Starts a div with the class actions, which groups the Save button and the Cancel link.
     <button type="submit">Save</button>  //? The Save button, which sends the form.
     <a asp-action="Index">Cancel</a>  //? A Cancel link, which goes back to the list and saves nothing.
 </div>
@@ -577,7 +577,7 @@ public class CategoriesController(CategoryRepository categories) : Controller  /
 
 </Box>
 
-Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link keeps the `id` from the page's own address. The form for category 5 posts to `/Categories/Edit/5`.
+Both pages share the same form. `asp-action="Edit"` gives no `id`, so the form keeps the `id` from the page's own address. The form for category 5 posts to `/Categories/Edit/5`.
 
 **4. Link to them from the list.** In `Categories/Index.cshtml`, add a link below the heading:
 
@@ -626,7 +626,7 @@ Both pages share the same form. `asp-action="Edit"` gives no `id`, so the link k
 
 <p><a asp-action="Create">Add a category</a></p>
 
-<table>  //? Starts the table of tickets.
+<table>  //? Starts the table of categories.
     <thead>  //? Starts the heading part of the table.
         <tr>  //? Starts a row of the table.
             <th>Name</th>  //? A column heading in the table: Name.

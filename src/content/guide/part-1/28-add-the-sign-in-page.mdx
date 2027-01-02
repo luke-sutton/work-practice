@@ -2,6 +2,7 @@
 title: "Add the sign-in page"
 stage: 4
 goal: "Add sign-in and sign-out pages to the MVC staff app."
+apps: ["staff"]
 ---
 
 You are still on the branch `feat/staff-sign-in`.
@@ -16,7 +17,7 @@ This is what happens when someone signs in successfully:
 
 ```text
 Sign-in form             sends the email and password  //? The sign-in form sends the email and password.
-    ↓  //? The filter travels down to the next layer.
+    ↓  //? Leads to the next part.
 AccountController        asks the service to check them  //? AccountController asks the AccountService to check them.
     ↓
 AccountService           reads the user and checks the password  //? AccountService reads the user and checks the password.
@@ -33,7 +34,7 @@ Browser                  requests the ticket list  //? The browser asks for the 
 1. **Write the tests** for sign-in.
 2. **Add a browser for the tests**, which can fill in forms and keep cookies.
 3. **Receive the form**, in a new `AccountController`.
-4. **Show the form**: the page, its styles, and a "Sign out" button.
+4. **Show the form**: the page, its styles, and a "Sign out" button. Then try it.
 
 ### 1. Write the tests
 
@@ -572,7 +573,15 @@ button {
 
 <ItShouldPass />
 
-**Check:** all the tests pass, and the header shows who is signed in.
+**5. Start the staff app:**
+
+<RunApp staff />
+
+<SampleAccounts staff />
+
+**6. Open [http://localhost:5100/Account/SignIn](http://localhost:5100/Account/SignIn),** and sign in as `sam@supportdesk.test` with the password `password1234`.
+
+**Check:** all the tests pass. In the browser, you see the ticket list, with Sam's name in the header. **Sign out** takes you back to the sign-in page. Anybody can still open `/Tickets` without signing in, and step 29 fixes that.
 
 ### Save your work
 

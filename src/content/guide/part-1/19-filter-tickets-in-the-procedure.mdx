@@ -211,7 +211,7 @@ exec dbo.Ticket_Search @Status = 'Waiting';  //? Runs dbo.Ticket_Search for wait
 
 The first call still returns up to 50 newest tickets. The second returns up to 50 waiting tickets. `top (50)` is a limit, not another filter.
 
-**Check:** the call with a status returns only waiting tickets, and the call without one returns them all.
+**Check:** the call with a status returns only waiting tickets, and the call without one returns the newest 50, whatever their status.
 
 ### 4. Combine the simple filters
 
@@ -404,7 +404,7 @@ exec dbo.Ticket_Search @Search = @ReferenceFragment;  //? Runs dbo.Ticket_Search
 
 The first call finds tickets with "charged" in the subject. The second searches for part of a real ticket's reference, so it does not depend on a particular ID.
 
-**Check:** a search finds tickets by subject, by part of a reference, and by the customer's name.
+**Check:** a search finds tickets by subject, and by part of a reference. The same search also looks in the customer's name.
 
 ### 6. Make a fresh plan each time
 
@@ -476,7 +476,7 @@ end
 
 </details>
 
-**Check:** `make migrate` runs, and the calls from parts 3 and 5 give the same results as before.
+**Check:** the file holds the finished procedure. You run it in part 7.
 
 ### 7. Try it
 

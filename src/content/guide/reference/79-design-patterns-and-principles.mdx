@@ -49,11 +49,15 @@ Do not begin with a pattern and look for a place to use it. Write the simple ver
 
 | Pattern | You do not need it when |
 |---|---|
+| Shared class library | Only one app uses the code |
 | Dependency injection | You are creating plain data, such as a `TicketSummary` |
 | Repository | A tool such as EF Core already does the same job |
 | Factory | `new Thing()` says it all |
 | Singleton | The object holds something about one user, or is not safe for many requests at once |
+| Model-View-Controller | The app sends only data, and no HTML. A minimal API is enough. |
 | Chain of responsibility | A step belongs to one action only |
+| Builder | The object has only a few settings, which a constructor can take |
+| Null object | Doing nothing would hide a mistake |
 | View model | The page shows exactly what a repository returns |
 | Parameter object | There are only one or two values |
 | Service layer | The method would only pass the call on |
@@ -126,6 +130,7 @@ Do not begin with a pattern and look for a place to use it. Write the simple ver
 | Mass assignment | Accept only the fields that you expect | [Step 46](/part-1/46-register-customers-in-core/#mass-assignment) |
 | Defence in depth | More than one lock on the same door | [Step 49](/part-1/49-keep-customers-to-their-own-tickets/#defence-in-depth) |
 | Hiding is not protecting | A missing button is not a rule | [Step 41](/part-1/41-list-categories-for-managers/#hiding-is-not-protecting) |
+| Guards are not security | The router decides what to show, and the API decides what is allowed | [Step 57](/part-1/57-add-the-sign-in-pages/#guards-are-not-security) |
 | What CORS protects | And what it does not | [Step 54](/part-1/54-let-the-app-reach-the-api/#what-cors-protects) |
 
 **Web and tests**

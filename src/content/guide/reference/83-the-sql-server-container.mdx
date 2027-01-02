@@ -29,16 +29,16 @@ Change it in all of these, and then [delete the container and start again](/refe
 | Where | From step |
 |---|---|
 | `MSSQL_SA_PASSWORD` in `compose.yaml` | 4 |
-| Your database connections in Rider and DataGrip | 5 |
+| Your database connections in Rider | 5 |
 | The `export ConnectionStrings__SupportDesk` line in the `Makefile` | 6 |
 | `SQLCMD` in the `Makefile` | 8 |
 | `LocalServer` in `SupportDeskFixture.cs` | 11 |
 | `appsettings.Development.json` in `SupportDesk.Staff` | 14 |
 | `appsettings.Development.json` in `SupportDesk.Api` | 45 |
 
-`.github/workflows/ci.yaml`, from step 17, has a password of its own for the server on GitHub. It does not have to match yours.
+The new password needs at least eight characters, with three of these: capitals, small letters, numbers and symbols.
 
-It needs at least eight characters, with three of these: capitals, small letters, numbers and symbols.
+`.github/workflows/ci.yaml`, from step 17, has a password of its own for the server on GitHub. It does not have to match yours.
 
 ### If you have an older SQL Server container
 

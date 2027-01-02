@@ -2,7 +2,6 @@
 title: "Create the Vue app"
 stage: 7
 goal: "Create the Vue customer app, and run it in your browser."
-leaveOutOfGit: "`node_modules`, which `npm install` creates. It is already ignored."
 webstorm: true
 apps: ["customer"]
 ---
@@ -108,6 +107,12 @@ Open [http://localhost:5173](http://localhost:5173). You should see "You did it!
 
 **Check:** in Rider, the new files should appear under `customer-app` in the existing repository. Check that `package-lock.json` is listed and `node_modules` is absent.
 
+**7. Run the .NET tests,** to check that nothing broke:
+
+<ItShouldPass />
+
+**Check:** the .NET tests pass, as before.
+
 ### 3. Learn how a Vue app is put together
 
 You will meet each of these in the next few steps:
@@ -120,12 +125,6 @@ You will meet each of these in the next few steps:
 | **Store (Pinia)** | Data that many pages share, such as who is signed in | `src/stores` |
 | **Composable** | Logic that several components reuse | `src/composables` |
 | **API client** | The only place that talks to the API | `src/api` |
-
-**1. Run the .NET tests,** to check that nothing broke:
-
-<ItShouldPass />
-
-**Check:** the .NET tests pass, as before.
 
 ### Save your work
 

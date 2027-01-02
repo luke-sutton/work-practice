@@ -182,11 +182,12 @@ public sealed class ReopenRuleTests
 
 `Assert.True` fails the test if the value is false.
 
-**6. See it fail:**
+**6. See it fail.** Start SQL Server first. This test does not use the database, but the shared test fixture starts with every test run, and needs it:
 
 <Box run in="support-desk">
 
 ```bash
+make up
 dotnet test --project SupportDesk.Tests --filter-class "*ReopenRuleTests"
 ```
 
@@ -276,7 +277,7 @@ public sealed class ReopenRuleTests
 
 </details>
 
-I worked out the dates by hand. Writing `resolved.AddDays(14)` here would only repeat what the code is going to do.
+Work out the dates by hand, as here. Writing `resolved.AddDays(14)` here would only repeat what the code is going to do.
 
 **9. Commit the tests.** You can then see at once if anything changes them:
 
@@ -335,7 +336,7 @@ Tests that use several real parts together are called **integration tests**. Thi
 
 **Use it for** anything that decides or calculates, and needs no database.
 
-`IsOverdue` in `TicketSummary.cs` has three conditions, and no test of its own. A ticket needs many values, and only one or two matter here, so put the rest in a small helper:
+`IsOverdue` in `TicketSummary.cs` has three conditions, and no test of its own. A ticket needs many values, and only one or two matter here, so a small helper fills in the rest. You add the helper last.
 
 **Create the class, with the due time that every test uses:**
 
@@ -569,7 +570,7 @@ Look for words that a person would read, and not for exact HTML. Otherwise, a ne
 | Somebody else's data | `404` |
 | Bad values | `400`, with a reason that a person can understand |
 
-<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add above `SignedInAsync`">
+<Box type open="SupportDesk.Tests/CustomerTicketTests.cs" note="add above the `SignedInAsync` method">
 
 ```csharp
     [Fact]
@@ -744,7 +745,7 @@ It asks a few questions. Choose **TypeScript**, type `e2e` for the folder, say *
 
 Delete the example test, `customer-app/e2e/example.spec.ts`. Then tell Playwright how to start your apps:
 
-<Box copy create="customer-app/playwright.config.ts" note="replace everything in the file">
+<Box copy open="customer-app/playwright.config.ts" fromTemplate note="replace everything in the file">
 
 ```ts
 import { defineConfig, devices } from '@playwright/test'

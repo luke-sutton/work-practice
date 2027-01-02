@@ -2,6 +2,7 @@
 title: "Check that the apps are healthy"
 stage: 8
 goal: "Add a health check to the MVC staff app and the minimal API, so that each can say whether it can reach SQL Server."
+webstorm: true
 apps: ["api", "customer"]
 ---
 
@@ -136,8 +137,8 @@ builder.Services.AddHealthChecks().AddAsyncCheck("database", async ct =>
 });
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
 builder.AddCustomerSignIn();  //? Sets up the API's sign-in, with AddCustomerSignIn.
-builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
-builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller or an endpoint can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller or an endpoint can ask for one. AddScoped makes a new one for each request.
 builder.Services.AddScoped<CustomerTicketService>();  //? Registers CustomerTicketService, so an endpoint can ask for one.
 
 var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address from the settings.
@@ -173,7 +174,7 @@ if (!app.Environment.IsDevelopment())  //? Checks whether the app is running any
 app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
@@ -360,7 +361,7 @@ Every password is `password1234`.  //? The password of every sample account. It 
 <Box copy open="README.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
+# Support desk  //? The title of the README. In Markdown, a line that starts with # is a heading.
 
 `docs/SPEC.md` says what it does.  //? Tells readers of the README that docs/SPEC.md describes what the project does.
 

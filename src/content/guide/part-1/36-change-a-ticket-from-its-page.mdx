@@ -783,6 +783,28 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </Box>
 
+**3. Delete the styles for the old list of facts.** The page no longer has one:
+
+<Box delete open="SupportDesk.Staff/wwwroot/css/site.css" note="the three `.facts` rules from step 31">
+
+```css
+.facts {  //? Starts rules for the list of facts about a ticket, which has the class facts.
+  display: grid;  //? Lays out the element's children in a grid of rows and columns.
+  grid-template-columns: max-content 1fr;  //? Makes two columns: the names as wide as they need, and the values in the rest of the space.
+  gap: 0.25rem 1.5rem;  //? Puts 0.25rem of space between rows, and 1.5rem between columns.
+}
+
+.facts dt {  //? Starts rules for the names in the list of facts.
+  font-weight: 500;  //? Makes the text slightly bold.
+}
+
+.facts dd {  //? Starts rules for the values in the list of facts.
+  margin: 0;  //? Removes the space outside the element, which the browser adds by itself.
+}
+```
+
+</Box>
+
 <details>
 <summary><strong>Show the full <code>site.css</code></strong></summary>
 
@@ -938,21 +960,6 @@ button {
   color: var(--text);
 }
 
-
-.facts {  //? Starts rules for the list of facts about a ticket, which has the class facts.
-  display: grid;
-  grid-template-columns: max-content 1fr;  //? Makes two columns: the names as wide as they need, and the values in the rest of the space.
-  gap: 0.25rem 1.5rem;  //? Puts 0.25rem of space between rows, and 1.5rem between columns.
-}
-
-.facts dt {  //? Starts rules for the names in the list of facts.
-  font-weight: 500;
-}
-
-.facts dd {  //? Starts rules for the values in the list of facts.
-  margin: 0;
-}
-
 .entry {  //? Starts rules for each comment, which has the class entry.
   margin-bottom: 0.75rem;  //? Adds 0.75rem of space below the element.
   padding: 0.75rem 1rem;
@@ -1016,7 +1023,7 @@ button {
 
 </details>
 
-**3. Run the tests:**
+**4. Run the tests:**
 
 <ItShouldPass />
 

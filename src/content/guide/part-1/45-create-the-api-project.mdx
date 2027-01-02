@@ -2,7 +2,6 @@
 title: "Create the API project"
 stage: 6
 goal: "Create the .NET minimal API that the Vue customer app will call, and run it on your Mac."
-leaveOutOfGit: "`bin` and `obj` in the new project. They are already ignored."
 ---
 
 ### Where you are
@@ -25,7 +24,7 @@ Staff browser                 Customer browser (Vue)  //? Staff use the staff ap
       ↓                                  ↓  //? Each browser sends its requests to its own app.
 Staff app (MVC)                  Customer API (JSON)  //? The staff app sends web pages, and the customer API sends JSON.
       └─────────────────┬────────────────┘  //? Both apps use the same shared code.
-                        ↓  //? The filter travels down to the next layer.
+                        ↓  //? Leads to the next part.
                  SupportDesk.Core  //? SupportDesk.Core, the shared library with the rules and the repositories.
                         ↓
            Dapper and stored procedures  //? Core reaches the stored procedures through Dapper.
@@ -132,6 +131,12 @@ Click **OK**. Then choose `Staff and API` in the list at the top of Rider, and c
 
 At work, most .NET teams start their apps from a shared run configuration like this one.
 
+**6. Run the tests,** to check that the new project did not break the build:
+
+<ItShouldPass />
+
+**Check:** all the tests pass, and the solution builds with the new project in it.
+
 ### 3. Decide what the API looks like
 
 **Why first:** the Vue app and the API are built separately. If both follow one agreed table, they fit together.
@@ -146,12 +151,6 @@ At work, most .NET teams start their apps from a shared run configuration like t
 <Principle name="HTTP status codes">
 every answer from a web server starts with a number that says what happened. 200 means OK, and 204 means OK with nothing to send back. 400 means the request was wrong, such as a missing field. 401 means "I don't know who you are", so sign in. 403 means "I know who you are, and you may not do this". 404 means not found, and 500 means that the server itself failed. Clients, such as the Vue app, decide what to show from this number.
 </Principle>
-
-**1. Run the tests,** to check that the new project did not break the build:
-
-<ItShouldPass />
-
-**Check:** all the tests pass, and the solution builds with the new project in it.
 
 ### Save your work
 

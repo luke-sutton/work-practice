@@ -332,7 +332,7 @@ using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in Suppo
 
 namespace SupportDesk.Tests;
 
-public sealed class TicketServiceTests(SupportDeskFixture fixture)  //? Declares the class for the TicketService and response time tests. xUnit passes in the shared fixture.
+public sealed class TicketServiceTests(SupportDeskFixture fixture)  //? Declares the class for the tests of when a ticket is due. xUnit passes in the shared fixture.
 {
     private readonly TicketRepository _tickets = new(new SqlConnectionFactory(fixture.ConnectionString));  //? Creates a TicketRepository that connects to the test database, for every test in the class to use. ¶ readonly means it is set once. new(…) is short for new TicketRepository(…), because C# knows the type.
 

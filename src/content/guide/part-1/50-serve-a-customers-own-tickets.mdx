@@ -315,7 +315,7 @@ public sealed record NewTicket(int CustomerId, int CategoryId, string Subject, s
 
 A record with its values in brackets is a positional record, as `TicketComment` is.
 
-**2. Read one customer’s tickets.** Use the procedure and column names from step 49. Pass the signed-in customer’s ID.
+**2. Read one customer's tickets,** with the procedure from step 49:
 
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="add to the end of the class">
 
@@ -334,7 +334,7 @@ A record with its values in brackets is a positional record, as `TicketComment` 
 
 </Box>
 
-**3. Save a new ticket.** Send the dates calculated by the service. The procedure returns a single ID, or null for an unavailable category.
+**3. Save a new ticket,** with the dates that the service works out. The procedure returns the new ID, or null if the category cannot be chosen:
 
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="inside the class, below `ListForCustomerAsync`">
 
@@ -579,7 +579,7 @@ using SupportDesk.Core.ResponseTimes;
 <details>
 <summary><strong>Show the full <code>CustomerTicketService.cs</code></strong></summary>
 
-<Box type open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="replace everything in the file">
+<Box copy open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="replace everything in the file">
 
 ```csharp
 using SupportDesk.Core.Accounts;
@@ -630,8 +630,6 @@ public sealed class CustomerTicketService(TicketRepository tickets, UserReposito
 <Principle name="Single responsibility (the S in SOLID)">
 each class should have one reason to change. `TicketService` changes when *staff* work differently, and `CustomerTicketService` changes when *customers* do. Keeping them apart also limits what each app can do. The API is never given the staff service, so it cannot call `ChangeAsync` by mistake.
 </Principle>
-
-**Why type this yourself:** it decides who may see what.
 
 **3. Run the tests:**
 

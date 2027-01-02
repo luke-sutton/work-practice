@@ -195,7 +195,7 @@ using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, w
 
 </Box>
 
-The test starts the same staff app as `dotnet run`. It changes only the connection string: here it is `SupportDeskTests`, while the app on your Mac uses `SupportDesk`. So the test checks the real controller, repository and procedure, without touching your sample data.
+The test starts the same staff app that you start from Rider. It changes only the connection string: here it is `SupportDeskTests`, while the app on your Mac uses `SupportDesk`. So the test checks the real controller, repository and procedure, without touching your sample data.
 
 **5. Stop the app after the last test.** Replace `DisposeAsync`:
 
@@ -318,7 +318,7 @@ The tests do not compile, because the staff app no longer builds: its views stil
 
 ```csharp
 using Microsoft.AspNetCore.Mvc;  //? Lets the file use ASP.NET Core MVC's types, such as Controller, IActionResult and the attributes for actions.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository and TicketSummary.
 
 namespace SupportDesk.Staff.Controllers;  //? Puts the file's classes in the SupportDesk.Staff.Controllers namespace, with the staff app's other controllers.
 
@@ -359,7 +359,7 @@ Open `SupportDesk.Staff/Program.cs`, and read it first. Above `builder.Build()` 
 <Box copy open="SupportDesk.Staff/Program.cs" fromTemplate note="replace everything in the file">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory.
 using SupportDesk.Core.Tickets;
 
 var builder = WebApplication.CreateBuilder(args);  //? Starts building the web app, and reads its settings from appsettings.json and the environment. It comes from the template.

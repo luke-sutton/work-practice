@@ -54,7 +54,7 @@ These tests call `TicketRepository` directly, without the web page. That way, th
 <Box copy create="SupportDesk.Tests/TicketFilterTests.cs">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory.
 using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
@@ -129,7 +129,7 @@ Each test makes its own data, so tickets from other tests can never get mixed in
 ```csharp
 namespace SupportDesk.Core.Tickets;  //? Puts the file's types in the SupportDesk.Core.Tickets namespace, with the other ticket types.
 
-public sealed record TicketFilter  //? Declares TicketFilter: everything that the person is searching for, in one object, such as the search words, the filters, the sort and the page.
+public sealed record TicketFilter  //? Declares TicketFilter: everything that the person is searching for, in one object, such as the search words and the filters.
 {
     public string? Search { get; init; }  //? The words to search for. ¶ string? means it may be null, which means "do not search".
     public TicketStatus? Status { get; init; }  //? The status to show, or null for any status. TicketStatus? is a TicketStatus that may be null.
@@ -280,7 +280,7 @@ public class TicketsController(TicketRepository tickets) : Controller  //? Decla
 <Box copy open="SupportDesk.Tests/TicketRepositoryTests.cs" note="change the line that calls `SearchAsync`">
 
 ```csharp
-        var ticket = (await _tickets.SearchAsync(new TicketFilter { Search = "Kettle is leaking" }, default))  //? Searches for the ticket's own subject, Kettle is leaking, so tickets from other tests cannot push it off the first page.
+        var ticket = (await _tickets.SearchAsync(new TicketFilter { Search = "Kettle is leaking" }, default))  //? Searches for the ticket's own subject, Kettle is leaking, so tickets from other tests cannot push it out of the newest 50.
             .Single(t => t.TicketId == id);  //? Keeps the one ticket with this ID. Single fails unless exactly one matches.
 ```
 

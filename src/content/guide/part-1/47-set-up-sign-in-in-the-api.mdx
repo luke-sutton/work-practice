@@ -76,12 +76,12 @@ namespace SupportDesk.Api.Accounts;  //? Puts the file's types in the SupportDes
 
 public static class CustomerSignInExtensions  //? Declares CustomerSignInExtensions, a static class with the API's sign-in set-up.
 {
-    public const string RateLimit = "sign-in";  //? The name of the sign-in rate limit, sign-in. The controller uses the same constant, so the name is written once.
+    public const string RateLimit = "sign-in";  //? The name of the sign-in rate limit, sign-in. The endpoints use the same constant, so the name is written once.
 
     public static void AddCustomerSignIn(this WebApplicationBuilder builder)  //? An extension method that sets up the API's sign-in. Program.cs calls it as builder.AddCustomerSignIn().
     {
-        builder.Services.AddScoped<UserRepository>();  //? Registers UserRepository, so a controller or service can ask for one. AddScoped makes a new one for each request.
-        builder.Services.AddScoped<AccountService>();  //? Registers AccountService, so a controller can ask for one.
+        builder.Services.AddScoped<UserRepository>();  //? Registers UserRepository, so an endpoint or service can ask for one. AddScoped makes a new one for each request.
+        builder.Services.AddScoped<AccountService>();  //? Registers AccountService, so an endpoint can ask for one.
 
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)  //? Turns on sign-in with AddAuthentication, from ASP.NET Core. The scheme says that people sign in with a cookie.
             .AddCookie(options =>  //? Sets up the sign-in cookie, with the options that follow. The browser sends the cookie with every request.
@@ -168,7 +168,7 @@ if (!app.Environment.IsDevelopment())  //? Checks whether the app is running any
 
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.Run();  //? Starts the app, and waits for requests.
 ```
@@ -222,7 +222,7 @@ An `.http` file keeps the requests that you try, so you can send them again late
 <Box copy open="README.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
+# Support desk  //? The title of the README. In Markdown, a line that starts with # is a heading.
 
 `docs/SPEC.md` says what it does.  //? Tells readers of the README that docs/SPEC.md describes what the project does.
 

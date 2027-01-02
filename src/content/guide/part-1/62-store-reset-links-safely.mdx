@@ -169,7 +169,7 @@ end
 
 **What you need:** one line in the seed file, and the new table in your database.
 
-**Why:** the new table points to `Users`, so `make db-reset` must empty it before it deletes the users.
+**Why:** the new table points to `Users`. `make db-seed` deletes the old users before it adds the sample ones, so it must empty this table first.
 
 **1. Empty the new table in the seed file,** before the users:
 

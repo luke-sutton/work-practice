@@ -103,19 +103,21 @@ Store times in UTC, and change them to UK time only on the page. The staff app d
 
 ### The shape of a procedure
 
+This one is only an example, and is not in the project:
+
 <Box read>
 
 ```sql
-create or alter procedure dbo.Ticket_ListForCustomer
-    @CustomerId int,
-    @Status     nvarchar(20) = null
+create or alter procedure dbo.Ticket_ListForOwner
+    @AssignedToId int,
+    @Status       nvarchar(20) = null
 as
 begin
     set nocount on;
 
     select TicketId, Reference, Subject
     from dbo.Tickets
-    where CustomerId = @CustomerId
+    where AssignedToId = @AssignedToId
       and (@Status is null or Status = @Status)
     order by CreatedAt desc, TicketId desc;
 end
@@ -127,7 +129,7 @@ end
 - `= null` after a parameter gives it a default, so the caller can leave it out.
 - `set nocount on` stops SQL Server sending "1 row affected" messages that nothing reads.
 
-Try it in a query console with `exec dbo.Ticket_ListForCustomer @CustomerId = 4;`
+To try a procedure, run it in a query console. This one is in the project: `exec dbo.Ticket_ListForCustomer @CustomerId = 4;`
 
 ### Change a table
 

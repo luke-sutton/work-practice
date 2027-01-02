@@ -34,7 +34,6 @@ const about = isStep ? `Step ${number} of ${steps}, ${stages[data.stage! - 1]}`
         <BeforeYouStart before={data.before} webstorm={data.webstorm} createsVueApp={page.id.endsWith('create-the-vue-app')} />
         <FilesInThisStep body={page.body} />
         <div class="goal"><span class="label">Goal</span><p><Fragment set:html={inline(data.goal)} /></p></div>
-        {data.leaveOutOfGit && <p><strong>Leave out of Git:</strong> <Fragment set:html={inline(data.leaveOutOfGit)} /></p>}
       </Fragment>
     )}
     <Content components={components} />

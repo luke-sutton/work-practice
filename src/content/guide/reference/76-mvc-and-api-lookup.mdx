@@ -88,12 +88,12 @@ The same attributes work on the API's request types. Check in the browser too if
 | Share the start of an address | `var tickets = app.MapGroup("/api/tickets");` |
 | Answer with data | `TypedResults.Ok(data)` |
 | Answer that something was created | `TypedResults.Created($"/api/tickets/{id}", new TicketCreated(id))` |
-| See every address, and try one | Open [localhost:5200/scalar](http://localhost:5200/scalar) while the API runs, as in [step 51](/part-1/51-add-the-ticket-endpoints/#4-describe-the-api-with-openapi) |
 | Answer with nothing | `TypedResults.NoContent()` |
 | Say that it does not exist | `TypedResults.NotFound()` |
 | Say what was wrong with the request | `TypedResults.ValidationProblem(errors)` |
 | List every answer a method can give | `Task<Results<Ok<TicketResponse>, NotFound>>` |
 | Know who is asking | A `ClaimsPrincipal user` parameter, and `user.GetUserId()` |
+| See every address, and try one | Open [localhost:5200/scalar](http://localhost:5200/scalar) while the API runs, as in [step 51](/part-1/51-add-the-ticket-endpoints/#4-describe-the-api-with-openapi) |
 
 Never take the customer's ID from the address or the body. Take it from the session.
 

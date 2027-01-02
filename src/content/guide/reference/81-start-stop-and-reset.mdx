@@ -43,7 +43,7 @@ Start the .NET apps from the list of run configurations at the top of Rider, wit
 |---|---|---|
 | Staff app | The `http` configuration of `SupportDesk.Staff` in Rider | [http://localhost:5100](http://localhost:5100) |
 | API | The `http` configuration of `SupportDesk.Api` in Rider | Nothing. The customer app uses it. |
-| Staff app and API together | `Staff and API` in Rider | Both addresses above |
+| Staff app and API together | `Staff and API` in Rider | [http://localhost:5100](http://localhost:5100), for the staff app |
 | Customer app | The green arrow beside `"dev"` in `package.json`, in WebStorm | [http://localhost:5173](http://localhost:5173) |
 
 **After you change a file,** you can usually leave the app running:
@@ -120,7 +120,7 @@ If the tests pass, everything works, and you can choose a task.
 | "No rule to make target" | You are in the wrong folder, or the file is not called exactly `Makefile` |
 | "container … is unhealthy" | Run `docker compose logs sqlserver`, and read the last lines |
 | "Cannot open database" | Run `make db-reset` |
-| "Address already in use" | The app is still running in another terminal. Run `lsof -i :5100`, with the port from the message. Then run `kill` with the number under `PID`. |
+| "Address already in use" | The app is already running, in Rider, WebStorm or a terminal. Stop it there. If you cannot find it, run `lsof -i :5100`, with the port from the message. Then run `kill` with the number under `PID`. |
 | "We cannot reach the server", in the customer app | The API is not running |
 
 [Section 82](/reference/82-fix-common-problems/) has many more.

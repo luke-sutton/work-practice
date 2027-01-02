@@ -14,14 +14,14 @@ Each ticket now has a due time, and the response time rule exists in C#. But not
 
 ```text
 TicketsController       receives the edited form  //? TicketsController receives the edited form.
-    ↓  //? The filter travels down to the next layer.
+    ↓  //? Leads to the next part.
 TicketService           reads the ticket and plan  //? TicketService reads the ticket and the customer's plan.
     ↓
 ResponsePolicies        chooses the rule for that plan  //? ResponsePolicies chooses the rule for that plan.
     ↓
 TicketRepository        passes the change and due time to SQL  //? TicketRepository passes the change and the due time to SQL.
     ↓
-dbo.Ticket_Update       checks the version and saves the change  //? Dbo.Ticket_Update checks the version and saves the change.
+dbo.Ticket_Update       checks the version and saves the change  //? The procedure dbo.Ticket_Update checks the version and saves the change.
 ```
 
 </Box>
@@ -626,7 +626,7 @@ app.UseRouting();  //? Works out which controller and action each address belong
 
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapStaticAssets().AllowAnonymous();  //? Serves the files in wwwroot, such as the CSS, to anyone, so the sign-in page has its styles before anyone signs in.
 

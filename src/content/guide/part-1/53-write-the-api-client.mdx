@@ -147,7 +147,7 @@ describe('api client', () => {  //? Groups the tests for the API client. describ
   it('passes on the reason when the API refuses', async () => {  //? A test that checks the API's own message reaches the page when it refuses.
     answerWith(400, { errors: { Password: ['Use 12 to 72 characters.'] } })  //? Makes fetch answer 400, with a problem in the shape that registration uses.
 
-    await expect(api.post('/api/auth/register', {})).rejects.toEqual(  //? Fails the test unless registering fails with the error on the next line. rejects checks the error that the call throws.
+    await expect(api.post('/api/auth/register', {})).rejects.toEqual(  //? Fails the test unless registering fails with the expected error. rejects checks the error that the call throws.
       new ApiError(400, 'Use 12 to 72 characters.'),  //? The expected error: status 400, with the API's own message.
     )
   })
@@ -427,7 +427,7 @@ updates:  //? Starts the list of things to keep up to date.
 <Box copy open="AGENTS.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
+# Support desk  //? The title of AGENTS.md. In Markdown, a line that starts with # is a heading.
 - `docs/SPEC.md` says what we are building. Do not add features that are not in it.  //? Tells your AI agent that docs/SPEC.md says what is being built, and not to add features that are not in it.
 - Follow the patterns already in the code.  //? Tells your AI agent to copy the patterns already in the code, so that new code looks like the code around it.
 - Do only what I ask. Do not add projects, files or tests that I did not mention.  //? Tells your AI agent to do only what you ask, and not to add projects, files or tests that you did not mention.

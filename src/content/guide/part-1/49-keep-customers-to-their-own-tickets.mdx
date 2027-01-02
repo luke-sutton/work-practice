@@ -53,7 +53,7 @@ So the database itself refuses. A customer's request always carries their own ID
 <Box copy open="SupportDesk.Database/StoredProcedures/Ticket_GetById.sql" note="change the line `@TicketId int`">
 
 ```sql
-    @TicketId   int,  //? The @TicketId parameter: the ticket to comment on.
+    @TicketId   int,  //? The @TicketId parameter: the ticket to read.
     @CustomerId int = null  //? The @CustomerId parameter. It is optional: staff leave it out and see everything, and the API always passes it.
 ```
 
@@ -323,7 +323,30 @@ exec dbo.Ticket_GetById @TicketId = @Id, @CustomerId = -1;  //? Runs dbo.Ticket_
 
 **Check:** the owner sees the ticket and its replies, with no private notes and no history. Somebody else sees three empty results.
 
-**3. Run the tests,** to check that nothing broke:
+**3. Try the other procedures as Alex.** The last two calls add a ticket inside a transaction, which is then undone. Run the whole thing at once:
+
+<Box sql>
+
+```sql
+declare @Alex int = (select UserId from dbo.Users where Email = 'alex@example.test');  //? Makes a variable with the ID of the sample customer Alex.
+declare @Category int = (select min(CategoryId) from dbo.Categories where IsActive = 1);  //? Makes a variable with the ID of a category that customers can choose.
+declare @Now datetime2(0) = sysutcdatetime();  //? Makes a variable with the time now, in UTC.
+
+exec dbo.Ticket_ListForCustomer @CustomerId = @Alex;  //? Runs dbo.Ticket_ListForCustomer, which lists only Alex's tickets.
+exec dbo.User_GetById @UserId = @Alex;  //? Runs dbo.User_GetById, which returns Alex, with a support plan.
+exec dbo.User_GetByEmail @Email = 'alex@example.test';  //? Runs dbo.User_GetByEmail, which returns the same row, found by email.
+
+begin transaction;  //? Starts a transaction, so the test ticket can be undone.
+exec dbo.Ticket_Create @CustomerId = @Alex, @CategoryId = @Category, @Subject = 'Step 49 check', @Description = 'Temporary test.', @Priority = 'Normal', @CreatedAt = @Now, @DueAt = @Now;  //? Raises a ticket in a real category. It returns the new ticket's ID.
+exec dbo.Ticket_Create @CustomerId = @Alex, @CategoryId = -1, @Subject = 'Step 49 check', @Description = 'Temporary test.', @Priority = 'Normal', @CreatedAt = @Now, @DueAt = @Now;  //? Tries to raise a ticket in a category that does not exist. It returns null, and adds nothing.
+rollback transaction;  //? Undoes everything in the transaction, so the test ticket is not left behind.
+```
+
+</Box>
+
+**Check:** the list holds only Alex's tickets. Both user procedures return Alex, with a `SupportPlan`. The first `Ticket_Create` returns an ID, and the second returns null.
+
+**4. Run the tests,** to check that nothing broke:
 
 <ItShouldPass />
 

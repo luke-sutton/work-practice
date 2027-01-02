@@ -11,7 +11,7 @@ You are still on the branch `feat/search-and-filter`.
 
 Since step 20, filters work through the address: `/Tickets?status=Waiting` shows only waiting tickets. But staff should not have to type addresses. In this step you add a form above the list. It builds that address for them, and keeps their choices showing after the page reloads.
 
-The SQL and C# do not change. The form only puts the right values in the address.
+The stored procedure does not change. The form only puts the right values in the address.
 
 ### The plan for this step
 
@@ -56,7 +56,7 @@ The SQL and C# do not change. The form only puts the right values in the address
 <Box copy open="SupportDesk.Tests/TicketFilterTests.cs" note="replace everything in the file">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory.
 using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.

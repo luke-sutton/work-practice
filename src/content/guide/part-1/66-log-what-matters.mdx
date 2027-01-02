@@ -2,6 +2,8 @@
 title: "Log what matters"
 stage: 8
 goal: "Update the MVC staff app and the minimal API so that they log what matters: failed sign-ins, new tickets and emails."
+webstorm: true
+apps: ["api", "customer"]
 ---
 
 ### Where you are
@@ -121,7 +123,7 @@ public sealed class CustomerTicketService(  //? Declares CustomerTicketService. 
 <Box copy open="SupportDesk.Core/Tickets/CustomerTicketService.cs" note="change the `return await tickets.CreateAsync(` statement in `CreateAsync`, both of its lines">
 
 ```csharp
-        var id = await tickets.CreateAsync(  //? Raises the ticket through the service, and keeps its new ID, or null if the category was refused.
+        var id = await tickets.CreateAsync(  //? Saves the ticket through the repository, and keeps its new ID, or null if the category was refused.
             ticket, createdAt, ResponsePolicies.For(customer.SupportPlan).DueAt(createdAt, ticket.Priority), ct);  //? The ticket, its created time, and its due time, which the customer's plan works out from the stored time.
 
         logger.LogInformation(  //? Logs that a customer raised a ticket, as an ordinary event. The message follows.
@@ -189,7 +191,7 @@ public sealed class CustomerTicketService(
         }
 
         await tickets.AddCommentAsync(ticketId, customerId, body, isInternal: false, ct);  //? Adds the reply. A customer's comment is never private, so isInternal is false.
-        return true;  //? Returns true: the change was saved. This line runs only if the procedure did not throw an error.
+        return true;  //? Returns true: the reply was saved.
     }
 }
 ```
@@ -276,7 +278,7 @@ namespace SupportDesk.Core.Email;  //? Puts the file's types in the SupportDesk.
 
 public sealed class LoggingEmailSender(IEmailSender inner, ILogger<LoggingEmailSender> logger) : IEmailSender  //? Declares LoggingEmailSender, an email sender that wraps another one and logs each email. It is a decorator.
 {
-    public async Task SendAsync(EmailMessage message, CancellationToken ct)  //? The method that writes the email to a file.
+    public async Task SendAsync(EmailMessage message, CancellationToken ct)  //? The method that passes the email on, and logs whether it was sent.
     {
         try  //? Starts a try block: if something in it throws an error, C# looks for a catch block that matches.
         {
@@ -338,8 +340,8 @@ var connectionString = builder.Configuration.GetConnectionString("SupportDesk") 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
 builder.AddCustomerSignIn();  //? Sets up the API's sign-in, with AddCustomerSignIn.
-builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
-builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so an endpoint can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so an endpoint can ask for one. AddScoped makes a new one for each request.
 builder.Services.AddScoped<CustomerTicketService>();  //? Registers CustomerTicketService, so an endpoint can ask for one.
 
 var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address from the settings.
@@ -374,7 +376,7 @@ if (!app.Environment.IsDevelopment())  //? Checks whether the app is running any
 app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.

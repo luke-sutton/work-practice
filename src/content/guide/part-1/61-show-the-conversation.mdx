@@ -126,9 +126,9 @@ function ticket(id: number): Ticket {  //? A helper that makes a sample ticket w
     id,  //? The sample ticket's ID: the one given. On its own, it means id: id.
     reference: `SD-00000${id}`,  //? The sample ticket's reference, with the ID in it.
     subject: `Ticket number ${id}`,  //? The sample ticket's subject, which shows which ticket was asked for.
-    description: 'It fell over.',  //? The expected description: It fell over.
+    description: 'It fell over.',  //? The sample ticket's description.
     status: 'New',  //? The sample ticket's status: New.
-    priority: 'Normal',  //? The expected priority: Normal, the one that the form starts with.
+    priority: 'Normal',  //? The sample ticket's priority: Normal.
     category: 'Technical',  //? The sample ticket's category.
     createdAt: '2027-01-13T10:00:00Z',  //? When the sample ticket was raised.
     messages: [{ id: 1, author: 'Sam', body: 'On it', createdAt: '2027-01-13T11:00:00Z' }],  //? The sample ticket's conversation: one reply from Sam.
@@ -225,9 +225,9 @@ async function send() {  //? A function that sends the reply.
     await api.post(`/api/tickets/${props.id}/replies`, { body: reply.value })  //? Sends the reply to the ticket's replies address.
     reply.value = ''  //? Clears the reply box. It runs only after the API accepted the reply, so a failed reply is not lost.
     await load()  //? Runs the loader, and waits for it.
-  } catch (problem) {  //? Runs the block that follows if signing in failed.
+  } catch (problem) {  //? Runs the block that follows if the code in try failed.
     replyError.value = messageFrom(problem)  //? Shows why the reply failed. The text stays in the box, so the customer can try again.
-  } finally {  //? Runs the block that follows whether signing in worked or not.
+  } finally {  //? Runs the block that follows whether the code in try worked or not.
     busy.value = false  //? Sets busy back to false, which brings the button back.
   }
 }

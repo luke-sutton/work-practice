@@ -344,9 +344,9 @@ An inline `style` beats both, and `!important` beats everything. Avoid `!importa
 | **Shared styles** | `wwwroot/css/site.css` | `src/assets/main.css` |
 | **Styles for one part** | A class in `site.css` | `<style scoped>` in the component |
 | **Add a class only sometimes** | `class="@(row.IsActive ? "" : "muted")"` | `:class="{ 'badge-done': isDone }"` |
-| **If a change does not appear** | Reload with **Shift+Command+R** | It appears by itself. If not, look at the terminal. |
+| **If a change does not appear** | Reload with **Shift+Command+R** | It appears by itself. If not, look at WebStorm's **Run** window. |
 
-`scoped` means that a style affects this component and not its children. To reach inside a child, write `:deep(.name)`, and use it rarely.
+`scoped` means that a style affects this component, and not what is inside its children. A child's outermost element is the exception: the parent's styles reach it too. To reach further inside a child, write `:deep(.name)`, and use it rarely.
 
 ### When a style does nothing
 

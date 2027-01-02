@@ -271,7 +271,7 @@ app.UseRouting();  //? Works out which controller and action each address belong
 
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapStaticAssets().AllowAnonymous();
 
@@ -490,7 +490,7 @@ public static class SignInExtensions
 </details>
 
 <Principle name="Authentication and authorisation">
-two different questions. **Authentication** asks "who are you?", and is answered when somebody signs in. **Authorisation** asks "are you allowed to do this?", and is answered on every request, for example by checking the role. A person can be signed in, so authenticated, and still not be allowed to manage categories. Then the app answers 403, and not 401.
+two different questions. **Authentication** asks "who are you?", and is answered when somebody signs in. **Authorisation** asks "are you allowed to do this?", and is answered on every request, for example by checking the role. A person can be signed in, so authenticated, and still not be allowed to manage categories. Then an API answers 403, and not 401, and the staff app shows its "Not allowed" page.
 </Principle>
 
 **Check:** the styles and the error page load without signing in, and a missing permission has its own page.

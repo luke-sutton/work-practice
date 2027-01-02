@@ -235,7 +235,7 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 
 </Box>
 
-`try { … }` runs the code inside it. If something in it fails, C# looks for a `catch` below it. `when (…)` catches **only** this one error, number 50001, which `dbo.Ticket_Update` throws when the version is old. Any other error still stops the app, and you see it. Never write a `catch` that hides errors you did not expect.
+`try { … }` runs the code inside it. If something in it fails, C# looks for a `catch` below it. `when (…)` catches **only** this one error, number 50001, which `dbo.Ticket_Update` throws when the version is old. Any other error still stops the request, and you see it. Never write a `catch` that hides errors you did not expect.
 
 **3. Add the `using` line.** Rider underlines `SqlException` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
 

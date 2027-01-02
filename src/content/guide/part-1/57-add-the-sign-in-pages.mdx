@@ -33,7 +33,7 @@ The app has a session store and a reusable field, but no pages that use them. In
 
 ```vue
 <script setup lang="ts">  //? Starts the component's TypeScript. setup makes everything in it available to the template.
-import { computed, ref } from 'vue'  //? Brings in the parts of Vue that the store uses: computed and ref.
+import { computed, ref } from 'vue'  //? Brings in the parts of Vue that the page uses: computed and ref.
 import { useRoute, useRouter } from 'vue-router'  //? Brings in useRoute and useRouter, from Vue Router.
 import { ApiError, messageFrom } from '@/api/client'  //? Brings in ApiError and messageFrom, from the API client.
 import BaseField from '@/components/BaseField.vue'  //? Brings in BaseField, the shared form field.
@@ -55,12 +55,12 @@ async function submit() {  //? A function that runs when the form is sent.
   try {  //? Tries the code in the block that follows.
     await session.signIn(email.value, password.value)  //? Signs in through the session store, with what was typed.
     await router.push(typeof route.query.next === 'string' ? route.query.next : '/')  //? Goes to the page named in ?next=, or to the tickets page if there is none.
-  } catch (problem) {  //? Runs the block that follows if signing in failed.
+  } catch (problem) {  //? Runs the block that follows if the code in try failed.
     error.value =  //? Sets the error to show, from the condition that follows.
       problem instanceof ApiError && problem.status === 401  //? Checks whether the API answered 401 Unauthorized.
         ? 'The email or password is not right.'  //? The message for a 401: the email or password is not right.
         : messageFrom(problem)  //? Otherwise, the client's own sentence for the failure.
-  } finally {  //? Runs the block that follows whether signing in worked or not.
+  } finally {  //? Runs the block that follows whether the code in try worked or not.
     busy.value = false  //? Sets busy back to false, which brings the button back.
   }
 }

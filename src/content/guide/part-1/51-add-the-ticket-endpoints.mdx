@@ -113,7 +113,7 @@ public sealed class CustomerTicketTests(SupportDeskFixture fixture)  //? Declare
         var response = await client.PostAsJsonAsync("/api/tickets",  //? Tries to raise a ticket, sending the object on the next line as JSON, and keeps the response.
             new { subject, description, categoryId = -1, priority = "Normal" });  //? The values from the [InlineData] line, with a category that never exists.
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request, which is what a missing token gets.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request, because the values broke a rule.
         Assert.Contains(reason, await response.Content.ReadAsStringAsync());  //? Fails the test unless the answer holds the expected message, so the Vue app can show it.
     }
 
@@ -329,8 +329,8 @@ It is shaped like `AccountEndpoints` from step 48. `/api/categories` is outside 
 <Box copy open="SupportDesk.Api/Program.cs" note="add below `AddCustomerSignIn`">
 
 ```csharp
-builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
-builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so an endpoint can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so an endpoint can ask for one. AddScoped makes a new one for each request.
 builder.Services.AddScoped<CustomerTicketService>();  //? Registers CustomerTicketService, so an endpoint can ask for one.
 ```
 
@@ -399,7 +399,7 @@ if (!app.Environment.IsDevelopment())  //? Checks whether the app is running any
 
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();

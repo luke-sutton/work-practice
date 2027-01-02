@@ -112,7 +112,7 @@ public sealed record TicketFilter  //? Declares TicketFilter: everything that th
         foreach (var row in rows)  //? Runs the block that follows once for each ticket in the list.
         {
             var ticketId = await fixture.AddTicketAsync(row.Subject, categoryId: category, createdAt: row.CreatedAt);  //? Adds the ticket in the test's category, with its subject and created time, and keeps its ID.
-            await connection.ExecuteAsync(  //? Runs SQL straight from the test, because nothing in the app changes a customer's plan.
+            await connection.ExecuteAsync(  //? Runs SQL straight from the test, because nothing in the app sets a due time by hand.
                 "update dbo.Tickets set DueAt = @DueAt where TicketId = @TicketId",  //? The SQL that replaces the fixture's due time with the ticket's own.
                 new { row.DueAt, TicketId = ticketId });  //? The values for the SQL. row.DueAt on its own becomes a parameter called DueAt.
         }
@@ -454,7 +454,7 @@ app.UseRouting();  //? Works out which controller and action each address belong
 
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapStaticAssets().AllowAnonymous();  //? Serves the files in wwwroot, such as the CSS, to anyone, so the sign-in page has its styles before anyone signs in.
 
@@ -757,21 +757,6 @@ button {
   border-color: var(--border);  //? Gives the element a plain grey border.
   background: none;  //? Removes the element's background.
   color: var(--text);
-}
-
-
-.facts {  //? Starts rules for the list of facts about a ticket, which has the class facts.
-  display: grid;
-  grid-template-columns: max-content 1fr;  //? Makes two columns: the names as wide as they need, and the values in the rest of the space.
-  gap: 0.25rem 1.5rem;  //? Puts 0.25rem of space between rows, and 1.5rem between columns.
-}
-
-.facts dt {  //? Starts rules for the names in the list of facts.
-  font-weight: 500;
-}
-
-.facts dd {  //? Starts rules for the values in the list of facts.
-  margin: 0;
 }
 
 .entry {  //? Starts rules for each comment, which has the class entry.

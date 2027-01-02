@@ -72,8 +72,6 @@ If you stop midway through a step, save your files and note the next numbered he
 
 If you're returning after a longer break, open your stage's page from the contents. It sums up what the stage builds, and links to each step.
 
-**Good places to stop for a while** are after step 15, when you have a working page with tests, and after step 44, when the staff app is finished.
-
 ### What each stage teaches
 
 | Stage | Steps | You build | You practise |
@@ -97,13 +95,17 @@ Every box of code has a label above it, which says what to do with the code. If 
 |---|---|
 | <Label kind="type">Type it</Label> | Type it yourself. There are only a few, and each says why it is worth the time. |
 | <Label kind="copy">Copy it</Label> | Copy and paste it. Then read the explanation, and the note on any line that is new to you. |
+| <Label kind="delete">Delete it</Label> | Delete these lines from the file. |
 | <Label kind="ask">Ask your AI agent</Label> | Paste this message into your AI agent's session in Air. |
 | <Label kind="run">Run in Terminal</Label> | Run it in a terminal, in the folder shown. |
 | <Label kind="run">Run in query console</Label> | Run it in a query console in Rider, because it is SQL. [How](/part-1/05-connect-rider-and-create-the-database/#2-create-the-database) |
+| <Label kind="run">Run in Rider</Label> | Start a .NET app, from the run configurations at the top of Rider. |
+| <Label kind="run">Run in WebStorm</Label> | Start the customer app, from `package.json`. |
 | <Label kind="git">New branch in Rider</Label> | Create a branch with this name. [How](/part-1/18-give-your-ai-agent-firmer-rules/#4-switch-to-pull-requests) |
 | <Label kind="git">Commit in Rider</Label> | Commit, with this message. [How](/part-1/01-create-the-repository/#4-save-the-first-commit) |
 | <Label kind="git">Commit and push in Rider</Label> | The same, and send it to GitHub at once. |
-| <Label kind="git">Tag in Rider</Label> | Add a bookmark with this name. [How](/part-1/03-put-it-on-github/#3-add-a-tag) |
+| <Label kind="git">Tag and push in Rider</Label> | Add a bookmark with this name, and send it to GitHub with your commits. [How](/part-1/03-put-it-on-github/#3-add-a-tag) |
+| <Label kind="git">Tag in Rider</Label> | Add the bookmark, when there is no new commit to send. |
 | <Label kind="read">Just read</Label> | Do nothing. It is an illustration. |
 | <Label kind="solution">Solution</Label> | One good answer to a practice task. Try the task first. |
 | <Label kind="fail">It should fail</Label> | Run the tests and see them fail. It proves that they check something. A test that does not compile yet counts as failing. |
@@ -168,7 +170,7 @@ You do not need to create any of this now. Each folder appears when a step first
 
 **To create a Razor view in Rider,** write the controller action first. Rider underlines `View` in red while the view is missing. Click it, press **Option+Enter**, and choose **Create Razor view**. Rider makes the file in the right folder under `Views`, with the folder if it is new. For a view that no action names, such as a partial view like `_TicketTable.cshtml`, use **Add**, then **File**, as below.
 
-**To create any other file in Rider,** right-click its folder and choose **Add**, then **File**. Type the whole name, including the ending, such as `Makefile`. For a new folder, choose **Add**, then **Directory**. The panel on the left shows only the projects. To reach other files, such as `Makefile` or `docs`, switch it from **Solution** to **File System**.
+**To create any other file in Rider,** right-click its folder and choose **Add**, then **File**. Type the whole name, including the ending, such as `Makefile`. For a new folder, choose **Add**, then **Directory**. The **Solution** panel on the left shows the projects, and the files from the main folder that you added to `Solution Items`. To see everything else, such as `docs`, switch it from **Solution** to **File System**.
 
 **To create a Vue component in WebStorm,** right-click its folder and choose **New**, then **Vue Component**. Type the name without the ending, such as `BaseField`. If it asks which kind, choose the Composition API with TypeScript. WebStorm makes the file with empty blocks in it. Replace everything in it with the code in the box.
 
@@ -207,7 +209,7 @@ A box marked **Run in Terminal** can run in any terminal. The easiest is the one
 
 If a command says that it cannot find a project or a file, run `pwd` first. You are probably in the wrong folder.
 
-**An app that you start in a terminal keeps it busy** while it runs. Open a second tab, with the **+** beside the first, for anything else. Press **Control+C** to stop it. In this guide, you start the apps from Rider and WebStorm instead, in their **Run** windows. Your AI agent also has a tab of its own, so do not type commands there.
+**An app that you start in a terminal keeps it busy** while it runs. Open a second tab, with the **+** beside the first, for anything else. Press **Control+C** to stop it. In this guide, you start the apps from Rider and WebStorm instead, in their **Run** windows.
 
 **When a box has several lines,** you can paste them all together. They run from top to bottom. While you are learning, run them one at a time, and read what each one says.
 

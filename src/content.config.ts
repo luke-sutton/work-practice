@@ -13,7 +13,6 @@ const guide = defineCollection({
     // Only for the steps in Part 1
     stage: z.number().optional(),
     goal: z.string().optional(),
-    leaveOutOfGit: z.string().optional(),
     before: z.string().optional(),                 // replaces the usual "Before you start", for steps before SQL Server is running
     noSqlServer: z.boolean().default(false),       // SQL Server is not set up at the end of this step
     webstorm: z.boolean().default(false),          // the step uses WebStorm

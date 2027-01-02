@@ -151,7 +151,7 @@ public sealed class UnassignedFilterTests(SupportDeskFixture fixture)
 <details>
 <summary><strong>Show the solution</strong></summary>
 
-<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the line with `@CategoryId`">
+<Box solution open="SupportDesk.Database/StoredProcedures/Ticket_Search.sql" note="change the `@CategoryId` line in the parameters, at the top">
 
 ```sql
     @CategoryId     int           = null,
@@ -292,11 +292,9 @@ public sealed class ProfileTests(SupportDeskFixture fixture)
 - A name of one space is empty once it is trimmed. The page must show the reason.
 - **Can somebody change another person's name?** Sign in as two people, and read the owner's name first.
 - `owner` and `attacker` are two members of staff, each with their own browser.
-- `query` reads one person's name. `originalOwnerName` is declared now, and filled in below.
+- `query` reads one person's name. `originalOwnerName` keeps the owner's name from before the attack, so that the test can compare it afterwards.
 - `await using (…) { }` closes the connection at the `}`, so it is not held open during the request.
-- A real form would not have a `UserId` field. Anybody can add one to a request by hand, so the test does.
-
-The last test signs in as two different people and deliberately adds the owner's `UserId` to the attacker's form post. The test reads both saved names from the database: only the signed-in attacker should change. A browser form is not a security boundary—someone can send a hand-crafted request with extra fields.
+- A real form would not have a `UserId` field. Anybody can add one to a request by hand, so the test does. Only the attacker's own name should change.
 
 <ItShouldFail />
 
@@ -390,7 +388,7 @@ public class ProfileController(UserRepository users) : Controller
 
 - `User.Identity!.Name!` is the name in the cookie, as in the header.
 - An invalid form is shown again, with its messages, as in `CategoriesController`.
-- `User.GetUserId()` takes the ID from the cookie, never from the form.
+- `User.GetUserId()` takes the ID from the cookie, never from the form. `ProfileForm` has no `UserId` property, so an extra field in the request is ignored.
 
 <Box solution create="SupportDesk.Staff/Views/Profile/Index.cshtml" newFolder>
 
@@ -412,8 +410,6 @@ public class ProfileController(UserRepository users) : Controller
 ```
 
 </Box>
-
-The controller takes the ID from the signed-in user's cookie with `User.GetUserId()`; it does not trust an ID supplied by the request. `ProfileForm` has no `UserId` property, and the two-user test proves that even a hand-crafted extra field cannot select somebody else's row.
 
 **How it works:** the header shows the name from the cookie, and the cookie was made when the person signed in. After saving, `SignInAsync` replaces it with a new one. Without that line, the database would be right and the page would go on showing the old name until the next sign-in.
 
@@ -543,11 +539,11 @@ public static class Csv
 
 - `StringBuilder` builds a long piece of text bit by bit, faster than joining strings.
 - `values` lists the ticket's columns in the same order as the headings.
-- `AppendJoin(',', values.Select(Value))` makes each value safe with `Value`, which you write below, and puts commas between them.
+- `AppendJoin(',', values.Select(Value))` makes each value safe with the `Value` method, and puts commas between them.
 - `Encoding.UTF8.Preamble` is three bytes that tell Excel the file is UTF-8. `..` spreads both lists of bytes into one.
 - `??=` sets a variable only when it is null. Here, `value ??= ""` turns a null, such as a ticket with no owner, into empty text.
 - `"=+-@\t\r".Contains(value[0])` checks the first character against every character that Excel treats as the start of a formula.
-- `Replace("\"", "\"\"")` writes each quotation mark twice, and the outer `\"` puts the value in quotation marks.
+- `Replace("\"", "\"\"")` doubles each quotation mark, and the outer `\"` adds the ones around the value.
 
 <Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the first line of `SearchAsync`">
 
@@ -566,6 +562,15 @@ public static class Csv
 
 </Box>
 
+<Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the two lines inside `if (list.Count == 0 && page > 1)`">
+
+```csharp
+            var first = await SearchAsync(filter with { Page = 1 }, ct, pageSize);
+            return first.PageCount == 1 ? first : await SearchAsync(filter with { Page = first.PageCount }, ct, pageSize);
+```
+
+</Box>
+
 <Box solution open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the last line of `SearchAsync`">
 
 ```csharp
@@ -574,7 +579,7 @@ public static class Csv
 
 </Box>
 
-<Box solution open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above `Details`">
+<Box solution open="SupportDesk.Staff/Controllers/TicketsController.cs" note="add above the `Details` method">
 
 ```csharp
     public async Task<IActionResult> Export(TicketFilter filter, CancellationToken ct)
@@ -596,8 +601,7 @@ public static class Csv
 
 **How it works**
 
-- Every value is put in quotation marks, and any quotation mark inside it is written twice. That is how CSV tells text and punctuation apart.
-- `pageSize` has a default, so the page that already calls `SearchAsync` does not change.
+- `pageSize` has a default, so the page that already calls `SearchAsync` does not change. `SearchAsync` passes it on when it calls itself, so that the size stays the same.
 - `Page = 1` matters. Otherwise, an export from page 2 would leave out the first tickets.
 - 10,000 is a limit on purpose. An export with no limit is an easy way for one click to slow down the whole app.
 
@@ -672,7 +676,7 @@ public sealed class ReportDatesTests(SupportDeskFixture fixture)
 - **How do you see what Maya saw?** Sign in as a manager, and open the page with the dates the wrong way round.
 - Only managers may open the Reports page, so the test signs in with the `"Manager"` role.
 - The dates go in the address, as the form sends them. `from` is 1 April, and `to` is 1 January.
-- The first check looks for the message that you will add.
+- The first check looks for the message that says what is wrong.
 - The second makes sure that the empty tables are gone. Empty tables are what misled Maya.
 - **Does a single day still work?** The same date in both boxes is a correct report, and a fix that uses `>=` instead of `>` would refuse it.
 

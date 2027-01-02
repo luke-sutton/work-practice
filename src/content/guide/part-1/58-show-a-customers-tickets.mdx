@@ -125,9 +125,9 @@ export interface NewTicket {
 }
 ```
 
-The customer app calls `api.get<TicketListItem[]>('/api/tickets')`; `TicketsView.vue` stores the result, then passes it to `TicketList.vue` to render. The property names and values in `types.ts` describe that expected JSON shape.
+The names and values in `types.ts` must match that JSON. In part 8, the tickets page asks for it with `api.get<TicketListItem[]>('/api/tickets')`.
 
-The generic `TicketListItem[]` helps TypeScript check how your code uses the response, but `api.get` does not validate data at runtime—it returns `response.json()` and trusts the type you supplied. If the API accidentally omits `subject` or sends an unknown `status`, TypeScript will not catch that network mismatch; a runtime schema validator would be needed for that.
+The type helps TypeScript check your code, but nothing checks the data while the app runs. `api.get` trusts the type that you give it, so if the API left out `subject`, TypeScript would not notice.
 
 **Check:** `types.ts` has no red underlines.
 
@@ -482,9 +482,9 @@ const found = computed(() => {  //? The tickets that match the search, worked ou
 onMounted(async () => {  //? Runs the function that follows once, when the component appears on the page. onMounted is from Vue.
   try {
     tickets.value = await api.get<TicketListItem[]>('/api/tickets')  //? Asks the API for the customer's tickets, and keeps them.
-  } catch (problem) {  //? Runs the block that follows if signing in failed.
-    error.value = messageFrom(problem)  //? Shows the reason for the failure, such as an email that is taken.
-  } finally {  //? Runs the block that follows whether signing in worked or not.
+  } catch (problem) {  //? Runs the block that follows if the code in try failed.
+    error.value = messageFrom(problem)  //? Shows the reason for the failure, as a sentence.
+  } finally {  //? Runs the block that follows whether the code in try worked or not.
     loading.value = false  //? Sets loading to false, whether the tickets arrived or not.
   }
 })
@@ -521,6 +521,10 @@ onMounted(async () => {  //? Runs the function that follows once, when the compo
 **4. Open [http://localhost:5173](http://localhost:5173),** and sign in as `alex@example.test`. Then press **Shift+Option+D**.
 
 **Check:** choose **Components**, and then `TicketsView`. Type part of a visible subject in the search box and watch `search` and `found` change. Clear the search and check that the full list returns. If a page shows the wrong thing, look here first.
+
+**5. Open a ticket.** Click the subject of any ticket in the list.
+
+**Check:** the address ends in the ticket's ID, such as `/tickets/7`, and the page says "Ticket" and the same number. Step 61 builds the real page.
 
 ### Save your work
 

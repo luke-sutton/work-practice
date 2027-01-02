@@ -14,7 +14,7 @@ The project is finished for use on your own Mac. Before other people use it, reh
 
 **Pass when:** the staging site uses HTTPS, its certificate is valid, and the sign-in cookie is not sent over HTTP.
 
-### 2. Check account and email behavior
+### 2. Check account and email behaviour
 
 - **Confirm email addresses**, so registration does not reveal who has an account.
 - **Send real email** using a production `IEmailSender` implementation and a queue. Queueing helps avoid response times that reveal whether an account exists.
@@ -37,7 +37,7 @@ Give the running apps their own database identity, allowed to execute the stored
 
 **Stop the release** if the restore cannot be verified or a migration fails. Do not start the new app against a partly upgraded database. Going back to the old app does not undo a migration. So only go back when the old app still works with the new tables. Otherwise, release a new fix on top, which is called **fixing forward**, or restore the database. Practise whichever you choose.
 
-### 5. Check hosting-specific behavior
+### 5. Check hosting-specific behaviour
 
 - If several servers run the app, or releases replace its disk, **share ASP.NET Core data-protection keys** in a protected, persistent location. Otherwise cookies may stop working when a request reaches another server or after a release.
 - If the app is behind a hosting proxy, configure **forwarded headers** only for trusted proxies. Otherwise all visitors may appear to have the proxy's address and share one sign-in-attempt limit.

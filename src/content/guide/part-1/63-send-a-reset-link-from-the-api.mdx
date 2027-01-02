@@ -2,7 +2,6 @@
 title: "Send a reset link from the API"
 stage: 7
 goal: "Update the minimal API so that it emails a reset link, and changes the password when the link is used."
-leaveOutOfGit: "`sent-emails`, which the app creates. You add it to `.gitignore` in this step."
 ---
 
 You are still on the branch `feat/reset-password`.
@@ -20,7 +19,7 @@ The database can store a reset link and use it once. In this step you build the 
 | `PasswordResetService` | Creates the link and sends it, and uses a link |
 | Two endpoints | `/api/auth/forgot-password` and `/api/auth/reset-password` |
 
-The tests at the top call the HTTP endpoints, so they cannot all pass until the last layer is connected. Use `dotnet build` for the middle checkpoints: it tells you whether the types fit, while the HTTP tests can still fail because the routes are not there yet.
+The tests at the top call the HTTP endpoints, so they cannot all pass until the last layer is connected. The solution does not build until part 5, because the tests use types that you write in parts 3 to 5. From then on, `dotnet build` tells you whether the types fit, while the HTTP tests still fail because the routes are not there yet.
 
 ### The plan for this step
 
@@ -78,7 +77,7 @@ public sealed class PasswordResetTests(SupportDeskFixture fixture)  //? Declares
 
         var second = await client.PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });  //? Uses the same link a second time, and keeps the response.
 
-        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);  //? Fails the test unless the second registration is refused with 400 Bad Request.
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);  //? Fails the test unless the second use of the link is refused with 400 Bad Request.
     }
 
     [Fact]
@@ -91,7 +90,7 @@ public sealed class PasswordResetTests(SupportDeskFixture fixture)  //? Declares
 
         var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/reset-password", new { token, password = NewPassword });  //? Tries to use the expired link, and keeps the response.
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request, which is what a missing token gets.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request, because the link had expired.
         Assert.Equal(HttpStatusCode.OK, await SignInAsync(email, OldPassword));  //? Fails the test unless the old password still works.
     }
 
@@ -377,7 +376,7 @@ An adapter makes something fit an interface that you chose. `FileEmailSender` ma
 
 **Why is there no `ITicketRepository`?** There is only one, and the tests use it. Add an interface when there is a second version.
 
-**Check:** `dotnet build` should now get past the missing `IEmailSender` error. The reset tests are not expected to pass yet: the API still has no reset routes. If the build is red, fix that compile error before adding more layers.
+**Check:** `IEmailSender` and `FileEmailSender` have no red underlines. The solution does not build yet, because the tests also use `ResetToken` and `CreatePasswordResetAsync`, which you write in parts 4 and 5.
 
 ### 4. Create a token
 
@@ -545,7 +544,7 @@ public sealed class UserRepository(SqlConnectionFactory db)  //? Declares UserRe
 
 Both methods receive a *hash*. The real token never reaches the database.
 
-**Check:** after `ResetToken` and these repository methods are in place, `dotnet build` should still succeed. This confirms that the token and database-call code fit together; it does not yet prove the HTTP workflow, which still has no reset endpoints.
+**Check:** after `ResetToken` and these repository methods are in place, `dotnet build` should succeed. This confirms that the token and database-call code fit together; it does not yet prove the HTTP workflow, which still has no reset endpoints.
 
 ### 6. Put it together in a service
 
@@ -699,7 +698,7 @@ public sealed record CustomerResponse(string DisplayName);  //? Declares Custome
     private static async Task<Results<NoContent, ValidationProblem>> ResetPasswordAsync(  //? The method for using a link. It answers 204 No Content, or 400 with the problem.
         ResetPasswordRequest request, PasswordResetService resets, CancellationToken ct) =>  //? The method's parameters: the request from the JSON, the PasswordResetService, and the cancellation token.
         await resets.ResetAsync(request.Token, request.Password, ct)  //? Uses the link through the service, which returns true if the password changed.
-            ? TypedResults.NoContent()  //? Answers 204 No Content when the reply was saved.
+            ? TypedResults.NoContent()  //? Answers 204 No Content when the password was changed.
             : TypedResults.ValidationProblem(new Dictionary<string, string[]>  //? Answers 400 Bad Request, with one message for every kind of bad link.
             {
                 ["Token"] = ["This link has expired or has already been used. Please ask for a new one."],  //? The field, Token, and its message: the link has expired or has already been used.
@@ -843,8 +842,8 @@ var connectionString = builder.Configuration.GetConnectionString("SupportDesk") 
 builder.Services.AddSingleton(new SqlConnectionFactory(connectionString));  //? Registers one SqlConnectionFactory for the app to share. ¶ AddSingleton, from ASP.NET Core, keeps one object for the app's whole life. The factory holds only the connection string, so one is enough.
 builder.Services.AddSingleton(TimeProvider.System);  //? Registers one clock for the app: the system's own, TimeProvider.System. ¶ Code that asks for a TimeProvider gets it, and a test could give it a clock set to any time.
 builder.AddCustomerSignIn();  //? Sets up the API's sign-in, with AddCustomerSignIn.
-builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so a controller can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
-builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so a controller can ask for one. AddScoped makes a new one for each request.
+builder.Services.AddScoped<TicketRepository>();  //? Registers TicketRepository, so an endpoint can ask for one. AddScoped makes a new one for each request, and gives it the shared factory.
+builder.Services.AddScoped<CategoryRepository>();  //? Registers CategoryRepository, so an endpoint can ask for one. AddScoped makes a new one for each request.
 builder.Services.AddScoped<CustomerTicketService>();  //? Registers CustomerTicketService, so an endpoint can ask for one.
 
 var customerAppUrl = builder.Configuration["CustomerAppUrl"]  //? Reads the customer app's address from the settings.
@@ -878,7 +877,7 @@ if (!app.Environment.IsDevelopment())  //? Checks whether the app is running any
 app.UseCors();  //? Adds the CORS headers to each answer. It must come before the rate limit and the sign-in.
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();  //? Adds the account addresses to the API. Without this line, the API does not answer them.
 app.MapTicketEndpoints();  //? Adds the ticket addresses to the API. Without this line, the API does not answer them.

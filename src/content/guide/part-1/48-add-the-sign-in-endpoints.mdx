@@ -90,7 +90,7 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? Declar
     {
         var response = await fixture.Api.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, displayName, password });  //? Registers with the values from the [InlineData] line, sent as JSON.
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request, which is what a missing token gets.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);  //? Fails the test unless the answer is 400 Bad Request, because the values broke a rule.
         Assert.Contains(reason, await response.Content.ReadAsStringAsync());  //? Fails the test unless the answer holds the expected message, so the Vue app can show it.
     }
 
@@ -210,7 +210,7 @@ The factory needs a class from the API project, to know which app to start. Any 
 
 </Box>
 
-**6. Add the `using` line.** Rider underlines `RegisterRequest` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:
+**6. Add the `using` line.** `RegisterRequest` does not exist yet, so Rider cannot offer its line. Type this one yourself, at the top of the file:
 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add at the top, with the other `using` lines">
 
@@ -465,7 +465,7 @@ if (!app.Environment.IsDevelopment())  //? Checks whether the app is running any
 
 app.UseRateLimiter();  //? Turns on the rate limits, so the sign-in rule can count attempts.
 app.UseAuthentication();  //? Reads the sign-in cookie on each request, so the app knows who is signed in. ¶ It must come before UseAuthorization, because requests pass through these lines in order.
-app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are. Until step 29 there are no rules, so it lets everyone in.
+app.UseAuthorization();  //? Checks whether the visitor may open the page that they asked for. ¶ It comes after the sign-in cookie is read, so it knows who they are.
 
 app.MapAccountEndpoints();
 

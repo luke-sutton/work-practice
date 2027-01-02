@@ -52,7 +52,7 @@ In the template, leave out `.value`. In the script, you always need it.
 | Give data to a child | `defineProps<{ tickets: TicketListItem[] }>()`, and `:tickets="found"` | `TicketList` |
 | Tell the parent that something happened | `defineEmits`, and `@submit="raise"` | `TicketForm` |
 | Do both, for an input | `defineModel`, and `v-model` | `BaseField` |
-| Let the parent supply content | `<slot />` | `BaseField` |
+| Let the parent supply content | `<slot />`, or a slot with a name, such as `<slot name="hint" />` | `BaseField`, for the named one |
 | Share data between pages | A Pinia store | `session.ts` |
 | Share logic, but not data | A composable | `useLoader.ts` |
 

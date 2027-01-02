@@ -31,7 +31,7 @@ group: "Problems and setup"
 | "A network-related or instance-specific error" | SQL Server is still starting, or is stopped | Run `make up`, which waits until it is ready |
 | "The certificate chain was issued by an authority that is not trusted" | The container uses a certificate that it made itself | Add `TrustServerCertificate=true`, for local use only |
 | "Cannot open database SupportDesk" | It does not exist yet | `make db-reset` |
-| "Cannot drop database … because it is currently in use" | An app, Rider or DataGrip is still connected | Stop the apps, disconnect in the **Database** window, and try again |
+| "Cannot drop database … because it is currently in use" | An app or Rider is still connected | Stop the apps, disconnect in the **Database** window, and try again |
 | "unable to find valid certification path" | Rider does not trust the certificate that the container made | In the connection's **Properties**, open **Advanced** and set `trustServerCertificate` to `true` |
 | "USE statement is not supported to switch between databases" | The Azure container keeps databases apart | Connect to the right database, instead of switching |
 | "Could not find stored procedure" | The procedure has not been created here | `make migrate` |

@@ -17,7 +17,7 @@ The API can email a reset link and use it once. In this step the customer app ge
 
 ```text
 ForgotPasswordView     sends the email address
-    ↓  //? The filter travels down to the next layer.
+    ↓  //? Leads to the next part.
 POST /api/auth/forgot-password
     ↓
 Local email file       contains the link
@@ -62,7 +62,7 @@ async function submitWith(hash: string) {  //? A helper that opens the page with
   const page = mount(ResetPasswordView, { global: { stubs: { RouterLink: RouterLinkStub } } })  //? Draws the page, with RouterLinkStub in place of RouterLink.
   if (page.find('form').exists()) {  //? Checks whether the page shows a form.
     await page.get('input').setValue('a much better password')  //? Types a new password into the form's box.
-    await page.get('form').trigger('submit')  //? Sends the reply form.
+    await page.get('form').trigger('submit')  //? Sends the form.
     await flushPromises()  //? Waits for the pretend answers to arrive. flushPromises is from Vue Test Utils.
   }
   return page  //? Returns the page, for the test to check.
@@ -167,9 +167,9 @@ async function submit() {  //? A function that runs when the form is sent.
   try {  //? Tries the code in the block that follows.
     await api.post('/api/auth/forgot-password', { email: email.value })  //? Asks the API to send a reset link to the email that was typed.
     sent.value = true  //? Sets sent to true, which shows the message.
-  } catch (problem) {  //? Runs the block that follows if signing in failed.
-    error.value = messageFrom(problem)  //? Shows the reason for the failure, such as an email that is taken.
-  } finally {  //? Runs the block that follows whether signing in worked or not.
+  } catch (problem) {  //? Runs the block that follows if the code in try failed.
+    error.value = messageFrom(problem)  //? Shows the reason for the failure, as a sentence.
+  } finally {  //? Runs the block that follows whether the code in try worked or not.
     busy.value = false  //? Sets busy back to false, which brings the button back.
   }
 }
@@ -390,7 +390,7 @@ export default router  //? Exports the router, so main.ts can use it.
 
 ```vue
 <script setup lang="ts">
-import { computed, ref } from 'vue'  //? Brings in the parts of Vue that the store uses: computed and ref.
+import { computed, ref } from 'vue'  //? Brings in the parts of Vue that the page uses: computed and ref.
 import { useRoute, useRouter } from 'vue-router'  //? Brings in useRoute and useRouter, from Vue Router.
 import { ApiError, messageFrom } from '@/api/client'  //? Brings in ApiError and messageFrom, from the API client.
 import BaseField from '@/components/BaseField.vue'

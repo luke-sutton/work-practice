@@ -138,7 +138,7 @@ public static class UkTime  //? Declares UkTime, a static class: it holds no dat
 {
     private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");  //? The UK's time zone, Europe/London, which includes summer time. ¶ It is looked up once, when the class is first used, and kept.
 
-    public static string Format(DateTime utc) =>  //? A method that takes a time in UTC and returns it as text in UK time. Read its next two lines from the inside out.
+    public static string Format(DateTime utc) =>  //? A method that takes a time in UTC and returns it as text in UK time.
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone)  //? Turns the UTC time into UK time. ¶ SpecifyKind tells .NET that the time is in UTC, because a time from SQL Server does not say. ConvertTimeFromUtc then moves it into the UK's time zone.
             .ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"));  //? Writes the time as text, such as 15 Jul 2027, 20:30. ¶ en-GB makes the month names English on any computer. HH is the hour from 00 to 23.
 }
@@ -294,7 +294,7 @@ Rider tells you when a change needs a restart. If the page still looks old, **Re
 <Box copy open="README.md" note="replace everything in the file">
 
 ```markdown
-# Support desk  //? The title of the plan. In Markdown, a line that starts with # is a heading.
+# Support desk  //? The title of the README. In Markdown, a line that starts with # is a heading.
 
 `docs/SPEC.md` says what it does.  //? Tells readers of the README that docs/SPEC.md describes what the project does.
 

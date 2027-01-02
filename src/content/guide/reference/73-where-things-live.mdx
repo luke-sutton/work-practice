@@ -76,12 +76,12 @@ Whether a class belongs in `SupportDesk.Core` is a design decision, not a rule y
 
 ### Choose a workflow that fits
 
-Not every change needs every layer. Start from the requested behavior, find the closest existing example, and change only the pieces that need to change. A database change may involve a migration and procedure; a page-only change may need neither.
+Not every change needs every layer. Start from the requested behaviour, find the closest existing example, and change only the pieces that need to change. A database change may involve a migration and procedure; a page-only change may need neither.
 
 For ordinary feature work, a useful path is:
 
 1. Create a branch and describe what should be different when the work is done.
-2. Write or update a test for the behavior.
+2. Write or update a test for the behaviour.
 3. Change the relevant database, C# or Vue layers, skipping the ones that do not apply.
 4. Run the focused tests; if the page changed, check it in the browser.
 5. Run `make check` and open a pull request when the work is ready to review.
@@ -156,12 +156,13 @@ These are the files that set the project up, rather than the code itself. Each o
 
 ### The database files
 
-Three files manage your local database. They are all in `SupportDesk.Database/Local`:
+Four files manage your local database. They are all in `SupportDesk.Database/Local`:
 
 | File | What it does | Run it with |
 |---|---|---|
 | `create-database.sql` | **Creates** an empty database called `SupportDesk` | `make db-create` |
 | `seed-data.sql` | **Seeds** it, which means filling it with sample data | `make db-seed` |
+| `load-many-tickets.sql` | **Loads** 200,000 more tickets, so that you can measure a slow query | `make db-load` |
 | `teardown-database.sql` | **Tears it down**, which means deleting it completely | `make db-teardown` |
 
 They do not create the tables. Those come from the `Migrations` and `StoredProcedures` folders, when you run `make migrate`.
@@ -171,12 +172,12 @@ They do not create the tables. Those come from the `Migrations` and `StoredProce
 | | DbUp | Dapper | The seed file |
 |---|---|---|---|
 | **What it does** | Creates and changes tables and procedures | Reads and saves rows | Adds example rows |
-| **When it runs** | When you run `make migrate` | All the time, while an app is in use | When you run `make db-reset` |
+| **When it runs** | When you run `make migrate` | All the time, while an app is in use | When you run `make db-seed` or `make db-reset` |
 | **Where** | Every copy of the database | The web apps | Only your Mac |
 
-### The three files in full
+### The files in full
 
-You change the seed file in several steps, as new tables appear. This is how all three look at the end of step 67, so you can compare them with yours.
+You change the seed file in several steps, as new tables appear. This is how the first three look at the end of step 67, so you can compare them with yours. `load-many-tickets.sql` does not change after [step 65](/part-1/65-make-a-slow-query-fast/#2-create-a-realistic-amount-of-data), so look for it there.
 
 <Box read file="SupportDesk.Database/Local/create-database.sql">
 

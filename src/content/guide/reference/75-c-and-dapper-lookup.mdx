@@ -68,7 +68,7 @@ Use a **record** for data, and a **class** for something that does work. Make a 
 | Put values into text | `$"Ticket {id}"` |
 | Check that text has something in it | `string.IsNullOrWhiteSpace(name)` |
 | Compare text, ignoring capitals | `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)` |
-| Look up a value by a key | `var hours = new Dictionary<TicketPriority, int> { [TicketPriority.High] = 8 };` |
+| Look up a value by a key | `hours[TicketPriority.High]`, where `hours` is `new Dictionary<TicketPriority, int> { [TicketPriority.High] = 8 }` |
 
 ### Handle errors
 

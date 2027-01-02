@@ -38,8 +38,8 @@ You create four things, in this order:
 <Box copy create="SupportDesk.Tests/TicketRepositoryTests.cs">
 
 ```csharp
-using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory and PagedResult.
-using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository, TicketSummary and TicketFilter.
+using SupportDesk.Core.Data;  //? Lets the file use the data types in SupportDesk.Core, such as SqlConnectionFactory.
+using SupportDesk.Core.Tickets;  //? Lets the file use the ticket types in SupportDesk.Core, such as TicketRepository and TicketSummary.
 
 namespace SupportDesk.Tests;  //? Puts the class in the SupportDesk.Tests namespace, which matches the project's name.
 
@@ -124,7 +124,7 @@ A **record** is a kind of class made for holding data. Two records with the same
 **Check:** `TicketPriority` in the test is no longer red.
 
 <Principle name="Immutability">
-an object that cannot change after it is made. A `record` with only `get` properties is immutable: to change a value, you make a new copy with `with`. That makes it safe to pass around, because no other code can alter it behind your back. You never have to ask "who changed this?", because nothing can.
+an object that cannot change after it is made. A `record` whose properties have only `get` and `init` is immutable: each value is set once, when the object is made. To change a value, you make a new copy with `with`. That makes it safe to pass around, because no other code can alter it behind your back. You never have to ask "who changed this?", because nothing can.
 </Principle>
 
 ### 3. Open connections in one place

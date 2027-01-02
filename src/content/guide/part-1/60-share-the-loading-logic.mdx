@@ -3,6 +3,7 @@ title: "Share the loading logic"
 stage: 7
 goal: "Update the Vue customer app so that loading and errors work the same way on every page."
 webstorm: true
+apps: ["api", "customer"]
 ---
 
 ### Where you are
@@ -116,16 +117,16 @@ export function useLoader<T>(fetchData: () => Promise<T>) {  //? Exports useLoad
   const error = ref('')  //? The error to show, if any. It starts empty.
   let latest = 0  //? The number of the latest call, so an old answer can be ignored.
 
-  async function load() {  //? A function that loads the categories from the API.
+  async function load() {  //? A function that runs the request, and keeps its data or its error.
     const current = ++latest  //? Gives this call the next number. ++ before the name adds one first, and then gives the new value.
     loading.value = true  //? Sets loading to true.
     error.value = ''  //? Clears the last error.
     try {  //? Tries the code in the block that follows.
       const answer = await fetchData()  //? Calls the request, and waits for its data.
       if (current === latest) data.value = answer  //? Keeps the data, but only if no newer call has started since.
-    } catch (problem) {  //? Runs the block that follows if signing in failed.
+    } catch (problem) {  //? Runs the block that follows if the code in try failed.
       if (current === latest) error.value = messageFrom(problem)  //? Keeps the reason for the failure, but only if no newer call has started since.
-    } finally {  //? Runs the block that follows whether signing in worked or not.
+    } finally {  //? Runs the block that follows whether the code in try worked or not.
       if (current === latest) loading.value = false  //? Sets loading back to false, but only if no newer call has started since.
     }
   }
@@ -230,14 +231,26 @@ onMounted(load)
 `data: tickets` takes `data` from what `useLoader` returns, and names it `tickets`. `onMounted(load)` passes the function itself, to run when the page appears.
 
 <Principle name="Refactoring">
-changing how code is written, without changing what it does. Here, the loading logic moves into one shared function, and every page still behaves the same. The tests prove it, because they still pass without any change. Give a refactoring a commit of its own, so that a reviewer can see that nothing else changed.
+changing how code is written, without changing what it does. Here, the loading logic moves into one shared function, and every page still behaves the same. Tests that still pass without any change help to prove it. Give a refactoring a commit of its own, so that a reviewer can see that nothing else changed.
 </Principle>
 
-**2. Run the Vue tests.** They pass as before, which shows that the page still works:
+**2. Run the Vue tests,** to check that nothing broke:
 
 <ItShouldPass vue />
 
-**Check:** all the Vue tests pass as before, so the page still works with less code.
+**Check:** all the Vue tests pass. None of them covers the tickets page itself, so look at it in the browser next.
+
+**3. Start the API in Rider, and the customer app in WebStorm:**
+
+<RunApp api />
+
+<RunApp customer />
+
+<SampleAccounts customer />
+
+**4. Open [http://localhost:5173](http://localhost:5173),** and sign in as `alex@example.test`.
+
+**Check:** the list appears, and the search box still filters it. The page works as before, with less code.
 
 ### Save your work
 

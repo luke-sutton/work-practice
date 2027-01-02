@@ -16,7 +16,7 @@ Customers can see their tickets. In this step they can raise a new one, from a f
 
 ```text
 TicketForm.vue                 emits the completed draft
-    ↓  //? The filter travels down to the next layer.
+    ↓  //? Leads to the next part.
 NewTicketView.vue              calls raise
     ↓
 client.ts                      sends POST /api/tickets
@@ -106,7 +106,7 @@ describe('TicketForm', () => {  //? Groups the tests for TicketForm.
     expect(form.emitted('submit')).toEqual([  //? Fails the test unless the form sent one submit event, with the ticket that follows.
       [
         {
-          subject: 'Broken chair',  //? The sample ticket's subject.
+          subject: 'Broken chair',  //? The expected subject: Broken chair.
           description: 'It fell over.',  //? The expected description: It fell over.
           categoryId: 2,  //? The expected category: 2, as a number.
           priority: 'Normal',  //? The expected priority: Normal, the one that the form starts with.
@@ -237,9 +237,9 @@ async function run(action: () => Promise<void>) {  //? A function that runs an a
   error.value = ''  //? Clears the last error.
   try {  //? Tries the code in the block that follows.
     await action()  //? Runs the action, and waits for it.
-  } catch (problem) {  //? Runs the block that follows if signing in failed.
-    error.value = messageFrom(problem)  //? Shows the reason for the failure, such as an email that is taken.
-  } finally {  //? Runs the block that follows whether signing in worked or not.
+  } catch (problem) {  //? Runs the block that follows if the code in try failed.
+    error.value = messageFrom(problem)  //? Shows the reason for the failure, as a sentence.
+  } finally {  //? Runs the block that follows whether the code in try worked or not.
     busy.value = false  //? Sets busy back to false, which brings the button back.
   }
 }
