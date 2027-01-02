@@ -34,6 +34,13 @@ Read `docs/DECISIONS.md` before you change what the guide teaches or which tools
 - **Every `using` or `import` line gets its own instruction and box,** which comes *after* the code that needs it, because a developer writes the code and lets the IDE add the line. Write it as "**3. Add the `using` line.** Rider underlines `ILogger` in red. Click it, press **Option+Enter**, and Rider adds this line at the top of the file:". Never tell the reader to add one first, and never put one in a sentence after a box, where it is easy to miss.
 - **The reader is a beginner.** Start each section with the question a developer would ask, and say where the answer comes from: earlier code, SQL tried by hand first, or the documentation to search. Where it helps, end a section with a **Check:** the reader can see.
 - After a box of code, explain each new piece of syntax or idea the first time that it appears in the guide, as `**What this code does, line by line**`, or `**What this code does:**` when there is only one thing. Do not explain the same thing twice: in later steps, explain only what is new.
+- **Explain code fully in the text, and not only in the hover notes.** The owner found step 14 hard to follow when a lot of new code came with one dense paragraph. Part 4 of step 14 is the model to copy:
+  - Say what is missing now, and what the new code adds, before the box.
+  - After the box, use a short list with one point for each new piece. Do not put several ideas in one paragraph.
+  - When things happen in order, such as a form being sent, use a numbered list that follows it from start to finish.
+  - When there are several cases, or a before and an after, use a small table.
+  - If one line does several things, show it written out in steps, in a `read` box.
+  - Replace the old sentences, so that nothing is said twice.
 - **The reader is new to SQL.** Explain each SQL idea, such as a constraint, a join or a transaction, in the text of the step where it first appears. A hover note is not enough by itself.
 - **Use the usual name for a thing, so that the reader learns it.** Say "model", "view model", "DTO", "constructor", "property", "field", "lambda expression", "middleware", "endpoint" or "lifecycle hook" when describing one, in the text and in the notes. Define the word in the text the first time that it appears.
 - **When a tool first appears, say why it is used,** in a `**Why Dapper:**` line: what it does for this project, why it is a good choice, and what the reader may meet at work instead.

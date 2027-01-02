@@ -154,16 +154,16 @@ const emit = defineEmits<{ submit: [ticket: NewTicket] }>()  //? Lists the event
 
 const priorities: TicketPriority[] = ['Low', 'Normal', 'High', 'Urgent']  //? The priorities that the customer can choose from.
 
-const draft = reactive<NewTicket>({  //? The ticket being written, with the values that follow. ¶ reactive is like ref, for an object: you write draft.subject, with no .value.
+const draft = reactive({  //? The ticket being written, with the values that follow. ¶ reactive is like ref, for an object: you write draft.subject, with no .value.
   subject: '',  //? The draft's subject. It starts empty.
   description: '',  //? The draft's description. It starts empty.
-  categoryId: 0,  //? The draft's category. 0 means none yet, so the customer must choose one.
-  priority: 'Normal',
+  categoryId: '' as number | '',  //? The draft's category. It starts empty, and becomes the category's ID, a number, when the customer chooses one.
+  priority: 'Normal' as TicketPriority,  //? The draft's priority. It starts as Normal, and can become any other TicketPriority.
 })
 </script>  //? Ends the component's TypeScript.
 
 <template>  //? Starts the component's template: the HTML that it shows.
-  <form @submit.prevent="emit('submit', { ...draft })">  //? Starts the form. When it is sent, it sends the parent a copy of the draft, so later typing cannot change what was sent.
+  <form @submit.prevent="emit('submit', { ...draft, categoryId: Number(draft.categoryId) })">  //? Starts the form. When it is sent, it sends the parent a copy of the draft, with the category as a number.
     <BaseField v-model="draft.subject" label="Subject" maxlength="200" />  //? The subject field, a BaseField, up to 200 characters, as the API allows.
     <label class="field">  //? Starts a label with its box inside, which joins the two. The class field gives it the field's style.
       What happened?  //? The label's text: What happened?
@@ -172,7 +172,7 @@ const draft = reactive<NewTicket>({  //? The ticket being written, with the valu
     <label class="field">
       Category  //? The label's text: Category.
       <select v-model="draft.categoryId" required>  //? The category list. v-model keeps it and the draft's category the same. It is required.
-        <option :value="0" disabled>Choose one</option>  //? A first choice, Choose one, with the value 0. disabled means it cannot be chosen.
+        <option value="" disabled>Choose one</option>  //? A first choice, Choose one, with an empty value, so a required list counts it as not filled in. disabled means it cannot be chosen.
         <option v-for="category in categories" :key="category.id" :value="category.id">  //? A choice for each category. :value makes its value the category's ID, as a number.
           {{ category.name }}  //? Shows the category's name, as the choice's text.
         </option>  //? Ends a choice in the list.
@@ -191,7 +191,24 @@ const draft = reactive<NewTicket>({  //? The ticket being written, with the valu
 
 </Box>
 
-`defineEmits` lists the events that the component can send to its parent. `reactive` is like `ref`, but for an object: you write `draft.subject`, without `.value`. Category 0 is a first choice that cannot be chosen, so the customer must pick one. `{ ...draft }` sends a copy, so later typing cannot change it.
+**The script, from top to bottom:**
+
+- `defineProps` lists what the parent passes in: the categories, and whether it is busy.
+- `defineEmits` lists the events that the component can send to its parent. This one sends `submit`, with a `NewTicket`.
+- `draft` holds what the customer has typed so far. `reactive` is like `ref`, but for an object: you write `draft.subject`, without `.value`.
+- `'' as number | ''` says that the category is a number, or empty text while nothing is chosen. Without it, TypeScript would expect text only.
+- `'Normal' as TicketPriority` says that the priority is one of the four, and not any text.
+
+**The template has one field for each part of `draft`,** joined to it with `v-model`:
+
+- `:value="category.id"` makes each choice give the category's ID, as a number, while the customer sees its name.
+- "Choose one" has an empty value, which `draft` starts with. `required` does not accept an empty value, so the customer must choose a category. `disabled` stops them from going back to it.
+
+**What happens when the customer presses Send:**
+
+1. The browser checks the `required` fields. If one is empty, it shows a message beside it, and sends nothing.
+2. `emit('submit', { … })` sends the ticket to the parent. `...draft` copies every value, so later typing cannot change what was sent. `Number(…)` makes sure that the category is a number, as `NewTicket` needs.
+3. The parent saves it, and sets `busy` to `true` while it waits. The button is off until it finishes.
 
 **2. Run the Vue tests:**
 
@@ -254,7 +271,30 @@ async function run(action: () => Promise<void>) {  //? A function that runs an a
 
 </Box>
 
-Loading the categories and saving a ticket can both fail, so both go through `run`, which clears the old error, shows a new one, and always releases the busy flag. `const { id } = …` takes `id` out of the answer.
+This page does two jobs that can fail: it loads the categories, and it saves the ticket. Both need the same care, so both go through one function, `run`.
+
+**`run` receives a function, `action`, and does this:**
+
+1. It sets `busy`, and removes any old message.
+2. It runs the action, and waits.
+3. If the action fails, it puts a sentence in `error`.
+4. It always sets `busy` back to `false`.
+
+**What each job gives to `run`:**
+
+- When the page opens, `onMounted` gives it `categories.load()`.
+- When the form sends its ticket, `@submit="raise"` calls `raise`. It posts the ticket to the API, and then opens the new ticket's page.
+
+`const { id } = …` takes `id` out of the answer. It is a short way to write this:
+
+<Box read>
+
+```ts
+const answer = await api.post<{ id: number }>('/api/tickets', ticket)  //? Sends the ticket to the API, and keeps the whole answer.
+const id = answer.id  //? Takes the new ticket's ID out of the answer.
+```
+
+</Box>
 
 **2. Add the route** below the first route, `name: 'tickets'`:
 

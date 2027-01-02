@@ -272,6 +272,20 @@ public sealed record TicketFilter  //? Declares TicketFilter, a model: everythin
 
 </Box>
 
+**What is new in this call?** Until now, Dapper turned each row into one `TicketSummary`. Each row now holds two things, so Dapper must split it:
+
+| Columns in the row | What Dapper makes |
+|---|---|
+| Every column before `TotalCount` | A `TicketSummary` |
+| `TotalCount` | An `int` |
+
+- `splitOn: "TotalCount"` names the column where the second part starts.
+- `QueryAsync<TicketSummary, int, (…)>` lists three types: the first part, the second part, and what you want back for each row.
+- `(TicketSummary Ticket, int TotalCount)` is a **tuple**: a few values kept together, without creating a class for them. So each row has a `Ticket` and a `TotalCount`.
+- `(ticket, totalCount) => (ticket, totalCount)` is a lambda expression that Dapper runs for each row. It receives the two parts, and puts them in the tuple.
+
+The parameters have four new values: the column to sort by, the direction, the page, and the number of tickets on a page.
+
 **4. Turn the rows into a list.** Change the `return` line into this:
 
 <Box copy open="SupportDesk.Core/Tickets/TicketRepository.cs" note="change the line `return tickets.AsList();`">

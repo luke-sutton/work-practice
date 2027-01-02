@@ -139,13 +139,20 @@ Each test has the same three parts: it adds a ticket, asks the app for the page,
 
 ### 4. Start the app inside the tests
 
-**What you need:** a property called `Staff` on the fixture, which starts the staff app once for all the tests.
+**What you need:** a property called `Staff` on the fixture. It holds a copy of the staff app that runs inside the tests.
 
-**Why in the fixture:** starting an app takes a moment. Doing it once, in the fixture, keeps the tests fast.
+**Why:** your tests call `fixture.Staff` to ask for a page, but the fixture has no `Staff` yet. At the moment it only prepares a database. Now it must start the app too:
+
+| When | The fixture already does this | You add this |
+|---|---|---|
+| Before the first test | Creates the test database | Starts the staff app, connected to that database |
+| After the last test | Nothing | Stops the staff app |
+
+Starting an app takes a moment, so the fixture does it once, and every test uses the same one.
 
 **How would you know how to do this?** Search Microsoft's documentation for "integration tests in ASP.NET Core". It shows `WebApplicationFactory`, which starts an app inside the tests.
 
-**1. Add a property called `Staff`** below the `ConnectionString` property:
+**1. Add a place to keep the app.** This is the `Staff` property, which is empty until the next instruction:
 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `ConnectionString` property">
 
@@ -156,7 +163,14 @@ Each test has the same three parts: it adds a ticket, asks the app for the page,
 
 </Box>
 
-**2. Describe the app.** Add this to the end of `InitializeAsync`, after the database is ready:
+**What this code does, piece by piece:**
+
+- `WebApplicationFactory`, from `Mvc.Testing`, is a class that can start a web app inside a test.
+- `<TicketsController>` tells it **which** app. It finds the project that contains this class, which is the staff app. Any public class in that project would do.
+- `private set` means that the tests can use `Staff`, but only the fixture can set it.
+- `= null!` means "this is empty for now, but it will be filled before anyone uses it". Without it, the compiler warns you that `Staff` has no value.
+
+**2. Say how the app should start.** `InitializeAsync` runs before the first test. Add this to the end of it, where the database is ready:
 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add to the end of `InitializeAsync`, below `DatabaseMigrator.Migrate`">
 
@@ -170,6 +184,13 @@ Each test has the same three parts: it adds a ticket, asks the app for the page,
 ```
 
 </Box>
+
+**What this code does, line by line:**
+
+- `new WebApplicationFactory<TicketsController>()` makes the object that can start the staff app.
+- `WithWebHostBuilder` lets you change the app's settings before it starts. `builder => { … }` is a lambda expression, and the lines inside the `{ }` are your changes.
+- `UseEnvironment("Testing")` gives this run a name. An app that starts on your Mac from Rider runs in `Development`, and reads extra settings for it. The tests should not use those.
+- `UseSetting` replaces one setting: the connection string. Here it is `SupportDeskTests`, so the tests never touch your sample data.
 
 **3. Add the `using` lines.** Rider underlines `WebApplicationFactory` and `UseEnvironment` in red, because the fixture cannot see them yet. Click each one, press **Option+Enter**, and Rider adds its `using` line at the top of the file. `TicketsController` does not exist yet, so Rider cannot offer its line. Type that one yourself:
 
@@ -185,7 +206,7 @@ using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, w
 
 **Check:** `fixture.Staff` in `TicketListTests` is no longer red. `TicketsController` stays red until you write it.
 
-**4. Start it now.** Add this below:
+**4. Start the app.** So far you have only described it. Add this line below:
 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="add below the `Staff = …` lines">
 
@@ -195,9 +216,9 @@ using SupportDesk.Staff.Controllers;  //? Lets the file use TicketsController, w
 
 </Box>
 
-The test starts the same staff app that you start from Rider. It changes only the connection string: here it is `SupportDeskTests`, while the app on your Mac uses `SupportDesk`. So the test checks the real controller, repository and procedure, without touching your sample data.
+This is the same staff app that you start from Rider, with its real controller, repository and procedure. Only the settings are different.
 
-**5. Stop the app after the last test.** Replace `DisposeAsync`:
+**5. Stop the app after the last test.** xUnit runs `DisposeAsync` when the tests have finished. Replace it:
 
 <Box copy open="SupportDesk.Tests/SupportDeskFixture.cs" note="replace `DisposeAsync`">
 
@@ -209,6 +230,8 @@ The test starts the same staff app that you start from Rider. It changes only th
 ```
 
 </Box>
+
+`if (Staff is not null)` is there because the database might fail to start. The app would then never have been made, and there would be nothing to stop.
 
 <details>
 <summary><strong>Show the full <code>SupportDeskFixture.cs</code></strong></summary>
@@ -310,7 +333,9 @@ The tests do not compile, because the staff app no longer builds: its views stil
 
 **What you need:** a **controller** called `TicketsController`, with an **action** called `Index`.
 
-**Why:** when a browser asks for `/Tickets`, ASP.NET Core looks for a controller called `Tickets` and runs its `Index` method. A method that answers a request is called an **action**.
+**Why:** a browser will ask for `/Tickets`, and something must answer. ASP.NET Core looks for a class called `TicketsController`, and runs its `Index` method. A method that answers a request is called an **action**.
+
+The action has two jobs: get the tickets, and hand them to a view.
 
 **1. Create a class called `TicketsController`** in the `Controllers` folder. It asks for the repository, and passes the tickets to a view:
 
@@ -330,7 +355,28 @@ public class TicketsController(TicketRepository tickets) : Controller  //? Decla
 
 </Box>
 
-The name must end in `Controller`. The part before it, `Tickets`, is the address.
+**The `Index` action does two things on one line.** Written out in full, it would look like this:
+
+<Box read>
+
+```csharp
+public async Task<IActionResult> Index(CancellationToken ct)  //? The action for /Tickets, written with a body in braces instead of =>.
+{
+    var found = await tickets.SearchAsync(ct);  //? Asks the repository for the tickets, and waits for them without holding up other requests.
+    return View(found);  //? Hands the tickets to the view, Views/Tickets/Index.cshtml, which turns them into HTML.
+}
+```
+
+</Box>
+
+- `TicketsController(TicketRepository tickets)` is a constructor. It says "I need a repository", and ASP.NET Core supplies one.
+- `tickets.SearchAsync(ct)` is the method that you wrote in step 12. It calls the procedure, and returns the list.
+- `await` waits for the database, as in step 12. While it waits, the app can answer other people.
+- `View(found)`, from MVC, finds the view with the same name as the action, and gives it the list. For `Index` in `TicketsController`, that is `Views/Tickets/Index.cshtml`.
+- `IActionResult` means "some kind of answer". Here it is a page. Later it can also be "not found", or "go to another page".
+- `CancellationToken ct` is the signal to stop from step 12. ASP.NET Core supplies it, and sends the signal if the visitor closes the page.
+
+**The name matters.** It must end in `Controller`, and the part before that, `Tickets`, is the address.
 
 **Check:** `TicketsController` in the fixture is no longer red.
 
@@ -352,7 +398,10 @@ A class says what it needs, and something else supplies it. Here, the controller
 
 **Why:** ASP.NET Core can only supply a `TicketRepository` if you tell it how to make one. `Program.cs` is where an app lists what it can supply, and how it handles each request. The template's version is nearly right, so you change only what this app needs.
 
-Open `SupportDesk.Staff/Program.cs`, and read it first. Above `builder.Build()` is a list of what the app can supply. Below it is how each request is handled, in order.
+Open `SupportDesk.Staff/Program.cs`, and read it first. The line with `builder.Build()` divides it in two:
+
+- **Above it** is a list of what the app can supply. Adding something to this list is called **registering** it.
+- **Below it** is how each request is handled, in order.
 
 **1. Replace everything in `Program.cs`.** It keeps the template's lines, without its comments, and adds what this app needs: the connection string, the factory and the repository. It also sends errors to your own error page, insists on HTTPS only outside your Mac, and makes the ticket list the home page:
 
@@ -396,6 +445,33 @@ app.Run();  //? Starts the app, and waits for requests.
 
 </Box>
 
+**What this code does, in three parts:**
+
+**First, it reads the connection string.** `GetConnectionString("SupportDesk")` looks in the app's settings. `?? throw` means "if there is nothing there, stop with this message". A clear message at the start is easier to understand than a strange error later.
+
+**Then it registers what the app can supply:**
+
+- `AddSingleton(new SqlConnectionFactory(…))` makes one connection factory, and everybody shares it.
+- `AddScoped<TicketRepository>()` makes a new repository for each request. A repository needs a `SqlConnectionFactory`, and ASP.NET Core finds that in the same list.
+- `AddControllersWithViews()` turns on MVC, so that controllers and views work.
+
+**Last, it says how each request is handled.** A request goes through these lines from top to bottom:
+
+- `if (!app.Environment.IsDevelopment())` means "everywhere except on your Mac". There, errors go to your error page, and visitors must use HTTPS. On your Mac, you see the full error instead, which helps you to fix it.
+- `UseRouting` works out which action the address belongs to.
+- `UseAuthorization` checks whether the visitor may see the page. There are no rules yet, so everybody may. You add them in step 29.
+- `MapStaticAssets` sends files such as `site.css`.
+- `MapControllerRoute` says how to read an address.
+
+**How does an address find its action?** The pattern is `{controller=Tickets}/{action=Index}/{id?}`. The value after `=` is used when that part is missing, and `?` means that the part is optional:
+
+| Address | Controller | Action |
+|---|---|---|
+| `/Tickets/Index` | `TicketsController` | `Index` |
+| `/Tickets` | `TicketsController` | `Index`, because none was given |
+| `/` | `TicketsController`, because none was given | `Index`, because none was given |
+| `/Error` | `ErrorController`, which you write next | `Index`, because none was given |
+
 <Pattern name="Singleton">
 Everybody shares one object, made once when the app starts. Here, `AddSingleton` makes one `SqlConnectionFactory` for the whole app, because it only holds the connection string, which is the same for everybody. A repository, which is `AddScoped`, is made again for each request. **Use it when** the object holds nothing that belongs to one user or one request, and is safe to use from several requests at once.
 </Pattern>
@@ -410,7 +486,11 @@ A request passes along a chain of handlers. Each one can deal with it, change it
 
 **What you need:** a controller called `ErrorController`, for the address that `UseExceptionHandler` uses.
 
-**Why:** when something goes wrong, the visitor should see an apology, and not the details of your code.
+**Why:** when something goes wrong, the visitor should see an apology, and not the details of your code. This is what happens when an action fails on a live site:
+
+1. `UseExceptionHandler("/Error")`, in `Program.cs`, catches the error and records it in the log.
+2. It asks the app for `/Error` instead.
+3. `ErrorController` answers with the view that holds the apology.
 
 **1. Create a class called `ErrorController`:**
 
@@ -430,13 +510,28 @@ public class ErrorController : Controller  //? Declares ErrorController, the con
 
 </Box>
 
+**What this code does, line by line:**
+
+- `[ResponseCache(NoStore = true)]` is an **attribute**: a label in square brackets that ASP.NET Core reads. This one tells the browser not to keep a copy, so an old apology is never shown by mistake.
+- `View("Error")` gives the name of the view. Without a name, MVC would look for one called `Index`. It finds `Error.cshtml` in `Views/Shared`, the folder for views that any controller can use.
+- There is no `async` or `await`, because this action does not wait for anything.
+
 **Check:** `ErrorController` has no red underlines. You change its view, `Error.cshtml`, in part 8.
 
 ### 8. Write the views
 
 **What you need:** the HTML for the list, the frame around every page, and the error page. In MVC, these are **views**, in files that end in `.cshtml`. They are written in **Razor**: HTML, with C# after an `@`.
 
-**Why:** the controller hands over a list. A view turns it into HTML.
+**Why:** the controller hands over a list of tickets, and a browser needs HTML. A view turns one into the other.
+
+**Two views make each page.** `_Layout.cshtml` is the frame that every page shares, and `Index.cshtml` is the part in the middle:
+
+| File | What it holds |
+|---|---|
+| `Views/Shared/_Layout.cshtml` | The `<head>`, the header, and a gap for the page: `@RenderBody()` |
+| `Views/Tickets/Index.cshtml` | The heading and the table, which fill the gap |
+
+You never join them yourself. The template's `_ViewStart.cshtml` tells every view to use `_Layout`.
 
 <details>
 <summary><strong>At work, this is a good job for AI</strong></summary>
@@ -460,7 +555,7 @@ namespace to `_ViewImports.cshtml`. Make `TicketListTests` pass without changing
 
 </details>
 
-**1. Replace the frame around every page.** `_Layout.cshtml` is the frame: the header and the parts that every page shares. Each view appears where `@RenderBody()` is:
+**1. Replace the frame around every page:**
 
 <Box copy open="SupportDesk.Staff/Views/Shared/_Layout.cshtml" fromTemplate note="replace everything in the file">
 
@@ -487,6 +582,13 @@ namespace to `_ViewImports.cshtml`. Make `TicketListTests` pass without changing
 ```
 
 </Box>
+
+Most of this is ordinary HTML. These parts are Razor:
+
+- `@ViewData["Title"]` is the page's title. `ViewData` is a small store that a view and its layout share. Each view puts its title in, and the layout takes it out.
+- `asp-controller` and `asp-action` are **tag helpers**: attributes that Razor turns into ordinary HTML. Here they become `href="/"`, the address of the `Index` action.
+- `asp-append-version` adds a code to the address of the CSS file. The code changes when the file does, so browsers never use an old copy.
+- `@RenderBody()` is where the page itself goes.
 
 **2. Replace the error page:**
 
@@ -555,6 +657,16 @@ else  //? The other choice of an if: what happens when the condition is false.
 
 </Box>
 
+**What this code does, from top to bottom:**
+
+- `@model IReadOnlyList<TicketSummary>`, with a small `m`, says what **type** of data this view receives: a list of tickets. It matches what the controller gave to `View(…)`.
+- `Model`, with a capital `M`, **is** that data. `Model.Count` is the number of tickets.
+- `@{ … }` holds C# that writes nothing on the page. Here it sets the title for the layout.
+- `@if` and `else` choose which HTML to write: a message when there are no tickets, or the table.
+- `@foreach` goes through the list, and writes one `<tr>`, a table row, for each ticket.
+- `@ticket.Subject` writes one value into the page.
+- `@(ticket.AssignedTo ?? "Unassigned")` writes the owner's name, or "Unassigned" if it is null. The brackets show Razor where the C# begins and ends.
+
 <Principle name="Cross-site scripting (XSS)">
 somebody types a script, such as `<script>…</script>`, into a form, and it is saved as ordinary text. If a page later writes that text as HTML, the script runs in another person's browser, as if your site had sent it. It could then act as that person. Razor prevents it, because `@ticket.Subject` always writes plain text: `<` becomes `&lt;`, which shows as `<` and does not run. `Html.Raw` turns that protection off, so never use it with anything that a user typed.
 </Principle>
@@ -570,13 +682,20 @@ somebody types a script, such as `<script>…</script>`, into a form, and it is 
 
 </Box>
 
+`@addTagHelper` was already there. It turns on tag helpers, such as `asp-action`, in every view.
+
 **Check:** the red underlines in the `Views` folder have gone. In Rider, **Build** now succeeds again.
 
 ### 9. Connect the app to your database, and see it work
 
 **What you need:** the connection string that the app reads when it runs on your Mac.
 
-**Why:** `Program.cs` stops at once without it. The tests give the app their own, but the app needs yours when you run it.
+**Why:** `Program.cs` stops at once without it. The same app uses a different database each time, depending on who starts it:
+
+| Who starts the app | Where the connection string comes from | Database |
+|---|---|---|
+| The tests | `UseSetting`, in the fixture | `SupportDeskTests` |
+| You, from Rider | `appsettings.Development.json`, which you change now | `SupportDesk`, with your sample data |
 
 **1. Add the connection string** to the settings for your Mac. The app reads `appsettings.json` first. When it runs on your Mac, it then reads `appsettings.Development.json`, and any setting there replaces the one before. Settings that only your Mac needs go in this second file:
 

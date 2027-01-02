@@ -292,7 +292,9 @@ It reads the ticket first. If there is no ticket, it returns null, and does not 
 
 </Box>
 
-`NotFound()` sends the status code 404, which means "not found".
+- `int id` is the number at the end of the address. The route pattern in step 14 ends in `{id?}`, which is where the name `id` comes from.
+- `ticket is null ? NotFound() : View(ticket)` is the **conditional operator**. Read it as a question: is there no ticket? If so, use the first answer. If not, use the second.
+- `NotFound()` sends the status code 404, which means "not found".
 
 <details>
 <summary><strong>Show the full <code>TicketsController.cs</code></strong></summary>
@@ -373,6 +375,15 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 ```
 
 </Box>
+
+**What this code does, from top to bottom:**
+
+- `@model TicketDetails` says that this page receives one ticket, and not a list. So `Model.Subject` is its subject.
+- `<dl>`, `<dt>` and `<dd>` are ordinary HTML for a list of names and values, such as "Priority" and "High".
+- `@Model.Status.Label()` uses your method from step 21, so staff read "In progress".
+- `@foreach` writes one `<article>` for each comment in `Model.Comments`.
+- `@(comment.IsInternal ? "entry-private" : "")` adds a CSS class to private notes only. The CSS gives that class a yellow background.
+- `class="preserve-lines"` keeps the line breaks that somebody typed. HTML normally joins lines together.
 
 **3. Add the styles** to the end of `site.css`:
 

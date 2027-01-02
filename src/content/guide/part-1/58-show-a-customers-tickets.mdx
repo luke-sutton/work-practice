@@ -504,7 +504,29 @@ onMounted(async () => {  //? Runs the function that follows once, when the compo
 
 </Box>
 
-`loading` starts as `true`, so the page can tell waiting apart from an empty list. `onMounted` asks for the tickets when the page appears, and `finally` turns `loading` off even if the request fails. A customer has few tickets, so `found` filters them in the browser, which saves another trip to the API. As you type, `v-model` changes `search`, `found` is worked out again, and the list updates.
+**The script has five values:**
+
+- `tickets` holds every ticket that the API sent.
+- `loading` is true until the answer arrives. Without it, the page would say "You have no tickets" while it waits.
+- `error` holds a message, if the request failed.
+- `search` holds what the customer typed.
+- `found` is a computed property: the tickets whose subject contains that text.
+
+**What happens when the page opens:**
+
+1. `loading` is `true`, so the page shows "Loading…".
+2. `onMounted` asks the API for the tickets.
+3. If they arrive, they go in `tickets`. If the request fails, `catch` puts a sentence in `error`.
+4. `finally` turns `loading` off in both cases.
+5. The page now shows the error, or else the search box and the list.
+
+**What happens when the customer types in the search box:**
+
+1. `v-model` changes `search`.
+2. `found` uses `search`, so Vue works it out again.
+3. `TicketList` gets the new list, and shows it.
+
+This sends no request. A customer has few tickets, so the browser can filter them itself.
 
 **2. Run the Vue tests:**
 

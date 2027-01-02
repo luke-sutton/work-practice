@@ -264,6 +264,20 @@ CSS for the page links to `site.css`.
 
 </Box>
 
+**What each method does:**
+
+- `LinkToPage` copies the filter with `with`, from step 12, and changes only the page.
+- `LinkToSort` copies it too, and changes the sort column and the direction. It goes back to page 1, because a new order starts from the beginning.
+- `RouteFor` turns the filter into names and values for the address, such as `Status` and `New`. A **dictionary** is a list of names, each with a value. `nameof(filter.Status)` gives the text `"Status"`, so if you rename the property, the name in the link changes too.
+
+**How does a second click reverse the order?** This line decides: `Descending = Filter.SortBy == column && !Filter.Descending`. Here is what it gives when you click "Subject":
+
+| The list is sorted by | `Descending` becomes | What you see |
+|---|---|---|
+| Another column | `false` | Subjects from A to Z |
+| Subject, A to Z | `true` | Subjects from Z to A |
+| Subject, Z to A | `false` | Subjects from A to Z |
+
 <details>
 <summary><strong>Show the full <code>TicketListPage.cs</code></strong></summary>
 
@@ -369,7 +383,20 @@ each piece of knowledge should be written in one place. Here, the list of filter
 
 </Box>
 
-The table is the one from `Index.cshtml`, one step further left. Three headings are now links, and the page links are below it.
+The table is the one from `Index.cshtml`, one step further left. Two things are new.
+
+**Three headings are now links that sort.** Take the "Subject" heading:
+
+- `asp-action="Index"` links to the same page.
+- `Model.LinkToSort(TicketSort.Subject)` calls your method from part 2. It gives back every filter, with the sort column changed.
+- `asp-all-route-data` adds all of those values to the address. The link becomes something like `/?Status=New&SortBy=Subject&Descending=False&Page=1`. Values that are null are left out.
+
+**Below the table are the page links:**
+
+- `@if (Model.Tickets.Page > 1)` shows **Previous** only when there is a page before this one.
+- `Model.LinkToPage(Model.Tickets.Page - 1)` keeps every filter, and changes only the page number.
+- `<span>` says where you are, such as "Page 2 of 12 (300 tickets)".
+- The last `@if` shows **Next** only when there is a page after this one.
 
 **2. Take the table out of `Index.cshtml`.** Replace everything from `<table>` to `</table>`, inside `else { }`, with this line:
 

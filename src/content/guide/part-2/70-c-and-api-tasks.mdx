@@ -367,7 +367,15 @@ public sealed class ResolveTicketTests(SupportDeskFixture fixture)
 
 </Box>
 
-**How it works:** the service reads the ticket *as this customer*, so somebody else's ticket is not found. It sends back the row version that it read, so a change by staff in between is noticed. `switch` then gives each result its own answer: 204, 404 or 409.
+**How it works:** the `switch` turns each result from the service into its own answer:
+
+| What happened | Result | Answer |
+|---|---|---|
+| The ticket is resolved | `Saved` | 204 |
+| It belongs to somebody else, so reading it *as this customer* found nothing | `NotFound` | 404 |
+| Staff changed it after it was read, so its row version is old | `ChangedBySomebodyElse` | 409 |
+
+`_` means "anything else", which here is only the last one.
 
 **To take it further,** add a button to `TicketView.vue`.
 

@@ -259,7 +259,18 @@ public sealed class LoggingEmailSenderTests  //? Declares the class for the Logg
 
 </Box>
 
-This test class does not need the database, so it takes no fixture. The first test wraps the `RecordingEmailSender` from step 63, sends, and looks inside it. `NullLogger` is a logger that throws everything away, because the tests do not check the log. `BrokenEmailSender` is a class inside the test class, because only these tests use it. It throws the error that a lost connection would. `Assert.ThrowsAsync<IOException>`, from xUnit, passes only if the code throws that exception. If the wrapper swallowed the error, the reset page would say that the email was sent.
+**What each test checks:**
+
+- **`The_email_is_passed_on`** puts the wrapper around the `RecordingEmailSender` from step 63, and sends an email. The sender inside must have received it.
+- **`A_failure_is_not_hidden`** puts the wrapper around a sender that always fails. The error must come out of the wrapper too. If the wrapper hid it, the reset page would say that the email was sent.
+
+**The new pieces:**
+
+- `NullLogger` is a logger that throws everything away, because the tests do not check the log.
+- `BrokenEmailSender` throws the error that a lost connection would. It is inside the test class, because only these tests use it.
+- `Assert.ThrowsAsync<IOException>`, from xUnit, passes only if the code throws that exception.
+
+This class does not need the database, so it takes no fixture.
 
 **2. Run the tests:**
 

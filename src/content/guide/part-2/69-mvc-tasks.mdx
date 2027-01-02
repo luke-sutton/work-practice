@@ -203,7 +203,15 @@ public sealed class UnassignedFilterTests(SupportDeskFixture fixture)
 
 </Box>
 
-Did you forget `RouteFor`? Most people do, because the filter seems to work until you change the page. That is why the test looks for it.
+**How the value travels,** from the tick box and back:
+
+1. The form puts `unassignedOnly=true` in the address. A box that is not ticked sends nothing.
+2. MVC reads the address, and sets `UnassignedOnly` on `TicketFilter`. With nothing in the address, it stays `false`.
+3. `TicketRepository` sends it to the procedure as `@UnassignedOnly`. A `bool` in C# is a `bit` in SQL: 1 or 0.
+4. The `where` keeps every ticket when it is 0, and only those with no owner when it is 1.
+5. On the way back, `checked` ticks the box again, and `RouteFor` adds the value to the sort and page links.
+
+**Did you forget `RouteFor`?** Most people do, because the filter seems to work until you change the page. That is why the test looks for it.
 
 </details>
 

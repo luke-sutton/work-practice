@@ -89,7 +89,18 @@ describe('useLoader', () => {  //? Groups the tests for useLoader.
 
 </Box>
 
-The first test saves the promise, and checks `loading` on both sides of `await`. The last test keeps both answers' functions, and finishes the second request first. `answers[1]?.('second')` calls the second answer's function, if there is one. The page must keep the newer answer after the older one arrives.
+**The first two tests** check one request:
+
+- The first calls `load()` without `await`, and keeps the promise in `finished`. So it can check `loading` while the request is running, and again after `await finished`.
+- The second gives `useLoader` a function that always fails, and checks that `error` holds the reason.
+
+**The third test** is the trap from part 2: an old answer that arrives late. The test must choose the order of the answers, so it keeps each one back:
+
+1. `new Promise((resolve) => answers.push(resolve))` makes a request that does not finish by itself. It saves its `resolve` function, which finishes it, in `answers`.
+2. `first` and `second` are two requests. Neither has an answer yet.
+3. `answers[1]?.('second')` finishes the second request first. `?.` calls the function only if there is one.
+4. `answers[0]?.('first')` finishes the first request, too late.
+5. `data` must still be `'second'`.
 
 **2. Run the Vue tests:**
 
@@ -137,7 +148,23 @@ export function useLoader<T>(fetchData: () => Promise<T>) {  //? Exports useLoad
 
 </Box>
 
-Every component that calls `useLoader` gets its own values, while a store is shared by everybody. `shallowRef` is a `ref` that watches only the whole value, and not everything inside it. Each call to `load` takes a number. When its answer arrives, it is ignored if a newer call has started. The number stays private: it is not returned.
+**What `useLoader` takes and gives back:**
+
+- It takes `fetchData`, a function that gets the data. Each page passes its own.
+- It returns `data`, `loading` and `error` for the page to show, and `load` to start a request.
+- Every component that calls it gets its own values. A store is different: everybody shares it.
+- `shallowRef` is a `ref` that watches only the whole value, and not everything inside it. That is enough here, because each answer replaces the whole value.
+
+**How does it ignore an old answer?** Each call to `load` takes the next number, and `latest` is the newest one. Here is the trap from part 2:
+
+| What happens | `current` | `latest` | Result |
+|---|---:|---:|---|
+| The customer opens ticket 1 | 1 | 1 | The first request starts |
+| The customer opens ticket 2 | 2 | 2 | The second request starts |
+| Ticket 2 arrives | 2 | 2 | They match, so it is shown |
+| Ticket 1 arrives, late | 1 | 2 | They do not match, so it is ignored |
+
+The same check comes before `error` and `loading` change, so an old failure is ignored too. `latest` is not returned, so no page can change it.
 
 **2. Run the Vue tests:**
 

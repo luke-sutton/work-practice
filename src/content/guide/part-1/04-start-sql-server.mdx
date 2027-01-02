@@ -52,6 +52,17 @@ volumes:
 
 </Box>
 
+**What this file says, piece by piece:**
+
+- `services` lists the containers to run. There is one, called `sqlserver`.
+- `image` is the program to run. An **image** is a ready-made copy of a program, and a container is that copy running. Docker downloads the image the first time.
+- `environment` gives SQL Server its settings: that you accept the licence, and the password for `sa`, its main account.
+- `ports` opens a way in. A **port** is a numbered door on a computer, and SQL Server uses 1433. `127.0.0.1` means your own Mac, so nothing else on your network can connect.
+- `volumes` keeps the data. A **volume** is storage that Docker keeps outside the container. When the container is removed, the volume stays, so your tables are still there next time.
+- `healthcheck` tells Docker when SQL Server is ready. Starting takes a while, so Docker runs a tiny query, `select 1`, every 5 seconds until it works.
+
+The password can go in Git only because it protects a practice database on your own Mac. A real password never goes in Git.
+
 > **Do you already have a SQL Server container?** [Stop it first](/reference/83-the-sql-server-container/#if-you-have-an-older-sql-server-container), because both use port 1433.
 
 **Check:** `compose.yaml` is in the main folder. Nothing runs it yet: you start the container in part 2.

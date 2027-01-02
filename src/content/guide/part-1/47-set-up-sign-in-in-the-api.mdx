@@ -120,7 +120,20 @@ public static class CustomerSignInExtensions  //? Declares CustomerSignInExtensi
 
 </Box>
 
-**What is different from the staff app:** the cookie has its own name, because both apps run on `localhost`. `HttpOnly` and `SameSite = Strict` are explained in part 4, below. There is no `LoginPath`, because the Vue app has its own sign-in page. Instead, `OnRedirectToLogin` answers 401 and `OnRedirectToAccessDenied` answers 403, through the small `Answer` method at the end. The **fallback policy** applies to every endpoint that does not say otherwise, and needs the Customer role, so staff cannot use the API.
+**What is different from the staff app:**
+
+| | Staff app | API |
+|---|---|---|
+| Cookie's name | `supportdesk-staff` | `supportdesk-customer`, because both apps run on `localhost` |
+| Nobody is signed in | Redirects to its sign-in page | Answers 401 |
+| Signed in, but not allowed | Redirects to "Not allowed" | Answers 403 |
+| Who may use it | Anybody who is signed in, and only staff can sign in | Only the Customer role |
+
+- `OnRedirectToLogin` and `OnRedirectToAccessDenied` are the two moments when a website would redirect. Here, each calls the small `Answer` method at the end, which sets the status code and does nothing else. The Vue app has its own sign-in page, and decides what to show.
+- `SetFallbackPolicy` covers every endpoint that does not say otherwise, as in step 29. `RequireRole` also asks for the Customer role, so staff cannot use the API.
+- `HttpOnly` and `SameSite = Strict` are explained in part 4, below.
+
+The rate limit works as in step 27.
 
 <Principle name="The rule of three">
 the first time you write something, write it. The second time, repeating it is fine. The third time, look for a way to share it. Here, the API's rate limit is nearly the same as the staff app's, and that is only two copies. Sharing code too early often produces a shared piece that fits neither use well.
@@ -175,7 +188,23 @@ app.Run();  //? Starts the app, and waits for requests.
 
 </Box>
 
-It reads the connection string as the staff app does, and registers the database, the clock and the sign-in that you wrote in part 1. `AddProblemDetails` gives every error the same JSON shape. `AddValidation` checks the attributes on each request, such as `[Required]`. `JsonStringEnumConverter` sends `"Waiting"`, and not `2`. The **middleware**, the steps that each request passes through, goes between `builder.Build()` and `app.Run()`. The template's "Hello World!" endpoint is gone.
+**Above `builder.Build()`, the file says what the API uses:**
+
+- The connection string, the database and the clock are set up as in the staff app.
+- `AddCustomerSignIn` is your method from part 1.
+- `AddProblemDetails` gives every error the same JSON shape, so the Vue app can read them all in one way.
+- `AddValidation` checks the attributes on each request, such as `[Required]`, and answers 400 if one is broken.
+- `JsonStringEnumConverter` sends an enum as a word, such as `"Waiting"`, and not as its number, `2`.
+
+**Below it is the middleware,** the steps that each request passes through, in this order:
+
+1. `UseExceptionHandler` catches an error from any later step, and answers 500.
+2. `UseHsts` and `UseHttpsRedirection` insist on HTTPS, but not on your Mac.
+3. `UseRateLimiter` refuses too many sign-in attempts.
+4. `UseAuthentication` reads the cookie, to find out who is asking.
+5. `UseAuthorization` checks whether they are allowed.
+
+The template's "Hello World!" endpoint is gone.
 
 **2. Run the tests:**
 

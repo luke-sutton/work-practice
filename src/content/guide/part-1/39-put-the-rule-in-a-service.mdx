@@ -568,7 +568,22 @@ public sealed class TicketService(TicketRepository tickets)  //? Declares Ticket
 
 </Box>
 
-`ChangeResult` has three answers, so an enum replaces true and false. The service needs the ticket's present priority, its created time and the customer's plan, so it reads the ticket first. If the priority changed, the customer's plan decides the new due time, counted from when the ticket was created. The service never asks *which* plan it is.
+**`ChangeResult` is the answer that the controller gets.** There are three, so an enum replaces true and false:
+
+| Answer | When |
+|---|---|
+| `Saved` | The change was saved |
+| `NotFound` | There is no ticket with this ID |
+| `ChangedBySomebodyElse` | The version is old, so nothing was saved |
+
+**What `ChangeAsync` does, in order:**
+
+1. It reads the ticket, because it needs the present priority, the created time and the customer's plan.
+2. If there is no ticket, it stops, and returns `NotFound`.
+3. It chooses the due time. If the priority is the same, the due time stays as it is. If it changed, the customer's plan works out a new one, counted from when the ticket was created.
+4. It saves the change and the due time together, and returns one of the other two answers.
+
+The service never asks *which* plan it is. `ResponsePolicies.For` gives it the right policy, and every policy has `DueAt`.
 
 **Check:** the service is written, but nothing builds yet. The staff app still calls `UpdateAsync` without a due time, so the solution does not compile and the tests cannot run. Part 4 changes the staff app to use the service, and then all the tests run.
 

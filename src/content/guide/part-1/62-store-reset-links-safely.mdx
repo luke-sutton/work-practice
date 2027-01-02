@@ -114,7 +114,14 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 
 </Box>
 
-It deletes any earlier link first, and inserts nothing when no customer has this email. It returns 0 in that case, and the C# then sends nothing.
+**What this procedure does, in order:**
+
+1. `declare @UserId` looks for a customer with this email. If there is none, `@UserId` is null.
+2. `delete` removes any earlier link for this customer, so only the newest one works.
+3. `insert … select … where @UserId is not null` adds the new link. This `select` has no table: it makes one row from the three values. When `@UserId` is null, the `where` removes that row, so nothing is added.
+4. The last `select` returns 1 if a link was created, and 0 if no customer has this email. The C# then sends no email.
+
+Steps 2 and 3 are in one transaction. If the `insert` fails, the old link is still there.
 
 **Check:** the procedure is in `StoredProcedures`. It runs with `make migrate` in part 6.
 
@@ -161,7 +168,23 @@ end
 
 </Box>
 
-`declare @Used table` is a **table variable**, a small temporary table. `delete … output deleted.… into` removes the row and saves what was in it, in one step. If two requests use the same link at once, only one of them finds the row. The `update` changes the password only if the link has not expired, and an expired link is still deleted. `@@rowcount` is saved straight after the `update`, because the next statement would change it.
+**What this procedure does, in order:**
+
+1. `declare @Used table` makes a **table variable**: a small temporary table, which exists only while the procedure runs.
+2. `delete` removes the link with this hash. `output deleted.… into @Used` saves what was in the row, in the same statement. If no link has this hash, `@Used` stays empty.
+3. `update` changes the password of the user in `@Used`, but only if the link has not expired.
+4. `@@rowcount` is the number of rows that the `update` changed: 1 or 0. It is saved at once, because the next statement would change it.
+5. The last `select` returns that number as true or false.
+
+**How each kind of link ends:**
+
+| Link | Deleted? | Password changed? |
+|---|---|---|
+| Good | Yes | Yes |
+| Expired | Yes | No |
+| Unknown, or already used | There is nothing to delete | No |
+
+**Why delete first, and not check first?** If two requests use the same link at the same moment, only one of them can delete the row. The other finds nothing, so a link can never work twice.
 
 **Check:** the procedure is in `StoredProcedures`. It runs with `make migrate` in part 6.
 

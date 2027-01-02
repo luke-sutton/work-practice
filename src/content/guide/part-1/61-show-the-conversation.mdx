@@ -177,7 +177,17 @@ describe('TicketView', () => {  //? Groups the tests for TicketView.
 
 </Box>
 
-Each sample ticket's subject contains its ID, and the pretend `api.get` takes the last digit of the address, which is enough for IDs 1 and 2. So the text on the page shows which ticket the view asked for. `flushPromises` waits for the pretend answers. `setProps({ id: 2 })` acts like the router when somebody goes from one ticket to another. The last test expects two reads: one on opening, and one after sending the reply.
+**The code that prepares each test:**
+
+- `ticket(id)` makes a sample ticket, with its ID in the subject. So the text on the page shows which ticket the view asked for.
+- `mockImplementation` replaces `api.get` with a function of your own. It returns the ticket whose ID is the last character of the address, so `/api/tickets/2` gives ticket 2.
+- `flushPromises`, from Vue Test Utils, waits until the pretend answers have arrived and the page has changed.
+
+**What each test checks:**
+
+- **The first** opens ticket 1, and looks for its subject and its message.
+- **The second** opens ticket 1, and then changes the prop with `setProps({ id: 2 })`. The router does the same when somebody goes from one ticket to another. The page must show ticket 2.
+- **The third** types a reply and sends it. The reply must go to the right address, and the box must be empty afterwards. `api.get` must be called twice: once on opening, and once after the reply.
 
 **2. Run the Vue tests:**
 
@@ -273,9 +283,30 @@ article {  //? Starts rules for each message, which is an article element.
 
 </Box>
 
-`watch` runs `load` every time the ID changes, and `immediate` runs it at the start too. Going from one ticket to another **keeps the same component and changes its props**, so `onMounted` would run only once. `() => props.id` is a function, so that Vue can read the value again: `props.id` alone would never change.
+**Loading the ticket.** `useLoader` does the work, as on the tickets page. What is new is *when* it runs:
 
-`send` keeps the typed text until the API accepts it, then clears the box and loads the ticket again, so the new message appears. A failed reply keeps the draft. `loading && !ticket` shows "Loading…" only the first time, so the conversation stays on the screen while it reloads. `white-space: pre-line` keeps the author's line breaks.
+- Going from one ticket to another **keeps the same component and changes its props**. `onMounted` would run only for the first ticket.
+- `watch`, from Vue, runs a function each time a value changes. Here, it runs `load` each time the ID changes.
+- `{ immediate: true }` also runs it once at the start, for the first ticket.
+- `() => props.id` is a function, so that Vue can read the ID again. `props.id` alone would be only the number at that moment.
+
+**What `send` does, in order:**
+
+1. It sets `busy`, and removes any old message.
+2. It posts the reply, and waits.
+3. If the API accepts it, the box is cleared, and the ticket is loaded again with the new message.
+4. If it fails, `replyError` shows why. The box is not cleared, so the customer keeps what they typed.
+5. `finally` turns the button back on.
+
+**The template shows one of three things:**
+
+| Condition | What the customer sees |
+|---|---|
+| `v-if="error"` | Why the ticket could not be loaded |
+| `v-else-if="loading && !ticket"` | "Loading…", but only when there is no ticket to show yet |
+| `v-else-if="ticket"` | The ticket, its messages and the reply form |
+
+Because of `!ticket`, the conversation stays on the screen while it is loaded again after a reply. `white-space: pre-line` keeps the author's line breaks.
 
 **Why type this yourself:** `watch`, props and async code together cause most Vue bugs.
 

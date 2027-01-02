@@ -267,7 +267,16 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 
 </Box>
 
-`TimeProvider clock` is supplied by the app, as in the ticket table. It gives today's date. People think that "to 31 March" includes that day, so `end` is midnight *after* it.
+**What this code does, in order:**
+
+1. `[Authorize(Roles = …)]` lets only managers in, as on the categories page.
+2. `DateOnly? from` and `DateOnly? to` come from the address, such as `/Reports?from=2027-01-01&to=2027-03-31`. The `?` lets them be missing, as they are the first time that you open the page.
+3. `to ?? …` uses the date from the address, or today if there is none. `TimeProvider clock` supplies today, as in the ticket table.
+4. `from ?? last.AddYears(-1)` does the same for the first day, and goes back a year.
+5. `start` and `end` turn the two dates into exact moments, because the procedures compare moments. `TimeOnly.MinValue` is midnight.
+6. The last line runs both reports, and hands everything to the view in one `ReportPage`.
+
+**Why does `end` add a day?** People think that "to 31 March" includes that day. The procedures stop *before* the end moment, so the end must be midnight at the start of 1 April.
 
 **5. Create the view,** in a new folder, `Views/Reports`:
 
@@ -343,6 +352,14 @@ public class ReportsController(ReportRepository reports, TimeProvider clock) : C
 ```
 
 </Box>
+
+The page is a form and two tables, built like the ticket list. **Only the formats are new:**
+
+- `method="get"` puts the dates in the address, as the search form does. A manager can then save or share the link.
+- `ToString("yyyy-MM-dd")` writes the date as `2027-03-31`, which is the only form that a date box accepts.
+- `?.ToString("0.0") ?? "-"` has two halves. `?.` formats the number only if there is one, with one decimal place. `??` writes a dash if there is not, such as for a category with no resolved tickets.
+- `ToString("MMMM yyyy")` writes a month as "March 2027".
+- `ToString("+0;-0;0")` has three formats, for a number above zero, below zero, and zero itself. So a rise of 5 is shown as `+5`.
 
 **6. Add a link** for managers, in `_Layout.cshtml`:
 

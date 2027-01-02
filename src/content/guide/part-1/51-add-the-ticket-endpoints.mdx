@@ -141,11 +141,24 @@ public sealed class CustomerTicketTests(SupportDeskFixture fixture)  //? Declare
 
 </Box>
 
-The first test signs in as a different customer from the one who owns the ticket. Both its answers must be 404, as if the ticket did not exist: a 403 would tell a stranger that the ticket is real. The second gives the customer's own ticket a private note and a public reply, and checks for both, because an empty conversation would also leave out the note.
+**What each test checks:**
 
-The third follows `created.Headers.Location`, the address of the new ticket that a 201 answer includes, as the Vue app will. The fourth checks the stored deadline against `StandardResponsePolicy`, from step 37, because a new customer is on the Standard plan. `Times_say_that_they_are_utc` looks for the "Z" at the end of a time. Without it, browsers show every time an hour out in summer.
+| Test | What must happen |
+|---|---|
+| `Customers_cannot_see_or_answer…` | Opening or answering somebody else's ticket gives 404, and it is not in the list |
+| `Private_notes_never_reach_the_customer` | The public reply is sent, and the private note is not |
+| `A_customer_can_raise_a_ticket_and_reply` | The new ticket is in the list, and its reply is on it |
+| `A_new_ticket_is_due_according_to_the_plan` | The stored due time is what `StandardResponsePolicy`, from step 37, gives. A new customer is on the Standard plan. |
+| `Bad_tickets_are_refused_with_a_reason` | Each `[InlineData]` row is one mistake, and gets 400 with its message |
+| `Times_say_that_they_are_utc` | The time ends with "Z". Without it, browsers show every time an hour out in summer. |
 
-`SignedInAsync` signs in a new customer, and returns their client and ID together, as a **tuple**. `var (client, _)` keeps the client, and `_` throws away the ID. `EnsureSuccessStatusCode` throws an error if sign-in fails, so every test would say so clearly.
+- The second test looks for both comments on purpose. An empty conversation would also leave out the private note.
+- `created.Headers.Location` is the address of the new ticket, which a 201 answer includes.
+
+**`SignedInAsync` signs in a new customer,** and returns two things together, as a tuple: their client and their ID.
+
+- `var (client, customerId)` takes both. `var (client, _)` keeps the client, and `_` throws away the ID.
+- `EnsureSuccessStatusCode` throws an error if sign-in fails. The test then stops there, and the message shows that sign-in was the problem.
 
 **2. Run the tests:**
 
@@ -211,9 +224,22 @@ internal static class DateTimeExtensions  //? Declares DateTimeExtensions, a sta
 
 </Box>
 
-These types are the **contract** of the API. Changing one may break an app that uses it. The requests have no customer ID: the server takes it from the sign-in cookie. Each response has a `From` method, which turns a `Core` type into the one that is sent, with only the fields that a customer may see. `[.. ticket.Comments.Select(…)]` turns each comment into a `Message`, and `..` spreads them into a new list.
+These types are the **contract** of the API: what it promises to accept and to send. Changing one may break an app that uses it.
 
-SQL Server stores UTC, but returns a time without a time zone. `AsUtc` labels each time as UTC, so the JSON ends it with "Z". `internal` means that only this project can use the class.
+**What a customer may send:**
+
+- `CreateTicketRequest` is a new ticket, and `ReplyRequest` is a reply. Their attributes are the rules, each with its message.
+- Neither has a customer ID. The server takes it from the sign-in cookie, so nobody can write as somebody else.
+
+**What the API sends back:**
+
+- `TicketListItem` is one ticket in the list. `TicketResponse` is a whole ticket, with its messages.
+- Each has a `From` method, which makes it from a `Core` type. It copies only the fields that a customer may see.
+- `[.. ticket.Comments.Select(…)]` makes a new list. `Select` turns each comment into a `Message`, and `..` puts them all in the list.
+
+**Why `AsUtc`?** SQL Server stores UTC, but returns a time without a time zone. `AsUtc` changes only the label, and not the time. The JSON then ends the time with "Z", which means UTC.
+
+`internal` means that only this project can use the class.
 
 <Pattern name="Data transfer object (DTO)">
 A class that exists only to be sent, or received, over the network. It holds the fields that the other side needs, and nothing else. Here, `TicketDetails` holds things that customers should not see, such as staff details. So the API sends its own records instead, and copies across only the fields that customers may see. If somebody adds a field to `TicketDetails` later, it is not sent by accident. **Use it when** data leaves your program.
@@ -318,9 +344,25 @@ public static class TicketEndpoints  //? Declares TicketEndpoints, a static clas
 
 </Box>
 
-It is shaped like `AccountEndpoints` from step 48. `/api/categories` is outside the group, because its address does not start with `/api/tickets`. `{id:int}` only matches a number, and fills in the method's `id` parameter. `user.GetUserId()` is the customer's ID, from the cookie, and never from the request.
+The class is shaped like `AccountEndpoints`, from step 48. **These are its five addresses, and the answers that each can give:**
 
-`is { } ticket` means "is not null", and names the value `ticket`. `TypedResults.Created` answers 201, and its first value becomes the `Location` header, which the tests follow. A bad category gets the same 400 shape as the other mistakes, with its message beside `CategoryId`. `ReplyAsync` returns false for somebody else's ticket, so the answer is 404. Otherwise it is 204, with nothing to send back.
+| Address | What it does | If it works | If it does not |
+|---|---|---|---|
+| `GET /api/categories` | Lists the active categories | 200 | |
+| `GET /api/tickets` | Lists the customer's tickets | 200 | |
+| `GET /api/tickets/7` | Gives one ticket | 200 | 404 if it is not theirs |
+| `POST /api/tickets` | Raises a ticket | 201, with the new address | 400 if the category is wrong |
+| `POST /api/tickets/7/replies` | Adds a reply | 204, with nothing to send back | 404 if it is not theirs |
+
+As in step 48, a broken rule, such as an empty reply, gets 400 before your method runs.
+
+**The new code:**
+
+- `/api/categories` is outside the group, because its address does not start with `/api/tickets`.
+- `{id:int}` matches only a number, and fills in the method's `id` parameter.
+- `user.GetUserId()` is the customer's ID, from the cookie, and never from the request.
+- `is { } ticket` means "is not null", and names the value `ticket`. The `?` then chooses 200, and the `:` chooses 404.
+- `TypedResults.Created` answers 201. Its first value becomes the `Location` header, which the tests follow.
 
 **Why 404, and not 403?** A 403 would confirm that the ticket exists.
 

@@ -151,6 +151,29 @@ db-reset: db-teardown db-create migrate db-seed  //? The make db-reset command. 
 
 </Box>
 
+**The first two lines are variables.** A variable in a `Makefile` gives a name to some text, and `$(…)` puts the text back:
+
+- `SQLCMD` is the long command that runs SQL inside the container. `sqlcmd` is Microsoft's command-line tool for SQL Server.
+- `LOCAL` is the folder that holds your three files.
+
+**The next three commands each run one file.** Take `make db-create`:
+
+1. `$(SQLCMD)` starts `sqlcmd` in the container.
+2. `<` sends it the text of `create-database.sql`, as if you had typed it.
+
+`db-seed` also has `-d SupportDesk`, which chooses the database. The other two do not, because one runs before the database exists, and the other deletes it.
+
+**`db-reset` runs no command of its own.** The names after the `:` are other commands, which `make` runs first, from left to right:
+
+| Order | Command | What it does |
+|---|---|---|
+| 1 | `db-teardown` | Deletes the database |
+| 2 | `db-create` | Creates it again, empty |
+| 3 | `migrate` | Adds the tables and procedures, as in step 6 |
+| 4 | `db-seed` | Adds the sample data |
+
+If one fails, `make` stops there.
+
 <details>
 <summary><strong>Show the full <code>Makefile</code></strong></summary>
 

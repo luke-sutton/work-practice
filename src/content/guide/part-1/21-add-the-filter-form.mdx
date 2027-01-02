@@ -457,6 +457,22 @@ one row on a wide screen and two columns on a narrow one. Register `CategoryRepo
 
 </Box>
 
+**What happens when somebody searches?**
+
+1. They type `printer`, choose **New**, and click **Search**.
+2. The form has `method="get"`, so the browser puts the choices in the address: `/Tickets?search=printer&status=New`. `name` decides what each one is called there.
+3. Model binding reads the address into a `TicketFilter`, as in step 20.
+4. The page comes back, with the same choices still in the form.
+
+**What this code does, piece by piece:**
+
+- `asp-for="Filter.Search"` is a tag helper. It joins the input to a property of the view model, and fills in its current value. That is why the choices are still there after a search.
+- On a `<label>`, `asp-for` joins the label to its input, so a click on the word moves to the box.
+- `name="search"` gives the value a short name in the address. Without it, `asp-for` would use `Filter.Search`.
+- `asp-items` fills a drop-down list with choices. The first two lists come from the enums, through your `GetEnumSelectListByName`. The third comes from `Model.Categories`, which the controller filled.
+- `<option value="">Any</option>` is the first choice. Its value is empty, so the filter is null, and nothing is left out.
+- **Clear** is an ordinary link to the page with no filter.
+
 **3. Use the tickets from the view model.** The list is now `Model.Tickets`. Change the two places that use `Model`:
 
 <Box copy open="SupportDesk.Staff/Views/Tickets/Index.cshtml" note="change `@if (Model.Count == 0)`">

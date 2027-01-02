@@ -276,7 +276,18 @@ public sealed class StandardResponsePolicy : ResponsePolicy  //? Declares Standa
 
 </Box>
 
-`NextWorkingMoment` finds the next moment when the desk is open: it moves a time after closing to the next day, skips the weekend, and moves an early time to 9:00. `AddHours` starts at that moment, and uses up each day in turn. While the remaining time does not fit before 17:00 today, it takes away what is left of today, and moves to the next working morning. Then the due time is `time + remaining`.
+**`NextWorkingMoment` finds the next moment when the desk is open.** It makes three checks, in order:
+
+1. If the time is 17:00 or later, it moves to the next day.
+2. While the day is a Saturday or a Sunday, it moves to the next day.
+3. If the time is before 9:00, it moves to 9:00.
+
+**`AddHours` uses up the hours, one day at a time.** `remaining` is how much time is left to count. `time.Date + Closes` is 17:00 on the day that it has reached. Here is the urgent ticket from Friday at 16:00, which has 4 hours:
+
+| `time` | `remaining` | Does it fit before 17:00? | What happens |
+|---|---|---|---|
+| Friday 16:00 | 4 hours | No, there is only 1 hour left today | It takes away 1 hour, and moves to Monday 9:00 |
+| Monday 9:00 | 3 hours | Yes | The loop ends, and the due time is Monday 12:00 |
 
 **4. Run the tests:**
 

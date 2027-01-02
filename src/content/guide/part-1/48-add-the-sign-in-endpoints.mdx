@@ -127,7 +127,23 @@ public sealed class CustomerAccountTests(SupportDeskFixture fixture)  //? Declar
 
 </Box>
 
-`fixture.Api` is the API, running inside the tests, as `fixture.Staff` is the staff app. You add it in part 2. `PostAsJsonAsync` sends an object as JSON, as the Vue app will. A client keeps its cookie, so the first test registers and then asks `/me` with the same client, and expects Nadia without another sign-in. A fresh client has no cookie. Each `[InlineData]` row of the validation test is one mistake, and the message that the customer should see. The sign-in test tries three ways to fail, and each must get the same 401, so a stranger cannot tell which reason it was. `NewEmail()` makes an address that no other test uses.
+`fixture.Api` is the API, running inside the tests, as `fixture.Staff` is the staff app. You add it in part 2. `PostAsJsonAsync` sends an object as JSON, as the Vue app will.
+
+**What each test checks:**
+
+| Test | What must happen |
+|---|---|
+| `Registering_signs_the_customer_in` | After registering, `/me` knows Nadia, without another sign-in |
+| `The_cookie_cannot_be_read_by_scripts…` | The cookie has both safety settings from step 47 |
+| `Without_a_session_the_answer_is_401` | Nobody is signed in, so `/me` refuses |
+| `Signing_out_ends_the_session` | After signing out, `/me` refuses again |
+| `Bad_details_are_refused_with_a_reason` | Each `[InlineData]` row is one mistake, with the message that the customer should see |
+| `An_email_can_only_be_used_once` | The second account with the same email gets 400 |
+| `Wrong_passwords_unknown_emails_and_staff…` | All three get the same 401, so a stranger cannot tell which reason it was |
+
+**Why do some tests keep `client`, and others make a new one?** A client keeps its cookie, like a browser. The same client stays signed in. A new client has no cookie, so it is a new visitor.
+
+`NewEmail()` makes an address that no other test uses.
 
 ### 2. Start the API inside the tests
 
@@ -415,9 +431,29 @@ public static class AccountEndpoints  //? Declares AccountEndpoints, a static cl
 
 </Box>
 
-`MapAccountEndpoints` is an extension method, so `Program.cs` can call `app.MapAccountEndpoints()`. `MapGroup`, from minimal APIs, gives several endpoints the same start to their address, here `/api/auth`. `.AllowAnonymous()` and `.RequireRateLimiting(…)` do for an endpoint what `[AllowAnonymous]` and `[EnableRateLimiting]` do for a controller in step 28.
+**`MapAccountEndpoints` joins each address to its code.** It is an extension method, so `Program.cs` can call `app.MapAccountEndpoints()`:
 
-The parameters of `RegisterAsync` are filled in for you: the request from the JSON, the service by the app, as in a constructor, and `HttpContext`, the request itself. `Results<Ok<…>, ValidationProblem>` lists every answer that it can give: 200 with the customer, or 400 with a problem. `ValidationProblem` has the same shape as a broken rule such as a short password, and names the field, `Email`, so the Vue app can show the message beside the right box.
+- `MapGroup`, from minimal APIs, gives several endpoints the same start to their address, here `/api/auth`.
+- `MapPost` and `MapGet` each add one endpoint. `/register` runs the method `RegisterAsync`. `/me` is short enough to be a lambda expression.
+- `.AllowAnonymous()` and `.RequireRateLimiting(…)` do for an endpoint what `[AllowAnonymous]` and `[EnableRateLimiting]` do for a controller in step 28.
+
+**Where do the parameters of `RegisterAsync` come from?** ASP.NET Core fills them in:
+
+| Parameter | Where it comes from |
+|---|---|
+| `request` | The JSON that the customer sent |
+| `accounts` | The services that you registered, as in a constructor |
+| `http` | The request itself, which is needed to send the cookie |
+| `ct` | ASP.NET Core, which cancels it if the customer goes away |
+
+**What happens when a customer registers, in order:**
+
+1. The rules on `RegisterRequest` are checked. If one is broken, the answer is 400, and your method does not run.
+2. `accounts.RegisterAsync` adds the customer, or returns null if the email is taken.
+3. If it is taken, `ValidationProblem` answers 400. It has the same shape as a broken rule, and names the field, `Email`, so the Vue app can show the message.
+4. Otherwise, `SignInAsync` sends the cookie, and `Ok` answers 200 with the customer's name.
+
+`Results<Ok<…>, ValidationProblem>` lists the two answers that the method can give. Returning anything else would not compile.
 
 **2. Turn them on.** The endpoints exist, but the API does not use them until you map them. Add this below `app.UseAuthorization();`:
 

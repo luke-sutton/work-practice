@@ -326,7 +326,13 @@ public sealed class WaitingTicketTests(SupportDeskFixture fixture)
 
 </Box>
 
-The rule is in the `where` of the update itself, and not in an `if` before it. There is no gap between checking and changing, so two replies at the same moment cannot both record a change.
+**What this code does, in order:**
+
+1. `update t … from dbo.Tickets t` changes the ticket, and can read other tables to decide whether it should. Here, `join dbo.Users u` finds the person who wrote the reply.
+2. `where` holds the whole rule: this ticket, only if it is waiting, and only if the writer is a customer. Otherwise, no row changes.
+3. `@@rowcount` is the number of rows that the `update` changed: 1 or 0. The history line is added only when it is 1.
+
+**Why is the rule in the `where`, and not in an `if` before it?** There is then no gap between checking and changing. Two replies at the same moment cannot both record a change.
 
 </details>
 
@@ -525,6 +531,18 @@ end
 ```
 
 </Box>
+
+**What this procedure does, in order:**
+
+1. `declare @Closed table` makes a small temporary table, which will hold the IDs of the tickets that are closed.
+2. `update` closes every ticket that matches the `where`, in one statement. `dateadd(day, -@Days, …)` is the moment that many days ago.
+3. `output inserted.TicketId into @Closed` saves the ID of each ticket that the `update` changed. `inserted` means the row as it is after the change.
+4. `insert … select … from @Closed` adds one history line for each of those IDs.
+5. The last `select` counts them, which is the number that the test checks.
+
+**Why remember the IDs?** After the `update`, the closed tickets look like any other resolved ticket. A second query could not tell which ones had changed.
+
+The `update` and the `insert` are in one transaction, so a ticket is never closed without its history line.
 
 <Principle name="Think in sets">
 SQL Server is built to work on a whole set of rows at once. A C# developer's first idea is often a loop: read each ticket, decide, and update it. In SQL, one `update` with a `where` does the same to every matching row in one go, which is faster and shorter. If you find yourself writing `while` or `cursor`, look for one statement that does the same.

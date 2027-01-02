@@ -577,7 +577,17 @@ public class CategoriesController(CategoryRepository categories) : Controller  /
 
 </Box>
 
-Both pages share the same form. `asp-action="Edit"` gives no `id`, so the form keeps the `id` from the page's own address. The form for category 5 posts to `/Categories/Edit/5`.
+**How the three files fit together:**
+
+- `_CategoryForm.cshtml` holds the fields and the buttons. It has no `<form>` element, because each page sends to a different action.
+- `Create.cshtml` and `Edit.cshtml` each have a heading and a `<form>`. Inside it, `<partial>` puts the shared fields there, as in step 24. `model="Model"` passes the page's own `CategoryForm` to it.
+
+| Page | The fields start with | The form sends to |
+|---|---|---|
+| Create | An empty name, and the box ticked | `/Categories/Create` |
+| Edit, for category 5 | The category's present values | `/Categories/Edit/5` |
+
+`asp-action="Edit"` gives no `id`, so the form keeps the `id` from the page's own address. That is where the 5 comes from.
 
 **4. Link to them from the list.** In `Categories/Index.cshtml`, add a link below the heading:
 

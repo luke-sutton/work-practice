@@ -129,7 +129,24 @@ public sealed class PasswordResetTests(SupportDeskFixture fixture)  //? Declares
 
 </Box>
 
-The tests read the link as a customer would: `RequestTokenAsync` asks the API to send an email, finds the one for this customer in `fixture.Emails.Sent`, and takes the token after the `#`. `fixture.Emails` is a stand-in for email, which you add in part 2. To test an expired link without waiting, one test stores a reset that ran out a minute ago, with `ResetToken.Create`, which you write in part 4. An unknown email gets the same 204 as a real customer, so a stranger cannot learn which emails have accounts. Each password check uses a fresh client, so an earlier sign-in cannot affect it.
+**What each test checks:**
+
+| Test | What must happen |
+|---|---|
+| `The_link_in_the_email_changes_the_password` | The old password stops working, and the new one works |
+| `A_link_works_only_once` | The second use of the same link gets 400 |
+| `An_old_link_does_not_work` | The link gets 400, and the old password still works |
+| `An_unknown_email_gets_the_same_answer…` | The answer is the same 204 as for a real customer, and no email is sent |
+
+**`RequestTokenAsync` reads the link as a customer would:**
+
+1. It asks the API to send an email.
+2. It finds the email for this customer in `fixture.Emails.Sent`. `fixture.Emails` is a stand-in for email, which you add in part 2.
+3. It checks that the link goes to the customer app, and returns the token after the `#`.
+
+**How can a test use an old link without waiting 30 minutes?** It does not ask the API for one. It stores a reset that ran out a minute ago, with `ResetToken.Create`, which you write in part 4.
+
+Each password check uses a new client, so an earlier sign-in cannot affect it.
 
 ### 2. Catch the emails in the tests
 
@@ -600,7 +617,18 @@ public sealed class PasswordResetService(  //? Declares PasswordResetService, wh
 
 </Box>
 
-`PasswordResetOptions` carries the customer app's address from the settings, so the link never uses an address from the request. `RequestAsync` stores a reset that runs out in 30 minutes, and sends nothing if no customer has this email. It returns nothing, so the caller cannot reveal whether an email was sent. `$"""` starts a **raw string**: text over several lines, which ends at `"""`. The `$` lets it hold values in `{ }`. The link puts the token after `#`, which browsers never send to a server, so it does not appear in logs.
+`PasswordResetOptions` holds the customer app's address, from the settings. The link never uses an address from the request, because an attacker could change that.
+
+**What `RequestAsync` does, in order:**
+
+1. `ResetToken.Create` makes a token for the email, and its hash for the database.
+2. `CreatePasswordResetAsync` stores the hash, with a time 30 minutes from now.
+3. If no customer has this email, it stops. It returns nothing in either case, so the caller cannot reveal whether an email was sent.
+4. Otherwise, it sends the email, with the token at the end of the link. Browsers never send the part after `#` to a server, so the token does not appear in logs.
+
+**What `ResetAsync` does:** it hashes the token from the link, to find the stored reset, and hashes the new password. `dbo.PasswordReset_Use`, from step 62, does the rest, and says whether it worked.
+
+**The text of the email** is a **raw string**: text over several lines, which starts and ends with `"""`. The `$` in front lets it hold values in `{ }`.
 
 **Why type this yourself:** anybody who can reset a password can take over the account.
 

@@ -54,6 +54,10 @@ describe('CharacterCount', () => {
 
 </Box>
 
+- **The first test** gives the component a text of 5 letters and a limit of 10,000. It then changes the text with `setProps`, as the parent does when somebody types. The number must change too.
+- **The second** has 950 letters of 1,000, so 50 are left. `classes()` lists the component's CSS classes, and `error` is the one that makes text red.
+- `10_000` is the same number as `10000`. The `_` only makes it easier to read.
+
 <ItShouldFail vue />
 
 **Look first at** `StatusBadge.vue`. It also takes a prop, and works something out from it.
@@ -95,7 +99,15 @@ import CharacterCount from '@/components/CharacterCount.vue'
 
 </Box>
 
-If your version does not change as you type, you probably wrote `const left = props.max - props.text.length`. That runs once. A computed property runs again when something it uses has changed.
+**How it works:**
+
+- The component has two props: `text`, which the customer has typed, and `max`, which is the limit.
+- `left` is a computed property: the limit minus the length of the text. When `text` changes, Vue works it out again.
+- `:class="{ error: left < 100 }"` adds the class only when fewer than 100 are left.
+- `toLocaleString('en-GB')` writes the number as people in the UK do, with a comma: 9,995.
+- `:text="reply"` passes in the text of the reply box, so the component knows nothing about replies.
+
+**If your version does not change as you type,** you probably wrote `const left = props.max - props.text.length`. That runs once. A computed property runs again when something it uses has changed.
 
 </details>
 
@@ -185,6 +197,18 @@ describe('filter by status', () => {
 
 </Box>
 
+**The code that prepares each test:**
+
+- `ticket(…)` makes a sample ticket. `api.get` is replaced, so it always returns two: a new one and a waiting one.
+- `open(path)` opens the tickets page at an address, and returns the page and the router.
+- `createMemoryHistory`, from Vue Router, keeps the address in memory, because a test has no address bar.
+- The routes show an empty component. Links on the page need them to exist, but no test opens them.
+
+**What each test checks:**
+
+- **The first** opens `/?status=Waiting`. Only the waiting ticket may show, and the list must have "Waiting" chosen.
+- **The second** starts with no filter, and chooses "New". The address must change, and the waiting ticket must go.
+
 <ItShouldFail vue />
 
 **Look first at** `computed` in the Vue documentation, under "writable computed". It can have a `get` and a `set`.
@@ -248,9 +272,31 @@ import type { TicketListItem, TicketStatus } from '@/api/types'
 
 </Box>
 
+**`status` is a computed property that you can also change.** The ones so far could only be read. This one has two parts:
+
+| Part | When it runs | What it does |
+|---|---|---|
+| `get` | Something reads `status` | Reads the value from the address, or gives empty text if there is none |
+| `set` | Something changes `status` | Writes the new value to the address |
+
+**What happens when the customer chooses a status:**
+
+1. `v-model` changes `status`, so `set` runs.
+2. `router.replace` changes the address, such as to `/?status=Waiting`.
+3. `get` reads the address, so `status` has a new value.
+4. `found` uses `status`, so the list is filtered again.
+
+When somebody opens a link or presses Back, the address changes first, and only steps 3 and 4 happen.
+
+**The details:**
+
+- `typeof … === 'string'` is there because an address can hold the same name twice, which gives a list and not one text.
+- `...route.query` keeps anything else in the address. `value || undefined` removes `status` when "Any status" is chosen.
+- `void` says that the code does not wait for `replace` to finish.
+- `router.replace` adds no step to the history, so the Back button still leaves the page.
 - The address and the API use `InProgress`, and the customer reads "In progress". `StatusBadge.vue` has the same words. A third copy would be the time to share them.
-- `router.replace` changes the address without adding a step to the history, so the Back button still leaves the page.
-- A common mistake is to keep a `ref` *and* the address, with a `watch` in each direction. Two copies always disagree in the end.
+
+**A common mistake** is to keep a `ref` *and* the address, with a `watch` in each direction. Two copies always disagree in the end.
 
 </details>
 
@@ -315,7 +361,16 @@ describe('notices store', () => {
 
 </Box>
 
-`useFakeTimers` gives the test a clock that it can move forward, so it does not really wait.
+`useFakeTimers`, from Vitest, gives the test a clock that it can move forward, so it does not really wait. `useRealTimers` puts the real one back. **What the test expects:**
+
+| Time | What happens | Messages on the page |
+|---|---|---|
+| 0 seconds | "First" is shown | First |
+| 3 seconds | "Second" is shown | First, Second |
+| 5 seconds | "First" has had its five seconds | Second |
+| 8 seconds | "Second" has had its five seconds | None |
+
+Each message must have its own five seconds. A store with one timer for all of them would fail.
 
 <ItShouldFail vue />
 
@@ -420,8 +475,22 @@ import { useNoticesStore } from '@/stores/notices'
 
 </Box>
 
-- Each notice has an ID, because two messages may say the same thing. The timer must remove the right one.
+**What `show` does, in order:**
+
+1. It takes the next ID. `nextId++` gives the number, and then adds 1 for next time.
+2. `push` adds the notice to `items`. `NoticeList` reads `items`, so the message appears.
+3. `setTimeout`, from the browser, waits 5,000 milliseconds, and then runs the function inside it.
+4. That function keeps every notice except the one with this ID, so the message disappears.
+
+**Why does each notice have an ID?** Two messages may say the same thing. The timer must remove the right one.
+
+**Where does the message appear?**
+
+- `App.vue` is the frame around every page, so `NoticeList` is always there, whichever page is open.
+- `position: fixed` keeps it in the corner of the window.
 - `role="status"` makes screen readers announce the message. The box is always on the page, because they only notice changes *inside* something that already exists.
+
+`NewTicketView` shows its message after `api.post` has finished. If the request fails, `show` does not run.
 
 </details>
 
@@ -464,6 +533,10 @@ describe('PageState', () => {
 ```
 
 </Box>
+
+- `slots: { default: … }` is what a parent would write between the component's tags. Here, it is one line of HTML.
+- The three checks are the three things that the component can show: "Loading…", the error, or the content.
+- `toBe` needs the whole text to match, and not only part of it. So the content cannot show beside "Loading…".
 
 <ItShouldFail vue />
 
@@ -580,6 +653,15 @@ import PageState from '@/components/PageState.vue'
 
 </Box>
 
+This test follows what the customer did:
+
+1. Open ticket 1, and wait for it to load.
+2. Type half a reply.
+3. Move to ticket 2. `setProps` does what the router does: it keeps the component, and changes its `id`.
+4. The box must be empty.
+
+**The fix** is a second `watch`:
+
 <Box solution open="customer-app/src/views/TicketView.vue" note="change the line `const busy = ref(false)`">
 
 ```ts
@@ -596,7 +678,13 @@ watch(
 
 </Box>
 
-Vue keeps the same component when only the ID changes, so everything in it stays too, including `reply`.
+**Why it was wrong:** Vue keeps the same component when only the ID changes, so everything in it stays too, including `reply`.
+
+**How this fixes it:**
+
+- `() => props.id` is what to watch. When the ID changes, the second function runs, and empties the reply and its error.
+- It has no `immediate: true`, because both are already empty when the page first opens.
+- Sending a reply loads the *same* ticket again. The ID does not change, so this code does not run.
 
 There is another good answer. In `App.vue`, write `<RouterView :key="$route.path" />`. The key makes Vue build a new page for each address, so nothing can be left behind. It costs a little speed, and it fixes this kind of bug on every page. Can you see which you would choose, and why?
 
@@ -889,6 +977,11 @@ The range is checked twice, on purpose. The API gives the person a clear message
 
 </Box>
 
+- **The first test** uses the sample ticket, which is new. The question must not appear.
+- **The second** needs a resolved ticket, and the page loads it twice. `mockResolvedValueOnce` gives one answer, one time: first with no rating, and then with a rating of 4, as the API would after saving it.
+- `findAll('.scores button')[3]` is the fourth button, because counting starts at 0. The `!` tells TypeScript that it exists.
+- After the click, the right number must be sent, and the button marked as chosen must be 4.
+
 **The component,** with its CSS:
 
 <Box solution create="customer-app/src/components/RatingButtons.vue">
@@ -987,6 +1080,17 @@ import RatingButtons from '@/components/RatingButtons.vue'
 ```
 
 </Box>
+
+**What happens when the customer clicks 4,** through every layer:
+
+1. `RatingButtons` sends the event `rate`, with the number 4. `@rate="rate"` runs the page's function.
+2. `rate` posts `{ rating: 4 }` to `/api/tickets/7/rating`.
+3. The API checks that the number is from 1 to 5, and takes the customer's ID from the cookie.
+4. The service and the repository pass it on to `Ticket_Rate`, which saves it only if the ticket is theirs and resolved.
+5. The API answers 204, and `load` reads the ticket again.
+6. The ticket now has a rating of 4, so the fourth button is filled in.
+
+If the request fails, `catch` puts the reason in `ratingError`, and the old rating stays.
 
 **Check:** sign in as `alex@example.test`, open a resolved ticket and choose a number. Reload the page, and it is still chosen. Then make the window as narrow as a phone.
 

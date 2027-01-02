@@ -99,6 +99,26 @@ end  //? Closes the block that begin opened, such as the body of a procedure. It
 
 </Box>
 
+**This procedure has two `select` statements, so it returns two results,** one after the other:
+
+| Result | What it holds | How many rows |
+|---|---|---|
+| The first | The ticket | One, or none if the ID does not exist |
+| The second | Its comments | One for each comment, or none |
+
+They cannot be one result. Each row of a result has the same columns, and a ticket and a comment do not.
+
+**The first `select` finds the ticket:**
+
+- `@TicketId` is the parameter, and `where t.TicketId = @TicketId` keeps only that ticket.
+- The joins and their short names are the ones from step 9. They swap ID numbers for names.
+- It returns `CustomerId` and `AssignedToId` as well as the names, because later steps need the numbers.
+
+**The second `select` finds the comments:**
+
+- The `join` to `dbo.Users` finds the name of each comment's author.
+- `order by tc.CreatedAt, tc.CommentId` puts the oldest first, as you read a conversation. If two have the same time, the lower ID comes first, so the order is always the same.
+
 **Check:** the procedure is in `StoredProcedures`. It runs when you rebuild the database in part 5.
 
 ### 4. Add a comment

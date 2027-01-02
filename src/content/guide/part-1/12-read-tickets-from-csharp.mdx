@@ -192,6 +192,20 @@ public sealed class TicketRepository(SqlConnectionFactory db)  //? Declares Tick
 
 </Box>
 
+**What this code does, from top to bottom:**
+
+- `TicketRepository(SqlConnectionFactory db)` is a constructor. The repository is given a connection factory, and calls it `db`.
+- `Task<IReadOnlyList<TicketSummary>>` is what the method returns. Read it from the inside out: tickets, in a list that the caller cannot change, in a `Task`. A **`Task`** is work that finishes later.
+- `CancellationToken ct` is a signal to stop. If nobody is waiting for the answer any more, the database can stop working on it.
+- `await using var connection = db.Create();` makes a connection, and closes it when the method ends, even if something fails.
+- `QueryAsync<TicketSummary>`, from Dapper, runs the SQL, and turns each row into a `TicketSummary`.
+- `CommandDefinition`, also from Dapper, holds the details of the call: the procedure's name, the fact that it is a procedure and not a query, and the signal to stop.
+- `tickets.AsList()` hands the rows back as a list.
+
+**What do `async` and `await` do?** A database takes a moment to answer. `await` waits for it without holding up the app, which can do other work in the meantime. A method that uses `await` must be marked `async`, and returns a `Task`. By habit, its name ends in `Async`.
+
+Every repository method that you write has the same three parts: make a connection, call a procedure, and hand back the result.
+
 **Check:** the test has no red underlines left.
 
 **Why type this yourself:** every database call in the project follows this pattern.

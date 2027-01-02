@@ -579,6 +579,22 @@ after a form is sent with POST and succeeds, the action redirects to an ordinary
 
 </Box>
 
+**What this form does, piece by piece:**
+
+- `asp-action` and `asp-route-id` give the form its address, such as `/Tickets/Reply/7`.
+- `name="Body"` and `name="IsInternal"` match the properties of `ReplyForm`. That is how MVC knows where each value goes.
+- `@Model.Reply.Body` puts the typed text back in the box when a reply is refused. When the page is first opened, it is empty.
+- `@Html.ValidationMessage("Body")` shows the message about `Body`, if there is one.
+- `value="true"` is what a ticked box sends. A box that is not ticked sends nothing, so `IsInternal` stays `false`.
+
+**What happens when you press Send:**
+
+1. The browser posts the two values to the `Reply` action.
+2. MVC puts them in a `ReplyForm`, and checks that `Body` is not empty.
+3. If it is empty, `ShowAsync` shows the same page, with what you typed and the message.
+4. Otherwise, the action saves the comment, and sends the browser back to the ticket's page.
+5. The browser opens that page again, and your reply is in the conversation.
+
 <details>
 <summary><strong>Show the full <code>Details.cshtml</code></strong></summary>
 

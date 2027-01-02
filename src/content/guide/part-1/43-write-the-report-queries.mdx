@@ -315,7 +315,17 @@ public sealed class ReportRepository(SqlConnectionFactory db)  //? Declares Repo
 
 </Box>
 
-Each property matches a column of its procedure. `decimal?` and `int?` may be null: a category with no resolved tickets has no average, and the first month has no month before it. Both reports take the same two dates, so each method passes its procedure's name and its type of row to `RunAsync`. `RunAsync<TRow>` is a **generic** method: `<TRow>` is the type of row, which each caller fills in.
+**The two records** have one property for each column of their procedure. Two of them may be null:
+
+- `AverageHoursToResolve` is null for a category with no resolved tickets, because there is nothing to average.
+- `ChangeFromLastMonth` is null for the first month, because there is no month before it.
+
+**The repository has two public methods,** one for each report. Both reports take the same two dates, so the shared work is in one private method, `RunAsync`. Each public method tells it two things:
+
+- the name of the procedure to run
+- the type of row that comes back
+
+`RunAsync<TRow>` is a **generic** method, and `TRow` stands for that type. `RunAsync<CategoryReportRow>` returns a list of category rows, and `RunAsync<MonthReportRow>` returns a list of month rows.
 
 **2. Run the tests:**
 

@@ -119,9 +119,26 @@ describe('session store', () => {  //? Groups the tests for the session store.
 
 </Box>
 
-`setActivePinia(createPinia())` gives each test a fresh, empty store, so each one starts signed out. `vi.spyOn(api, 'post')` replaces one method of your own client, so no server is needed. `mockResolvedValue`, from Vitest, makes it answer with a value, and `mockRejectedValue` makes it fail. `Promise.all` runs two calls at once, as two pages might.
+**The code that prepares each test:**
 
-A 401 means the API checked and found no valid sign-in, so the store is signed out. A 500 means the API could not check, so `load` fails, and a later call can try again. Both leave no customer in memory, but they do not mean the same thing.
+- `setActivePinia(createPinia())` gives each test a new, empty store, so each one starts signed out.
+- `vi.spyOn(api, 'post')` replaces one method of your own client, so no server is needed.
+- `mockResolvedValue`, from Vitest, makes that method answer with a value. `mockRejectedValue` makes it fail.
+
+**What each test checks:**
+
+| Test | What must happen |
+|---|---|
+| `starts signed out` | A new store has no customer |
+| `remembers the customer after signing in` | The store keeps the customer that the API sent |
+| `asks the API only once…` | `Promise.all` calls `load` twice at the same moment, as two parts of the app might, and only one request is sent |
+| `keeps an API failure different…` | `load` fails, and a second call sends a new request |
+| `forgets the customer after signing out` | The store is empty again |
+
+**Why are 401 and 500 different?** Both leave no customer in the store, but they do not mean the same thing:
+
+- **401:** the API checked, and nobody is signed in. That is a normal answer, so `load` does not fail.
+- **500:** the API could not check. So `load` fails, and a later call can try again.
 
 **2. Run the Vue tests:**
 
@@ -197,9 +214,31 @@ export const useSessionStore = defineStore('session', () => {  //? Makes the ses
 
 </Box>
 
-`defineStore`, from Pinia, creates a store that every component shares. `customer` is the signed-in customer, or `null`. `isSignedIn` is `computed` from it, so the two can never disagree.
+**A store is data that every page shares, and the functions that change it.** `defineStore`, from Pinia, creates one. This store has two values:
 
-Reloading the page empties the store, but the cookie is still there, so `load` asks the API who it belongs to. `loading ??= …` sets `loading` only if it is still null, so a second call reuses the first one's request. After a failure that is not a 401, `loading = null` lets the next call try again. Registration already signs in, from step 48, so `register` saves the customer in the same place as `signIn`. `clear` is separate, so that the router can use it when a session ends.
+- `customer` is the signed-in customer, or `null` if nobody is signed in. It is a `ref`, as in step 54, so pages update when it changes.
+- `isSignedIn` is a **computed property**: a value that Vue works out from another one. When `customer` changes, it changes too, so the two can never disagree.
+
+**It has five functions:**
+
+| Function | What it does |
+|---|---|
+| `load` | Asks the API who is signed in |
+| `signIn` | Sends the email and password, and keeps the customer that comes back |
+| `register` | Creates an account, and keeps the customer. The API signs them in too, from step 48. |
+| `signOut` | Tells the API to delete the cookie, and then empties the store |
+| `clear` | Only empties the store. The router uses it when a session ends. |
+
+The `return` line at the end lists what the rest of the app may use. `loading` is not in it, so it stays private.
+
+**Why is `load` needed?** Reloading the page empties the store, but the browser still has the cookie. So `load` asks the API who the cookie belongs to.
+
+**How does `load` work?** Several parts of the app may call it at the same moment, and one request is enough for all of them:
+
+1. `loading` keeps the request itself, which is a promise. `??=` sets it only if it is still null, so a second call gets the first one's request.
+2. `.then(…)` runs when the answer arrives, and keeps the customer.
+3. `.catch(…)` runs if the request fails. A 401 is not a problem: it means that nobody is signed in.
+4. For any other failure, `loading = null` lets the next call try again, and `throw error` tells the caller that something is wrong.
 
 <Pattern name="Observer">
 Several parts of a program *watch* one object, and are told when it changes. Here, pages and the header watch the session store. When somebody signs in, the store changes, and Vue updates every page that uses it. The store does not know who is watching, so a new page can watch it without changing the store. **Use it when** several places must react to one change.

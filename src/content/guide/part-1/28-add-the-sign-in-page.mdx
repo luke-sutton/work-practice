@@ -219,6 +219,14 @@ public sealed class SignInForm  //? Declares SignInForm, a form model: what the 
 
 </Box>
 
+This is a **form model**: one property for each box on the form. The attributes are its rules:
+
+- `[Required]` means that the box must not be empty.
+- `[EmailAddress]` means that the text must look like an email address.
+- `[DataType(DataType.Password)]` is not a rule. It tells the page to hide what is typed.
+
+`ReturnUrl` is the page that the person wanted before they were sent to sign in. It may be null.
+
 **2. Create a class called `AccountController`.** It asks for the `AccountService`. It shows the form, receives it, and signs people out:
 
 <Box copy create="SupportDesk.Staff/Controllers/AccountController.cs">
@@ -272,7 +280,29 @@ public class AccountController(AccountService accounts) : Controller  //? Declar
 
 </Box>
 
-`[AllowAnonymous]` lets people who are not signed in use this controller. Step 29 locks every other page. The two `SignIn` methods share a name, which is called **overloading**: C# tells them apart by their parameters. `Url.IsLocalUrl` refuses to send people to another website. Without it, a link to your sign-in page could end on a fake one. This is an **open redirect**.
+`[AllowAnonymous]` lets people who are not signed in use this controller. Step 29 locks every other page.
+
+**Why are there two `SignIn` methods?** They answer the same address at two different moments:
+
+| Method | When it runs | What it does |
+|---|---|---|
+| `[HttpGet]` | Somebody opens the page | Shows an empty form |
+| `[HttpPost]` | Somebody sends the form | Checks what they typed |
+
+Two methods with the same name are called **overloads**. C# tells them apart by their parameters.
+
+**What happens when the form is sent, in order:**
+
+1. Model binding fills `SignInForm form` from the boxes, and checks its rules.
+2. `ModelState` holds the result. If a rule is broken, `View(form)` shows the page again, with what they typed and the messages.
+3. `CheckPasswordAsync`, from step 26, returns the user, or null if the email or password is wrong.
+4. `user is null or { Role: UserRole.Customer }` means "nobody, or a customer". Customers may not use the staff app, and get the same message as a wrong password. `AddModelError` adds that message. The key `""` means that it is about the whole form, and not one box.
+5. `HttpContext.SignInAsync` sends the cookie. From now on, the browser is signed in.
+6. The person goes to the page that they wanted, or else to the ticket list.
+
+**Why `Url.IsLocalUrl`?** `ReturnUrl` comes from the address, so anybody can write anything there. Without this check, a link to your real sign-in page could send people on to a fake one. This is called an **open redirect**.
+
+**`SignOut`** deletes the cookie, and goes back to the sign-in page. `new` is there because `Controller` already has a method called `SignOut`, and yours replaces it.
 
 **Check:** `AccountController` has no red underlines. The tests still fail, because its view is missing.
 
@@ -312,6 +342,14 @@ public class AccountController(AccountService accounts) : Controller  //? Declar
 ```
 
 </Box>
+
+**What this code does, piece by piece:**
+
+- `<form asp-action="SignIn">` sends the form to the `[HttpPost]` method. The tag helper also adds the secret antiforgery token from step 27.
+- `asp-for="Email"` joins each box to a property of `SignInForm`. It reads the attributes too, so the password box hides what is typed.
+- `asp-validation-for="Email"` shows the message for that one box, such as when it is empty.
+- `asp-validation-summary="ModelOnly"` shows the messages about the whole form. That is the one with the key `""`.
+- `type="hidden"` keeps `ReturnUrl` in the form without showing it, so it is still known when the form is sent.
 
 **2. Add the styles** to the end of `site.css`:
 
@@ -529,7 +567,9 @@ button {
 
 </Box>
 
-"Sign out" is a button in a form, because it changes something.
+- `User` is the person who is signed in, and comes from the cookie. `User.Identity.Name` is the name that `ToPrincipal` put there.
+- `?.` stops safely if there is no `Identity`, so the page does not fail for a visitor who is signed out.
+- "Sign out" is a button in a form, and not a link, because it changes something.
 
 <details>
 <summary><strong>Show the full <code>_Layout.cshtml</code></strong></summary>

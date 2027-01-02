@@ -684,6 +684,20 @@ public class TicketsController(TicketRepository tickets, CategoryRepository cate
 
 </Box>
 
+**The form holds four values,** one for each property of `ChangeForm`:
+
+- The three lists show the ticket's present status, priority and owner, because `ChangeForm.From` filled them in. As in step 21, `name="Status"` gives the value the short name that the action expects.
+- `<option value="">Unassigned</option>` is a choice with no value. It arrives as null, which means that nobody owns the ticket.
+- The hidden `RowVersion` is the version of the ticket that this person is looking at. It is made of bytes, and a form can only send text, so `Convert.ToBase64String` turns it into text.
+
+**What happens when two people save the same ticket:**
+
+1. Sam and Lena both open the ticket. Both pages hold the same hidden version.
+2. Sam saves. The version matches, so the change is saved, and the ticket gets a new version.
+3. Lena saves, with the old version. `UpdateAsync` returns `false`, and the action puts the message in `TempData`.
+4. Lena's browser opens the page again. `TempData["Message"] is string message` finds the message, and the page shows it once.
+5. The page now has Sam's change and the new version, so Lena can look at it and try again.
+
 <details>
 <summary><strong>Show the full <code>Details.cshtml</code></strong></summary>
 

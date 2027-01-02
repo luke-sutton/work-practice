@@ -103,7 +103,22 @@ public static class SignInExtensions  //? Declares SignInExtensions, a static cl
 
 </Box>
 
-`AddSignIn` and `ToPrincipal` are extension methods, as in step 21, so `Program.cs` can call `builder.AddSignIn()` and the controller can call `user.ToPrincipal()`. Each piece of the cookie, such as the ID or the role, is called a **claim**. The rate limit lets each network address try 10 times a minute, so guessing passwords is too slow to be useful.
+The class has two methods. Both are extension methods, as in step 21, so `Program.cs` can call `builder.AddSignIn()`, and the controller can call `user.ToPrincipal()`.
+
+**How does a sign-in cookie work?**
+
+1. Somebody types the right password.
+2. The app sends the browser a **cookie**: a small piece of text that says who they are. ASP.NET Core encrypts it, so nobody can read it or change it.
+3. The browser sends the cookie back with every request, so the app knows who is asking.
+
+**`AddSignIn` sets this up when the app starts:**
+
+- The two `AddScoped` lines register the classes that read users and check passwords.
+- `AddAuthentication` and `AddCookie`, from ASP.NET Core, turn on sign-in with a cookie. `options` holds the choices: the cookie's name, the page to send people to when they must sign in, and how long the cookie lasts, here 10 hours.
+- `GetValue("SignInAttemptsPerMinute", 10)` reads a setting, and uses 10 if there is none. The tests set it higher, because they sign in many times.
+- `AddRateLimiter` adds a **rate limit**: each network address may try that many times a minute. Anybody who tries more gets the status code 429, "too many requests". So guessing passwords is too slow to be useful.
+
+**`ToPrincipal` says what the cookie holds.** It turns your `User` into a `ClaimsPrincipal`, which is ASP.NET Core's word for "the person who is signed in". Each fact about them, here the ID, the name and the role, is called a **claim**.
 
 **Check:** `SignInExtensions` has no red underlines. Nothing calls it until part 2.
 

@@ -188,7 +188,12 @@ async function submit() {  //? A function that runs when the form is sent.
 
 </Box>
 
-It shows the same message to everybody after the form is sent.
+This page is built like the sign-in page. **The new part is `sent`,** which decides what the customer sees:
+
+- It starts as `false`, so `v-else` shows the form.
+- When the API has answered, `submit` sets it to `true`. `v-if="sent"` then shows the message in place of the form.
+
+**Why does the message say "If that address has an account"?** It is the same for everybody. A page that said "no such account" would tell a stranger which emails are registered.
 
 **2. Create the page that uses the link:**
 
@@ -243,7 +248,17 @@ async function submit() {
 
 </Box>
 
-`useRoute().hash` is the part of the address after `#`, and `slice(1)` removes the `#`.
+The link in the email ends with `#` and a secret **token**, which proves that the customer received it. `useRoute().hash` is that part of the address, and `slice(1)` removes the `#`.
+
+**The page shows one of three things:**
+
+| Condition | When | What the customer sees |
+|---|---|---|
+| `v-if="done"` | The password has been changed | A message, and a link to sign in |
+| `v-else-if="!token"` | The address has no token, such as when half of the link was copied | A link to ask for a new one |
+| `v-else` | There is a token | The form for a new password |
+
+`submit` sends the token and the new password together. The API checks the token, as you built in step 63. If it is old or already used, `error` shows the API's reason.
 
 **3. Add the routes,** above the last route. Both are public:
 

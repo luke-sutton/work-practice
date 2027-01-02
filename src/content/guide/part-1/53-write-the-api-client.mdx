@@ -98,7 +98,29 @@ export const api = {  //? Exports api, the object that pages use to call the API
 
 </Box>
 
-`request` sends every call. It sends the cookie, and adds the JSON header only when there is a body. `fetch` does **not** fail when the server answers 400 or 500, so the code checks `response.ok` itself, and throws an `ApiError`, which carries the status code and a sentence from `reasonFor`. A 204 has no JSON, so it is not read. `messageFrom` gives the page one sentence for both kinds of failure: an answer that says no, and no answer at all. `<T>` is a generic, as in C#: `await api.get<Customer>(…)` gives you a `Customer`.
+**The file has five pieces.** Start at the bottom, because that is what the pages use:
+
+| Piece | Its job |
+|---|---|
+| `api` | The two methods that pages call: `get` to read, and `post` to send |
+| `request` | Sends the request, and reads the answer |
+| `reasonFor` | Turns a bad answer into a sentence for the customer |
+| `ApiError` | The error that `request` throws. It carries the status code and that sentence. |
+| `messageFrom` | Gives a page one sentence for any failure |
+
+**What `request` does, in order:**
+
+1. `fetch` is built into the browser, and sends the request. `` `${baseUrl}${path}` `` joins the API's address to the path, such as `/api/tickets`.
+2. `credentials: 'include'` sends the sign-in cookie with it.
+3. `body === undefined ? … : …` adds the JSON, and the header that says it is JSON, only when there is something to send. `JSON.stringify` turns an object into JSON text.
+4. `if (!response.ok)` checks for a bad answer. `fetch` does **not** fail when the server answers 400 or 500, so the code must check for itself.
+5. The last line reads the JSON, and gives it back. A 204 means "done, with nothing to say", so there is no JSON to read.
+
+**What `reasonFor` does:** for a 400, it looks in the API's answer for the first broken rule, such as a password that is too short. For the other codes, it has a sentence of its own.
+
+**Why `messageFrom`?** There are two kinds of failure. Either the API answered "no", which is an `ApiError`, or there was no answer at all. Each needs a different sentence.
+
+**What is `<T>`?** It is a generic, as in C#. You say what you expect back: `await api.get<Customer>(…)` gives you a `Customer`. An `async` function returns a `Promise`, which is JavaScript's word for a `Task`.
 
 <Pattern name="Facade">
 A simple front for something complicated. Here, `api.get` and `api.post` hide the details of `fetch`: sending the cookie, turning JSON into objects, and turning each kind of failure into a message. Every page calls these two methods, and none of them repeats those details. If the details change, only the client changes. **Use it when** something complicated is used in many places, always in the same way.
@@ -277,7 +299,15 @@ check-migrations:  //? The make check-migrations command. The indented line afte
 
 </Box>
 
-It runs beside the .NET job. `npm ci` installs exactly the versions in `package-lock.json`.
+**The workflow now has two jobs,** `backend` and `customer-app`. They run at the same time, each on its own new machine. This one checks the Vue app, in order:
+
+1. `actions/checkout` downloads your code, and `actions/setup-node` installs Node.js.
+2. `npm ci` installs exactly the versions in `package-lock.json`, so GitHub tests with the same packages as you.
+3. The next line looks for mistakes, and checks the formatting.
+4. `npx vitest run` runs the Vue tests.
+5. `npm run build` checks the types, and builds the app.
+
+`working-directory` runs every command in the `customer-app` folder. `VITE_API_URL` is a made-up address: the build needs one, but never calls it.
 
 <details>
 <summary><strong>Show the full <code>ci.yaml</code></strong></summary>
